@@ -43,7 +43,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     sub-area ("About") shows no tabs; during a search there are none. Title and
     description of the sub-area are no longer shown above the content (their texts,
     `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
-    (`Ground` in `UI/Options.lua`), so that the grain runs over it as one band.
+    (`Ground` in `UI/Window/Options.lua`), so that the grain runs over it as one band.
     The assistant's decisions in detail, not yet seen in game.
   - In the code the areas are still called "pages" (`pages`, buttons `navButtons`) and the
     sub-areas "tabs" (`page.tabs`, `window.tabs`, texts `ui_tab_<id>`); where the project notes
@@ -58,7 +58,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   test checks this). Order since 2026-11-24: Chronicle, Fellow travellers, Aliases (see
   "Requirements"); `ns.categories` follows it, so that the master switches are in the same order.
   Each area has a layout of its own (`layouts.<area>` in
-  `UI/Options.lua`). `aliases`: tab "Names" with the card "New alias" and the card
+  `UI/Window/Options.lua`). `aliases`: tab "Names" with the card "New alias" and the card
   "Your aliases" (avatar with initial), tab "Settings" (until 2026-11-23 "Display") with the alias
   features. `chronicle`: see "Chronicle". `fellows`: see "Fellow travellers". The settings have the
   tabs "General" (master switches, feedback in chat, minimap icon, character profile),
@@ -73,7 +73,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   "OFF", its tabs are greyed out, and instead of the content its page shows
   a notice with the button "Switch on in settings" (`window.offNotice`), which
   opens Settings › General.
-- **Welcome page (`UI/Welcome.lua`, since 2026-11-26, issue #46; set up step by step since
+- **Welcome page (`UI/Window/Welcome.lua`, since 2026-11-26, issue #46; set up step by step since
   2026-11-27, the owner's request, chosen on the mockup "Famulus-Einrichtung in Schritten", claude.ai
   artifact `BhZh9kh6ZaBWSaaX84Rxxi`):** With the defaults a new player sees only the journey
   (`ownJourney`, on from the start since 2026-11-27, the owner's decision: it is the core), so the
@@ -139,7 +139,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   - **Until the news is seen**, a glowing dot on the minimap button (with a line in its tooltip)
     and on "About" in the sidebar (`page.dot`). Seen means: About was in front of the player
     (`RefreshNav` calls `NewsService.MarkRead`, signal `NEWS_READ`).
-  - **The news** is a card of its own at the top of About (`UI.NewsCard` in `UI/News.lua`, the
+  - **The news** is a card of its own at the top of About (`UI.NewsCard` in `UI/Window/News.lua`, the
     tab's `news`; variant B of the owner's choice on the mockup "Famulus: Neuigkeiten auf
     „Über“", claude.ai artifact `3nybWdTPGmUZpyvd9jANag`, 2026-11-28; first it was plain info rows
     like those below, which the owner found plain after a look in game): an accent border
@@ -155,7 +155,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     shows the card anyway, to see it in game.
   - The assistant's decisions: the delay, the wording, the dot's place. Checked against the mock
     only, not yet seen in game.
-- **Bug report (`UI/Report.lua`, since 2026-11-26, issue #47):** a small window of its own above
+- **Bug report (`UI/Window/Report.lua`, since 2026-11-26, issue #47):** a small window of its own above
   the main one (640 × 500, strata `DIALOG`, the window's card, shadow and scale), from
   `/fam report` or About › "Copy bug report". What it shows and why: see "Bug report" in
   docs/testing.md.
@@ -179,11 +179,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   same settings tab is drawn again, so news that comes in does not take the menu away. What a
   tab's cards, book and rail all need is built once per drawing and kept in `window.drawn`
   (emptied when `Render` begins): the chronicle's book, the groups' data and book.
-- **200 local variables:** the main chunk of `UI/Options.lua` has, at its fullest point, 198 of
-  the 200 local variables Lua allows a function (200 until two helpers moved out on
-  2026-11-28). A third one more declared near the top and the file does not load ("main
-  function has more than 200 local variables"; the test then fails at loading). Put new state
-  on an existing table (`window.drawn` is one for that reason) or move code out of the file.
+- **200 local variables:** Lua limits the number of locals in a file's top-level chunk.
+  `UI/Window/Options.lua` had 198 at its fullest point. Extracting the chronicle's entries and shared
+  book session headings leaves room for 20 more top-level locals (verified with LuaJIT).
 - **Time and date format (since 2026-11-26):** Settings › Language & time, below the language.
   The three have a tab of their own, so that General keeps the master switches and how the addon
   behaves, and resetting General no longer resets the language.
@@ -309,8 +307,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   - **Options of a switched-off feature** stay in full but greyed out, with "Switch on "…" to
     change its options." The folding of option rows (`compact`), their dot and recessed ground,
     `FeatureBlocks` and the accent mark on feature cards are gone.
-  - **Pictures (`UI/Previews.lua`, since 2026-11-25):** no screenshots but small scenes
-    drawn live, so that a change to the addon needs no new picture. Every entry names its scene
+  - **Pictures (since 2026-11-25):** live scenes drawn from the addon's own building blocks.
+    `UI/Previews/Stage.lua` manages the stage. Scene definitions live in `UI/Previews/` by area,
+    with common drawing helpers in `Shared.lua`. Every entry names its scene
     (`preview = "feed"` on a feature, `GENERAL_PREVIEWS` for the addon's own settings,
     `"areas"` for the master switches, `"tidy"`); the detail shows it above the name on a stage
     of 536 × 196 px inside the padding (`UI.Previews.Stage`, clips its scenes). A scene is built
@@ -372,7 +371,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   - **Icons of the entries** (added on 2026-11-25 after the owner's first look in game: "the
     icons are missing"): a feature names its own (`icon` in `ns:NewFeature`, a name from
     `UI.media`; the test checks that every feature has one the window knows), the addon's own
-    settings theirs in `GENERAL_ICONS` (`UI/Options.lua`), the master switches the area's icon,
+    settings theirs in `GENERAL_ICONS` (`UI/Window/Options.lua`), the master switches the area's icon,
     tidying up `trash`. Thirteen new line icons, drawn like the others in `tools/make_media.py`
     (`ICONS` there): share, bell, chat, shield (Guildy), tooltip, menu, link (Battle.net), trash,
     globe (language), compass (minimap), person (character profile), drop (colour scheme), resize.
@@ -396,11 +395,12 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   The glowing dot in the accent (the book's line, the head of a live feed card) is a widget since
   2026-11-27, the owner's request: `UI.GlowDot(parent, size, layer)` gives the dot with its glow
   (`accentGlow`, three times as large, a layer below), `UI.SetDot(dot, size, shown)` changes
-  size or visibility of both. Use it wherever such a dot is wanted. The same for the button of a
-  reaction (live feed and the chronicle's book, since 2026-11-27): `UI.ReactionButton(parent,
-  size, iconSize)` draws a rounded square with the icon, muted or lit (`accentDeep`, accent icon),
-  `button:Set(icon, lit, count, second)` (with a count it widens; a second icon stands half behind the first), `button.over` and `button:Paint()` for
-  the hover tint; the scripts stay with its owner. A button that shows only its icon names
+  size or visibility of both. Use it wherever such a dot is wanted. The live feed and the
+  chronicle's book share the reaction button and its picker in `UI/Widgets/Reactions.lua`.
+  `UI.ReactionButton(parent, size, iconSize)` draws a rounded square with a muted or lit icon
+  (`accentDeep`, accent icon). `button:Set(icon, lit, count, second)` widens it for a count
+  and draws a second icon half behind the first. The owner sets `button.over` and calls
+  `button:Paint()` for the hover tint. A button that shows only its icon names
   itself in the game's tooltip under the mouse (since 2026-11-27): `UI.Button(...,
   variant, icon)` plus `button:SetIconOnly(size, iconSize)` before `SetLabel` (a square; the label becomes
   the tooltip, `button.tip`), or `UI.IconButton` with `button.tip` set by its owner. The tooltip
@@ -449,7 +449,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     the empty tab "Chronicle" and the missing counter of 2026-11-24 (the tab's name
     stayed empty across page changes, width and counter were right; after `/reload` everything was
     there).
-  - Since 2026-11-25 (`ApplyFont` in `UI/Widgets.lua`, like `SetFontRaw` in FlareUI): if
+  - Since 2026-11-25 (`ApplyFont` in `UI/Widgets/Base.lua`, like `SetFontRaw` in FlareUI): if
     `SetFont` returns false, the string gets the game font, asks for Inter again and goes on
     a list; a ticker (0.5 s, only while someone is waiting, at most one minute, restarted on opening
     the window) asks again, and as soon as the client says yes, the string is redrawn with size+1

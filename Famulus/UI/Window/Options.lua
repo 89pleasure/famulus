@@ -14,6 +14,7 @@
 local _, ns = ...
 local L = ns.L
 local UI = ns.UI
+local Sessions = UI.BookSessions
 
 local WIDTH, HEIGHT = 1180, 730
 local SIDEBAR, PAD, RADIUS = 224, 28, 12
@@ -48,7 +49,7 @@ local GENERAL_ICONS = {
     windowScale = "resize",
     chronicleNames = "tag",
 }
--- Their pictures (UI/Previews.lua; features: feature.preview).
+-- Their pictures (UI/Previews/; features: feature.preview).
 local GENERAL_PREVIEWS = {
     language = "lang",
     timeFormat = "time",
@@ -74,8 +75,7 @@ local rows, cards, navButtons = {}, {}, {}
 local renderedKey -- page, tab or search the rows were last laid out for
 -- (window.drawn: what one drawing builds once. A tab's cards, its book and its
 -- rail ask for the same book or the same data; emptied when a drawing begins,
--- see Render. A field of the window, not a local: this file's main chunk has
--- the 200 local variables Lua allows, and one more would not load.)
+-- see Render.)
 local listKey, detailKey -- settings tab and entry the list and the detail were last laid out for
 local railKey -- page and tab the chronicle's rail was last filled for
 local chronicleWho -- the companion the chronicle's book is narrowed to, or nil
@@ -85,7 +85,7 @@ local resetArmed, resetToken = false, 0
 local tidyArmed, tidyToken = false, 0 -- the fellow travellers' tidying up asks first, too
 local aliasEditor -- input row of the aliases page, once it has been shown
 local embers = {} -- the sparks in the background, one set per ground
--- The welcome page (UI/Welcome.lua): whether it is shown, and the page once built.
+-- The welcome page (UI/Window/Welcome.lua): whether it is shown, and the page once built.
 -- holdWelcome: the window opens for something asked for (an alias), not for it.
 local welcoming, holdWelcome, welcomePage = false, false, nil
 local Render, PlayEmbers, SelectPage, RefreshState, OpenWelcome -- forward declarations
@@ -109,7 +109,7 @@ local function FeatureItem(feature)
         section = feature.id,
         icon = feature.icon or AREA_ICONS[feature.category] or "sparkle",
         -- A picture of what the feature does, shown above it in its
-        -- settings tab: the name of its scene (UI/Previews.lua).
+        -- settings tab: the name of its scene (UI/Previews/).
         preview = feature.preview,
         default = function()
             return ns:GetDefault(feature.id, "enabled")
@@ -556,27 +556,6 @@ end
 -- tell it as a picture book, a fourth holds the switches that record it.
 ---------------------------------------------------------------------------
 
-local function DayKey(timestamp)
-    return date("%Y-%m-%d", timestamp)
-end
-
--- "Today", "Yesterday" or the date of a day key ("2026-11-19") in the
--- chosen format.
-local function DayTitle(key, today, yesterday)
-    if key == today then
-        return L.c_today
-    elseif key == yesterday then
-        return L.c_yesterday
-    end
-    local year, month, day = string.match(key, "^(%d+)-(%d+)-(%d+)$")
-    if not year then
-        return key
-    end
-    return ns.FormatDate(year, month, day)
-end
-
-local CHRONICLE_ROWS = 50 -- events in the book; older ones stay in the saved data
-
 -- Whether anything writes into the chronicle right now.
 local function ChronicleRecording()
     local features = ns.features
@@ -604,405 +583,8 @@ local CHRONICLE_EMPTY_WHO_ITEM = {
     end,
 }
 
--- A function that opens the profession window of a skill line, or nil if
--- this client cannot.
-local function OpenProfession(skillLine)
-    skillLine = tonumber(skillLine)
-    if not skillLine or not (C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill) then
-        return nil
-    end
-    return function()
-        -- Not in combat: the game does not open its panels for addons then.
-        if InCombatLockdown and InCombatLockdown() then
-            return
-        end
-        C_TradeSkillUI.OpenTradeSkill(skillLine)
-    end
-end
-
--- A function that opens a companion's recipe book in the game's window, or
--- nil if the profession has none. The game shows it only while they are
--- online; otherwise the click says so.
-local function OpenBook(entry)
-    local Chronicle = ns.ChronicleService
-    if not entry.who or not Chronicle.HasBook(entry.skill) or not SetItemRef then
-        return nil
-    end
-    return function()
-        if InCombatLockdown and InCombatLockdown() then
-            return
-        end
-        local link = Chronicle.BookLink(entry.who, entry.skill)
-        if not link then
-            ns:Print(L.msg_book_offline:format((Chronicle.Companion(entry))))
-            return
-        end
-        pcall(SetItemRef, link, "[" .. (entry.name or "") .. "]", "LeftButton")
-    end
-end
-
--- The game's icon of an item (a texture the client knows), or nil.
-local function ItemIcon(itemID)
-    itemID = tonumber(itemID)
-    local icon = itemID and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
-    if ns.IsSecret(icon) or (type(icon) ~= "number" and type(icon) ~= "string") then
-        return nil
-    end
-    return icon
-end
-
--- The picture of an entry: an icon of the game. Its own, where it has one
--- (written down with the entry, or the item's or the spell's), else the one
--- of its kind. A level and a profession's milestone show their number on it.
-local function EntryTexture(entry, kind, special)
-    local recorded = tonumber(entry.icon)
-    if recorded then
-        return recorded
-    end
-    if kind == "item" then
-        local icon = ItemIcon(entry.item)
-        if icon then
-            return icon
-        end
-    elseif kind == "ability" and special and C_Spell and C_Spell.GetSpellTexture then
-        local icon = C_Spell.GetSpellTexture(special.spell)
-        if not ns.IsSecret(icon) and type(icon) == "number" then
-            return icon
-        end
-    end
-    return UI.gameIcons[kind == "skill" and "profession" or kind]
-end
-
--- An entry as a book shows it (see UI/Book.lua).
-local function ChronicleEvent(entry)
-    local Chronicle = ns.ChronicleService
-    -- The card says whose event it is in its head (the chip), so its
-    -- headline does not; in the book as on the live feed.
-    local title, detail = Chronicle.Text(entry, true)
-    local kind = entry.k == "friendLevel" and "level" or entry.k
-    local own, other = Chronicle.IsOwn(entry), Chronicle.OtherCharacter(entry)
-    -- An ability or an item from the service's tables may bring a picture.
-    local special = kind == "ability" and Chronicle.Ability(entry.ability)
-        or kind == "item" and Chronicle.Item(entry.item) or nil
-    local chip
-    if not own then
-        chip = { text = Chronicle.Label(entry) }
-    elseif other then
-        chip = { text = other }
-    end
-    return {
-        kind = kind,
-        title = title,
-        detail = detail,
-        when = ns.FormatTime(entry.t),
-        number = kind == "level" and tonumber(entry.level) or (kind == "skill" or kind == "pvpRank") and tonumber(entry.rank) or nil,
-        -- The player's own level-ups and what the tables mark as great are the milestones of the book.
-        icon = special and special.picture or nil,
-        -- The picture is an icon of the game.
-        texture = EntryTexture(entry, kind, special),
-        -- A profession opens on a click: the player's own, or the recipe
-        -- book of a companion. Not those of the player's other characters.
-        onClick = (kind == "profession" or kind == "skill")
-            and (own and not other and OpenProfession(entry.skill) or not own and OpenBook(entry)) or nil,
-        -- For the game's tooltip on the picture.
-        item = kind == "item" and tonumber(entry.item) or nil,
-        spell = kind == "ability" and special and special.spell or nil,
-        big = own and not other and (kind == "level" or (special and special.big) or false),
-        chip = chip,
-    }
-end
-
--- Whether two entries next to each other in the book tell the same thing
--- again: deaths in one place, or levels of one companion. They then share a
--- card. The player's own level-ups stay milestones of their own.
-local function SameRun(a, b)
-    local kindA = a.k == "friendLevel" and "level" or a.k
-    local kindB = b.k == "friendLevel" and "level" or b.k
-    if kindA ~= kindB or a.who ~= b.who or a.c ~= b.c then
-        return false
-    end
-    if kindA == "death" then
-        return a.zone == b.zone
-    end
-    return kindA == "level" and a.who ~= nil
-end
-
--- How much an event weighs in the chronicle's book: the size and look of
--- its card. Other kinds are "medium"; what the tables mark as great is "high".
-local WEIGHT = { death = "low", zone = "low", skill = "medium", boss = "high", pvpRank = "high", instance = "high", mount = "high", level = "high", joined = "high" }
-
--- An entry as the chronicle's book tells it: the place is not in the text,
--- the foot of the card names it.
-local function Placeless(entry)
-    return setmetatable({ zone = false }, { __index = entry })
-end
-
--- An entry as the live feed tells it (UI/Feed.lua), ordered like a card of
--- the book: whose it is in the head (the chip), what happened without name
--- and place, and below it the place first, then what else the line says.
-function UI.FeedStory(entry)
-    local story = ChronicleEvent(entry)
-    local title, detail = ns.ChronicleService.Text(Placeless(entry), true)
-    local zone = type(entry.zone) == "string" and entry.zone ~= "" and entry.zone or nil
-    story.title = title
-    story.detail = zone and detail and (zone .. "  ·  " .. detail) or zone or detail
-    return story
-end
-
--- The reaction on a card of the chronicle's book: its button at the foot's
--- right (UI/ChronicleCard.lua), as on the live feed's cards. A companion's
--- event gets the player's with a click on the button, and loses it with
--- another; a click on the card does what it did before (a recipe book). The
--- player's own event shows how many reacted, and who on the mouse. For a
--- run: the reaction goes to its newest entry, and those received to any count.
-local function CardReaction(event, run)
-    local Chronicle = ns.ChronicleService
-    if not Chronicle.ReactionsOn() then
-        return
-    end
-    local newest = run[1]
-    local reaction = Chronicle.Reaction(newest)
-    if reaction then
-        local given, untold = nil, false
-        for _, entry in ipairs(run) do
-            given = given or entry.mine
-            untold = untold or Chronicle.ReactionUntold(entry)
-        end
-        local name = (Chronicle.Companion(newest))
-        local choices = Chronicle.ReactionChoices(newest)
-        -- One for the run: on its newest entry, none on the others.
-        local function Give(choice)
-            for _, entry in ipairs(run) do
-                Chronicle.React(entry, entry == newest and choice or false)
-            end
-        end
-        event.reaction = {
-            icon = given or reaction,
-            lit = given ~= nil,
-            onClick = function()
-                Give(given == nil)
-            end,
-            tooltip = function(tip)
-                tip:SetText(given and L.c_react_given or L.c_react)
-                if given and untold then
-                    tip:AddLine(L.c_react_waiting:format(name), 1, 1, 1, true)
-                end
-                if choices and #choices > 1 then
-                    tip:AddLine(L.c_react_more, 0.7, 0.7, 0.7, true)
-                end
-            end,
-            choices = choices,
-            current = given,
-            -- The one given again from the bar takes it back, as a click does.
-            pick = function(choice)
-                Give(choice ~= given and choice)
-            end,
-        }
-        return
-    end
-    if not Chronicle.IsOwn(newest) then
-        return
-    end
-    local groups = Chronicle.ReactionGroups(run)
-    if #groups == 0 then
-        return
-    end
-    local count = 0
-    for _, group in ipairs(groups) do
-        count = count + #group.names
-    end
-    event.reaction = {
-        icon = groups[1].reaction,
-        second = groups[2] and groups[2].reaction or nil,
-        lit = true,
-        count = count,
-        tooltip = function(tip)
-            tip:SetText(L.c_reactions_from)
-            for _, group in ipairs(groups) do
-                local names = {}
-                for index, who in ipairs(group.names) do
-                    names[index] = Chronicle.Label({ who = who })
-                end
-                local icon = "|T" .. (UI.media[group.reaction] or UI.media.cheer) .. ":14:14|t "
-                tip:AddLine(icon .. table.concat(names, ", "), 1, 1, 1, true)
-            end
-        end,
-    }
-end
-
--- A run of entries as a card of the chronicle's book: the look of the
--- newest, one sentence for all; the time in the strip, the place in the
--- foot (UI/ChronicleCard.lua).
-local function ChronicleRun(run)
-    local Chronicle = ns.ChronicleService
-    local newest = run[1]
-    local event = ChronicleEvent(newest)
-    local told, zone = {}, type(newest.zone) == "string" and newest.zone or nil
-    for index, entry in ipairs(run) do
-        told[index] = Placeless(entry)
-        if entry.zone ~= zone then
-            zone = nil
-        end
-    end
-    if #run == 1 then
-        event.title, event.detail = Chronicle.Text(told[1], true)
-    else
-        event.title, event.detail = Chronicle.TextRun(told, true)
-        event.count = #run
-    end
-    if #run > 1 then
-        event.when = L.c_ch_span:format(ns.FormatTime(run[#run].t), event.when)
-    end
-    event.place = zone
-    local special = event.kind == "ability" and Chronicle.Ability(newest.ability)
-        or event.kind == "item" and Chronicle.Item(newest.item) or nil
-    event.weight = special and special.big and "high" or WEIGHT[event.kind] or "medium"
-    event.big = event.weight == "high"
-    -- The strip names everyone, the player's own character too.
-    local me = Chronicle.Character()
-    event.chip = event.chip or { text = me }
-    CardReaction(event, run)
-    event.content = UI.ChronicleCard
-    return event
-end
-
--- A chapter is a session of play: a pause this long begins the next one.
-local SESSION_GAP = 2 * 3600
--- Until five in the morning it is still the night of the day before.
-local NIGHT_SHIFT = 5 * 3600
-
--- What a session that began at `timestamp` is called: "This evening",
--- "Yesterday afternoon", or for an older one "Sunday night" and its date.
-local function SessionTitle(timestamp, now)
-    local hour = tonumber(date("%H", timestamp)) or 12
-    local part = hour < 5 and "night" or hour < 11 and "morning" or hour < 14 and "midday"
-        or hour < 18 and "afternoon" or hour < 23 and "evening" or "night"
-    local day = timestamp - NIGHT_SHIFT
-    local key = DayKey(day)
-    if key == DayKey(now - NIGHT_SHIFT) then
-        return L["c_when_today_" .. part]
-    elseif key == DayKey(now - NIGHT_SHIFT - 86400) then
-        return L["c_when_yesterday_" .. part]
-    end
-    return L["c_when_day_" .. part]:format(L["c_weekday_" .. date("%w", day)]), DayTitle(key)
-end
-
--- Names a chapter for the session from `from` to `to`: its title, and
--- left of it the date of an older one, else the times.
-local function SessionHead(chapter, from, to, now)
-    local title, day = SessionTitle(from, now)
-    local first, last = ns.FormatTime(from), ns.FormatTime(to)
-    chapter.title = title
-    chapter.small = day or (first == last and first or L.c_ch_span:format(first, last))
-end
-
--- Heading of a chapter: when the session was and from when to when, the
--- levels gained and the number of events, and below it the player's route
--- through the zones, in the order of time.
-local function TitleChapter(chapter, now)
-    local entries = chapter.entries -- the newest first
-    local low, high
-    local route = {}
-    -- Sample entries do not name a chapter that has real ones.
-    local real = false
-    for _, entry in ipairs(entries) do
-        real = real or not entry.demo
-    end
-    for index = #entries, 1, -1 do
-        local entry = entries[index]
-        if not (real and entry.demo) and ns.ChronicleService.IsOwn(entry) then
-            local zone = entry.zone
-            if type(zone) == "string" and zone ~= "" and route[#route] ~= zone then
-                route[#route + 1] = zone
-            end
-            local level = tonumber(entry.level)
-            if level then
-                low, high = math.min(low or level, level), math.max(high or level, level)
-            end
-        end
-    end
-    SessionHead(chapter, entries[#entries].t, entries[1].t, now)
-    chapter.route = #route > 0 and route or nil
-    local parts = {}
-    if low and low ~= high then
-        parts[#parts + 1] = L.c_ch_levels:format(low, high)
-    elseif low then
-        parts[#parts + 1] = L.c_ch_level:format(low)
-    end
-    local count = #chapter.entries
-    parts[#parts + 1] = ns.Plural("c_ch_events", count):format(count)
-    chapter.sub = table.concat(parts, "  ·  ")
-    chapter.entries = nil
-end
-
--- One chapter as the chronicle's book tells it, from entries (the newest
--- first), each on a card of its own: the picture of the chronicle's
--- settings (UI/Previews.lua). Its cards cannot be clicked and show no
--- tooltip.
-function UI.ChronicleChapter(entries)
-    local chapter = { entries = entries, events = {} }
-    for index, entry in ipairs(entries) do
-        local story = ChronicleRun({ entry })
-        story.onClick, story.item, story.spell = nil, nil, nil
-        if story.reaction then
-            story.reaction.onClick, story.reaction.tooltip, story.reaction.pick = nil, nil, nil
-        end
-        chapter.events[index] = story
-    end
-    TitleChapter(chapter, time())
-    return chapter
-end
-
--- One chapter per session of play (SESSION_GAP), the newest event first;
--- what repeats right away shares a card (SameRun). wanted(entry): which
--- entries; a companion chosen in the rail narrows them further. Returns nil
--- if there is nothing to tell, else the chapters and a closing line if older
--- events were left out.
-local function ChronicleBook(wanted)
-    local Chronicle = ns.ChronicleService
-    local entries = Chronicle.Entries()
-    local now = time()
-    local chapters, chapter, shown, more = {}, nil, 0, false
-    local run
-    for i = #entries, 1, -1 do
-        local entry = entries[i]
-        if wanted(entry) and (not chronicleWho or entry.who == chronicleWho) then
-            if shown == CHRONICLE_ROWS then
-                more = true
-                break
-            end
-            shown = shown + 1
-            local previous = chapter and chapter.entries[#chapter.entries]
-            if not previous or previous.t - entry.t >= SESSION_GAP then
-                chapter = { runs = {}, entries = {} }
-                chapters[#chapters + 1] = chapter
-                run = nil
-            end
-            if run and SameRun(run[#run], entry) then
-                run[#run + 1] = entry
-            else
-                run = { entry }
-                chapter.runs[#chapter.runs + 1] = run
-            end
-            chapter.entries[#chapter.entries + 1] = entry
-        end
-    end
-    if #chapters == 0 then
-        return nil
-    end
-    for _, each in ipairs(chapters) do
-        each.events = {}
-        for index, eachRun in ipairs(each.runs) do
-            each.events[index] = ChronicleRun(eachRun)
-        end
-        each.runs = nil
-        TitleChapter(each, now)
-    end
-    return chapters, more and L.c_more or nil
-end
-
 ---------------------------------------------------------------------------
--- The rail beside the book (UI/Rail.lua): the week in numbers, the
+-- The rail beside the book (UI/Window/Rail.lua): the week in numbers, the
 -- companions, the professions, the companions' profiles.
 ---------------------------------------------------------------------------
 
@@ -1011,11 +593,11 @@ local WEEK = 7 * 86400
 -- When an entry happened, briefly: the time today, else the day.
 local function TimeOrDay(timestamp)
     local now = time()
-    local key, today = DayKey(timestamp), DayKey(now)
+    local key, today = Sessions.DayKey(timestamp), Sessions.DayKey(now)
     if key == today then
         return ns.FormatTime(timestamp)
     end
-    return DayTitle(key, today, DayKey(now - 86400))
+    return Sessions.DayTitle(key, today, Sessions.DayKey(now - 86400))
 end
 
 local function Number(value)
@@ -1143,7 +725,7 @@ function layouts.chronicle()
         local function Book()
             local built = window.drawn["chronicle:" .. id]
             if not built then
-                built = { ChronicleBook(wanted) }
+                built = { UI.ChronicleBook(wanted, chronicleWho) }
                 window.drawn["chronicle:" .. id] = built
             end
             return built[1], built[2]
@@ -1239,13 +821,13 @@ local FELLOW_EMPTY_ITEM = {
 
 -- "today", "yesterday" or "on <date>", to stand in a sentence.
 local function When(timestamp, now)
-    local key = DayKey(timestamp)
-    if key == DayKey(now) then
+    local key = Sessions.DayKey(timestamp)
+    if key == Sessions.DayKey(now) then
         return L.ui_fellow_today
-    elseif key == DayKey(now - 86400) then
+    elseif key == Sessions.DayKey(now - 86400) then
         return L.ui_fellow_yesterday
     end
-    return L.ui_fellow_on:format(DayTitle(key))
+    return L.ui_fellow_on:format(Sessions.DayTitle(key))
 end
 
 -- "2 h 10 min", "25 min", or nil below a minute.
@@ -1301,7 +883,7 @@ local function FellowDesc(guid, person)
     end
     -- Where it began, unless that was the same day.
     local first = tonumber(person.first)
-    if first and DayKey(first) ~= DayKey(person.last) then
+    if first and Sessions.DayKey(first) ~= Sessions.DayKey(person.last) then
         if type(person.firstZone) == "string" then
             parts[#parts + 1] = L.ui_fellow_first:format(When(first, now), person.firstZone)
         else
@@ -1417,13 +999,13 @@ local function FellowPerson(guid, person, now)
         firstText = firstText,
         -- The card puts the player's level then on a line of its own: "at level 31".
         firstLevelText = first and tonumber(person.firstLevel) and L.ui_fellow_met_detail:format(tonumber(person.firstLevel)) or nil,
-        sinceText =first and L.ui_fellow_since:format(DayTitle(DayKey(first))) or nil,
+        sinceText = first and L.ui_fellow_since:format(Sessions.DayTitle(Sessions.DayKey(first))) or nil,
         whisper = ns.ChatService.CanWhisper(),
     }
 end
 
 -- A made-up person (FellowService.SamplePerson) as the overview shows them:
--- the picture of the fellow travellers' settings (UI/Previews.lua).
+-- the picture of the fellow travellers' settings (UI/Previews/).
 function UI.FellowSample(person)
     return FellowPerson("sample:" .. person.name, person, time())
 end
@@ -1443,7 +1025,7 @@ local function SessionChapters(events, now, limit)
         if limit and index > limit then
             break
         end
-        if not chapter or chapter.start - event.t >= SESSION_GAP then
+        if not chapter or chapter.start - event.t >= Sessions.GAP then
             chapter = { events = {}, start = event.from, finish = event.t, seconds = 0 }
             chapters[#chapters + 1] = chapter
         end
@@ -1453,7 +1035,7 @@ local function SessionChapters(events, now, limit)
         chapter.seconds = chapter.seconds + (event.seconds or 0)
     end
     for _, each in ipairs(chapters) do
-        SessionHead(each, each.start, each.finish, now)
+        Sessions.SetHeading(each, each.start, each.finish, now)
         each.sub = each.seconds > 0 and L.ui_fellow_day_time:format(Duration(each.seconds) or L.ui_fellow_minutes:format(0)) or nil
         each.start, each.finish, each.seconds = nil, nil, nil
     end
@@ -1497,14 +1079,14 @@ local function FellowStory(guid)
         -- Named bosses get a card each; the others (a raid, or more than a
         -- day keeps) are counted on the stretch's line.
         local unnamed = math.max(0, day.b - #day.k)
-        if stretch and stretch.timed and day.l and stretch.from - day.l < SESSION_GAP then
+        if stretch and stretch.timed and day.l and stretch.from - day.l < Sessions.GAP then
             stretch.from, stretch.seconds, stretch.unnamed = from, stretch.seconds + day.s, stretch.unnamed + unnamed
         else
             stretch = { kind = "fellow", from = from, t = to, seconds = day.s, unnamed = unnamed, zone = day.z, timed = day.f ~= nil }
             events[#events + 1] = stretch
         end
         for _, kill in ipairs(day.k) do
-            local event = ChronicleEvent({ k = "boss", name = kill.n, zone = kill.z, t = kill.t })
+            local event = UI.ChronicleEvent({ k = "boss", name = kill.n, zone = kill.z, t = kill.t })
             event.t, event.from = kill.t, kill.t
             events[#events + 1] = event
         end
@@ -1900,7 +1482,7 @@ local function TierEvent(moment, data)
 end
 
 -- One chapter per session of play, as in the chronicle: a pause of
--- SESSION_GAP between the end of an event and the start of the chapter
+-- Sessions.GAP between the end of an event and the start of the chapter
 -- begins the next. Returns nil if there is nothing to tell.
 local function TimelineBook()
     -- Once per drawing: the cards ask whether there is a book, then it is laid out.
@@ -2645,7 +2227,7 @@ local function BuildPages()
                 OpenWelcome()
             end,
         },
-        -- What helps to find a bug, ready to copy into an issue (UI/Report.lua).
+        -- What helps to find a bug, ready to copy into an issue (UI/Window/Report.lua).
         {
             kind = "action",
             id = "report",
@@ -2690,7 +2272,7 @@ local function BuildPages()
                 blocks = function()
                     return { { items = about } }
                 end,
-                -- What is new in this release, as a card above the rest (UI/News.lua).
+                -- What is new in this release, as a card above the rest (UI/Window/News.lua).
                 news = ns.NewsService.Model,
             },
         },

@@ -164,7 +164,7 @@ def ellipse(cx, cy, rx, ry, steps=32):
 
 
 # Icons of the entries in the settings tabs, one per feature or setting
-# (feature.icon, GENERAL_ICONS in UI/Options.lua). Drawn like the icons above.
+# (feature.icon, GENERAL_ICONS in UI/Window/Options.lua). Drawn like the icons above.
 ICONS = {
     # Two arrows, one each way: sharing with friends.
     "share": ([

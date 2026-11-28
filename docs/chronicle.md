@@ -15,6 +15,9 @@ picture-book look are built and checked against the mock only.
   "Friends" (until 2026-11-24 "Companions", see "Chronicle and fellow travellers") and "Settings"
   (until 2026-11-23 "Recording") (`layouts.chronicle`). In the project notes from before then, the
   chronicle's people are often still called "companions"; in the window they are "Friends".
+  `Modules/Chronicle/ChronicleTextService.lua` formats entry headlines, details and companion
+  names. Callers use `ChronicleService.Text`, `TextRun`, `Companion` and `Label`.
+  Book chapters, feed stories and previews are prepared in `UI/ChronicleEntries.lua`.
 - **Limit (since 2026-11-25, the owner's go-ahead after closing issue #12):** at most 2000
   entries (`MAX_ENTRIES`), of them at most 1000 of others (`MAX_OTHERS`, entries with `who`),
   in `Trim` in `ChronicleService.lua`, on every new entry and on loading. Beyond 1000 of others
@@ -32,7 +35,7 @@ picture-book look are built and checked against the mock only.
   wide book with cards up to 360 px and the player's own level-ups as a banner above the line.
   Checked against the mock only, not yet seen in game.
   - On the three story tabs the book is 600 px wide (`BOOK_W`, the size before the window was
-    rebuilt); to its right, 28 px apart, a rail of 272 px (`UI.Rail`, `UI/Rail.lua`; a tab
+    rebuilt); to its right, 28 px apart, a rail of 272 px (`UI.Rail`, `UI/Window/Rail.lua`; a tab
     provides it via `tab.rail`). It does not scroll with the book but on its own, in case it is
     taller than the window. During a search there is no rail; rows and cards then take the full
     width (`RowSetItem` is passed the width). "Settings" shows entries and the chosen one instead
@@ -55,11 +58,11 @@ picture-book look are built and checked against the mock only.
     stands there and opens their story.
   - **Bundle repeats:** If deaths in the same zone or level-ups of the same companion follow
     each other directly in the book, they share one card (`SameRun`, `ChronicleRun` in
-    `UI/Options.lua`; sentence from `ChronicleService.TextRun`): "Fallen 3 times in Darkshore" with
-    the number in the corner of the picture, "Reached levels 21 to 22" with the highest level in
-    the picture. Until 2026-11-25 all times stood below the line as small badges; since then the
-    card names the first and the last ("20:02 – 21:14", in its strip since 2026-11-27, see
-    "Weighting").
+    `UI/ChronicleEntries.lua`; sentence from `ChronicleService.TextRun`): "Fallen 3 times in
+    Darkshore" with the number in the corner of the picture, "Reached levels 21 to 22" with the
+    highest level in the picture. Until 2026-11-25 all times stood below the line as small
+    badges. The card now names the first and the last ("20:02 – 21:14", in its strip since
+    2026-11-27, see "Weighting").
     The player's own level-ups stay single. The number of
     events in the chapter head still counts every entry.
   - **Chapter head on one line:** the time on the left (until 2026-11-24 the day), in the middle
@@ -74,8 +77,8 @@ picture-book look are built and checked against the mock only.
   too, and midnight split a play session. Rejected: A (day with route), B (waypoints on the line;
   "the place matters less than the events themselves"), D (the most important moment as the
   title), E (levels as chapters). Checked against the mock only, not seen in game.
-  - A new chapter begins after a break of two hours between two shown entries (`SESSION_GAP` in
-    `UI/Options.lua`). What counts is what the tab shows, so in the filtered book only the
+  - A new chapter begins after a break of two hours between two shown entries (`UI.BookSessions.GAP`
+    in `UI/Book/Sessions.lua`). What counts is what the tab shows, so in the filtered book only the
     person's entries. There is no query of login and logout; a long break splits the
     session.
   - **Title** by the time of day the session began (`SessionTitle`): morning from 5, midday
@@ -96,12 +99,12 @@ picture-book look are built and checked against the mock only.
   - In game the route hit a bug the first time (`head.width`, see "Bug 2026-11-24"); fixed,
     after that the chronicle ran in game ("Works").
   - Since 2026-11-25 also in "Your story" with the fellow travellers (see there). The chapter
-    head (`SessionHead`) and the division of the fellow travellers' books (`SessionChapters`, for
-    "Groups" and "Your story") each exist once in `UI/Options.lua`; everything is drawn by
-    `UI.Book`. The website shows it too since 2026-11-27 (see "Demos" in docs/website.md).
+    head is shared via `UI.BookSessions.SetHeading`. The fellow travellers' books ("Groups" and
+    "Your story") share `SessionChapters` in `UI/Window/Options.lua`. All books are drawn by `UI.Book`.
+    The website shows it too since 2026-11-27 (see "Demos" in docs/website.md).
 - **Picture book (2026-11-19):** The owner found the HTML draft "pretty cool already" and had it
   built that way. The three story tabs no longer show rows but a book
-  (`UI.Book`, `UI/Book.lua`; a tab provides it via `tab.book`, `Render` places it below the
+  (`UI.Book`, `UI/Book/Layout.lua`; a tab provides it via `tab.book`, `Render` places it below the
   cards): per day (since 2026-11-24 per play session) a chapter with a heading, below it a
   line in the middle on which the events hang alternately left and right as cards, with a
   picture, a dot on the line and the time on the opposite side. The assistant's decisions, not
@@ -154,8 +157,8 @@ picture-book look are built and checked against the mock only.
   book (40, 48, 56 px), see "Weighting"; the fellow travellers keep 54 px.
 - **Weighting and structure of the cards (the owner's request, 2026-11-25; checked against the
   mock only, not yet seen in game):** Applies only to the chronicle's book. Every event there
-  has a weight (`story.weight`, table `WEIGHT` in `UI/Options.lua`, sizes in `WEIGHTS` in
-  `UI/ChronicleCard.lua`):
+  has a weight (`story.weight`, table `WEIGHT` in `UI/ChronicleEntries.lua`, sizes in
+  `WEIGHTS` in `UI/Book/ChronicleCard.lua`):
   - **Light** (`low`): deaths, arrivals in new zones. Picture 40 px, heading 12 px.
   - **Medium** (`medium`): profession milestones and everything the owner has not classified
     (challenges, items, abilities, profession learned; the assistant's decision). Picture 48 px,
@@ -210,7 +213,7 @@ picture-book look are built and checked against the mock only.
     different distances from the top edge).
   - **Width by weight, set by the book (the owner's request, 2026-11-25):** The
     feature only passes `story.weight`; `UI.Book` turns it into the card's width (`WIDTHS`
-    in `UI/Book.lua`: light 80 %, medium 90 %, heavy 100 % of its book page; the shares are
+    in `UI/Book/Layout.lua`: light 80 %, medium 90 %, heavy 100 % of its book page; the shares are
     the assistant's decision). A narrower card hangs on the line, so that the
     stroke from the dot reaches it. Without weight (fellow travellers) the card is as wide as
     before. The content is passed the width and adapts to it. The weight only affects picture
@@ -228,10 +231,10 @@ picture-book look are built and checked against the mock only.
     in game. The sunken strip with the name below the card
     is gone; the fellow travellers keep their strip (`story.foot`).
   - **The place never stands in the text:** The book reads the sentences with the zone hidden
-    (`Placeless` in `UI/Options.lua`): "Fallen" instead of "Fallen in Darkshore", "Discovered a
-    new zone" (`c_zone_nowhere`) instead of "Arrived in Feralas", "in Uldaman" drops out of the
-    line below a boss, "with Mira and Tom" stays. Since 2026-11-27 the live feed reads them
-    the same way and names the place first in its line below (see "Three rows").
+    (`Placeless` in `UI/ChronicleEntries.lua`): "Fallen" instead of "Fallen in Darkshore",
+    "Discovered a new zone" (`c_zone_nowhere`) instead of "Arrived in Feralas". The line below a
+    boss drops "in Uldaman" and keeps "with Mira and Tom". Since 2026-11-27 the live feed uses
+    the same wording and names the place first on its detail line (see "Three rows").
   - **The book sets the design, each feature the content of its cards** (the owner's
     requirement, 2026-11-25, after the first version had also rebuilt the boss cards in "Your
     story": "that way each feature can decide for itself what the card's content is, but we
@@ -241,17 +244,17 @@ picture-book look are built and checked against the mock only.
     width)` into a frame of its own in the card and returns its height; the card grows with it.
     Per builder function each card has its own frame, which is reused (hence
     the same function for all cards of a kind, no new closure per story). Contents:
-    `UI.ChronicleCard` (`UI/ChronicleCard.lua`, set in `ChronicleRun`) and `UI.FellowCard`
+    `UI.ChronicleCard` (`UI/Book/ChronicleCard.lua`, set in `ChronicleRun`) and `UI.FellowCard`
     (`UI/Fellows.lua`, set in `SessionChapters`; look as before, in the mock card by card
     the same height as on `main`). Shared building block: the picture frame (`UI.BookPicture`,
-    `UI.SetBookPicture` in `UI/Book.lua`: game icon, own icon, number, count badge,
+    `UI.SetBookPicture` in `UI/Book/Layout.lua`: game icon, own icon, number, count badge,
     tooltip). `ChronicleEvent` still only supplies the data, also for the live feed, which is
     unchanged.
 
 - **Pictures are game icons (the owner's request, 2026-11-19):** They are square and there are
   very many; the own drawings (`skull.tga` etc.) now only appear as a fallback and on the chips
   of the live feed's kinds in its settings (until 2026-11-27 also small in the card's strip).
-  Order (`EntryTexture` in `UI/Options.lua`):
+  Order (`EntryTexture` in `UI/ChronicleEntries.lua`):
   1. the icon stored with the entry (`entry.icon`, a file ID): for professions
      from `GetProfessionInfo`, for challenges from `GetAchievementInfo`; it is shared;
   2. the icon of the item (`C_Item.GetItemIconByID`) or of the spell of an ability
@@ -285,7 +288,7 @@ picture-book look are built and checked against the mock only.
     travels in the sender's language. This includes the two main professions, First Aid, Fishing
     and Cooking.
     A click on the card opens the profession window (the owner's request):
-    `C_TradeSkillUI.OpenTradeSkill(skillLine)`, not in combat (`story.onClick` in `UI/Book.lua`,
+    `C_TradeSkillUI.OpenTradeSkill(skillLine)`, not in combat (`story.onClick` in `UI/Book/Layout.lua`,
     the card glows under the mouse). For companions the click opens their recipe book following
     Guildy's pattern (`Game/TradeSkill.lua`, `OpenBook`): the profession link can be built
     directly, `trade:<guid>:<spell>:<skill>`, and `SetItemRef(link, text, "LeftButton")` opens
@@ -352,7 +355,7 @@ picture-book look are built and checked against the mock only.
     (the German "Schlafsack", a sleeping bag; ID from the owner) and the shaman's four totems
     from their class quests (5175 to 5178, `class = "SHAMAN"`). In the book an item shows the
     icon the game gives it (the owner's request; `C_Item.GetItemIconByID`, `story.texture` in
-    `UI/Book.lua`): in its own colours, so without `UI.Tint`, with a cropped edge in the round
+    `UI/Book/Layout.lua`): in its own colours, so without `UI.Tint`, with a cropped edge in the round
     frame. If the client knows no icon, the chest stands in the picture. This is
     the only place where the book shows a game texture instead of an own icon.
     The mouse over the picture shows the game's tooltip (the owner's request): for
@@ -470,8 +473,8 @@ picture-book look are built and checked against the mock only.
     redraws the other four byte for byte). Sets, the two icons, their names (`c_reaction_<id>`) and texts on the
     live feed (`c_reacted_heart`, `c_reacted_fire`) are the assistant's decisions, at most four a
     set so the bar stays short.
-    - **The bar (`UI.ReactionPicker` in `UI/Widgets.lua`):** holding a reaction's button for 0.35 s
-      (`HOLD`) or a right-click on it fades in a bar at its left with the kind's set (buttons as
+    - **The bar (`UI.ReactionPicker` in `UI/Widgets/Reactions.lua`):** holding a reaction's button
+      for 0.35 s (`HOLD`) or a right-click on it fades in a bar at its left with the kind's set (buttons as
       large as the one held, the one given lit, each naming itself in the game's tooltip). A click
       on one gives it; letting go of the held button over one does as well; the one given, picked
       again, takes it back (in the book). The click that ends a hold or the right-click does
@@ -509,11 +512,12 @@ picture-book look are built and checked against the mock only.
     library) into 64 px TGAs. The licence goes into the zip as `Famulus/Media/Phosphor-LICENSE.txt`
     (MIT wants it with every copy) and is named in `LICENSE` and on the website's legal page.
     Lucide and Tabler were looked at: neither has clapping hands. Not yet seen in game.
-  - **On the card (`CardReaction` in `UI/Options.lua`, `UI/ChronicleCard.lua`):** a button at
+  - **On the card (`CardReaction` in `UI/ChronicleEntries.lua`, `UI/Book/ChronicleCard.lua`):** a button at
     the right of the foot, on the line of the place: the same button as on the live feed's
-    cards (`UI.ReactionButton` in `UI/Widgets.lua`; here 26 px with a 16 px icon, as the foot is
-    only 14 px tall; on the feed 32 and 18), a rounded square with the reaction's icon. Since
-    2026-11-27 (the owner's request, "the same as on the feed cards") only the
+    cards (`UI.ReactionButton` in `UI/Widgets/Reactions.lua`), a rounded square with the reaction's
+    icon. In the book it is 26 px with a 16 px icon, as the foot is only 14 px tall. On the feed
+    it is 32 px with an 18 px icon. Since 2026-11-27 (the owner's request, "the same as on the
+    feed cards") only the
     button reacts; until then a click anywhere on a friend's card did, and the card carried the
     tooltip. A friend's card: the button muted until the player reacted, then in the accent on
     `accentDeep`; it glows under the mouse and its tooltip says "Click to react", "You
@@ -690,7 +694,7 @@ picture-book look are built and checked against the mock only.
     at 14 px was only a speck of colour in game (the owner's idea, 2026-11-27); the event without name and place (14 px
     medium); below it the place first, then what else the line says (12 px, `textMuted`). With
     all three rows the band is 76 px tall, else 64; it is 230 to 340 px wide and cuts off what is
-    longer. `UI.FeedStory` in `UI/Options.lua` reads an entry that way (`Placeless`, as the book).
+    longer. `UI.FeedStory` in `UI/ChronicleEntries.lua` reads an entry that way (`Placeless`, as the book).
     A friend's reaction: the friend in the head, "Celebrates with you" (`c_reacted_<reaction>`,
     without the name since then), the event below. "Who is nearby": the names in the head,
     "Also in Tanaris" or "Now in Tanaris too"
@@ -725,7 +729,7 @@ picture-book look are built and checked against the mock only.
     above are therefore outdated.
   - **Look like the options cards (the owner's request, 2026-11-19):** The card of an
     event in the book and the banner of the feed are built like the card of a feature in the
-    window (`CreateCard` in `UI/Options.lua`): background `card` with hairline and highlight
+    window (`CreateCard` in `UI/Window/Options.lua`): background `card` with hairline and highlight
     edge; what stands out (there a running feature, here a milestone) has the accent border
     `cardActive` and the accent mark on the left (the feed's banner no longer has the mark, see
     "Running-out line"). The glow behind milestones was dropped for it.
@@ -756,7 +760,7 @@ picture-book look are built and checked against the mock only.
     without a warning in the Forever client is not checked in game.
 - **Class and name (the owner's request, 2026-11-24; checked against the mock only):** Next to
   a friend's name stood a circle with the initial; now the game's class icon stands there
-  (`UI-Classes-Circles`, `UI.ClassIcon`/`UI.SetClass` in `UI/Widgets.lua`, which the fellow
+  (`UI-Classes-Circles`, `UI.ClassIcon`/`UI.SetClass` in `UI/Widgets/People.lua`, which the fellow
   travellers' crest also uses) in the rail (list "Friends", stats cards); if the class is
   unknown, the rail keeps the letter. In the head of a card in the book it stood too until
   2026-11-27; since then the name stands alone there (see "Strip with name and time"). The

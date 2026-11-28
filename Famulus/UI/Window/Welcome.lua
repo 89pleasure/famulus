@@ -3,11 +3,11 @@
 -- game or sends to others is off. So the page says what Famulus does, in
 -- the words of the website, and walks the player through the main features
 -- one at a time: what each does, an example drawn live (the settings'
--- pictures, UI/Previews.lua), the one option worth deciding at once, switch
+-- pictures, UI/Previews/), the one option worth deciding at once, switch
 -- on or skip. One click switches the four that are off by default on instead.
 --
 -- It lies over the window below its head, on a ground of its own, and covers
--- sidebar and content; UI/Options.lua decides when. Built the first time it
+-- sidebar and content; UI/Window/Options.lua decides when. Built the first time it
 -- is shown. Three views: the start, a step, the end.
 
 local _, ns = ...

@@ -66,7 +66,11 @@ Famulus/          the addon; Famulus.toc lists every file
   Core/           namespace, settings, feature registry, shared services, self-test
   Locales/        enUS.lua (reference) and one file per other language
   Modules/<Area>/ one file per feature; shared code is <Name>Service.lua
-  UI/             window, chronicle book, fellow overview, live cards, minimap button
+  UI/             views, live cards, theme and minimap button
+    Book/         book layout, session headings and chronicle cards
+    Previews/     shared stage and scenes by area
+    Widgets/      shared controls, reaction picker and person crests
+    Window/       options, welcome, news, bug report and side rail
   Media/          textures (tools/make_media.py), the feed's sound (tools/make_sound.js) and
                   Inter (tools/make_fonts.py, SIL OFL 1.1)
 tests/            mocked client API and test run

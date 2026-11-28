@@ -11,8 +11,11 @@ friends on the friends list and guild members who are online. Accepted only from
 on the friends list or in the guild, only via WHISPER (exception: the greeting `1~P` in the
 guild channel), only known fields; `|` and control characters are removed.
 
+`Modules/Chronicle/SharingCodecService.lua` encodes and decodes the chronicle's wire format.
+`Sharing.lua` handles contacts, message acceptance, the send queue and synchronization.
+
 - **Numbers and times that come in (since 2026-11-28; checked against the mock only):**
-  - A number is plain digits, ten at most (`Int` in `Sharing.lua`). `tonumber` alone also reads
+  - A number is plain digits, ten at most (`Int` in `SharingCodecService.lua`). `tonumber` alone also reads
     `1e999` (infinite), `nan` and `0x10`; a time that is no number sat unsorted among the entries,
     and `OwnSince` stopped at it, so own entries before it went to nobody. An entry whose time is
     no such number is not taken, a field that is none is left out.
@@ -215,12 +218,11 @@ guild channel), only known fields; `|` and control characters are removed.
   - **Greeting `P` after `/reload`:** is always answered, even if the sender still counts as
     connected (`P` goes out once per session, after that the sender knows nobody). Before, a
     guild member stayed unconnected after `/reload`, and their milestones went to nobody.
-- **No service of its own for the exchange** (the owner's decision, 2026-11-25),
-  as long as only `sharing` sends messages. If a second feature joins: transport
-  (prefix, queue, acceptance rules) and "who is there" (online, connected, greeting to the guild)
-  into a service under `Core/`, the chronicle protocol stays in `Sharing.lua`. The
-  wire format stays the same (alphas are out); a new feature gets new
-  letters instead of a new version, old versions skip unknown kinds.
+- **Transport belongs to the sharing feature** (the owner's decision, 2026-11-25),
+  as long as only `sharing` sends messages. If a second feature joins, a service under `Core/`
+  would own transport (prefix, queue, acceptance rules) and contacts (online, connected,
+  greeting to the guild). The chronicle's codec stays in its category. A new feature gets
+  new message letters that older versions skip, so the wire format remains compatible.
 - **Many users (analysis 2026-11-25, simulated in the mock; before the budget by bytes, the
   numbers for "After" assume that whispers also count 10 plus 1):** A client logs in, N
   guild members with Famulus are online, ten more offline, the others have their

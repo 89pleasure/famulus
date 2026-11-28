@@ -323,7 +323,7 @@ L.ui_default_value = "Default: %s"
 L.ui_options = "Options"
 L.ui_options_off = "Switch on \"%s\" to change its options."
 L.ui_chips_count = "%d of %d on"
--- Pictures of the settings (UI/Previews.lua): a feed card, a few lines of chat.
+-- Pictures of the settings (UI/Previews/): a feed card, a few lines of chat.
 L.ui_preview_feed_seconds = "Visible for %d seconds"
 L.ui_preview_feed_keep = "New for %d seconds, then the last three stay"
 L.ui_preview_feed_shown = "Shown"
@@ -570,7 +570,7 @@ L.ui_report_title = "Bug report"
 L.ui_report_hint = "Press Ctrl+C (Cmd+C on a Mac) to copy the text, then paste it into a new issue at %s and say what you did and what happened. It contains no names. For a Lua error, add what BugSack shows."
 L.ui_report_dev = "Turn on developer mode with /fam dev, make the problem happen again and open the report once more: then it also shows what Famulus did step by step."
 
--- Welcome page (UI/Welcome.lua)
+-- Welcome page (UI/Window/Welcome.lua)
 L.ui_welcome_eyebrow = "Welcome to Famulus"
 L.ui_welcome_title = "For everyone you play with."
 L.ui_welcome_lede = "Famulus captures what WoW Forever is all about: spending time in Azeroth together. It makes the MMORPG we all love even better and more open to everyone."

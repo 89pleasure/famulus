@@ -1,4 +1,4 @@
--- What a card of the chronicle's book holds (UI/Book.lua): a sunken strip
+-- What a card of the chronicle's book holds (UI/Book/Layout.lua): a sunken strip
 -- at the top with whose event it is and when, below it the picture, and
 -- beside that the text and the place in the foot. The card is as high as
 -- that needs. The book sets the room inside the card's edge (UI.BookPad),

@@ -1,6 +1,6 @@
 -- Settings storage.
 --   FamulusDB      account-wide: { dataVersion = n, profile = {...}, window = {...}, seen = bool,
---                  welcome = bool (the welcome page was answered, UI/Welcome.lua) }
+--                  welcome = bool (the welcome page was answered, UI/Window/Welcome.lua) }
 --   FamulusCharDB  per character: { dataVersion = n, useCharacter = bool, profile = {...} }
 -- A profile is { [section] = { [key] = value } }. Only values that differ
 -- from the default are stored, so the saved file stays tiny and a changed

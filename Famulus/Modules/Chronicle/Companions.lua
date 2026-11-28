@@ -10,7 +10,7 @@ local companions = ns:NewFeature({
     id = "companions",
     category = "chronicle",
     icon = "people", -- its entry in the settings (UI.media)
-    preview = "friends", -- its picture there (UI/Previews.lua)
+    preview = "friends", -- its picture there (UI/Previews/Chronicle.lua)
     default = false,
     requires = { "C_FriendList.GetNumFriends", "C_FriendList.GetFriendInfoByIndex" },
 })

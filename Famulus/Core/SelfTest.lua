@@ -635,7 +635,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Bug report: what helps to find a bug, as plain text the player copies into
--- an issue ("/fam report", About › "Bug report"; UI/Report.lua shows it).
+-- an issue ("/fam report", About › "Bug report"; UI/Window/Report.lua shows it).
 -- In English, for whoever reads the issue. No names: the log and the trace
 -- hold tags only, and nothing else here names anybody.
 ---------------------------------------------------------------------------

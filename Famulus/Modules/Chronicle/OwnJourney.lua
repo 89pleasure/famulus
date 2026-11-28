@@ -10,7 +10,7 @@ local journey = ns:NewFeature({
     id = "ownJourney",
     category = "chronicle",
     icon = "flag", -- its entry in the settings (UI.media)
-    preview = "book", -- its picture there (UI/Previews.lua)
+    preview = "book", -- its picture there (UI/Previews/Chronicle.lua)
     default = true,
     requires = { "GetRealZoneText", "UnitLevel" },
 })

@@ -8,22 +8,8 @@
 -- neither on the friends list nor in the guild, nor from anyone the player
 -- ignores; and of fresh entries only a few a minute from one sender.
 --
--- Messages (fields separated by "~", at most 255 bytes):
---   1~P                   to the guild: "I am here"; answered with a hello
---   1~H~<time>            hello: "I have your news up to <time>"
---   1~E~<time>~<kind>~k=v;k=v   one chronicle entry of the sender; among
---                         the values p=<time of the sender's entry before
---                         it>, by which the receiver sees that one got lost
---   1~S~<level>~id=n;id=n~<class>   the sender's level, statistics and
---                         class ("MAGE"); older versions leave the class out
---                         and ignore it
---   1~O~<who>~<time>      offer: "I have news of <who> up to <time>"
---   1~W~<who>~<time>      want: "send me what you have of <who> after <time>"
---   1~R~<who>~<time>~<kind>~k=v;k=v   one entry of <who>, passed on
---   1~X~<time>~<kind>~<reaction>~k=v  the sender's reaction to an entry of
---                         the receiver's ("cheer", "heart", ...; empty:
---                         taken back); k=v
---                         tells two entries of one second apart
+-- The wire format is in SharingCodecService.lua.
+--
 -- A hello is answered with the entries the other side lacks, the statistics
 -- and the offers. Whoever answered is "linked" for the session and gets the
 -- live entries, and a moment after them the statistics once more.
@@ -71,13 +57,14 @@
 
 local _, ns = ...
 local Chronicle = ns.ChronicleService
+local Codec = ns.SharingCodecService
 local IsPlainText = ns.ChatService.IsPlainText
 
 local sharing = ns:NewFeature({
     id = "sharing",
     category = "chronicle",
     icon = "share", -- its entry in the settings (UI.media)
-    preview = "share", -- its picture there (UI/Previews.lua)
+    preview = "share", -- its picture there (UI/Previews/Chronicle.lua)
     default = false,
     requires = {
         "C_ChatInfo.SendAddonMessage",
@@ -92,7 +79,6 @@ local sharing = ns:NewFeature({
 })
 
 local PREFIX = "Famulus"
-local VERSION = "1"
 local SEND_INTERVAL = 0.5 -- seconds between two looks at the queue
 local ALLOWANCE = 10 -- messages the client lets a prefix send at once
 local REFILL = 1 -- messages it gives back per second
@@ -110,7 +96,6 @@ local MAX_OFFERS = 20 -- people whose news is offered on a hello
 -- Seconds in which a companion gets no offers again: the second hello of a
 -- first contact comes right after the first, a reload takes longer.
 local OFFER_GAP = 60
-local MAX_TEXT = 60 -- bytes of a name or place in a message
 -- Seconds for which the statistics written for one hello serve the next ones:
 -- reading them walks every statistic the game keeps, and a login brings a
 -- hello or two from everyone with the addon.
@@ -131,23 +116,6 @@ local FRESH_SPAN = 60
 -- Seconds after which a gap that stayed is asked about a second and last time:
 -- the first hello may have reached the sender during a boss fight.
 local GAP_AGAIN = 60
-
--- What may travel, per kind: field -> "n" (number) or "s" (text).
-local FIELDS = {
-    level = { level = "n", zone = "s" },
-    death = { level = "n", zone = "s" },
-    boss = { id = "n", name = "s", zone = "s", first = "n", instance = "s" },
-    achievement = { id = "n", name = "s", icon = "n" },
-    zone = { level = "n", zone = "s" },
-    instance = { instance = "s", level = "n" },
-    pvpRank = { rank = "n", name = "s" },
-    profession = { skill = "n", name = "s", icon = "n" },
-    ability = { ability = "s", name = "s", level = "n" },
-    item = { item = "n", name = "s", level = "n", zone = "s" },
-    mount = { mount = "n", name = "s", icon = "n", level = "n", zone = "s" },
-    skill = { skill = "n", name = "s", rank = "n", icon = "n" },
-    joined = { level = "n" },
-}
 
 local friends = {} -- key -> name: friends who are online
 local guild = {} -- key -> name: guild members, online or not
@@ -216,11 +184,6 @@ local function Tag(key)
     return string.format("%s-%03x", string.upper(initials), hash)
 end
 
--- The kind of a message, "H" for "1~H~...".
-local function KindOf(text)
-    return type(text) == "string" and string.match(text, "^%d+~(%u)") or "?"
-end
-
 local function Trace(text, ...)
     if ns:IsDevMode() then
         ns:DevTrace("SHARE", select("#", ...) > 0 and string.format(text, ...) or text)
@@ -233,89 +196,6 @@ local function When(t)
         return "the start"
     end
     return date and date("%Y-%m-%d %H:%M:%S", t) or tostring(t)
-end
-
----------------------------------------------------------------------------
--- Encoding
----------------------------------------------------------------------------
-
--- Text that is safe inside a message and on screen: no separators, no
--- escape sequences, not too long.
-local function Clean(text)
-    text = string.gsub(tostring(text), "[~;=|%c]", " ")
-    if #text > MAX_TEXT then
-        text = string.sub(text, 1, MAX_TEXT)
-        text = string.gsub(text, "[\192-\255][\128-\191]*$", "") -- no half UTF-8 character
-    end
-    return text
-end
-
--- The values of an entry as "k=v;k=v", those named in fields only: field
--- -> "n" (number) or "s" (text).
-local function EncodeFields(entry, fields)
-    local parts = {}
-    for field, kind in pairs(fields) do
-        local value = entry[field]
-        if kind == "n" and type(value) == "number" then
-            parts[#parts + 1] = field .. "=" .. string.format("%d", value)
-        elseif kind == "s" and type(value) == "string" and value ~= "" then
-            parts[#parts + 1] = field .. "=" .. Clean(value)
-        end
-    end
-    table.sort(parts)
-    return table.concat(parts, ";")
-end
-
--- An entry as "1~E~..." or, with who, as "1~R~<who>~...". before: for an
--- own entry the time of the one before it (ChronicleService.OwnBefore), sent
--- along as "p" (see handlers.E); left out where the message would grow too
--- long. Older versions drop the value as one they do not know.
-local function EncodeEntry(entry, who, before)
-    local fields = FIELDS[entry.k]
-    if not fields then
-        return nil
-    end
-    local head = who and (VERSION .. "~R~" .. Clean(who)) or (VERSION .. "~E")
-    local values = EncodeFields(entry, fields)
-    local text = table.concat({ head, string.format("%d", entry.t), entry.k, values }, "~")
-    if before and before > 0 then
-        local longer = text .. (values ~= "" and ";" or "") .. string.format("p=%d", before)
-        if #longer <= 255 then
-            return longer
-        end
-    end
-    return text
-end
-
--- The player's reaction to a companion's entry, as it is now, as "1~X~...".
-local function EncodeReaction(entry)
-    return table.concat({ VERSION, "X", string.format("%d", entry.t), entry.k, entry.mine or "",
-        EncodeFields(entry, Chronicle.MARKS) }, "~")
-end
-
--- A whole number as a message writes it: digits only, and no more of them
--- than a time or an ID has. tonumber alone also reads "1e999" (infinite),
--- "nan" and "0x10"; a time that is no number would break the order of the
--- chronicle's entries.
-local function Int(text)
-    if type(text) ~= "string" or #text > 10 or not string.match(text, "^%d+$") then
-        return nil
-    end
-    return tonumber(text)
-end
-
--- "k=v;k=v" -> table, keeping only the fields that kind allows.
-local function DecodeFields(text, fields)
-    local values = {}
-    for field, value in string.gmatch(text or "", "([%a]+)=([^;]*)") do
-        local kind = fields[field]
-        if kind == "n" then
-            values[field] = Int(value)
-        elseif kind == "s" and value ~= "" then
-            values[field] = Clean(value)
-        end
-    end
-    return values
 end
 
 -- The character's own statistics: { [id] = number } for the shared IDs
@@ -347,20 +227,16 @@ local statsText, statsAt -- the statistics as last written, and GetTime() then
 
 -- fresh: read them anew, whatever was written a moment ago (after an own
 -- event, whose count must be in them).
-local function EncodeStatistics(fresh)
+local function StatisticsMessage(fresh)
     local clock = GetTime()
     if not fresh and statsText and clock - statsAt < STATS_KEEP then
         return statsText
     end
-    local parts = {}
-    for id, value in pairs(OwnStatistics()) do
-        parts[#parts + 1] = string.format("%d=%d", id, value)
-    end
-    table.sort(parts)
+    local stats = OwnStatistics()
     local level = UnitLevel and tonumber(UnitLevel("player")) or 0
     -- The class, for the picture beside the name on the other side.
     local classFile = ns.SocialService.ClassFile((select(2, UnitClass("player")))) or ""
-    statsText, statsAt = table.concat({ VERSION, "S", string.format("%d", level), table.concat(parts, ";"), classFile }, "~"), clock
+    statsText, statsAt = Codec.EncodeStatistics(level, stats, classFile), clock
     return statsText
 end
 
@@ -492,7 +368,7 @@ local function Flush()
                     whispersCounted = true
                 end
                 Note(result == LOCKDOWN and "lockdown" or item.channel and "throttled" or "whisper throttled")
-                Trace("refused %s to %s: %s, it waits", KindOf(text), Tag(item.key), result == false and "false" or ResultName(result))
+                Trace("refused %s to %s: %s, it waits", Codec.KindOf(text), Tag(item.key), result == false and "false" or ResultName(result))
                 allowance = 0
                 return
             end
@@ -502,24 +378,24 @@ local function Flush()
             end
             if result == OFFLINE and item.key then
                 Note("offline")
-                Trace("sent %s to %s: the client says they are offline, nothing more to them", KindOf(text), Tag(item.key))
+                Trace("sent %s to %s: the client says they are offline, nothing more to them", Codec.KindOf(text), Tag(item.key))
                 gone[item.key] = true
                 Unask(item.key)
             elseif result == false then
-                Trace("gave up %s to %s: refused %d times", KindOf(text), Tag(item.key), item.refused)
+                Trace("gave up %s to %s: refused %d times", Codec.KindOf(text), Tag(item.key), item.refused)
             else
                 if item.more then
                     continueFrom = item.since or item.t
                 end
                 if result == nil or result == true or result == SUCCESS then
                     sent = true
-                    Trace("sent %s to %s", KindOf(text), Tag(item.key))
+                    Trace("sent %s to %s", Codec.KindOf(text), Tag(item.key))
                 else
-                    Trace("sent %s to %s: %s", KindOf(text), Tag(item.key), ResultName(result))
+                    Trace("sent %s to %s: %s", Codec.KindOf(text), Tag(item.key), ResultName(result))
                 end
             end
         elseif not item.skip then
-            Trace("dropped %s to %s: %s", item.hello and "H" or KindOf(item.text), Tag(item.key),
+            Trace("dropped %s to %s: %s", item.hello and "H" or Codec.KindOf(item.text), Tag(item.key),
                 gone[item.key] and "the client said they are offline" or "not online")
         end
         if item.hello then
@@ -554,7 +430,7 @@ local function Queue(key, text, channel, urgent, entryTime, always)
         return
     end
     if not (entryTime or always) and lane.others >= lane.max then
-        Trace("turned away %s to %s: the queue is full", KindOf(text), Tag(key))
+        Trace("turned away %s to %s: the queue is full", Codec.KindOf(text), Tag(key))
         return
     end
     if not entryTime then
@@ -588,7 +464,7 @@ function CatchUp(key, since)
     local entries, last = Chronicle.OwnSince(since, CATCH_UP), nil
     local before = entries[1] and Chronicle.OwnBefore(entries[1])
     for _, entry in ipairs(entries) do
-        last = Send(key, EncodeEntry(entry, nil, before), true, entry.t) or last
+        last = Send(key, Codec.EncodeEntry(entry, nil, before), true, entry.t) or last
         before = entry.t
     end
     if last and #entries >= CATCH_UP then
@@ -608,7 +484,7 @@ local function SendHello(key, why)
         return
     end
     local item = Send(key, function()
-        return table.concat({ VERSION, "H", string.format("%d", Chronicle.NewestFrom(online[key])) }, "~")
+        return Codec.EncodeHello(Chronicle.NewestFrom(online[key]))
     end, true, nil, true)
     item.hello, helloWaiting[key] = true, true
     Trace("hello to %s queued: %s", Tag(key), why)
@@ -635,13 +511,13 @@ local function SendOffers(key)
     local entries, seen, count = Chronicle.Entries(), {}, 0
     for i = #entries, 1, -1 do
         local who = entries[i].who
-        if who and FIELDS[entries[i].k] and not entries[i].demo then
+        if who and Codec.SupportsEntry(entries[i].k) and not entries[i].demo then
             local whoKey = Key(who)
             if whoKey ~= key and not seen[whoKey] then
                 seen[whoKey] = true
                 if not online[whoKey] then
                     count = count + 1
-                    local item = Send(key, table.concat({ VERSION, "O", Clean(who), string.format("%d", entries[i].t) }, "~"))
+                    local item = Send(key, Codec.EncodeOffer(who, entries[i].t))
                     if not item then
                         return -- the lane is full; the next hello tries again
                     end
@@ -667,7 +543,7 @@ local function SendStatisticsSoon()
     sharing:After(STATS_DELAY, function()
         statsPending = false
         if next(linked) then
-            local text = EncodeStatistics(true)
+            local text = StatisticsMessage(true)
             for key in pairs(linked) do
                 Send(key, text, true)
             end
@@ -686,7 +562,7 @@ local function TellReaction(entry)
         return
     end
     local reaction = entry.mine
-    local item = Send(key, EncodeReaction(entry), true)
+    local item = Send(key, Codec.EncodeReaction(entry), true)
     if not item then
         return
     end
@@ -738,7 +614,7 @@ local function OnChronicleChanged(entry)
     if not sharing.enabled or not entry or entry.demo or entry.who or entry.c ~= Chronicle.Character() then
         return
     end
-    local text, count = EncodeEntry(entry, nil, Chronicle.OwnBefore(entry)), 0
+    local text, count = Codec.EncodeEntry(entry, nil, Chronicle.OwnBefore(entry)), 0
     for key in pairs(linked) do
         Send(key, text, true, entry.t)
         count = count + 1
@@ -755,12 +631,10 @@ end
 
 -- Writes down an entry that came in. key: who sent it.
 local function Take(kind, when, fields, who, via, key)
-    local allowed = FIELDS[kind]
-    if not allowed then
+    local entry = Codec.DecodeEntry(kind, when, fields)
+    if not entry then
         return
     end
-    local entry = DecodeFields(fields, allowed)
-    entry.t = Int(when)
     if not entry.t then
         Trace("entry not taken: its time is no number")
         return
@@ -803,8 +677,8 @@ end
 -- "I have your news up to <time>": send what is newer, the statistics and
 -- what we know of others, and the reactions to their news they missed.
 function handlers.H(key, since)
-    CatchUp(key, Int(since) or 0)
-    Send(key, EncodeStatistics())
+    CatchUp(key, Codec.Int(since) or 0)
+    Send(key, StatisticsMessage())
     SendOffers(key)
     TellReactions(key)
 end
@@ -823,7 +697,8 @@ function handlers.X(key, when, kind, reaction, marks)
     elseif not Chronicle.IsReaction(reaction, kind) then
         reaction = own
     end
-    local entry = Chronicle.Receive(Int(when), kind, DecodeFields(marks, Chronicle.MARKS), online[key], reaction)
+    local at, fields = Codec.DecodeReaction(when, marks)
+    local entry = Chronicle.Receive(at, kind, fields, online[key], reaction)
     Trace("reaction from %s %s: %s", Tag(key), reaction and "given" or "taken back",
         entry and "to an own entry" or "no such own entry, not taken")
 end
@@ -837,10 +712,8 @@ end
 -- GAP_AGAIN later: if what comes then does not move the mark (a kind this
 -- version does not know), entries are taken as they come, and two clients
 -- never ask each other in a circle.
-local PREVIOUS = { p = "n" }
-
 function handlers.E(key, when, kind, fields)
-    local before = DecodeFields(fields, PREVIOUS).p
+    local before = Codec.PreviousEntryTime(fields)
     local mark = Chronicle.NewestFrom(online[key])
     if before and before > mark then
         local asked = gapAsked[key]
@@ -856,15 +729,9 @@ function handlers.E(key, when, kind, fields)
 end
 
 function handlers.S(key, level, fields, classFile)
-    local stats = {}
-    for id, value in string.gmatch(fields or "", "(%d+)=(%d+)") do
-        id, value = Int(id), Int(value)
-        if id and value then
-            stats[id] = value
-        end
-    end
+    local profile = Codec.DecodeStatistics(level, fields)
     Chronicle.Class(online[key], classFile) -- checked there; nil from older versions
-    Chronicle.Profile(online[key], { level = Int(level) or 0, stats = stats })
+    Chronicle.Profile(online[key], profile)
 end
 
 -- "I have news of <who> up to <time>": ask for it if it is news to us,
@@ -882,9 +749,9 @@ function handlers.O(key, who, newest)
         return
     end
     local since = Chronicle.NewestFrom(name, true)
-    if (Int(newest) or 0) <= since then
+    if (Codec.Int(newest) or 0) <= since then
         Trace("offer from %s about %s not taken: nothing new", Tag(key), Tag(whoKey))
-    elseif Send(key, table.concat({ VERSION, "W", Clean(name), string.format("%d", since) }, "~"), true) then
+    elseif Send(key, Codec.EncodeRequest(name, since), true) then
         asked[whoKey] = key
     end
 end
@@ -898,7 +765,7 @@ function handlers.W(key, who, since)
     if whoKey == key then
         return -- their own news they have
     end
-    Relay(key, whoKey, Int(since) or 0)
+    Relay(key, whoKey, Codec.Int(since) or 0)
 end
 
 -- Passes on to key what this client has of someone (whoKey) after since: the
@@ -917,14 +784,14 @@ function Relay(key, whoKey, since)
         if #found >= CATCH_UP and entry.t > found[#found].t then
             break
         end
-        if entry.who and FIELDS[entry.k] and not entry.demo and Key(entry.who) == whoKey then
+        if entry.who and Codec.SupportsEntry(entry.k) and not entry.demo and Key(entry.who) == whoKey then
             found[#found + 1] = entry
         end
     end
     -- The round goes on from the last entry that found room in the queue.
     local last, lastTime
     for _, entry in ipairs(found) do
-        local item = Send(key, EncodeEntry(entry, entry.who))
+        local item = Send(key, Codec.EncodeEntry(entry, entry.who))
         if item then
             last, lastTime = item, entry.t
         end
@@ -961,7 +828,7 @@ function sharing:CHAT_MSG_ADDON(_, prefix, text, channel, sender)
         return
     end
     local key = Key(sender)
-    local version, kind, a, b, c, d = strsplit("~", text)
+    local version, kind, a, b, c, d = Codec.Decode(text)
     local label = string.match(kind or "", "^%u$") or "?"
     if key == OwnKey() then
         if kind == "P" then
@@ -969,7 +836,7 @@ function sharing:CHAT_MSG_ADDON(_, prefix, text, channel, sender)
         end
         return
     end
-    if version ~= VERSION then
+    if version ~= Codec.VERSION then
         Trace("ignored %s from %s: version %s", label, Tag(key), string.match(version or "", "^%d+$") or "?")
         return
     end
@@ -1100,7 +967,7 @@ function sharing:GUILD_ROSTER_UPDATE()
     -- and are taken only from members.
     if not greetedGuild and next(guild) then
         greetedGuild = true
-        Queue(nil, VERSION .. "~P", "GUILD", true)
+        Queue(nil, Codec.GUILD_GREETING, "GUILD", true)
         Trace("guild greeting queued")
     end
 end
@@ -1176,6 +1043,6 @@ function sharing.Status()
 end
 
 -- For the tests.
-sharing.EncodeEntry = EncodeEntry
+sharing.EncodeEntry = Codec.EncodeEntry
 sharing.Key = Key
 sharing.Tag = Tag

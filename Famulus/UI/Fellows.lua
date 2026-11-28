@@ -1,6 +1,6 @@
 -- The fellow travellers' overview: the three closest as tiles, everyone else
 -- in a list; a click opens the person's story, which shows their card beside
--- a book. UI/Options.lua builds the model and places the parts.
+-- a book. UI/Window/Options.lua builds the model and places the parts.
 --
 --   local overview = UI.FellowOverview(content, cardParent, cardWidth)
 --   local height = overview:SetModel(model, width)
@@ -126,7 +126,7 @@ local function FillTile(tile, person, rank)
 end
 
 -- A tile of the closest companions on another frame, to look at only: the
--- picture of the fellow travellers' settings (UI/Previews.lua). Its width
+-- picture of the fellow travellers' settings (UI/Previews/Fellows.lua). Its width
 -- is set before UI.FillFellowTile(tile, person, rank); person as in the
 -- overview's model.
 function UI.FellowTile(parent)
@@ -540,7 +540,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Nearby: friends and guild who are online, in sections ("Here in Tanaris",
--- "Similar level", "Also online", "Out of reach"), each a list. UI/Options.lua builds the
+-- "Similar level", "Also online", "Out of reach"), each a list. UI/Window/Options.lua builds the
 -- model.
 --
 --   local list = UI.NearbyList(parent)
@@ -706,7 +706,7 @@ function UI.NearbyList(parent)
 end
 
 ---------------------------------------------------------------------------
--- What a card of the fellow travellers' books holds (UI/Book.lua): a
+-- What a card of the fellow travellers' books holds (UI/Book/Layout.lua): a
 -- picture or a person's crest, the text, the people of a group as plates,
 -- and a sunken strip below that says, in the accent, what the event adds.
 --
