@@ -1,7 +1,7 @@
 -- What is new: no window after an update. Once per account a card in the
 -- live feed says that there is news (its button opens it), and until the
 -- player has looked, a dot on the minimap button and on "About" in the window.
--- The news itself is a card at the top of the About page (UI/News.lua).
+-- The news itself is a card at the top of the About page (UI/Window/News.lua).
 --
 -- The texts (ui_news_<n>_t, ui_news_<n>) and their ICONS are written anew for
 -- a release that brings news, and RELEASE names it; a release without news leaves them, and

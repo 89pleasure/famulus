@@ -715,7 +715,7 @@
   // -------------------------------------------------------------------------
 
   // Per kind: the picture's icon (none: the number) and its tone. As
-  // PICTURES in Famulus/UI/Book.lua.
+  // PICTURES in Famulus/UI/Book/Layout.lua.
   const PICTURES = {
     level: { tone: 'accent' },
     achievement: { icon: 'star', tone: 'accent' },
@@ -730,7 +730,7 @@
     bond: { icon: 'people', tone: 'accent' },
   };
 
-  // How much an event weighs, as WEIGHT in Famulus/UI/Options.lua: light
+  // How much an event weighs, as WEIGHT in Famulus/UI/ChronicleEntries.lua: light
   // cards for deaths and new zones, heavy ones (milestones) for bosses and
   // levels, medium for the rest. The weight sets the picture, the headline,
   // the card's width and its dot on the line.
@@ -791,7 +791,7 @@
 
   // The headline and the line below it, without the place: the book has it
   // in the card's foot, the live feed on the card's last row (Placeless in
-  // Famulus/UI/Options.lua). Whose event it is stands above, in both.
+  // Famulus/UI/ChronicleEntries.lua). Whose event it is stands above, in both.
   function tell(event) {
     const level = event.level ? t('c_at_level', event.level) : null;
     switch (event.kind) {
@@ -821,7 +821,7 @@
 
   // Events that follow each other share a card: deaths in the same zone, and
   // levels of the same friend. Your own levels stay single; they are the
-  // milestones. As SameRun in Famulus/UI/Options.lua.
+  // milestones. As SameRun in Famulus/UI/ChronicleEntries.lua.
   const sameRun = (a, b) => a.kind === b.kind && a.who === b.who
     && ((a.kind === 'death' && a.zone === b.zone) || (a.kind === 'level' && a.who != null));
 
@@ -895,7 +895,7 @@
   const dateOf = ago => new Date(Date.now() - ago * 86400000)
     .toLocaleDateString(lang === 'en' ? 'en-GB' : lang, { day: 'numeric', month: 'short' });
 
-  // As SessionTitle in Famulus/UI/Options.lua: a session of play is named
+  // As SessionTitle in Famulus/UI/Book/Sessions.lua: a session of play is named
   // by the part of the day it began in ("This evening", "Yesterday
   // afternoon"); an older one after its weekday ("Sunday evening"), and then
   // its date stands on the left instead of the times. `ago`: days back.
@@ -909,7 +909,7 @@
     return { title: t(`c_when_day_${part}`, t(`c_weekday_${weekday}`)), date: dateOf(day) };
   }
 
-  // As SessionHead in Famulus/UI/Options.lua, from the events shown: from
+  // As TitleChapter in Famulus/UI/ChronicleEntries.lua, from the events shown: from
   // when to when, the session's name by the time it began, the levels you
   // reached (your own events only) and how many events there are; below it
   // the route, the zones of your own events in the order you visited them.
@@ -1011,7 +1011,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // The rail beside the book, as Famulus/UI/Rail.lua: Everyone shows the week
+  // The rail beside the book, as Famulus/UI/Window/Rail.lua: Everyone shows the week
   // and the companions, My journey the week and the professions, Companions
   // one profile per companion.
   // -------------------------------------------------------------------------
@@ -1444,7 +1444,7 @@
   }
 
   // One chapter per session of play, the newest first, as FellowStory in
-  // Famulus/UI/Options.lua: named like the chronicle's, from when to when on
+  // Famulus/UI/Window/Options.lua: named like the chronicle's, from when to when on
   // the left (an older one its date), the time together on the right. Inside:
   // where you were on the road, the bosses that fell, the day the bond
   // reached a new tier, and the day you met. The day log knows one stretch a

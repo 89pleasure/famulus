@@ -12,7 +12,7 @@ local tooltipAliases = ns:NewFeature({
     id = "tooltipAliases",
     category = "aliases",
     icon = "tooltip", -- its entry in the settings (UI.media)
-    preview = "tooltip", -- its picture there (UI/Previews.lua)
+    preview = "tooltip", -- its picture there (UI/Previews/Aliases.lua)
     default = true,
     requires = {
         "TooltipDataProcessor.AddTooltipPostCall",

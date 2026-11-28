@@ -39,7 +39,7 @@ local L = ns.L
 ns.categories = { "chronicle", "fellows", "aliases" }
 
 -- Main features ("areas") each get an entry in the window's sidebar and a
--- page layout of their own (UI/Options.lua). Every category belongs to
+-- page layout of their own (UI/Window/Options.lua). Every category belongs to
 -- exactly one area. The order is the sidebar's; the window opens on the
 -- first. The aliases come last: they serve the other two.
 ns.areas = {
@@ -343,7 +343,7 @@ SlashCmdList.FAMULUS = function(input)
         -- The card that tells of news after an update (Core/NewsService.lua).
         ns.NewsService.ShowCard()
     elseif command == "report" then
-        -- What helps to find a bug, ready to copy into an issue (UI/Report.lua).
+        -- What helps to find a bug, ready to copy into an issue (UI/Window/Report.lua).
         ns:ShowBugReport()
     elseif command == "feed" or command == "feed reset" or command == "feed test" then
         local Feed = ns.UI and ns.UI.Feed

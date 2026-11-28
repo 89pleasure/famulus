@@ -333,7 +333,7 @@ L.ui_default_value = "Типово: %s"
 L.ui_options = "Параметри"
 L.ui_options_off = "Увімкніть «%s», щоб змінити параметри."
 L.ui_chips_count = "Увімкнено: %d з %d"
--- Pictures of the settings (UI/Previews.lua): a feed card, a few lines of chat.
+-- Pictures of the settings (UI/Previews/): a feed card, a few lines of chat.
 L.ui_preview_feed_seconds = "Видно %d секунд"
 L.ui_preview_feed_seconds_one = "Видно %d секунду"
 L.ui_preview_feed_seconds_few = "Видно %d секунди"
@@ -589,7 +589,7 @@ L.ui_report_title = "Звіт про помилку"
 L.ui_report_hint = "Натисніть Ctrl+C (Cmd+C на Mac), щоб скопіювати текст, і вставте його в нове звернення на %s, описавши свої дії та що сталося. Текст не містить імен. Для помилки Lua додайте те, що показує BugSack."
 L.ui_report_dev = "Увімкніть режим розробника командою /fam dev, повторіть проблему й відкрийте звіт знову: тоді він покаже й те, що Famulus робив крок за кроком."
 
--- Welcome page (UI/Welcome.lua)
+-- Welcome page (UI/Window/Welcome.lua)
 L.ui_welcome_eyebrow = "Ласкаво просимо до Famulus"
 L.ui_welcome_title = "Для всіх, з ким ви граєте."
 L.ui_welcome_lede = "Famulus передає суть WoW Forever: спільно проведений час в Азероті. Він робить MMORPG, яку ми всі любимо, ще кращою та відкритішою для кожного."

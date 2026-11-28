@@ -151,7 +151,7 @@ end
 Widget.GetUnboundedStringWidth = Widget.GetStringWidth
 -- The size lives in fields of the mock's own. In the client, SetWidth sets no
 -- field "width" on the frame; a mock that did would hide code reading
--- frame.width without ever setting it (Book.lua did, 2026-11-24).
+-- frame.width without ever setting it (UI/Book/Layout.lua did, 2026-11-24).
 function Widget:GetStringHeight()
     local width = self.mockWidth or 0
     local lines = 1

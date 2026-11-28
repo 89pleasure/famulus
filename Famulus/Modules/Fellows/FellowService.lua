@@ -551,7 +551,7 @@ local DEMO_CLASSES = { { "MAGE", 40 }, { "WARRIOR", 38 }, { "PRIEST", 39 }, { "H
 
 -- One of the sample people (1 Mira ... 6 Ena) as a stored person looks,
 -- with hours, groups and bosses of their own; never stored. For the
--- pictures of the settings (UI/Previews.lua).
+-- pictures of the settings (UI/Previews/Fellows.lua).
 local SAMPLE_TIMES = { -- { hours together, groups, bosses, last seen (hours ago), zone }
     { 26, 14, 34, 2, 2 }, { 19, 11, 21, 26, 4 }, { 8, 5, 9, 70, 3 },
     { 2, 2, 1, 120, 1 }, { 1, 1, 0, 200, 5 }, { 1, 1, 2, 300, 6 },

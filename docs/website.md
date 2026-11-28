@@ -571,10 +571,10 @@ owner.
     time of day (`sessionTitle`, as `SessionTitle`: all `c_when_*` and `c_weekday_*` keys of the
     addon; an older session is named after its weekday, its date on the left), on
     the right levels and events, below it the route of your own zones as badges with chevrons
-    (`chapterHead`). The cards as `UI/ChronicleCard.lua`: a sunken strip with whose event it
+    (`chapterHead`). The cards as `UI/Book/ChronicleCard.lua`: a sunken strip with whose event it
     is ("Alias (Name)", `labelOf`; your own character is "Tamsin Ashgrove", `ME`) and the time
     (a bundle its first and last), picture and text, the place in the foot with the reaction at
-    its right. Weights as `WEIGHT` in `UI/Options.lua` (`weightOf`): light 80 %, medium 90 %,
+    its right. Weights as `WEIGHT` in `UI/Window/Options.lua` (`weightOf`): light 80 %, medium 90 %,
     heavy 100 % of the column, a narrower card hangs on the line; picture 40/48/56 px; glowing
     dots of 5/7/9 px instead of icons on the line (in the fellow travellers' book too). The
     sentences have no place (`c_death_nowhere`, `c_zone_nowhere`, `c_deaths_nowhere`).

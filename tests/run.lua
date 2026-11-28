@@ -737,7 +737,7 @@ local function pageTab(text)
     end
 end
 
--- The welcome page (UI/Welcome.lua), once it has been built.
+-- The welcome page (UI/Window/Welcome.lua), once it has been built.
 local function welcomePage()
     for _, frame in ipairs(mock.frames) do
         if frame.setup and frame.step and frame.done then
@@ -1470,7 +1470,7 @@ mock.Advance(0.1)
 check(sparkGroups() == sparksTotal, "switching them on starts them again")
 
 -- The welcome page again: all at once, step by step and in every language
--- (UI/Welcome.lua). The opening above chose "Later"; here nothing is chosen yet.
+-- (UI/Window/Welcome.lua). The opening above chose "Later"; here nothing is chosen yet.
 do
     local Welcome = ns.UI.Welcome
     local page = welcomePage()
@@ -2673,6 +2673,10 @@ do
     tell("1~S~1e999~60=12;107=99999999999")
     local profile = Chronicle.Profile("Jaina Proudmoore")
     check(profile.level == 0 and profile.stats[60] == 12 and profile.stats[107] == nil, "and so it is in the statistics")
+    tell("1~S~20~60=12.5;107=3456;98=3,5;932=0")
+    profile = Chronicle.Profile("Jaina Proudmoore")
+    check(profile.stats[60] == nil and profile.stats[98] == nil and profile.stats[107] == 3456 and profile.stats[932] == 0,
+        "statistics drop decimal values and keep the whole numbers beside them")
     FamulusDB.chronicle.profiles["Jaina Proudmoore"] = profileBefore
 
     -- "Follow my friends" and sharing both on: the friends list shows the

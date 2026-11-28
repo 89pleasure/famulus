@@ -3,7 +3,7 @@
 -- the first card is shown, and nothing runs while none is on screen. The
 -- fellow travellers show theirs here too (who is nearby).
 --
---   UI.Feed.Show(story, seconds)   -- story: as for the book (UI/Book.lua); the card
+--   UI.Feed.Show(story, seconds)   -- story: as for the book (UI/Book/Layout.lua); the card
 --                                     reads chip (whose it is: { text }),
 --                                     title (what happened, without name and place),
 --                                     detail (where, and what else to say) and
@@ -932,7 +932,7 @@ function Feed.Show(story, seconds)
 end
 
 -- A card as the feed draws it, on another frame and never on screen by
--- itself: the picture of the live feed in its settings (UI/Previews.lua).
+-- itself: the picture of the live feed in its settings (UI/Previews/Chronicle.lua).
 -- Feed.Fill(card, story) gives it an event; it is then as wide as its text.
 function Feed.Card(parent)
     return NewCard(parent)

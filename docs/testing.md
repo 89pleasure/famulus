@@ -48,7 +48,7 @@ the index there says which file it is in.
 - **Bug 2026-11-24 (found and fixed in game, fix confirmed in game):** The window opened without
   content and with almost no text; after a click on "Fellow travellers" everything came back, a
   click on "Chronicle" left the fellow travellers highlighted and cut them off at 600 px. Cause:
-  the chapter head with route (`LayRoute` in `UI/Book.lua`) computed with `head.width`, which only
+  the chapter head with route (`LayRoute` in `UI/Book/Layout.lua`) computed with `head.width`, which only
   the mock knew. The error aborted `Render` after the content area had already been set to book
   width and before the sidebar, header and tabs were labelled. Found via the game's error display
   (see "Testing in game"). After the fix the owner opened the window in game: "Works".
@@ -187,7 +187,7 @@ at `D:\Games\World of Warcraft\_forever_`, the repo at `E:\Develop\wow\famulus`;
   then it costs nothing. Switching it off clears log and trace.
 - **Bug report (since 2026-11-26, issue #47; copying confirmed in game on 2026-11-26):**
   `/fam report` or About › "Copy bug report" runs the self-test quietly (`ns:RunSelfTest(true)`)
-  and shows `ns:BugReport()` (`Core/SelfTest.lua`) in a small window of its own (`UI/Report.lua`,
+  and shows `ns:BugReport()` (`Core/SelfTest.lua`) in a small window of its own (`UI/Window/Report.lua`,
   strata `DIALOG`, built on first use, no global name): a multi-line edit box with the text
   selected, so the player copies it with Ctrl+C (`CopyToClipboard` is protected). Typing changes
   nothing, a click selects it all again, Escape closes it. The text, in English for whoever

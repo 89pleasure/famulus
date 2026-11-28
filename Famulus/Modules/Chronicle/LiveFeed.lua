@@ -53,7 +53,7 @@ local feed = ns:NewFeature({
     id = "liveFeed",
     category = "chronicle",
     icon = "bell", -- its entry in the settings (UI.media)
-    preview = "feed", -- its picture there (UI/Previews.lua)
+    preview = "feed", -- its picture there (UI/Previews/Chronicle.lua)
     default = true,
     options = options,
 })
@@ -228,7 +228,7 @@ end
 
 -- The card of a friend's reaction to one of the player's events: who in its
 -- head, the reaction, and below it the event. Also the picture of the feed in
--- its settings (UI/Previews.lua).
+-- its settings (UI/Previews/Chronicle.lua).
 function feed.ReactionStory(entry, who, reaction)
     local Chronicle, L = ns.ChronicleService, ns.L
     return {
