@@ -1985,7 +1985,7 @@ do -- abilities, recognised by their spell
         and Chronicle.Text(bear) == "Learned Bear Form" and select(2, Chronicle.Text(bear)) == "at level 13"
         and Chronicle.Text({ k = "ability", ability = "moonkinForm", name = "Mondkingestalt", who = "Jaina Proudmoore" })
             == "Jaina Proudmoore learns Moonkin Form",
-        "a druid's form is written down when it is learned, named as this client names the spell")
+        "the spellbook API detects a new druid form, named as this client names the spell")
     spellNames[5487] = nil
     check(Chronicle.Text(bear) == "Learned Bear Form" and Chronicle.Text({ k = "ability", ability = "bearForm" }) == "Learned an ability",
         "where this client cannot name it, the name the entry brought stands")
@@ -6074,9 +6074,12 @@ check(FamulusDB.dev == true and ns:CountRegisteredEvents() == eventsBefore + 3, 
 mock.Fire("ADDON_ACTION_BLOCKED", "OtherAddon", "UseAction()")
 check(FamulusDB.devLog == nil, "other addons' blocked actions are ignored")
 mock.Fire("ADDON_ACTION_BLOCKED", "Famulus", "StaticPopup_Hide()")
-mock.Fire("LUA_WARNING", 0, "Interface/AddOns/Famulus/Core/Init.lua:1: something")
-mock.Fire("LUA_WARNING", 0, "Interface/AddOns/Other/x.lua:1: something")
-check(#FamulusDB.devLog == 2 and FamulusDB.devLog[1].text == "StaticPopup_Hide()", "own blocked actions and warnings are logged")
+local warning = "Interface/AddOns/Famulus/Core/Init.lua:1: something"
+mock.Fire("LUA_WARNING", warning)
+mock.Fire("LUA_WARNING", "Interface/AddOns/Other/x.lua:1: something")
+check(#FamulusDB.devLog == 2 and FamulusDB.devLog[1].text == "StaticPopup_Hide()"
+    and FamulusDB.devLog[2].kind == "LUA_WARNING" and FamulusDB.devLog[2].text == warning,
+    "own blocked actions and warnings are logged")
 for i = 1, 150 do
     mock.Fire("ADDON_ACTION_FORBIDDEN", "Famulus", "call " .. i)
 end

@@ -550,7 +550,7 @@ local function OnActionBlocked(_, event, addon, action)
     end
 end
 
-local function OnLuaWarning(_, event, _, text)
+local function OnLuaWarning(_, event, text)
     if not ns.IsSecret(text) and type(text) == "string" and text:find(ADDON_NAME, 1, true) then
         Log(event, text)
     end

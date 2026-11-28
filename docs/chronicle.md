@@ -302,13 +302,15 @@ picture-book look are built and checked against the mock only.
     Not checked in game.
   - **Abilities (the owner's request, 2026-11-19):** What the character learns and can be
     recognised by its spell is in a table: `ChronicleService.abilities`
-    (`Modules/Chronicle/Data/Abilities.lua`) with `id`, `spell`
-    (main detection via `IsPlayerSpell`, the owner's decision), optionally `skill`
+    (`Modules/Chronicle/Data/Abilities.lua`) with `id`, `spell`, optionally `skill`
     (`{ line, rank }`, fallback via `C_SkillInfo.GetSkillLineInfoByID`), `also` (other spells
     that count as the same ability, another race's version), `class` (only this class asks for
     it), `sentences`, `picture` (name in `UI.media`) and `big` (milestone in the book).
     `ownJourney` checks the table in a loop on `SPELLS_CHANGED` and `SKILL_LINES_CHANGED`
     (`CheckAbilities`), only rows of the character's class (`UnitClass`) it has not learned yet.
+    Since 2026-11-29 it checks `C_SpellBook.IsSpellKnown` in the player spellbook. The original
+    `IsPlayerSpell` lookup is a fallback for clients without that API. The mock exercises the
+    spellbook lookup with the compatibility function absent.
     One kind `ability` for all: entry `{ ability = "<id>", name = <spell name>, level }`, state
     in `FamulusCharDB.abilities`; what is already learned when switching on is only remembered.
     - **A new ability is one row in the table.** The sentence names the spell as the reader's
@@ -338,7 +340,7 @@ picture-book look are built and checked against the mock only.
     - If a version does not know a companion's `id` (newer addon), it shows the
       spell name sent along ("… learns Swimming").
     - **No spell service and no profession service (checked 2026-11-19):** Only `ownJourney`
-      queries spells (`IsPlayerSpell`). Professions need no table, because the client lists them
+      queries learned spells. Professions need no table, because the client lists them
       itself; since 2026-11-23 `ChronicleService.Professions` reads them (name, icon, points,
       maximum, skill line) for `ownJourney` and the rail. A `SpellService` or
       `ProfessionService` pays off as soon as a feature outside the chronicle needs the same data
