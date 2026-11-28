@@ -890,9 +890,11 @@ C_SkillInfo = {
         end
     end,
 }
-function IsPlayerSpell(id)
-    return mock.state.spells ~= nil and mock.state.spells[id] == true
-end
+C_SpellBook = {
+    IsSpellKnown = function(id)
+        return mock.state.spells ~= nil and mock.state.spells[id] == true
+    end,
+}
 -- mock.links: the links SetItemRef was called with
 function SetItemRef(link)
     mock.links = mock.links or {}

@@ -91,12 +91,13 @@ end
 -- the character can do when the chronicle begins is only taken note of.
 -- Knows returns the spell it found the ability by (or true by its skill).
 local function Knows(ability)
-    if IsPlayerSpell then
-        if IsPlayerSpell(ability.spell) then
+    local isSpellKnown = (C_SpellBook and C_SpellBook.IsSpellKnown) or IsPlayerSpell
+    if isSpellKnown then
+        if isSpellKnown(ability.spell) then
             return ability.spell
         end
         for _, spell in ipairs(ability.also or {}) do
-            if IsPlayerSpell(spell) then
+            if isSpellKnown(spell) then
                 return spell
             end
         end

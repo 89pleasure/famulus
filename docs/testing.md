@@ -182,9 +182,10 @@ at `D:\Games\World of Warcraft\_forever_`, the repo at `E:\Develop\wow\famulus`;
   "WoW Forever: what you need to know". The report ends up in `FamulusDB.selfTest`.
 - `/fam dev` toggles developer mode: the self-test then runs three seconds after every
   login, and blocked actions (`ADDON_ACTION_BLOCKED`/`_FORBIDDEN`) as well as the addon's
-  `LUA_WARNING` are collected in `FamulusDB.devLog`. Since 2026-11-25 sharing also writes every
-  step of the exchange into `FamulusDB.devTrace` (see "Trace" under "Sharing"). Off by default;
-  then it costs nothing. Switching it off clears log and trace.
+  `LUA_WARNING` are collected in `FamulusDB.devLog`. The warning text is the event's only
+  payload argument (fixed and checked against the mock on 2026-11-29). Since 2026-11-25 sharing also
+  writes every step of the exchange into `FamulusDB.devTrace` (see "Trace" under "Sharing"). Off by
+  default, then it costs nothing. Switching it off clears log and trace.
 - **Bug report (since 2026-11-26, issue #47; copying confirmed in game on 2026-11-26):**
   `/fam report` or About › "Copy bug report" runs the self-test quietly (`ns:RunSelfTest(true)`)
   and shows `ns:BugReport()` (`Core/SelfTest.lua`) in a small window of its own (`UI/Window/Report.lua`,
