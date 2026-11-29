@@ -66,10 +66,16 @@ end
 
 -- A companion's name as the chronicle shows it: the alias with the
 -- character's name in brackets behind it ("Anna (Jaina Proudmoore)"),
--- unless the player switched that off; without an alias, the name.
+-- unless the player switched that off; without an alias, the name. An alias
+-- that is the first name would stand twice ("Ori (Ori Schattenflut)"): then
+-- the character's name alone.
 local function Label(entry)
     local name, realName = Companion(entry)
     if realName and ns:GetOption("general", "chronicleNames") then
+        local first = ns.Lower(realName):match("^(%S+)")
+        if first == ns.Lower(name) then
+            return realName
+        end
         return name .. " (" .. realName .. ")"
     end
     return name

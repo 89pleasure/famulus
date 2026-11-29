@@ -669,11 +669,12 @@ local function ShowOlder()
 end
 
 -- The companions, the one heard of last first, each with their latest event.
+-- The time comes first: a long event is cut off at the row's end, the time never.
 local function ChronicleCompanions(companions, online)
     local people = {}
     for _, companion in ipairs(companions) do
         local last = companion.last
-        local line = last and (ns.ChronicleService.Text(last, true) .. "  ·  " .. TimeOrDay(last.t)) or nil
+        local line = last and (TimeOrDay(last.t) .. "  ·  " .. ns.ChronicleService.Text(last, true)) or nil
         people[#people + 1] = Person(companion, online, line)
     end
     return {
@@ -3570,6 +3571,8 @@ function Render()
         end
         window.book:ClearAllPoints()
         window.book:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        -- One person's events read top to bottom: one column, no zigzag.
+        window.book.single = chronicleWho ~= nil
         y = y + window.book:SetChapters(chapters, footer, onFooter)
         window.book:Show()
     elseif window.book then

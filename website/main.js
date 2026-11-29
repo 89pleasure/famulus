@@ -808,7 +808,12 @@
   }
 
   // "Alias (Character Name)", as ChronicleService.Label; without an alias the name.
-  const labelOf = name => (aliasOf(name) ? `${aliasOf(name)} (${name})` : name);
+  // An alias that is the first name would stand twice: then the name alone.
+  const labelOf = name => {
+    const alias = aliasOf(name);
+    if (!alias) return name;
+    return name.split(' ')[0].toLowerCase() === alias.toLowerCase() ? name : `${alias} (${name})`;
+  };
 
   // `count`: how many events a bundled card stands for, in the corner of a
   // picture that has no number of its own.
@@ -942,6 +947,8 @@
   function renderBook() {
     const book = $('#book');
     book.textContent = '';
+    // One friend's events read top to bottom: one column, as in the addon.
+    book.classList.toggle('is-single', Boolean(bookWho));
     for (const chapter of CHAPTERS) {
       const events = chapter.events.filter(wanted);
       if (!events.length) continue;
@@ -1101,7 +1108,7 @@
     const card = railCard(t('c_companions'), String(list.length));
     for (const { who, event, day } of list) {
       const when = day === 'c_today' ? event.time : t(day);
-      card.append(personButton(who, `${tell(event, true).title}  ·  ${when}`));
+      card.append(personButton(who, `${when}  ·  ${tell(event, true).title}`));
     }
     card.append(make('p', 'rcard__hint', t('c_rail_filter')));
     return card;

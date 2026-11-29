@@ -3,7 +3,8 @@
 -- alternating to the left and to the right, each with a small picture.
 --
 --   local book = UI.Book(parent, width)
---   local height = book:SetChapters(chapters, footer)
+--   book.single = true -- optional: the line at the left, every card right of it
+--   local height = book:SetChapters(chapters, footer, onFooter)
 --
 --   chapters = { {
 --       small = "19:58 – 23:20",        -- left of the heading, or nil
@@ -393,11 +394,13 @@ local function CreateEvent(book)
     return event
 end
 
--- onLeft: the card stands left of the line. Sets event.cardHeight.
-local function EventSet(event, story, onLeft, width)
+-- onLeft: the card stands left of the line. single: the line runs at the
+-- book's left and the card takes the width beside it. Sets event.cardHeight.
+local function EventSet(event, story, onLeft, width, single)
     event.story = story
     event.onLeft = onLeft
-    local column = math.floor((width - AXIS) / 2 * (WIDTHS[story.weight] or 1) + 0.5)
+    local side = single and width - AXIS or (width - AXIS) / 2
+    local column = math.floor(side * (WIDTHS[story.weight] or 1) + 0.5)
     local dot = DOTS[story.weight] or story.big and DOTS.high or DOTS.medium
     UI.SetDot(event.dot, dot)
     event.tick:SetSize(AXIS / 2 - dot / 2, UI.Pixel(event))
@@ -423,8 +426,9 @@ local function EventSet(event, story, onLeft, width)
 
     card:SetSize(column, cardHeight)
     card:ClearAllPoints()
-    local side = (width - AXIS) / 2
-    if onLeft then
+    if single then
+        card:SetPoint("TOPLEFT", event, "TOPLEFT", AXIS, 0)
+    elseif onLeft then
         card:SetPoint("TOPRIGHT", event, "TOPLEFT", side, 0)
     else
         card:SetPoint("TOPLEFT", event, "TOPRIGHT", -side, 0)
@@ -438,7 +442,7 @@ local function EventSet(event, story, onLeft, width)
 
     -- The dot at the height of the card's middle.
     event.dot:ClearAllPoints()
-    event.dot:SetPoint("CENTER", event, "TOP", 0, -cardHeight / 2)
+    event.dot:SetPoint("CENTER", event, "TOPLEFT", single and AXIS / 2 or width / 2, -cardHeight / 2)
     event.tick:ClearAllPoints()
     event.tick:SetPoint(onLeft and "RIGHT" or "LEFT", event.dot, onLeft and "LEFT" or "RIGHT", 0, 0)
 
@@ -486,8 +490,9 @@ function UI.Book(parent, width)
                     event = CreateEvent(self)
                     self.events[eventCount] = event
                 end
-                local side = position % 2 == 1 and 1 or 2
-                EventSet(event, story, side == 1, self.width)
+                -- A single column keeps every card on the right side.
+                local side = (self.single or position % 2 == 0) and 2 or 1
+                EventSet(event, story, side == 1, self.width, self.single)
                 local height = event.cardHeight
                 local top = columnY[side]
                 if lastDot then
@@ -511,7 +516,7 @@ function UI.Book(parent, width)
                 self.trails[index] = trail
             end
             trail:ClearAllPoints()
-            trail:SetPoint("TOP", self, "TOP", 0, -start)
+            trail:SetPoint("TOP", self, "TOPLEFT", self.single and AXIS / 2 or self.width / 2, -start)
             trail:SetHeight(math.max(1, y - GAP - start))
             trail:SetShown(#chapter.events > 0)
             y = y + CHAPTER_GAP

@@ -42,7 +42,8 @@ picture-book look are built and checked against the mock only.
     (see "Settings tabs" in `docs/window.md`).
   - "Everyone": card "This week" (level with number of level-ups, deaths, newly discovered zones,
     professions and milestones; only the character being played, last seven days, first name on
-    the right) and card "Friends" (alias, last event with time or day, level, online/offline).
+    the right) and card "Friends" (alias, then time or day and the last event, so a long event is cut off
+    rather than the time; level, online/offline).
     "My journey": "This week" and "Professions" with points and bars. "Friends": one card per
     person with their "Stats" (until 2026-11-24 "Profile"; level, online, the four shared
     numbers), without shared numbers "No stats shared yet."; these cards no longer stand above
@@ -56,6 +57,10 @@ picture-book look are built and checked against the mock only.
     or closing the window forgets the choice (`chronicleWho`). If the fellow travellers know the
     person (`FellowService.Find`, name in any spelling) and are switched on, "Your story" also
     stands there and opens their story.
+    **One column (since 2026-11-29, after a UX review):** the filtered book reads top to bottom:
+    the line runs at its left and every card hangs right of it, wider (`book.single`, `EventSet`
+    in `UI/Book/Layout.lua`); the zigzag stays for the whole book. The website does the same
+    (`.is-single`, the rules of its narrow screens).
   - **Bundle repeats:** If deaths in the same zone or level-ups of the same companion follow
     each other directly in the book, they share one card (`SameRun`, `ChronicleRun` in
     `UI/ChronicleEntries.lua`; sentence from `ChronicleService.TextRun`): "Fallen 3 times in
@@ -784,7 +789,9 @@ picture-book look are built and checked against the mock only.
   player's crest). After an alias the character name stands in brackets,
   "Papa (Borin Eisenbart)" (`ChronicleService.Label`), everywhere the chronicle names the
   person: strip, rail, filter line "Only events of …" and the sentences of the live feed. Without
-  an alias only the name stands there.
+  an alias only the name stands there. An alias that is the first name ("Ori" for Ori
+  Schattenflut) would stand twice; then the character name alone stands there (since
+  2026-11-29), on the website too.
   - **Option** "Character name behind the alias" (`general.chronicleNames`, default on) as its
     own entry under the heading "Display" in Chronicle › Settings, below the features (until
     2026-11-25 a card of its own, see "Settings tabs" in `docs/window.md`). Off: only the alias. The

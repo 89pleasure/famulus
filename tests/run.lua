@@ -2395,6 +2395,8 @@ ns:SetOption("general", "chronicleNames", false)
 check(Chronicle.Text(friendEntry) == "Anna reaches level 20" and select(2, Chronicle.Text(friendEntry)) == "in Duskwood"
     and Chronicle.Label(friendEntry) == "Anna", "switched off, the alias stands alone")
 ns:SetOption("general", "chronicleNames", true)
+ns.AliasService.Set("Jaina Proudmoore", "jaina")
+check(Chronicle.Label(friendEntry) == "Jaina Proudmoore", "an alias that is the first name does not stand twice: " .. Chronicle.Label(friendEntry))
 ns.AliasService.Set("Jaina Proudmoore", nil)
 check(Chronicle.Label(friendEntry) == "Jaina Proudmoore", "without an alias, the name alone")
 enable("companions", false)
@@ -3740,15 +3742,21 @@ check(week[1].plus == "+1" and week[2].value == "1" and week[3].value == "1" and
     "the week in numbers: a level gained, a death, a new zone, no profession")
 local people = railCard("people")
 check(#people.spec.people == 1 and people.spec.people[1].name == "Jaina Proudmoore" and people.spec.people[1].level == "Level 20"
-    and people.spec.people[1].line:find("Reached level 20", 1, true) == 1 and not people.spec.people[1].online,
-    "a companion with their level and latest event, offline")
+    and people.spec.people[1].line:find("^%d%d:%d%d  ·  Reached level 20") ~= nil and not people.spec.people[1].online,
+    "a companion with their level and latest event, the time first, offline")
 do -- a click on a companion narrows the book to them, a second one widens it again
     mock.Click(people.rows[1])
     check(#bookFrames("story") == 1 and bookFrames("story")[1].story.chip and window.bookFilter:IsVisible()
         and window.bookFilter.text:GetText() == "Only events of Jaina Proudmoore" and people.rows[1].selected,
         "a click on a companion shows only their events, and says so above the book")
+    local only = window.book.events[1]
+    check(window.book.single and not only.onLeft and only.card.mockPoint[3] == "TOPLEFT" and only.card.mockPoint[4] == 44
+        and only.dot.mockPoint[4] == 22 and only.card:GetWidth() > (window.book:GetWidth() - 44) / 2,
+        "one person's book is one column: the line at the left, the card wider beside it")
     mock.Click(window.bookFilter.clear)
-    check(#bookFrames("story") == 6 and not window.bookFilter:IsVisible(), "show all brings the whole book back")
+    check(#bookFrames("story") == 6 and not window.bookFilter:IsVisible() and not window.book.single
+        and not window.book.events[2].onLeft and window.book.events[3].onLeft,
+        "show all brings the whole book back, cards on both sides again")
     mock.Click(people.rows[1])
     mock.Click(tabButton("My journey"))
     mock.Click(tabButton("Everyone"))
