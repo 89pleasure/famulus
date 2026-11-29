@@ -955,7 +955,24 @@ function UnitGUID(unit)
     if unit == "player" or (member and member.player) then
         return "Player-1-SELF"
     end
-    return member and member.guid or nil
+    local info = mock.state.units and mock.state.units[unit]
+    return member and member.guid or info and info.guid or nil
+end
+-- mock.state.loot: per slot of the loot window its source's GUID, or a list of
+-- GUIDs when it comes from several corpses
+function GetNumLootItems()
+    return mock.state.loot and #mock.state.loot or 0
+end
+function GetLootSourceInfo(slot)
+    local source = mock.state.loot and mock.state.loot[slot]
+    if type(source) ~= "table" then
+        return source, 1
+    end
+    local values = {}
+    for _, guid in ipairs(source) do
+        values[#values + 1], values[#values + 2] = guid, 1
+    end
+    return unpack(values)
 end
 -- mock.state.playerClass: the player's class file (default "WARRIOR")
 function UnitClass(unit)

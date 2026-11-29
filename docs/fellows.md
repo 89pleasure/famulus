@@ -32,9 +32,9 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   2026-11-24, the groups in `FamulusDB.fellowRuns` (see "Groups").
 - **Counting (the assistant's decisions):**
   - Events: `GROUP_ROSTER_UPDATE` and `PLAYER_ENTERING_WORLD` sync the list with the group,
-    `BOSS_KILL` or a won `ENCOUNTER_END` counts a boss for everyone present (Forever's
-    dungeons send no `BOSS_KILL`, see "First victory and instance cleared" in
-    docs/chronicle.md), `PLAYER_LOGOUT` ends all times
+    a boss from `ns.BossService` counts for everyone present (`OnBoss`; Forever's dungeons send
+    no `BOSS_KILL`, see "First victory and instance cleared" in docs/chronicle.md),
+    `PLAYER_LOGOUT` ends all times
     (the saved data is written afterwards, also on `/reload`). No timer: the time
     is added up on every sync and on logout; only the part since the last sync
     is lost in a crash.
@@ -330,7 +330,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
 - **Not checked in game:** everything. In particular: whether `UnitName` returns first and last name
   for `party1`… as for `player`, whether `GROUP_ROSTER_UPDATE` comes by itself after login (otherwise
   `PLAYER_ENTERING_WORLD` catches it), whether `IsInInstance` reports `pvp` in Forever and whether
-  `ENCOUNTER_END` fires in Forever dungeons (`BOSS_KILL` does not, 2026-11-29). `/fam test` checks the functions used (group `api`).
+  the boss service hears bosses in Forever dungeons (`BOSS_KILL` does not come, 2026-11-29). `/fam test` checks the functions used (group `api`).
 
 ## Nearby (`nearbyFriends`)
 

@@ -188,26 +188,6 @@ function ns.Zone()
     return MapZone() or ZoneName(GetRealZoneText and GetRealZoneText())
 end
 
--- A boss defeated, from BOSS_KILL or a won ENCOUNTER_END: true, its encounter
--- ID and name; else false. Forever's dungeons sent no BOSS_KILL (in game,
--- 2026-11-29); where both come, the second for the same boss is false. `seen`
--- is a table of the caller's own, so each feature hears the boss once.
-local BOSS_ECHO = 10 -- seconds
-function ns.BossKill(seen, event, id, name, _, _, success)
-    if event == "ENCOUNTER_END" and (ns.IsSecret(success) or success ~= 1) then
-        return false
-    end
-    ns:DevLog("BOSS", event)
-    if not ns.IsSecret(id) then
-        local now = GetTime()
-        if seen.id == id and now - seen.at < BOSS_ECHO then
-            return false
-        end
-        seen.id, seen.at = id, now
-    end
-    return true, id, name
-end
-
 local PREFIX = "|cffffb347Famulus|r: "
 
 function ns:Print(text)

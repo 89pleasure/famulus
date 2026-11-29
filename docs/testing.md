@@ -136,8 +136,9 @@ the index there says which file it is in.
   tab and rail "Friends", the stats cards, the filter row with "Show all" and "Your
   story" on one line, on the person's card "Set alias" and "In the chronicle"
   side by side, bosses with names as cards of their own, no entries from the chronicle in "Your
-  story". Open in game: whether `ENCOUNTER_END` in a real group delivers the boss name the way
-  the cards show it (`BOSS_KILL` does not come in Forever's dungeons, seen 2026-11-29).
+  story". Open in game: which way of the boss service (`/fam dev`, `devLog` lines `BOSS`) tells
+  a boss in a real group, and whether it delivers the boss name the way the cards show it
+  (`BOSS_KILL` does not come in Forever's dungeons, seen 2026-11-29).
 - **Class icon and character name in the chronicle (2026-11-24, checked against the mock only, not
   yet in game):** see "Class and name" under "Chronicle". Open in game: whether the class icons
   in the rail (30 px) look clean (in the book's strip they are gone since 2026-11-27: at 18 px
