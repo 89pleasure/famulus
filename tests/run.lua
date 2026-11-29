@@ -297,8 +297,9 @@ for _, feature in ipairs(ns.featureList) do
 end
 -- Every other Lua file is a service: named <Name>Service.lua, it declares no
 -- feature and publishes exactly the table ns.<Name>Service. Files under
--- Modules/<Category>/Data/ are data of that category's service: no feature, no
--- service of their own, and nothing but tables on it.
+-- Modules/<Category>/Data/ are data of that category's service, under Core/Data/
+-- of a service in Core/: no feature, no service of their own, and nothing but
+-- tables on it.
 for _, file in ipairs(files) do
     local source = readFile("Famulus/" .. file)
     local _, declared = source:gsub("ns:NewFeature%(", "")
@@ -306,7 +307,7 @@ for _, file in ipairs(files) do
     if service then
         check(declared == 0, "service declares no feature: " .. file)
         check(type(ns[service]) == "table", "service publishes ns." .. service)
-    elseif file:match("^Modules/%u%a*/Data/") then
+    elseif file:match("^Modules/%u%a*/Data/") or file:match("^Core/Data/") then
         check(declared == 0 and not source:find("function%s*[%w_.:]*%s*%("), "a data file holds tables only: " .. file)
     elseif file:match("^Modules/") then
         check(declared == 1, "a module file is exactly one feature or a *Service.lua: " .. file .. " (declares " .. declared .. ")")
@@ -411,13 +412,14 @@ for _, feature in ipairs(ns.featureList) do
         or feature.category == "aliases"
     check(feature.enabled == onByDefault, "only the journey and the harmless features are on by default: " .. feature.id)
 end
--- With the defaults only the journey listens to the game.
-local journeyEvents = 0
+-- With the defaults only the journey listens to the game, and the boss service
+-- for it (outdoors: the two boss events; the change of zone the journey has too).
+local journeyEvents = 2
 for _ in pairs(ns.features.ownJourney.events) do
     journeyEvents = journeyEvents + 1
 end
-check(journeyEvents > 0 and ns:CountRegisteredEvents() == journeyEvents,
-    "after login only the journey listens to the game (got " .. ns:CountRegisteredEvents() .. ")")
+check(ns.features.ownJourney.events.ZONE_CHANGED_NEW_AREA and ns:CountRegisteredEvents() == journeyEvents,
+    "after login only the journey and its boss service listen to the game (got " .. ns:CountRegisteredEvents() .. ")")
 check(lastChat():find("/fam", 1, true) ~= nil, "first login prints the hint")
 check(next(FamulusDB.profile) == nil, "nothing is saved while everything is on default")
 check(mock.CountOnUpdateFrames() == 0, "no OnUpdate handler runs while idle (got " .. mock.CountOnUpdateFrames() .. ")")
@@ -1806,11 +1808,21 @@ do -- a boss again is no first; the last boss of an instance clears it
         return realTime() + 5
     end
     mock.Fire("BOSS_KILL", 77, "Edwin VanCleef")
+    check(#Chronicle.Entries() == count, "the same boss again within seconds is one kill")
+    -- Forever's dungeons send no BOSS_KILL, only ENCOUNTER_END (in game, 2026-11-29).
+    time = function()
+        return realTime() + 40
+    end
+    mock.Fire("ENCOUNTER_END", 77, "Edwin VanCleef", 1, 5, 0)
+    check(#Chronicle.Entries() == count, "a lost encounter is no kill")
+    mock.Fire("ENCOUNTER_END", 77, "Edwin VanCleef", 1, 5, 1)
+    mock.Fire("BOSS_KILL", 77, "Edwin VanCleef")
     local again = Chronicle.Entries()[count + 1]
+    check(#Chronicle.Entries() == count + 1, "a won encounter is a kill, and BOSS_KILL after it is the same one")
     check(again and again.first == nil and Chronicle.Text(again) == "Edwin VanCleef defeated", "a boss defeated before is no first")
     Chronicle.finalBosses[77] = true
     time = function()
-        return realTime() + 6
+        return realTime() + 80
     end
     mock.Fire("BOSS_KILL", 77, "Edwin VanCleef")
     local cleared = Chronicle.Entries()[count + 2]
@@ -1824,6 +1836,89 @@ do -- a boss again is no first; the last boss of an instance clears it
     time = realTime
     table.remove(Chronicle.Entries(), count + 2)
     table.remove(Chronicle.Entries(), count + 1)
+end
+do -- bosses no encounter event tells: by the dead unit's GUID, by looting it
+    -- One NPC per encounter: else the first of a fight of several would end it.
+    local owner, shared = {}, {}
+    for npc, row in pairs(ns.BossService.creatures) do
+        if type(row.name) ~= "string" or #row == 0 then
+            shared[#shared + 1] = "row " .. npc
+        end
+        for _, id in ipairs(row) do
+            if owner[id] then
+                shared[#shared + 1] = id
+            end
+            owner[id] = npc
+        end
+    end
+    check(#shared == 0, "every boss row has a name and encounters, none of them another boss's (" .. table.concat(shared, ", ") .. ")")
+    local realTime, eventsOutside = time, ns:CountRegisteredEvents()
+    local start = realTime() + 200
+    local clock = start
+    time = function()
+        return clock
+    end
+    local function Bosses()
+        local list = {}
+        for _, entry in ipairs(Chronicle.Entries()) do
+            if entry.k == "boss" and entry.t >= start then
+                list[#list + 1] = entry
+            end
+        end
+        return list
+    end
+    local vanCleef, sneed = "Creature-0-1-36-1-639-0000000001", "Creature-0-1-36-1-643-0000000002"
+    mock.Fire("UNIT_DIED", vanCleef)
+    check(#Bosses() == 0, "outside an instance a dead unit is not looked at")
+    setState({ zone = "The Deadmines", instanceType = "party", level = 13 })
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    check(ns:CountRegisteredEvents() == eventsOutside + 3, "inside a dungeon the service listens for dead units and loot")
+    mock.Fire("UNIT_DIED", vanCleef)
+    mock.Fire("PARTY_KILL", "Player-1-SELF", vanCleef)
+    check(#Bosses() == 0, "a dead boss waits a moment for the encounter's own name")
+    mock.Fire("ENCOUNTER_END", 2747, "Edwin van Cleef", 1, 5, 1)
+    mock.Advance(2)
+    local bosses = Bosses()
+    check(#bosses == 1 and bosses[1].id == 2747 and bosses[1].name == "Edwin van Cleef" and bosses[1].instance == "The Deadmines",
+        "a boss told once though three ways tell it, under the name the encounter gives")
+    clock = clock + 60
+    local gilnid = "Creature-0-1-36-1-1763-0000000004"
+    mock.Fire("UNIT_DIED", gilnid)
+    mock.Advance(2)
+    bosses = Bosses()
+    check(#bosses == 2 and bosses[2].id == 2743 and bosses[2].name == "Gilnid",
+        "without an encounter the boss comes by its GUID, under the name from the data")
+    table.remove(Chronicle.Entries())
+    clock = clock + 60
+    mock.Fire("UNIT_DIED", "Creature-0-1-36-1-1234-0000000003")
+    mock.Fire("UNIT_DIED", mock.SECRET)
+    mock.Advance(2)
+    check(#Bosses() == 1, "a creature that is no boss, or a secret GUID, is nothing")
+    mock.state.units = { target = { name = "Sneedi", guid = sneed } }
+    mock.state.loot = { { "Creature-0-1-36-1-1234-0000000003", sneed } }
+    mock.Fire("LOOT_OPENED")
+    mock.Fire("LOOT_OPENED")
+    bosses = Bosses()
+    check(#bosses == 2 and bosses[2].id == 2742 and bosses[2].name == "Sneedi",
+        "a boss looted counts once, as the second corpse of a slot too, under the name the client gives the unit in sight")
+    clock = clock + 60
+    mock.state.loot = { vanCleef }
+    mock.Fire("LOOT_OPENED")
+    mock.Fire("ENCOUNTER_END", 2772, "Mekgineer Thermaplugg", 1, 5, 1)
+    bosses = Bosses()
+    check(#bosses == 3 and bosses[3].id == 2940, "a boss told already is no new one when looted; a boss with two rows is named by its last")
+    mock.state.units, mock.state.loot = nil, nil
+    setState({ zone = "Westfall", level = 13 })
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    check(ns:CountRegisteredEvents() == eventsOutside, "outside again, it stops listening for them")
+    local entries = Chronicle.Entries()
+    for i = #entries, 1, -1 do
+        if entries[i].t >= start then
+            table.remove(entries, i)
+        end
+    end
+    FamulusCharDB.zones["The Deadmines"] = nil
+    time = realTime
 end
 do -- who was there when a boss fell
     local count, realTime = #Chronicle.Entries(), time
@@ -4679,8 +4774,8 @@ check(select(3, Fellows.Tier(3000)) == 600, "and below it, the time to the next 
 check(not fellows.enabled and FamulusDB.fellows == nil, "nobody is remembered until the feature is switched on")
 setState({ zone = "Westfall", level = 18 })
 enable("rememberFellows")
-check(fellows.enabled and fellows.events.GROUP_ROSTER_UPDATE and fellows.events.BOSS_KILL and fellows.events.PLAYER_LOGOUT,
-    "switched on, it listens to the group")
+check(fellows.enabled and fellows.events.GROUP_ROSTER_UPDATE and fellows.events.PLAYER_LOGOUT and fellows.OnBoss,
+    "switched on, it listens to the group, and to the bosses through the boss service")
 check(FamulusDB.fellows == nil, "outside a group nothing is written")
 
 -- A party forms in a dungeon.
@@ -4700,9 +4795,10 @@ check(mock.ActiveTimers() == timersBeforeFellows, "counting the time together ne
 
 -- An hour later a boss falls, then Tom leaves.
 clock = clock + 3600
+mock.Fire("ENCOUNTER_END", 1, "Edwin VanCleef", 1, 5, 1)
 mock.Fire("BOSS_KILL", 1, "Edwin VanCleef")
 local tomData = FamulusDB.fellows["Player-1-TOM"]
-check(miraData.bosses == 1 and tomData.bosses == 1, "a boss counts for everyone in the group")
+check(miraData.bosses == 1 and tomData.bosses == 1, "a boss counts for everyone in the group, once from both events")
 mock.state.group = { members = { mira } }
 mock.Fire("GROUP_ROSTER_UPDATE")
 check(not Fellows.IsTogether("Player-1-TOM") and tomData.seconds == 3600 and tomData.zone == "The Deadmines",

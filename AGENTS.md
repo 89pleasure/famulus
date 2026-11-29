@@ -181,7 +181,8 @@ These points are design decisions; `tests/run.lua` checks most of them.
   (lists, CVar names) hangs on the feature object.
 - **Data files:** Tables someone maintains by hand (IDs of spells, items, bosses, the samples'
   texts) live in `Modules/<Category>/Data/<Name>.lua`, one file per kind of data, and put a
-  table on the category's service (`ns.ChronicleService.finalBosses = { ... }`). They hold
+  table on the category's service (`ns.ChronicleService.finalBosses = { ... }`); data of a
+  service in `Core/` lives in `Core/Data/<Name>.lua` (`ns.BossService.creatures`). They hold
   tables only, no functions (the test checks this), and come right after the service in the
   `.toc`; the service reads them at run time, never at load time. A new row changes only that
   file. JSON is no option: the client loads only the Lua and XML files the `.toc` names.
@@ -201,6 +202,7 @@ These points are design decisions; `tests/run.lua` checks most of them.
   `ClassFile`), a person's alias or else first name (`AliasService.Short`), the width of a text
   (`UI.TextWidth`). Services for all categories live under `Core/`
   (`ChatService`: check plain text, check the chat lockdown, open a whisper; `GroupService`: who is in the group;
+  `BossService`: which boss the group defeated, told once to every feature with `OnBoss`;
   `SocialService`: who is a friend, a Battle.net friend or in the guild, who of them is online,
   which class the lists name, and names from lists in one spelling. Whoever reads the friends
   list, guild roster or Battle.net friends does it via `SocialService.EachFriend`,
@@ -228,7 +230,8 @@ These points are design decisions; `tests/run.lua` checks most of them.
   `Famulus_OnAddonCompartmentClick` and the named frames `FamulusOptionsFrame` and
   `FamulusMinimapButton`.
 - **Cost while idle**, fixed by the test: loading creates two frames; after login with defaults
-  only `ownJourney`'s events are registered, no `OnUpdate`, no timer.
+  only `ownJourney`'s events and the boss service's for it (`ENCOUNTER_END`, `BOSS_KILL`) are
+  registered, no `OnUpdate`, no timer.
 - **Texts:** Every key of `Locales/enUS.lua` in **every** other locale file, with the same
   placeholders in the same order. Scheme: `area_<area>`, `cat_<category>`, `f_<feature>`, `o_<feature>_<option>`,
   `g_<general>`, `msg_<chat>`, `c_<chronicle>`, `ui_<window>` (tabs: `ui_tab_<id>`); help text
