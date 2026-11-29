@@ -138,14 +138,54 @@ function ns.IsSecret(value)
     return issecretvalue ~= nil and issecretvalue(value) or false
 end
 
--- The zone the player is in, as the game names it, or nil while the client
--- does not say or the name is secret.
-function ns.Zone()
-    local zone = GetRealZoneText and GetRealZoneText()
-    if ns.IsSecret(zone) or type(zone) ~= "string" or zone == "" then
+-- A zone's name, or nil if it is none (secret, empty, not a string).
+local function ZoneName(name)
+    if ns.IsSecret(name) or type(name) ~= "string" or name == "" then
         return nil
     end
-    return zone
+    return name
+end
+
+-- The zone around the player as the world map names it, or nil inside an
+-- instance or when the map does not tell: the first map of type Zone from
+-- the player's map upwards.
+local ZONE_MAP = 3 -- Enum.UIMapType.Zone; above it Continent, World, Cosmic
+local function MapZone()
+    local map = C_Map
+    if not (map and map.GetBestMapForUnit and map.GetMapInfo) then
+        return nil
+    end
+    if IsInInstance then
+        local inside = IsInInstance()
+        if ns.IsSecret(inside) or inside then
+            return nil
+        end
+    end
+    local zoneType = Enum and Enum.UIMapType and Enum.UIMapType.Zone or ZONE_MAP
+    local id = map.GetBestMapForUnit("player")
+    for _ = 1, 8 do
+        if ns.IsSecret(id) or type(id) ~= "number" or id == 0 then
+            return nil
+        end
+        local info = map.GetMapInfo(id)
+        local kind = info and info.mapType
+        if ns.IsSecret(kind) or type(kind) ~= "number" or kind < zoneType then
+            return nil
+        end
+        if kind == zoneType then
+            return ZoneName(info.name)
+        end
+        id = info.parentMapID
+    end
+    return nil
+end
+
+-- The zone the player is in, or nil while the client does not say or the
+-- name is secret. GetRealZoneText names an inn or a cave by itself ("Lakeshire
+-- Inn", seen in game), so outside instances the world map's zone comes
+-- first; inside an instance, the instance's name.
+function ns.Zone()
+    return MapZone() or ZoneName(GetRealZoneText and GetRealZoneText())
 end
 
 local PREFIX = "|cffffb347Famulus|r: "
