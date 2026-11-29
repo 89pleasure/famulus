@@ -82,7 +82,7 @@ local TEXT_RIGHT = 22
 local MIN_WIDTH, MAX_WIDTH = 230, 340
 local HEAD_ROW, TITLE_ROW, DETAIL_ROW, ROW_GAP = 14, 17, 15, 3 -- the rows' heights
 local HEAD_DOT, HEAD_DOT_GAP = 6, 7 -- the glowing dot before the name
-local GROUND_INSET = 3 -- keeps grain and dusk inside the rounded corners
+local GROUND_INSET = 3 -- keeps grain and dusk off the card's hairline
 local GRAIN_TEXELS = 128 -- size of grain.tga, as in UI.Grain
 local GAP = 10 -- between two bands
 local BAR_INSET = 10 -- the running-out line's distance from the band's ends
@@ -207,7 +207,7 @@ local function Deck()
         local edge = CreateFrame("Frame", nil, anchor)
         edge:SetFrameLevel(anchor:GetFrameLevel())
         edge:SetHeight(DECK_EDGE)
-        UI.Card(edge, "card", "cardBorder", 9)
+        UI.Card(edge, "card", "cardBorder")
         edge:SetAlpha(index == 1 and 0.9 or 0.6)
         edge:Hide()
         deck.edges[index] = edge
@@ -215,7 +215,7 @@ local function Deck()
     local count = CreateFrame("Frame", nil, anchor)
     count:SetSize(COUNT_W, COUNT_H)
     count:SetFrameLevel(anchor:GetFrameLevel() + 10)
-    UI.Round(count, "accent", COUNT_H / 2)
+    UI.Rect(count, "accent")
     count.text = UI.Text(count, 11, "onAccent", "semibold")
     count.text:SetPoint("CENTER")
     count.text:SetJustifyH("CENTER")
@@ -391,12 +391,12 @@ end
 local function NewCard(parent)
     local card = CreateFrame("Frame", nil, parent)
     card:SetSize(WIDTH, HEIGHT)
-    UI.Shadow(card, 22, 10, 6)
+    UI.Shadow(card, 22, 6)
     -- The band is built like the card of an option in the window, and
     -- carries the window's ground: grain that thins out downwards, and a
     -- little dusk towards the bottom.
     local pixel = UI.Pixel(card)
-    card.shape = UI.Card(card, "card", "cardBorder", 10)
+    card.shape = UI.Card(card, "card", "cardBorder")
     local sheen = UI.Line(card, "sheenSoft")
     sheen:SetPoint("TOPLEFT", 10, -pixel)
     sheen:SetPoint("TOPRIGHT", -10, -pixel)
@@ -420,8 +420,8 @@ local function NewCard(parent)
     crest:SetPoint("LEFT", CREST_LEFT, 0)
     crest:SetFrameLevel(card:GetFrameLevel() + 2)
     card.crest = crest
-    card.crestBorder = UI.Round(crest, "controlBorder", 6)
-    card.crestFill = UI.Round(crest, "control", 4, { sublevel = 1, inset = 2 })
+    card.crestBorder = UI.Rect(crest, "controlBorder")
+    card.crestFill = UI.Rect(crest, "control", { sublevel = 1, inset = 2 })
     card.icon = crest:CreateTexture(nil, "ARTWORK")
     card.icon:SetPoint("CENTER")
     card.icon:SetSize(CREST * 0.5, CREST * 0.5)
@@ -444,7 +444,7 @@ local function NewCard(parent)
     card.badge = CreateFrame("Frame", nil, crest)
     card.badge:SetHeight(BADGE)
     card.badge:SetPoint("BOTTOMRIGHT", -3, 3)
-    card.badgeGround = UI.Round(card.badge, "controlBorder", 4)
+    card.badgeGround = UI.Rect(card.badge, "controlBorder")
     card.badgeText = UI.Text(card.badge, 11, "text", "semibold")
     card.badgeText:SetPoint("CENTER")
     card.badgeText:SetJustifyH("CENTER")
@@ -1021,7 +1021,7 @@ function Feed.SetMoving(on)
         mover:SetPoint("TOPLEFT", anchor, "TOPLEFT")
         mover:SetPoint("TOPRIGHT", anchor, "TOPRIGHT")
         mover:SetFrameLevel(anchor:GetFrameLevel())
-        UI.Card(mover, "accentDeep", "accentLine", 12)
+        UI.Card(mover, "accentDeep", "accentLine")
         mover.label = UI.Text(mover, 13, "accent2", "semibold")
         mover.label:SetHeight(MARK_HEAD)
         mover.label:SetJustifyH("CENTER")

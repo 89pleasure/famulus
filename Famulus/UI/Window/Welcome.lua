@@ -142,7 +142,7 @@ local AREAS = {
 local function CreateTile(parent)
     local tile = CreateFrame("Frame", nil, parent)
     tile:SetWidth(math.floor((COLUMN - TILE_GAP * 3) / 4))
-    UI.Card(tile, "card", "cardBorder", 10)
+    UI.Card(tile, "card", "cardBorder")
     local pixel = UI.Pixel(tile)
     local sheen = UI.Line(tile, "sheenSoft")
     sheen:SetPoint("TOPLEFT", 10, -pixel)
@@ -151,14 +151,14 @@ local function CreateTile(parent)
     local badge = CreateFrame("Frame", nil, tile)
     badge:SetSize(BADGE, BADGE)
     badge:SetPoint("TOPLEFT", TILE_PAD, -TILE_PAD)
-    tile.badge = UI.Round(badge, "control", 8)
+    tile.badge = UI.Rect(badge, "control")
     tile.icon = UI.Icon(badge, "flag", 16, "textMuted")
     tile.icon:SetPoint("CENTER")
     tile.pill = UI.Pill(tile)
     tile.pill:SetPoint("TOPRIGHT", -TILE_PAD + 2, -TILE_PAD - 4)
 
     local textWidth = tile:GetWidth() - TILE_PAD * 2
-    tile.name = UI.Text(tile, 14, "text", "semibold")
+    tile.name = UI.Text(tile, 14, "text", "heading")
     tile.name:SetPoint("TOPLEFT", badge, "BOTTOMLEFT", 0, -10)
     tile.name:SetWidth(textWidth)
     tile.line = UI.Text(tile, 12, "textDim")
@@ -188,7 +188,7 @@ local function BigButton(parent, onClick, variant)
     button.padding = 56
     UI.SetFont(button.label, 14, variant == "primary" and "semibold" or "medium")
     if variant == "primary" then
-        UI.Shadow(button, 18, 8, 8, "accentHaze")
+        UI.Shadow(button, 18, 8, "accentHaze")
     end
     return button
 end
@@ -222,7 +222,7 @@ local function SumHeight(parts)
     return total
 end
 
--- Builds the page over `window`. size: { width, height, head, radius,
+-- Builds the page over `window`. size: { width, height, head,
 -- grain } of the window. actions: finish() (the chronicle opens), later().
 -- Returns the page; page:Refresh() lays it out anew (language, state);
 -- page.embers are its sparks, to play while it is shown.
@@ -257,7 +257,7 @@ function Welcome.Build(window, size, actions)
     -- The window's ground, square at the top where the head joins: grain
     -- running on from the head, darker towards the bottom, a glow behind
     -- the logo and sparks rising through it all.
-    UI.Round(page, "window", size.radius - pixel, { square = { TOPLEFT = true, TOPRIGHT = true } })
+    UI.Rect(page, "window")
     local dusk = page:CreateTexture(nil, "BACKGROUND", nil, 3)
     dusk:SetPoint("TOPLEFT", page, "TOPLEFT", 3, -math.floor(size.height * 0.45 - size.head))
     dusk:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -3, 3)
@@ -300,7 +300,7 @@ function Welcome.Build(window, size, actions)
     logo:SetSize(LOGO, LOGO)
     UI.Halo(start, logo, LOGO * 3.4, "accentHaze")
     local eyebrow = Centered(start, 12, "accent", "semibold", COLUMN)
-    local title = Centered(start, 30, "text", "semibold", COLUMN)
+    local title = Centered(start, 30, "text", "heading", COLUMN)
     local lede = Centered(start, 14, "textDim", nil, 600)
     lede:SetSpacing(4)
     page.eyebrow, page.title = eyebrow, title
@@ -408,7 +408,7 @@ function Welcome.Build(window, size, actions)
     for index = 1, #Welcome.STEPS do
         local bar = CreateFrame("Frame", nil, step)
         bar:SetHeight(4)
-        bar.shape = UI.Round(bar, "track", 2)
+        bar.shape = UI.Rect(bar, "track")
         bars[index] = bar
     end
 
@@ -417,7 +417,7 @@ function Welcome.Build(window, size, actions)
     area:SetPoint("TOPLEFT", SIDE, -top)
     local areaName = UI.Text(step, 12, "accent", "semibold")
     areaName:SetPoint("LEFT", area, "RIGHT", 8, 0)
-    local name = UI.Text(step, 26, "text", "semibold")
+    local name = UI.Text(step, 26, "text", "heading")
     name:SetPoint("TOPLEFT", area, "BOTTOMLEFT", 0, -12)
     name:SetWidth(TEXT_W)
     page.name = name
@@ -426,7 +426,7 @@ function Welcome.Build(window, size, actions)
     local tag = CreateFrame("Frame", nil, step)
     tag:SetHeight(24)
     tag:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -12)
-    tag.ground = UI.Round(tag, "chip", 12)
+    tag.ground = UI.Rect(tag, "chip")
     tag.icon = UI.Icon(tag, "person", 12, "textDim")
     tag.icon:SetPoint("LEFT", 10, 0)
     tag.text = UI.Text(tag, 12, "textDim")
@@ -446,7 +446,7 @@ function Welcome.Build(window, size, actions)
         point:SetWidth(TEXT_W)
         point.dot = UI.GlowDot(point, 6)
         point.dot:SetPoint("TOPLEFT", 0, -6)
-        point.title = UI.Text(point, 13, "text", "semibold")
+        point.title = UI.Text(point, 13, "text", "heading")
         point.title:SetPoint("TOPLEFT", 18, 0)
         point.title:SetWidth(TEXT_W - 18)
         point.text = UI.Text(point, 13, "textDim")
@@ -461,8 +461,8 @@ function Welcome.Build(window, size, actions)
     -- it shows it in the picture.
     local option = CreateFrame("Button", nil, step)
     option:SetWidth(TEXT_W)
-    UI.Card(option, "sunken", "divider", 9)
-    option.name = UI.Text(option, 13, "text", "semibold")
+    UI.Card(option, "sunken", "divider")
+    option.name = UI.Text(option, 13, "text", "heading")
     option.name:SetPoint("TOPLEFT", 14, -12)
     option.name:SetWidth(TEXT_W - 28 - 54)
     option.desc = UI.Text(option, 12, "textMuted")
@@ -599,19 +599,19 @@ function Welcome.Build(window, size, actions)
 
     local mark = CreateFrame("Frame", nil, done)
     mark:SetSize(64, 64)
-    local markGround = UI.Round(mark, "accent", 32)
-    markGround:SetGradient("HORIZONTAL", "accent", "accent2", 64, 64)
-    UI.Shadow(mark, 18, 32, 0, "accentGlow")
+    local markGround = UI.Rect(mark, "accent")
+    markGround:SetGradient("HORIZONTAL", "accent", "accent2")
+    UI.Shadow(mark, 18, 0, "accentGlow")
     local markIcon = UI.Icon(mark, "check", 30, "onAccent")
     markIcon:SetPoint("CENTER")
-    local doneTitle = Centered(done, 28, "text", "semibold", COLUMN)
+    local doneTitle = Centered(done, 28, "text", "heading", COLUMN)
     local doneLede = Centered(done, 14, "textDim", nil, 560)
     doneLede:SetSpacing(4)
 
     -- What runs now: the journey, the steps, and the aliases, on already.
     local list = CreateFrame("Frame", nil, done)
     list:SetWidth(DONE_W)
-    UI.Card(list, "sunken", "divider", 9)
+    UI.Card(list, "sunken", "divider")
     local rows = {}
     for index = 1, 8 do
         local row = CreateFrame("Frame", nil, list)

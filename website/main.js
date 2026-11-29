@@ -698,7 +698,7 @@
   }, { threshold: 0.5 }).observe(titleEl);
   document.addEventListener('visibilitychange', scheduleTitle);
   motion.addEventListener('change', drawTitle);
-  // The width changes with the window, and once Inter has loaded.
+  // The width changes with the window, and once the font has loaded.
   let fitting = 0;
   addEventListener('resize', () => {
     cancelAnimationFrame(fitting);
@@ -2301,7 +2301,7 @@
   renderers.push(markWorld);
   markWorld();
   onScroll();
-  // The book's cards change height once Inter has loaded; the dots follow.
+  // The book's cards change height once the font has loaded; the dots follow.
   if (document.fonts) document.fonts.ready.then(spaceDots);
 
   renderers.push(

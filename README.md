@@ -73,7 +73,7 @@ Famulus/          the addon; Famulus.toc lists every file
     Widgets/      shared controls, reaction picker and person crests
     Window/       options, welcome, news, bug report and side rail
   Media/          textures (tools/make_media.py), the feed's sound (tools/make_sound.js) and
-                  Inter (tools/make_fonts.py, SIL OFL 1.1)
+                  Commissioner (tools/make_fonts.py, SIL OFL 1.1)
 tests/            mocked client API and test run
 tools/            media and font generators, self-test reader, release check
 website/          static website, no build step: python3 -m http.server 4173 --directory website
@@ -111,5 +111,5 @@ git tag v1.2.3 && git push origin v1.2.3
 
 All rights reserved, see `LICENSE`. You may read the code, change the addon for your own use and
 fork the repository on GitHub to propose pull requests. Redistributing it, uploading it elsewhere,
-publishing it as your own project or using the name "Famulus" needs written permission. The Inter
+publishing it as your own project or using the name "Famulus" needs written permission. The Commissioner
 font is licensed under the SIL Open Font License 1.1.

@@ -20,7 +20,7 @@ local BOOK_W = 560
 local function BookScene(feature, entries)
     return {
         Build = function(scene, width, height)
-            Shared.Ground(scene, width, height)
+            Shared.Ground(scene)
             scene.holder = CreateFrame("Frame", nil, scene)
             scene.book = UI.ZigzagBook(scene.holder, BOOK_W)
             scene.book:SetPoint("TOPLEFT")
@@ -62,7 +62,7 @@ local SHARE_CREST, SHARE_X = 56, 120
 
 SCENES.share = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
+        Shared.Ground(scene)
         scene.crests, scene.names = {}, {}
         -- Their middle a little above the picture's (74 at the settings' 196).
         local middle = math.floor(height / 2) - 24

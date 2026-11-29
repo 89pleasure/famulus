@@ -5,7 +5,7 @@ local UI = ns.UI
 local HideTip = UI.HideTip
 
 -- The button of a reaction, as the live feed's cards and the chronicle's book
--- show it: a small rounded square with the reaction's icon, muted until it is
+-- show it: a small square with the reaction's icon, muted until it is
 -- given (or, on the player's own event, received), then in the accent on an
 -- accent ground, like a lit chip. With a count it widens and says how many.
 -- What it does is its owner's: the scripts, `button.over` while the mouse is
@@ -21,8 +21,8 @@ function UI.ReactionButton(parent, size, iconSize)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(size, size)
     button.size = size
-    button.ground = UI.Card(button, "control", "controlBorder", 8)
-    button.hover = UI.Round(button, "hover", 8, { layer = "ARTWORK" })
+    button.ground = UI.Card(button, "control", "controlBorder")
+    button.hover = UI.Rect(button, "hover", { layer = "ARTWORK" })
     button.hover:Hide()
     button.icon = button:CreateTexture(nil, "OVERLAY", nil, 2)
     button.icon:SetSize(iconSize, iconSize)
@@ -153,8 +153,8 @@ local function BuildPicker()
     bar:Hide()
     bar.turn = 0
     bar.options = {}
-    UI.Shadow(bar, 12, 10, 3)
-    UI.Card(bar, "card", "cardBorder", 10)
+    UI.Shadow(bar, 12, 3)
+    UI.Card(bar, "card", "cardBorder")
     bar.enter = bar:CreateAnimationGroup()
     local fade = bar.enter:CreateAnimation("Alpha")
     fade:SetFromAlpha(0)

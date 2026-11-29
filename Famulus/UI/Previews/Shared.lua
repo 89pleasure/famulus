@@ -4,7 +4,6 @@ local _, ns = ...
 local UI = ns.UI
 local TextWidth = UI.TextWidth
 
-local RADIUS = 8 -- the picture's corners
 local Shared = {
     PAD = 12, -- room inside the picture for what is made smaller to fit
     FAINT = 0.38, -- what is switched off
@@ -50,11 +49,10 @@ local SMALL_MOON = { x = 58, y = 32, r = 5 } -- x from the left edge
 -- The night sky of the website (website/scene.js): a sky that lightens
 -- towards the horizon, stars, some of which twinkle, and Azeroth's two
 -- moons, a large one lit from the top left in a wide glow and a small blue
--- one. Everything stays clear of the rounded corners, which the stage's
--- square clipping would otherwise show.
+-- one.
 function Shared.World(scene, width, height)
-    local sky = UI.Round(scene, "skyTop", RADIUS)
-    sky:SetGradient("VERTICAL", "skyTop", "skyLow", width, height)
+    local sky = UI.Rect(scene, "skyTop")
+    sky:SetGradient("VERTICAL", "skyTop", "skyLow")
 
     local random = Random(STAR_SEED)
     for _ = 1, STARS do
@@ -93,9 +91,9 @@ end
 
 -- The window's own ground, for scenes of the window: a little darker
 -- towards the bottom, with its hairline.
-function Shared.Ground(scene, width, height)
-    local ground = UI.Card(scene, "window", "cardBorder", RADIUS)
-    ground.fill:SetGradient("VERTICAL", "window", "sidebar", width, height)
+function Shared.Ground(scene)
+    local ground = UI.Card(scene, "window", "cardBorder")
+    ground.fill:SetGradient("VERTICAL", "window", "sidebar")
 end
 
 -- Lays `holder` (width x height in its own units) into the scene: smaller
@@ -114,7 +112,7 @@ function Shared.Caption(scene)
     local caption = CreateFrame("Frame", nil, scene)
     caption:SetHeight(22)
     caption:SetFrameLevel(scene:GetFrameLevel() + 6)
-    caption.ground = UI.Round(caption, "sceneCaption", 11)
+    caption.ground = UI.Rect(caption, "sceneCaption")
     caption.text = UI.Text(caption, 11, "textDim", "medium")
     caption.text:SetPoint("CENTER")
     caption.text:SetJustifyV("MIDDLE")
@@ -151,9 +149,9 @@ function Shared.Frame(outline, from, to, x, y)
 end
 
 -- A panel of the game or the window: a ground with a hairline.
-function Shared.Panel(parent, fill, border, radius)
+function Shared.Panel(parent, fill, border)
     local panel = CreateFrame("Frame", nil, parent)
-    panel.shape = UI.Card(panel, fill, border, radius)
+    panel.shape = UI.Card(panel, fill, border)
     return panel
 end
 
@@ -184,7 +182,7 @@ local CHAT_LINE, CHAT_PAD = 18, 8
 function Shared.ChatBox(scene, count)
     local box = CreateFrame("Frame", nil, scene)
     box:SetPoint("BOTTOMLEFT", 20, 18)
-    UI.Round(box, "chatBox", 3)
+    UI.Rect(box, "chatBox")
     box.lines = {}
     for index = 1, count do
         local line = {}

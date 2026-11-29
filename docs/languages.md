@@ -15,11 +15,12 @@ the index there says which file it is in.
   option (`ns:GetLocaleCodes()`; `GetLocaleCodes(true)` lists every file), and a saved choice of
   one speaks and reads as the game client. To offer them, take them out of `NOT_OFFERED` and the
   test's list of offered languages. Likely cause, not checked: the window's own texts are in
-  Inter, which has these letters, but `UI.SetDisplayFont` (the chronicle's headings, from
-  `QuestTitleFont`) and `UI.SetGameFont` (the game's places in the pictures) take only the file
+  Commissioner, which has these letters, but `UI.SetDisplayFont` (the chronicle's headings, from
+  `QuestTitleFont`) and `UI.SetGameFont` (the game's places in the pictures) and, since 2026-11-30, the headings
+  (weight `"heading"`, Friz Quadrata from `GameFontNormal`) take only the file
   of the client's font object, and on an English or German client that file has Latin-1 only
   (no ł, ę, ż, no Cyrillic); the font object's family with its other alphabets is lost. The
-  stand-in while Inter loads (`STANDARD_TEXT_FONT`) is such a file too.
+  stand-in while Commissioner loads (`STANDARD_TEXT_FONT`) is such a file too.
 - **Which language speaks:** the option "Language" (`general.language`, default "auto" = the
   client's `GetLocale()`). `enGB` speaks English, `esMX` Spanish (`SAME_AS` in
   `Core/Locale.lua`). WoW has no Polish or Ukrainian client: those players use another one
@@ -45,7 +46,8 @@ the index there says which file it is in.
   Latin-1, Latin Extended-A and Cyrillic. Used for the column heads of the fellow travellers,
   initials, the bond tiers inside a sentence, lines that begin with a sentence fragment and the
   search, which so ignores case in every language.
-- **Fonts:** the Inter of the addon has Latin, Greek and Cyrillic (`tools/make_fonts.py`). The
+- **Fonts:** the Commissioner of the addon (until 2026-11-30 Inter) has Latin, Greek and Cyrillic
+  (`tools/make_fonts.py`). The
   test reads the character maps of the three font files and fails for every letter of any
   language they lack. Not in them: U+02BC, the Ukrainian apostrophe as a letter; write ’. The
   game's fonts (the pictures of chat, tooltip and menu) are font families with Cyrillic.
