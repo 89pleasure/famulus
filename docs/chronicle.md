@@ -640,6 +640,14 @@ picture-book look are built and checked against the mock only.
     something only appears once "Share with friends" (`sharing`) or "Follow my friends"
     (`companions`) is running. A stored value of the old switch stays unused in the profile until
     "Reset" removes it. Checked against the mock only.
+  - **Not for the group (the owner's request, 2026-11-29):** a friend in the player's group
+    (`GroupService.Members(true)`, name by `SocialService.Key`) gets no card while both are in
+    the same zone (`entry.zone`, for a dungeon `entry.instance`, against `ns.Zone()`): the player
+    most likely saw it. Options `group` ("Not for my group") and `groupZone` ("Only in the same
+    zone"), both on; with `groupZone` off the group's cards stay away wherever they are. The book
+    still has the entries. Zone rather than distance: `UnitInRange`/`UnitIsVisible` may be secret
+    in combat, when deaths and bosses happen. An entry without a zone always comes. Checked
+    against the mock only.
   - Switches per event kind (`level`, `death`, `boss`, `pvpRank`, `instance`, `achievement`,
     `ability`, `mount`, `item`, `profession`, `skill`, `joined`, `zone`; `joined`: see "A newcomer
     is welcomed" in [sharing.md](sharing.md)); only `zone` is off by default (the
