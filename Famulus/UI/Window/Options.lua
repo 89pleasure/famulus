@@ -3283,10 +3283,9 @@ local function RefreshTabs()
     local shown = not searching and #page.tabs > 1
     local current = CurrentTab(page).id
     local owner = navButtons[currentPage]
-    -- The dot's column and where the name begins: under a plain row as in the
-    -- row, in a card less deep than its name, which stands beside a large tile.
-    -- The rows stand 6 px in from the entry's edges.
-    local column, indent = (page.area and 20 or 22) - 6, (page.area and 36 or 40) - 6
+    -- The dot under the entry's icon, the name under its name (at 40 in both a
+    -- card and a plain row); the rows stand 6 px in from the entry's edges.
+    local column, indent = (page.area and 20 or 22) - 6, 40 - 6
     local y = owner.baseHeight + 2
     for index, tab in ipairs(shown and page.tabs or {}) do
         local button = tabs.buttons[index] or tabs.NewTab(index)
@@ -3798,10 +3797,10 @@ local function CreateNavButton(parent, page)
 
     if page.area then
         local tile = CreateFrame("Frame", nil, top)
-        tile:SetSize(34, 34)
-        tile:SetPoint("LEFT", 10, 0)
-        UI.Round(tile, "control", 9)
-        button.icon = UI.Icon(tile, page.icon, 20, "textMuted")
+        tile:SetSize(24, 24)
+        tile:SetPoint("LEFT", 8, 0)
+        UI.Round(tile, "control", 7)
+        button.icon = UI.Icon(tile, page.icon, 16, "textMuted")
         button.icon:SetPoint("CENTER")
         button.count = UI.Text(top, 12, "textMuted", "semibold")
         button.count:SetPoint("RIGHT", -14, 0)
@@ -3810,7 +3809,7 @@ local function CreateNavButton(parent, page)
         button.pill = UI.Pill(top) -- "OFF" in place of the number
         button.pill:SetPoint("RIGHT", -10, 0)
         button.label = UI.Text(top, 14, "textDim", "medium")
-        button.label:SetPoint("LEFT", tile, "RIGHT", 10, 0)
+        button.label:SetPoint("LEFT", tile, "RIGHT", 8, 0) -- at 40, as its tabs
         button.label:SetPoint("RIGHT", button.count, "LEFT", -8, 0)
         button.label:SetJustifyV("MIDDLE")
     else

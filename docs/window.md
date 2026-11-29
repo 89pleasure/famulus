@@ -24,7 +24,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     resetting that tab, not the area. On the right Close, "Reset" to its left.
   - **Sidebar:** search at the top, below it the main features as cards (`navButtons`, 64 high,
     since 2026-11-27 at the owner's request: with three entries the rows left the sidebar
-    empty): the icon on a tile, the name (wraps to a second line if long), and at the right a
+    empty): the icon on a small tile (24 px, icon 16; 34 and 20 until 2026-11-29, made smaller so
+    that the name stands at 40 like its tabs), the name (wraps to a second line if long), and at the right a
     small live number without a label (12 px, semibold, `textMuted`) (`page.count`: the chronicle's entries, the fellow
     travellers, the aliases), redrawn with the window's refresh on `CHRONICLE_CHANGED`,
     `FELLOWS_CHANGED` and `ALIASES_CHANGED`. The owner first chose a live count as a subtitle
@@ -42,10 +43,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     the accent of the entry's head is square at the bottom (`fillOpen`), running into the tabs,
     and the chosen card has the accent border (`cardActive`, as the rail's chosen card; the
     owner's wishes after a look in game, 2026-11-29). Each tab by
-    name, 36 px in from the card's edge (less deep than the entry's name at 54, which stands
-    beside its tile; under a plain row as deep as the row's name); the chosen one lies on a soft
-    accent (`accentSoft`) with a
-    glowing dot in front of its name, a hovered one on the hover tone. An area's
+    name, under the entry's name (40 px in, in a card and in a plain row alike), the dot under its
+    icon; the chosen one lies on a soft accent (`accentSoft`) with that dot glowing, a hovered one
+    on the hover tone. An area's
     settings tab (`CategoryTab`, "Settings", `ui_tab_display`) has no gear: it
     would repeat the Settings page below (the owner's decision after the first look in game,
     2026-11-29; before, the gear stood in front of it). Instead it stands apart from the views,
