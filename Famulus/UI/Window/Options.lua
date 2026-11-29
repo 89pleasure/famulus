@@ -3602,11 +3602,11 @@ function Render()
             bar:SetSize(BOOK_W, 28)
             bar.all = UI.Button(bar, function()
                 ShowCharacters(journeyCharacter, true)
-            end, "ghost")
+            end, "secondary")
             bar.all:SetPoint("LEFT", 0, 0)
             bar.only = UI.Button(bar, function()
                 ShowCharacters(journeyCharacter, false)
-            end, "ghost")
+            end, "secondary")
             bar.only:SetPoint("LEFT", bar.all, "RIGHT", 4, 0)
             window.journeyFilter = bar
         end
