@@ -10,7 +10,7 @@ as background, artwork from WoW or generated artwork. The first version (2026-11
 `website/`. Structure, texts and look are the assistant's decisions and not yet confirmed by the
 owner.
 
-- **Technology:** a static page without a build step and without libraries: `index.html`,
+- **Technology:** a static page without a build step (only minified when publishing, see "Minified when publishing") and without libraries: `index.html`,
   `styles.css`, `i18n/` (texts, one file per language), `scene.js` (landscape, parallax), `main.js` (language,
   demos), `legal.html` with `legal.js` (privacy, copyright), `pick.js` (the dropdown for scene
   and language, on both pages), `assets/` (logo as SVG from the outlines in `tools/make_media.py`; Inter copied from
@@ -471,7 +471,7 @@ owner.
     the page leaves them out too.
 - **Hosting (2026-11-24):** The owner's request: straight from GitHub, without a server of our own
   and without manual work, with a custom domain. Because the repo is public, GitHub Pages (free):
-  `.github/workflows/website.yml` publishes the folder `website/` unchanged as soon as a
+  `.github/workflows/website.yml` publishes the folder `website/` (minified, see below) as soon as a
   push to `main` changes something in it; manually via Actions › Website › Run workflow. Once per
   repository: Settings › Pages › Source "GitHub Actions". The page is live at
   **`https://famulus.camp/`** (since 2026-11-27): the domain is entered under Settings › Pages ›
@@ -485,6 +485,15 @@ owner.
   artifact before GitHub listed it ("Found 0 artifact(s)"), and re-running the failed job uploaded
   a second one ("Multiple artifacts"). If a run fails, re-run the whole workflow or start it by
   hand, not only the failed job.
+- **Minified when publishing (2026-11-30, the owner's request):** after the version step,
+  `website.yml` minifies the published copy: esbuild for `*.js`, `i18n/*.js` and `styles.css`,
+  html-minifier-terser for the two pages, both pinned and fetched with `npx`. The repo keeps the
+  readable files and the local preview serves them; the page still has no build step of its
+  own. Gzipped, HTML, CSS and JS shrank from about 133 KB to 100 KB. Checked on 2026-11-30 against
+  the plain copy in the browser: same layout to the pixel (every element's box), no console
+  errors, language switch, demos and legal page work. Things to keep in mind: no syntax newer
+  than `es2020` in the scripts unless the target is raised; the scripts stay classic scripts
+  sharing globals, which esbuild keeps because no `--format` is given.
 - **Version on the page (2026-11-25, the owner's request: "should show the current release
   version"):** `fact_version` and `in_rel_d` say "Version <x>" in every language (Spanish
   "Versión <x>", Italian "Versione <x>"), and so does the footer (in `index.html` and
