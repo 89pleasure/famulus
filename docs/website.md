@@ -303,6 +303,8 @@ owner.
   - **For the capture:** client and Famulus in English (otherwise item and class names stay
     German, see "Sample entries"), then `/fam chronicle demo` and
     `/fam fellows demo`.
+  - **Behind since 2026-11-29:** the screenshots here and in the gallery still show the tab bar
+    above the content; the addon has its tabs in the sidebar since #135. New captures needed.
   - **State (since 2026-11-27, evening):** Chronicle › Everyone in the five schemes, from the
     owner's screenshots on Windows (`_forever_/Screenshots/WoWScrnShot_112726_1845xx.jpg`,
     3840 × 2160: `184543` Lemon, `184615` Mint, `184622` Rose, `184629` Lilac, `184641` Amber;
@@ -635,14 +637,18 @@ owner.
     no horizontal scrolling, no console messages.
 - **Aliases window (2026-11-27, issue #50; built after the owner's screenshot of Aliases ›
   Settings, details the assistant's decisions, not yet seen by the owner):** as the window in
-  the addon since 2026-11-24 (see "Layout" in docs/window.md): a head across the top (logo and
-  name, then the area "Aliases" with its line, close), a sidebar that is the same on every page
-  (search, Chronicle, Fellow travellers, Aliases with the glowing bar, below a line Settings and
-  About; only Aliases works), and in the content the tabs "Names" and "Settings" with a line
-  under the chosen one and "Reset" (on Settings only, asks first). Settings is a gear followed by
-  its name at the right end, Reset to the left of it (placed absolutely, as it stands outside the
-  tablist, by the tab's width `--gear-w`, which `main.js` measures), as in the addon since
-  2026-11-27. The master
+  the addon (see "Layout" in docs/window.md). **Since 2026-11-29 with the addon's new sidebar**
+  (the owner's request after #135): a head across the top (logo and name, then "Aliases · Names"
+  with the chosen tab muted beside the area, `.fwin__tabname`, its line, "Reset" on Settings
+  only, asking first, then close), a sidebar that is the same on every page (search, then the
+  three areas as cards: a 24 px tile with the icon, the name at 40 px, a muted number at the
+  right: Chronicle 18 and Fellowship 6 as the page's demos have them, Aliases the live count,
+  `#alias-count`; below a line Settings and About as plain rows; only Aliases works). The
+  Aliases card is open: the accent border, the fading accent on its head (square at the
+  bottom) with the glowing bar, and below it its tabs "Names" and "Settings" as the tablist
+  (`aria-orientation="vertical"`, arrow keys as before), by name at 40 px, the chosen one on a
+  soft accent with a glowing dot under the tile, Settings below a line (`.is-apart`). The
+  content starts right below the head; the tab bar with the gear and `--gear-w` are gone. The master
   switch, the counters ("5/5", "6 of 10 active") and the tab's title and description are gone,
   as in the addon (`state.master` stays on). Settings is a list of the features (`ALIAS_FEATURES`
   in `main.js`: chat, tooltip, menu, Battle.net characters and, since 2026-11-27, Guildy, as if Guildy were
@@ -651,11 +657,12 @@ owner.
   full: area, name, switch, "On" and "Default: on", description and, for chat, the option
   "Display". No live picture: the game view below the window shows the effect. "Characters of
   Battle.net friends" switches nothing else in the demo (in the addon it only stops learning new
-  characters). Below 900 px one column with the areas as a row (search, Settings and About
-  hidden), below 680 px only the active area keeps its name and the settings stack. Checked at
-  1440, 1024 and 375 px, English and German: switches in the list and in the detail change the
-  chat and the tooltip, "Display" too, Reset asks and resets, no horizontal scrolling, no
-  console messages.
+  characters). Below 900 px one column with the cards as a row (the open card with its tabs
+  side by side and the line upright; search, Settings and About hidden), below 680 px the
+  cards only as tiles and the open one only as its tabs (with its head, German did not fit
+  at 375 px), and the settings stack. Checked on 2026-11-29 at 1440, 1024, 768 and 375 px, the
+  row at 375 px in all five languages: tabs by click and arrow keys, the head's tab name, Reset
+  asks and resets, the count, no horizontal scrolling, no console messages.
 - **Animated title of the aliases (2026-11-27, the owner's request: a title that shows by example
   how you name your friends; wording, examples and timing the assistant's decisions, not yet seen
   by the owner):** "To you, Grimtusk is just Tom." / "Nenn Grimtusk einfach Tom." (`al_title`
