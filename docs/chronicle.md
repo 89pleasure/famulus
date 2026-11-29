@@ -58,8 +58,10 @@ picture-book look are built and checked against the mock only.
     person (`FellowService.Find`, name in any spelling) and are switched on, "Your story" also
     stands there and opens their story.
     **One column (since 2026-11-29, after a UX review):** the filtered book reads top to bottom:
-    the line runs at its left and every card hangs right of it, wider (`book.single`, `EventSet`
-    in `UI/Book/Layout.lua`); the zigzag stays for the whole book. The website does the same
+    the line runs at its left and every card hangs right of it, all of one width, at most 440 px
+    (`book.single`, `SINGLE_W`, `EventSet`
+    in `UI/Book/Layout.lua`): shares by weight frayed the right edge in game, and a card across
+    the book drew picture and reaction apart. The zigzag stays for the whole book. The website does the same
     (`.is-single`, the rules of its narrow screens).
   - **Bundle repeats:** If deaths in the same zone or level-ups of the same companion follow
     each other directly in the book, they share one card (`SameRun`, `ChronicleRun` in

@@ -3751,8 +3751,8 @@ do -- a click on a companion narrows the book to them, a second one widens it ag
         "a click on a companion shows only their events, and says so above the book")
     local only = window.book.events[1]
     check(window.book.single and not only.onLeft and only.card.mockPoint[3] == "TOPLEFT" and only.card.mockPoint[4] == 44
-        and only.dot.mockPoint[4] == 22 and only.card:GetWidth() > (window.book:GetWidth() - 44) / 2,
-        "one person's book is one column: the line at the left, the card wider beside it")
+        and only.dot.mockPoint[4] == 22 and only.card:GetWidth() == 440,
+        "one person's book is one column: the line at the left, every card 440 px wide beside it")
     mock.Click(window.bookFilter.clear)
     check(#bookFrames("story") == 6 and not window.bookFilter:IsVisible() and not window.book.single
         and not window.book.events[2].onLeft and window.book.events[3].onLeft,

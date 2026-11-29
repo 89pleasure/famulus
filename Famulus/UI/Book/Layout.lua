@@ -47,6 +47,9 @@ local DOT_GAP = 34 -- between the dots of two events on the line
 -- How wide a card is, by its weight: a share of its side of the book. A
 -- narrower card keeps to the line.
 local WIDTHS = { low = 0.8, medium = 0.9, high = 1 }
+-- In a single column every card has one width, at most this: shares there
+-- would only fray the right edge, and a card across the book drifts apart.
+local SINGLE_W = 440
 -- The room between a card's edge and what it holds, the same on every card:
 -- UI.BookPad. Measured from the outer edge; the frame's hairline takes a
 -- pixel of it.
@@ -399,8 +402,8 @@ end
 local function EventSet(event, story, onLeft, width, single)
     event.story = story
     event.onLeft = onLeft
-    local side = single and width - AXIS or (width - AXIS) / 2
-    local column = math.floor(side * (WIDTHS[story.weight] or 1) + 0.5)
+    local column = single and math.min(SINGLE_W, width - AXIS)
+        or math.floor((width - AXIS) / 2 * (WIDTHS[story.weight] or 1) + 0.5)
     local dot = DOTS[story.weight] or story.big and DOTS.high or DOTS.medium
     UI.SetDot(event.dot, dot)
     event.tick:SetSize(AXIS / 2 - dot / 2, UI.Pixel(event))
@@ -426,6 +429,7 @@ local function EventSet(event, story, onLeft, width, single)
 
     card:SetSize(column, cardHeight)
     card:ClearAllPoints()
+    local side = (width - AXIS) / 2
     if single then
         card:SetPoint("TOPLEFT", event, "TOPLEFT", AXIS, 0)
     elseif onLeft then

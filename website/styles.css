@@ -804,6 +804,9 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 .is-single .story:nth-child(odd) .story__dot, .is-single .story:nth-child(even) .story__dot { left: calc(-31px - var(--dot) / 2); right: auto; }
 .is-single .story:nth-child(odd) .story__dot::before, .is-single .story:nth-child(even) .story__dot::before { left: 100%; right: auto; width: calc(31px - var(--dot) / 2); }
 .is-single .story:nth-child(odd) .story__card { margin-left: 0; }
+/* Every card one width, at most 440 px: shares would only fray the right edge. */
+.is-single .story { max-width: 440px; }
+.is-single .story .story__card { width: 100%; }
 .js .is-single .story.reveal:nth-child(odd), .js .is-single .story.reveal:nth-child(even) { transform: translate3d(0, 18px, 0); }
 .js .is-single .story.reveal.is-in:nth-child(n) { transform: none; }
 .story__strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 29px; padding: 0 14px; border-bottom: 1px solid var(--divider); background: rgb(0 0 0 / 0.16); font-size: 11.5px; }
