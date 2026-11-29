@@ -19,7 +19,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     without a sidebar (`page.sidebar = false`); both are removed again.
   - **Header** (76 high, across the full width, dark ground like the sidebar): on the left logo, name
     and tagline; next to them name and description of the selected page (`window.area`, during a
-    search "Search" and the number of hits); on the right only Close.
+    search "Search" and the number of hits); on the right Close, to its left "Reset" or, in a
+    fellow traveller's story, the way back (`window.tabs.back`).
   - **Sidebar:** search at the top, below it the main features as cards (`navButtons`, 64 high,
     since 2026-11-27 at the owner's request: with three entries the rows left the sidebar
     empty): the icon on a tile, the name (wraps to a second line if long), and at the right a
@@ -32,15 +33,18 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     "About" as plain rows. Seen in game and confirmed by the owner (2026-11-27: "good like this");
     the former line "x of y active" and the line "Active"
     under "About" are removed (the owner's decision, 2026-11-24).
-  - **Content:** at the very top the page's sub-areas as tabs (`window.tabs`, 48 high, stroke with
-    gradient under the selected one), "Reset" to the right of them. The views of an area stand
-    by name at the left; its settings tab (`CategoryTab`, `tab.icon = "gear"`) stands at the right
-    end as a gear followed by "Settings" (`ui_tab_display`, the same name in every area; since
-    2026-11-27, the owner's request: the gear alone got lost), with "Reset" to its left.
-    The tabs of the Settings page keep their names. No other tab has an icon: the views have no
-    pictures of their own, and theirs would repeat the sidebar's (2026-11-27; checked against
-    the mock only, not yet seen in game). A page with only one
-    sub-area ("About") shows no tabs; during a search there are none. Title and
+  - **Tabs in the sidebar (since 2026-11-29, the owner's request: more height for the content):**
+    the chosen page's sub-areas stand below its entry as rows (`window.tabs.buttons`, 30 high,
+    `RefreshTabs`), inside a main feature's card, which grows with them; the entries below move
+    down (the Settings row at the bottom moves up). Only the chosen page is open. Each tab by
+    name, under the entry's name; the chosen one has a glowing dot in the column of the entry's
+    icon. An area's settings tab (`CategoryTab`, "Settings", `ui_tab_display`) has no gear: it
+    would repeat the Settings page below (the owner's decision after the first look in game,
+    2026-11-29; before, the gear stood in front of it). A page with only
+    one sub-area ("About") shows none; during a search no page is chosen and none are shown. In a
+    fellow traveller's story the tabs stay, "Overview" chosen. Before, the tabs stood in a bar of
+    48 px at the top of the content. Seen in game (screenshot, 2026-11-29): the tabs in the open card, Reset in the head; without the gear checked against the mock only.
+  - **Content:** begins 24 px below the head. Title and
     description of the sub-area are no longer shown above the content (their texts,
     `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
     (`Ground` in `UI/Window/Options.lua`), so that the grain runs over it as one band.
@@ -48,7 +52,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   - In the code the areas are still called "pages" (`pages`, buttons `navButtons`) and the
     sub-areas "tabs" (`page.tabs`, `window.tabs`, texts `ui_tab_<id>`); where the project notes
     say "tabs" of an area, they mean the entries of the sidebar. The tab row in the
-    content (`UI.Tabs`) with a sliding marker and the heading "Features" are gone.
+    content (`UI.Tabs`, later `window.tabs` as a bar) and the heading "Features" are gone.
   - Window 1180 × 730 like the settings window of FlareUI (the owner's request,
     2026-11-23; before that 880 × 590).
   - Seen and confirmed in game by the owner (2026-11-23, "looks great"), together with the
@@ -253,7 +257,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   Do not build it back in without asking. The signal is still called `THEME_CHANGED` and fires on
   a change of colour scheme.
 - **Accents and effects:** Accent, gradient and glow stand only for "active / here": switch on
-  (gradient, glow), selected tab (stroke with gradient and glow), selected area in the
+  (gradient, glow), selected tab (glowing dot in the sidebar), selected area in the
   sidebar (fading gradient, glowing bar, counter on an accent badge), the chosen entry of a
   settings tab (card, mark on the left; until 2026-11-25 the card of a running feature with a
   fine accent border), a lit chip, the pill "On", field with focus (ring), logo. In addition,
@@ -269,7 +273,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
 - **Background (2026-11-19, the owner's request):** A fine grain (`grain.tga`, pure
   noise, one texel per screen pixel via `SetTexCoord`, `UI.Grain`) lies as a band across the
   full window width, sidebar and content alike, as high as the header (`GRAIN_BAND`), and
-  fades out below the tabs. The owner's decisions after looks in game: a first
+  fades out below the head. The owner's decisions after looks in game: a first
   version with a cloudy layer looked blotchy; the same everywhere, the grain was too much; from five
   switchable variants the owner chose "sidebar and header", but as one continuous band at
   header height. The selection in the window is removed again. The content gets slightly darker

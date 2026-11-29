@@ -2,8 +2,8 @@
 -- does not open it pays nothing for it.
 --
 -- Layout: sidebar (logo, search, one entry per main feature, then the
--- addon's own pages) | header with title and window buttons, tabs, a line
--- with the tab's description and its actions, then cards of rows.
+-- addon's own pages; the chosen page's tabs below its entry) | header with
+-- title, reset and close, then cards of rows.
 --
 -- A page has tabs; a tab has blocks; a block is one card of rows. Every row
 -- is described by an "item" (label, help text, getter, setter). Main
@@ -19,14 +19,11 @@ local Sessions = UI.BookSessions
 local WIDTH, HEIGHT = 1180, 730
 local SIDEBAR, PAD, RADIUS = 224, 28, 12
 local CONTENT_W = WIDTH - SIDEBAR - PAD * 2
--- HEAD: the band across the top: logo, the chosen page's name, close.
--- TABS: the page's tabs at the top of the content; HEADER: from there to
--- where the content begins.
-local HEAD, TABS = 76, 48
-local HEADER = TABS + 20
--- An area's settings in the bar: a gear and its name at its right end;
--- TAB_ICON: the gear's size; 6 px between it and the name.
-local TAB_ICON = 16
+-- HEAD: the band across the top: logo, the chosen page's name, reset, close.
+-- HEADER: from there to where the content begins.
+local HEAD, HEADER = 76, 24
+-- SUB_ROW: a tab of the chosen page, in the sidebar below its entry.
+local SUB_ROW = 30
 -- The chronicle's story tabs: the book, and beside it a rail that stays put
 -- while the book scrolls.
 local BOOK_W, RAIL_GAP = 600, 28
@@ -93,7 +90,7 @@ local Render, PlayEmbers, SelectPage, RefreshState, OpenWelcome -- forward decla
 local RenderSplit, RefreshSplit -- the settings tabs, see there
 
 -- Grain lies in a band across the top of the window, sidebar and content
--- alike, and fades out below the tabs.
+-- alike, and fades out below the head.
 local GRAIN_BAND = 210
 
 ---------------------------------------------------------------------------
@@ -406,7 +403,6 @@ local function CategoryTab(category)
         id = category,
         category = category,
         split = true,
-        icon = "gear",
         label = function()
             return L.ui_tab_display
         end,
@@ -3230,69 +3226,76 @@ local function RefreshNav()
     end
 end
 
--- The chosen page's tabs at the top of the content, left to right; a tab
--- with an icon (an area's settings) stands with that icon in front of its
--- name at the right end, with Reset to its left. In a fellow traveller's story the way back
--- stands there instead; while searching there are none. A page with a
--- single tab shows none.
+-- The sidebar's entries from the top down, the addon's own pages from the
+-- bottom up, each as tall as it is now (the chosen one holds its tabs).
+local function LayoutNav()
+    local top, bottom = HEAD + 64, 12
+    for index = #pageOrder, 1, -1 do
+        local button = navButtons[pageOrder[index]]
+        if pages[pageOrder[index]].bottom then
+            button:ClearAllPoints()
+            button:SetPoint("BOTTOMLEFT", 12, bottom)
+            bottom = bottom + button:GetHeight() + 2
+        end
+    end
+    for _, id in ipairs(pageOrder) do
+        if not pages[id].bottom then
+            navButtons[id]:ClearAllPoints()
+            navButtons[id]:SetPoint("TOPLEFT", 12, -top)
+            top = top + navButtons[id]:GetHeight() + 8
+        end
+    end
+    local line = window.navLine
+    line:ClearAllPoints()
+    line:SetPoint("BOTTOMLEFT", 20, bottom + 6)
+    line:SetPoint("BOTTOMRIGHT", -20, bottom + 6)
+end
+
+-- The chosen page's tabs, in the sidebar below its entry (inside a main
+-- feature's card): each by name, under the entry's name; the chosen one with
+-- a glowing dot in the column of the entry's icon (no icons of their own:
+-- a gear would repeat the Settings page's). The entries below make room. In a fellow
+-- traveller's story the way back stands in the head. While searching no
+-- page is chosen and no tabs are shown; a page with a single tab shows none.
 local function RefreshTabs()
-    local bar = window.tabs
+    local tabs = window.tabs
     local page = pages[currentPage]
     local searching = searchText ~= ""
     local story = not searching and fellowStory ~= nil
-    bar.back:SetShown(story)
+    tabs.back:SetShown(story)
     if story then
-        bar.back:SetLabel(L.ui_fellow_back)
+        tabs.back:SetLabel(L.ui_fellow_back)
     end
-    local shown = not searching and not story and #page.tabs > 1
+    local shown = not searching and #page.tabs > 1
     local current = CurrentTab(page).id
-    local left, right, aside = 0, 0, nil
+    local owner = navButtons[currentPage]
+    -- The icon's column and where the name begins, as in the entry above.
+    local column, indent = page.area and 27 or 22, page.area and 54 or 40
     for index, tab in ipairs(shown and page.tabs or {}) do
-        local button = bar.buttons[index] or bar.NewTab(index)
-        local label = tab.label and tab.label() or page.title()
+        local button = tabs.buttons[index] or tabs.NewTab(index)
         button.id = tab.id
-        button.label:SetText(label)
-        button.icon:SetShown(tab.icon ~= nil)
-        local width = button.label:GetStringWidth() + 24
-        button.label:ClearAllPoints()
-        if tab.icon then
-            button.icon:SetTexture(UI.media[tab.icon])
-            width = width + TAB_ICON + 6
-            button.icon:ClearAllPoints()
-            button.icon:SetPoint("LEFT", 12, 0)
-            button.label:SetPoint("LEFT", button.icon, "RIGHT", 6, 0)
-        else
-            button.label:SetPoint("CENTER")
-        end
+        button.label:SetText(tab.label and tab.label() or page.title())
+        button.label:SetPoint("LEFT", indent, 0)
+        button.dot:SetPoint("CENTER", button, "LEFT", column, 0)
         local alpha = tab.category ~= nil and not ns:IsCategoryEnabled(tab.category) and 0.5 or 1
         button.label:SetAlpha(alpha)
-        button.icon:SetAlpha(alpha)
         button.selected = tab.id == current
-        button.bar:SetShown(button.selected)
+        UI.SetDot(button.dot, nil, button.selected)
         button:Paint(false)
         button:ClearAllPoints()
-        if tab.icon then
-            button:SetWidth(width)
-            button:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -right, 0)
-            right = right + width + 4
-            aside = button
-        else
-            button:SetWidth(width)
-            button:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", left, 0)
-            left = left + width + 4
-        end
+        button:SetPoint("TOPLEFT", owner, "TOPLEFT", 0, -(owner.baseHeight - 4 + (index - 1) * SUB_ROW))
+        button:SetWidth(owner:GetWidth())
+        button:SetFrameLevel(owner:GetFrameLevel() + 4)
         button:Show()
     end
-    for index = (shown and #page.tabs or 0) + 1, #bar.buttons do
-        bar.buttons[index]:Hide()
+    for index = (shown and #page.tabs or 0) + 1, #tabs.buttons do
+        tabs.buttons[index]:Hide()
     end
-    local reset = window.resetButton
-    reset:ClearAllPoints()
-    if aside then
-        reset:SetPoint("RIGHT", aside, "LEFT", -4, 0)
-    else
-        reset:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
+    local extra = shown and #page.tabs * SUB_ROW + 4 or 0
+    for id, button in pairs(navButtons) do
+        button:SetHeight(button.baseHeight + (id == currentPage and extra or 0))
     end
+    LayoutNav()
 end
 
 local function HasSettings(tab)
@@ -3729,23 +3732,33 @@ end
 -- A page's entry in the sidebar. A main feature is a card: its icon on a
 -- tile, its name and below it what it counts (or OFF); the addon's own pages
 -- are plain rows with icon and name. The chosen one: the accent fading out to
--- the right, and a glowing bar at its left edge.
+-- the right, and a glowing bar at its left edge. The chosen page's tabs
+-- stand below it (RefreshTabs): the entry grows, its card with it, while
+-- everything else keeps to the row at its top (button.top).
 local function CreateNavButton(parent, page)
     local width, height = SIDEBAR - 24, page.area and 64 or NAV_ROW -- a main feature is a card
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(width, height)
     button.navId = page.id
+    button.baseHeight = height
 
     if page.area then
         UI.Card(button, "card", "cardBorder", 10)
     end
-    button.fill = UI.Round(button, "accentFade", page.area and 10 or 8, { sublevel = 2 })
+    -- Its own frame above the card; what lies on the button itself would
+    -- lie below the fill.
+    local top = CreateFrame("Frame", nil, button)
+    top:SetPoint("TOPLEFT")
+    top:SetPoint("TOPRIGHT")
+    top:SetHeight(height)
+    button.top = top
+    button.fill = UI.Round(top, "accentFade", page.area and 10 or 8, { sublevel = 2 })
     button.fill:SetGradient("HORIZONTAL", "accentFade", "accentFadeEnd", width, height)
     button.fill:Hide()
-    local hover = UI.Round(button, "hover", page.area and 10 or 8, { sublevel = 3 })
+    local hover = UI.Round(top, "hover", page.area and 10 or 8, { sublevel = 3 })
     hover:Hide()
 
-    button.bar = CreateFrame("Frame", nil, button)
+    button.bar = CreateFrame("Frame", nil, top)
     button.bar:SetSize(3, height - (page.area and 28 or 16))
     button.bar:SetPoint("LEFT")
     local stroke = button.bar:CreateTexture(nil, "ARTWORK")
@@ -3755,30 +3768,30 @@ local function CreateNavButton(parent, page)
     button.bar:Hide()
 
     if page.area then
-        local tile = CreateFrame("Frame", nil, button)
+        local tile = CreateFrame("Frame", nil, top)
         tile:SetSize(34, 34)
         tile:SetPoint("LEFT", 10, 0)
         UI.Round(tile, "control", 9)
         button.icon = UI.Icon(tile, page.icon, 20, "textMuted")
         button.icon:SetPoint("CENTER")
-        button.count = UI.Text(button, 12, "textMuted", "semibold")
+        button.count = UI.Text(top, 12, "textMuted", "semibold")
         button.count:SetPoint("RIGHT", -14, 0)
         button.count:SetJustifyH("RIGHT")
         button.count:SetJustifyV("MIDDLE")
-        button.pill = UI.Pill(button) -- "OFF" in place of the number
+        button.pill = UI.Pill(top) -- "OFF" in place of the number
         button.pill:SetPoint("RIGHT", -10, 0)
-        button.label = UI.Text(button, 14, "textDim", "medium")
+        button.label = UI.Text(top, 14, "textDim", "medium")
         button.label:SetPoint("LEFT", tile, "RIGHT", 10, 0)
         button.label:SetPoint("RIGHT", button.count, "LEFT", -8, 0)
         button.label:SetJustifyV("MIDDLE")
     else
-        button.icon = UI.Icon(button, page.icon, 16, "textMuted")
+        button.icon = UI.Icon(top, page.icon, 16, "textMuted")
         button.icon:SetPoint("LEFT", 14, 0)
-        button.label = UI.Text(button, 13, "textDim", "medium")
+        button.label = UI.Text(top, 13, "textDim", "medium")
         button.label:SetPoint("LEFT", button.icon, "RIGHT", 10, 0)
         button.label:SetJustifyV("MIDDLE")
         if page.dot then
-            button.dot = UI.GlowDot(button, 6)
+            button.dot = UI.GlowDot(top, 6)
             button.dot:SetPoint("RIGHT", -14, 0)
         end
     end
@@ -3799,40 +3812,21 @@ local function CreateNavButton(parent, page)
     return button
 end
 
--- The chosen page's tabs, at the top of the content: small buttons with the
--- accent stroke on the line below them. RefreshTabs fills them.
-local function CreateContentTabs()
-    local pixel = UI.Pixel(window)
-    local bar = CreateFrame("Frame", nil, window)
-    bar:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD - 12, -HEAD - pixel)
-    bar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -PAD, -HEAD - pixel)
-    bar:SetHeight(TABS)
-    local line = UI.Line(window, "cardBorder")
-    line:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR, -HEAD - TABS)
-    line:SetPoint("TOPRIGHT", window, "TOPRIGHT", -pixel, -HEAD - TABS)
-
-    bar.buttons = {}
-    function bar.NewTab(index)
-        local button = CreateFrame("Button", nil, bar)
-        button:SetHeight(TABS)
+-- The chosen page's tabs, rows in the sidebar that RefreshTabs fills and
+-- lays below the page's entry; the way back from a story and Reset in the
+-- head, to the left of close.
+local function CreateTabs()
+    local tabs = { buttons = {} }
+    function tabs.NewTab(index)
+        local button = CreateFrame("Button", nil, window.sidebar)
+        button:SetHeight(SUB_ROW)
         button.label = UI.Text(button, 13, "textDim", "medium")
-        button.label:SetPoint("CENTER")
+        button.label:SetPoint("RIGHT", -10, 0)
         button.label:SetJustifyV("MIDDLE")
-        -- A tab with an icon shows it in front of its name.
-        button.icon = UI.Icon(button, "gear", TAB_ICON, "textDim")
-        button.icon:Hide()
-        button.bar = CreateFrame("Frame", nil, button)
-        button.bar:SetHeight(2)
-        button.bar:SetPoint("BOTTOMLEFT", 10, 0)
-        button.bar:SetPoint("BOTTOMRIGHT", -10, 0)
-        local stroke = button.bar:CreateTexture(nil, "OVERLAY")
-        stroke:SetAllPoints(button.bar)
-        UI.Shade(stroke, "HORIZONTAL", "accent", "accent2")
-        UI.Shadow(button.bar, 7, 1, 0, "accentGlow")
+        button.label:SetWordWrap(false)
+        button.dot = UI.GlowDot(button, 6)
         function button:Paint(over)
-            local token = (over or self.selected) and "text" or "textDim"
-            UI.Ink(self.label, token)
-            UI.Tint(self.icon, token)
+            UI.Ink(self.label, (over or self.selected) and "text" or "textDim")
         end
         button:SetScript("OnEnter", function(self)
             self:Paint(true)
@@ -3843,22 +3837,22 @@ local function CreateContentTabs()
         button:SetScript("OnClick", function(self)
             SelectTab(self.id)
         end)
-        bar.buttons[index] = button
+        tabs.buttons[index] = button
         return button
     end
 
     -- In a fellow traveller's story: the way back to the overview.
-    bar.back = UI.Button(bar, function()
+    tabs.back = UI.Button(window, function()
         fellowStory = nil
         Render()
     end, "ghost", "chevron")
-    bar.back.icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) -- the chevron turned to point left
-    bar.back:SetPoint("LEFT", 2, 0)
-    bar.back:Hide()
+    tabs.back.icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) -- the chevron turned to point left
+    tabs.back:SetPoint("RIGHT", window.close, "LEFT", -8, 0)
+    tabs.back:Hide()
 
-    window.resetButton = UI.Button(bar, ResetClicked, "ghost", "reset")
-    window.resetButton:SetPoint("RIGHT", 0, 0)
-    window.tabs = bar
+    window.resetButton = UI.Button(window, ResetClicked, "ghost", "reset")
+    window.resetButton:SetPoint("RIGHT", window.close, "LEFT", -8, 0)
+    window.tabs = tabs
 end
 
 -- The sparks move only while the window is open and the player wants them.
@@ -3988,29 +3982,17 @@ local function BuildSidebar()
     window.search:SetPoint("TOPLEFT", 16, -HEAD - 16)
     window.search:SetPoint("TOPRIGHT", -16, -HEAD - 16)
 
-    local top, bottom = HEAD + 64, 12
-    for index = #pageOrder, 1, -1 do
-        local page = pages[pageOrder[index]]
-        local button = CreateNavButton(sidebar, page)
-        if page.bottom then
-            button:SetPoint("BOTTOMLEFT", 12, bottom)
-            bottom = bottom + NAV_ROW + 2
-        end
-    end
     for _, id in ipairs(pageOrder) do
-        if not pages[id].bottom then
-            navButtons[id]:SetPoint("TOPLEFT", 12, -top)
-            top = top + navButtons[id]:GetHeight() + 8
-        end
+        CreateNavButton(sidebar, pages[id])
     end
-    local line = UI.Line(sidebar, "windowBorder")
-    line:SetPoint("BOTTOMLEFT", 20, bottom + 6)
-    line:SetPoint("BOTTOMRIGHT", -20, bottom + 6)
+    window.navLine = UI.Line(sidebar, "windowBorder") -- above the addon's own pages
     window.sidebar = sidebar
+    LayoutNav()
 end
 
 -- The head right of the logo: the chosen page's name and what it is for, on
--- the sidebar's dark ground, and the close button. The ground is drawn on the window itself, so
+-- the sidebar's dark ground, and the close button (reset and the way back
+-- from a story to its left, see CreateTabs). The ground is drawn on the window itself, so
 -- that the grain lies over it as over the content.
 local function BuildHead()
     local pixel = UI.Pixel(window)
@@ -4026,12 +4008,12 @@ local function BuildHead()
 
     local area = CreateFrame("Frame", nil, window)
     area:SetPoint("TOPLEFT", SIDEBAR + PAD, -20)
-    area:SetSize(CONTENT_W - 60, 40)
+    area:SetSize(CONTENT_W - 200, 40) -- room for reset at the right
     area.name = UI.Text(area, 17, "text", "semibold")
     area.name:SetPoint("TOPLEFT")
     area.desc = UI.Text(area, 12, "textMuted")
     area.desc:SetPoint("TOPLEFT", area.name, "BOTTOMLEFT", 0, -6)
-    area.desc:SetWidth(CONTENT_W - 60)
+    area.desc:SetWidth(CONTENT_W - 200)
     area.desc:SetWordWrap(false)
     window.area = area
 
@@ -4039,6 +4021,7 @@ local function BuildHead()
         window:Hide()
     end, 28)
     close:SetPoint("TOPRIGHT", -12, -(HEAD - 28) / 2)
+    window.close = close
 end
 
 -- Shown instead of the content while the page's main feature is off.
@@ -4109,7 +4092,7 @@ local function Build()
 
     BuildSidebar()
     BuildHead()
-    CreateContentTabs()
+    CreateTabs()
     BuildNotice()
 
     window.scroll = UI.Scroll(window)
