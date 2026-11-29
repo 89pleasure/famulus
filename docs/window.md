@@ -143,8 +143,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   after an update (most addons open one at login, and several updated at once pile up). Instead:
   - **Once per account a card in the live feed**, eight seconds after login (not under the
     loading screen): the logo as its crest (`news` in `UI.BookPictures`), "Famulus 0.2.0",
-    "3 new things", "Under "About" in the window", and in the slot of a reaction a button (`info`)
-    that opens the window on About (`ns:ShowNews`, wins over the welcome page). 12 seconds, the
+    "3 new things", "Under "About" in the window", and in the slot of a reaction a button (`info`
+    and the text "View", `ui_news_view`, since 2026-11-29; a friend's reaction button stays an
+    icon) that opens the window on About (`ns:ShowNews`, wins over the welcome page). 12 seconds, the
     feed's sound. Also with the live feed off (the owner's request, 2026-11-29): the card is
     Famulus's own, no friend's event, so the feed's options do not apply then ("keep" is set only
     while it runs); only its sound switch is asked.

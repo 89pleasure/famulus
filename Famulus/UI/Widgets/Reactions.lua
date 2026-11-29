@@ -11,7 +11,8 @@ local HideTip = UI.HideTip
 -- What it does is its owner's: the scripts, `button.over` while the mouse is
 -- on it, and button:Paint() after that changes.
 --   button:Set(icon, lit, count, second) -- "cheer", true or false, a number
---       or nil, and a second icon or nil: it stands half behind the first,
+--       or nil (or a text, as the news card's "View"), and a second icon or
+--       nil: it stands half behind the first,
 --       which keeps a disc of the button's ground around it
 local REACTION_PAD, REACTION_COUNT_GAP = 7, 4
 local REACTION_BEHIND = 10 -- how far the second icon stands right of the first
@@ -45,7 +46,7 @@ function UI.ReactionButton(parent, size, iconSize)
     function button:Set(icon, lit, count, second)
         self.reactionIcon, self.lit = icon, lit and true or false
         self.secondIcon = second
-        local counted = (tonumber(count) or 0) > 0
+        local counted = type(count) == "string" and count ~= "" or (tonumber(count) or 0) > 0
         self.count:SetShown(counted)
         self.count:SetText(counted and tostring(count) or "")
         if second and not self.second then
