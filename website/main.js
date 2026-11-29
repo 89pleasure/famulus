@@ -339,6 +339,7 @@
   function renderAliases() {
     const list = $('#alias-list');
     list.textContent = '';
+    $('#alias-count').textContent = String(aliases.length); // the sidebar card counts them, as in the addon
     if (!aliases.length) {
       const empty = make('li', 'aliaslist__empty');
       empty.append(make('strong', '', t('w_list_empty')), make('span', '', t('w_list_empty_d')));
@@ -389,14 +390,6 @@
   // resets.
   const DEFAULTS = { chat: true, tooltip: true, menu: true, account: true, guildy: true, style: 'alias' };
   const resetButton = $('#alias-reset');
-  // Reset stands outside the tablist, left of the settings tab, whose width
-  // follows its name in the chosen language.
-  const gearTab = $('#alias-tab-display');
-  if (gearTab && 'ResizeObserver' in window) {
-    new ResizeObserver(() => {
-      resetButton.parentElement.style.setProperty('--gear-w', `${gearTab.offsetWidth}px`);
-    }).observe(gearTab);
-  }
   let asking = 0;
   const atDefaults = () => Object.entries(DEFAULTS).every(([key, value]) => state[key] === value);
 
@@ -511,6 +504,7 @@
   function renderWindow() {
     for (const tab of $$('[data-tab]', demo)) chooseTab(tab, tab.dataset.tab === state.tab);
     for (const pane of $$('[data-pane]', demo)) pane.hidden = pane.dataset.pane !== state.tab;
+    for (const name of $$('[data-tabname]', demo)) name.hidden = name.dataset.tabname !== state.tab; // in the head
     renderSettings();
     renderReset();
   }
