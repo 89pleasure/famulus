@@ -3283,9 +3283,10 @@ local function RefreshTabs()
     local shown = not searching and #page.tabs > 1
     local current = CurrentTab(page).id
     local owner = navButtons[currentPage]
-    -- The icon's column and where the name begins, as in the entry above; the
-    -- rows stand 6 px in from its edges.
-    local column, indent = (page.area and 27 or 22) - 6, (page.area and 54 or 40) - 6
+    -- The dot's column and where the name begins: under a plain row as in the
+    -- row, in a card less deep than its name, which stands beside a large tile.
+    -- The rows stand 6 px in from the entry's edges.
+    local column, indent = (page.area and 20 or 22) - 6, (page.area and 36 or 40) - 6
     local y = owner.baseHeight + 2
     for index, tab in ipairs(shown and page.tabs or {}) do
         local button = tabs.buttons[index] or tabs.NewTab(index)
