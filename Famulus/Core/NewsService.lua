@@ -63,7 +63,7 @@ function News.Story()
         chip = { text = "Famulus " .. News.RELEASE },
         title = ns.Plural("ui_news_card", News.COUNT):format(News.COUNT),
         detail = L.ui_news_card_detail:format(L.cat_about),
-        reaction = { icon = "info", given = NotGiven, give = function()
+        reaction = { icon = "info", label = L.ui_news_view, given = NotGiven, give = function()
             ns:ShowNews()
         end },
     }

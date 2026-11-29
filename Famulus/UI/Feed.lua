@@ -14,6 +14,7 @@
 --
 --   story.reaction = {             -- optional: a button at the band's right
 --       icon = "cheer",            -- end that reacts to a friend's event
+--       label = "View",            -- optional: a text beside the icon (news)
 --       given = function() return true end, -- whether the player has reacted
 --       give = function() end,     -- reacts
 --   }                              -- (who is nearby puts a whisper here, never given)
@@ -272,7 +273,7 @@ local function PaintReaction(button)
     local reaction = button.card.reaction
     if reaction then
         local given = reaction.given()
-        button:Set(type(given) == "string" and given or reaction.icon, given)
+        button:Set(type(given) == "string" and given or reaction.icon, given, reaction.label)
     end
 end
 
@@ -582,7 +583,7 @@ function Arrange(card, glide)
     PaintReaction(button)
     local right
     if reaction then
-        right = slim and SLIM_REACT_RIGHT + SLIM_REACT + 8 or REACT_RIGHT + REACT + REACT_GAP
+        right = button:GetWidth() + (slim and SLIM_REACT_RIGHT + 8 or REACT_RIGHT + REACT_GAP)
     else
         right = slim and SLIM_RIGHT or TEXT_RIGHT
     end

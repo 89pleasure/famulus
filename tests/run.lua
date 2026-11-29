@@ -6613,6 +6613,8 @@ do
     check(card and card.title:GetText() == ns.Plural("ui_news_card", News.COUNT):format(News.COUNT)
         and card.head:GetText() == "Famulus " .. News.RELEASE and card.react:IsShown()
         and FamulusDB.news.card == News.RELEASE, "a few seconds later a card in the live feed tells of the news")
+    check(card.react.count:IsShown() and card.react.count:GetText() == ns.L.ui_news_view and card.react:GetWidth() > 32,
+        "its button says what it does, beside the icon")
     Feed.Clear()
     News.Check()
     mock.Advance(10)
