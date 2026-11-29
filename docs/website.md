@@ -391,7 +391,7 @@ owner.
   - **Footer:** on top the brand (logo, name, tagline, one sentence on what Famulus is) with the
     current version as a pill ("Version <x> · What's new", to `CHANGELOG.md` on GitHub, because
     there are no GitHub releases), beside it three columns: Explore (the four areas,
-    Screenshots, Help & FAQ), Community (GitHub, Discord, CurseForge, Report a bug) and Legal
+    Screenshots, Help & FAQ), Community (GitHub, Discord, CurseForge, Wago since 2026-11-29, Report a bug) and Legal
     (Privacy, Copyright & trademarks, Licence = `LICENSE` on GitHub). Below a line the notice on Blizzard's
     trademarks (now also: the screenshots show game content © Blizzard) and "© 2026 89pleasure.
     All rights reserved." Discord links the server's permanent invite
@@ -513,7 +513,10 @@ owner.
   new tab (project verified on CurseForge, not yet listed publicly as of 2026-11-25). The project page,
   not a direct file link (the assistant's recommendation, the owner agreed): it always shows the
   newest file, offers the CurseForge app as well as the zip, and a file link would change with
-  every upload.
+  every upload. Since 2026-11-29 a second, ghost button beside it leads to Wago
+  (`addons.wago.io/addons/famulus`, `in_rel_btn_wago`; see "Wago" in docs/release.md), and the
+  texts `in_s1_d` and `in_rel_d` name both; the two buttons sit in `.release__btns` and wrap
+  when the box gets narrow.
 - **Head and link previews (2026-11-25, the owner's request to check the metadata; details the
   assistant's decisions):** The description is at most about 155 characters in both languages
   (Google cuts longer ones). Open Graph and `twitter:card` (`summary`) tags make a card in
@@ -533,7 +536,8 @@ owner.
   heads and the framed screenshots of the CurseForge description, drawn from this page by
   `tools/make_curseforge_art.js` (see "Description with pictures" in docs/release.md). The page
   itself does not use them; it only publishes them, so the description can load them from
-  famulus.camp. Redraw them when a screenshot here or an area's title changes.
+  famulus.camp. Redraw them when a screenshot here or an area's title changes. The same pictures
+  on Wago's page colour lie in `assets/wago/` (since 2026-11-29, see "Wago" in docs/release.md).
 - **Deliberately not included yet:** a preview image
   for shared links (see "Head and link previews"), WOFF2 fonts (the TTFs from the addon are
   loaded, ~100 KB each).

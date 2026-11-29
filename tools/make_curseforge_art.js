@@ -11,7 +11,10 @@
 // 1672 px wide, twice the 836 px of CurseForge's description column, and stand
 // on CurseForge's page colour, so their edges vanish into it. With names, only
 // those pictures are drawn. Chrome is looked up at the usual places;
-// CHROME=<path> overrides that; DEBUG=1 prints each step.
+// CHROME=<path> overrides that; DEBUG=1 prints each step. PAGE=<colour> draws
+// them for another page; the Wago set (docs/wago/description.md):
+//
+//   PAGE=#212121 node tools/make_curseforge_art.js website/assets/wago
 
 'use strict';
 
@@ -29,8 +32,8 @@ const outDir = path.resolve(outArg || path.join(site, 'assets', 'curseforge'));
 // pictures are drawn at twice that.
 const COLUMN = 836;
 const SCALE = 2;
-// The page colour of curseforge.com, read 2026-11-27.
-const PAGE = '#0d0d0d';
+// The page colour of curseforge.com, read 2026-11-27 (addons.wago.io: #212121, 2026-11-29).
+const PAGE = process.env.PAGE || '#0d0d0d';
 
 const chrome = process.env.CHROME || [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',

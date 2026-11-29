@@ -1162,7 +1162,7 @@ code { padding: 1px 6px; border-radius: 5px; background: rgb(255 255 255 / 0.07)
 .release img { flex: none; }
 .release h3 { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
 .release p { margin-top: 4px; font-size: 14.5px; color: var(--text-dim); }
-.release .btn { margin-left: auto; }
+.release__btns { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
 /* Links in running text (here and in the help's answers): the page's links
    are bare, so these get a line. */
 .release p a, .faq__a a { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent-line); text-underline-offset: 3px; transition: color 0.2s, text-decoration-color 0.2s; }
@@ -1368,7 +1368,7 @@ code { padding: 1px 6px; border-radius: 5px; background: rgb(255 255 255 / 0.07)
   .toast { padding-right: 12px; }
   .chip--ghost { margin-left: 0; }
   .release { flex-direction: column; align-items: flex-start; }
-  .release .btn { margin-left: 0; }
+  .release__btns { margin-left: 0; }
 
   /* The closest three one below the other, each as a row: crest, then name. */
   .ftiles { grid-template-columns: minmax(0, 1fr); gap: 10px; }
