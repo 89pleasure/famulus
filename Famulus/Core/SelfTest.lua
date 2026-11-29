@@ -446,6 +446,23 @@ local function CheckChronicleIds()
     else
         Add("chronicle", "special items", "warn", "C_Item.GetItemInfoInstant is missing; the IDs cannot be checked")
     end
+    -- The last bosses' kill counts (issue #146): read by category and position, as Forever's window does.
+    local total, missing, seen = 0, {}, {}
+    for _, statistic in pairs(Chronicle.finalBosses) do
+        if type(statistic) == "number" and not seen[statistic] then
+            seen[statistic], total = true, total + 1
+            if Chronicle.BossKills(statistic) == nil then
+                missing[#missing + 1] = tostring(statistic)
+            end
+        end
+    end
+    table.sort(missing)
+    if #missing == 0 then
+        Add("chronicle", "boss kill counts", "ok", "the client counts all " .. total)
+    else
+        Add("chronicle", "boss kill counts", "warn", string.format("%d of %d not found in category %d, first clears unknown: %s",
+            #missing, total, Chronicle.BOSS_KILLS, table.concat(missing, ", ")))
+    end
 end
 
 local function CheckIdleCost()

@@ -607,6 +607,31 @@ end
 -- Sharing sends them, the window shows them; a label is c_stat_<id>.
 ChronicleService.STATISTICS = { 60, 107, 98, 932 }
 
+-- The statistics category "Boss Kills": one kill count per last boss of a
+-- dungeon (ChronicleService.finalBosses names their IDs).
+ChronicleService.BOSS_KILLS = 14821
+
+-- How often the character has defeated a boss, as the server counts it (kills
+-- from before Famulus included), or nil when the client does not tell.
+-- Forever reads a statistic by category and position, as Sharing.lua does.
+function ChronicleService.BossKills(statistic)
+    if not (GetCategoryNumAchievements and GetStatistic) then
+        return nil
+    end
+    local category = ChronicleService.BOSS_KILLS
+    for index = 1, GetCategoryNumAchievements(category) or 0 do
+        local quantity, _, id = GetStatistic(category, index)
+        if not ns.IsSecret(id) and id == statistic then
+            if ns.IsSecret(quantity) then
+                return nil
+            end
+            -- "1,234", "1.234", or "--" for none
+            return tonumber((string.gsub(tostring(quantity), "[^%d]", ""))) or 0
+        end
+    end
+    return nil
+end
+
 function ChronicleService.Character()
     return character
 end

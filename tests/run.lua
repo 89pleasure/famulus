@@ -1876,11 +1876,17 @@ do -- bosses no encounter event tells: by the dead unit's GUID, by looting it
     mock.Fire("UNIT_DIED", vanCleef)
     mock.Fire("PARTY_KILL", "Player-1-SELF", vanCleef)
     check(#Bosses() == 0, "a dead boss waits a moment for the encounter's own name")
+    -- The server's kill counts (issue #146): VanCleef once, Thermaplugg many times before Famulus.
+    mock.state.statistics = { [Chronicle.finalBosses[2747]] = "1", [Chronicle.finalBosses[2940]] = "1,234" }
     mock.Fire("ENCOUNTER_END", 2747, "Edwin van Cleef", 1, 5, 1)
-    mock.Advance(2)
+    mock.Advance(1)
+    check(#Bosses() == 0, "a last boss waits a moment for its kill count")
+    mock.Advance(1.1)
     local bosses = Bosses()
     check(#bosses == 1 and bosses[1].id == 2747 and bosses[1].name == "Edwin van Cleef" and bosses[1].instance == "The Deadmines",
         "a boss told once though three ways tell it, under the name the encounter gives")
+    check(bosses[1].firstEver == 1 and Chronicle.Text(bosses[1]) == "The Deadmines cleared for the first time",
+        "a kill count of one is a true first clear")
     clock = clock + 60
     local gilnid = "Creature-0-1-36-1-1763-0000000004"
     mock.Fire("UNIT_DIED", gilnid)
@@ -1905,8 +1911,15 @@ do -- bosses no encounter event tells: by the dead unit's GUID, by looting it
     mock.state.loot = { vanCleef }
     mock.Fire("LOOT_OPENED")
     mock.Fire("ENCOUNTER_END", 2772, "Mekgineer Thermaplugg", 1, 5, 1)
+    mock.Advance(2.1) -- (a last boss waits for its kill count)
     bosses = Bosses()
     check(#bosses == 3 and bosses[3].id == 2940, "a boss told already is no new one when looted; a boss with two rows is named by its last")
+    -- (the test kills him in the Deadmines' zone, so the instance is named after it)
+    check(bosses[3].first == 1 and bosses[3].firstEver == nil and Chronicle.Text(bosses[3]) == "The Deadmines cleared",
+        "first since Famulus, but the server counted earlier kills: no first clear")
+    mock.state.statistics = { [Chronicle.finalBosses[2747]] = "--" }
+    check(Chronicle.BossKills(Chronicle.finalBosses[2747]) == 0 and Chronicle.BossKills(Chronicle.finalBosses[2940]) == nil,
+        "a count the game prints as -- is none; one the client does not list is unknown")
     mock.state.units, mock.state.loot = nil, nil
     setState({ zone = "Westfall", level = 13 })
     mock.Fire("ZONE_CHANGED_NEW_AREA")
