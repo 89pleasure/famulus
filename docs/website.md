@@ -303,8 +303,9 @@ owner.
   - **For the capture:** client and Famulus in English (otherwise item and class names stay
     German, see "Sample entries"), then `/fam chronicle demo` and
     `/fam fellows demo`.
-  - **Behind since 2026-11-29:** the screenshots here and in the gallery still show the tab bar
-    above the content; the addon has its tabs in the sidebar since #135. New captures needed.
+  - **Behind since 2026-11-29:** the screenshots here and in the gallery still show an area's
+    settings as a gear tab at the right end of its tabs; they are on the Settings page now, one
+    tab per area. New captures needed.
   - **State (since 2026-11-27, evening):** Chronicle › Everyone in the five schemes, from the
     owner's screenshots on Windows (`_forever_/Screenshots/WoWScrnShot_112726_1845xx.jpg`,
     3840 × 2160: `184543` Lemon, `184615` Mint, `184622` Rose, `184629` Lilac, `184641` Amber;
@@ -637,32 +638,31 @@ owner.
     no horizontal scrolling, no console messages.
 - **Aliases window (2026-11-27, issue #50; built after the owner's screenshot of Aliases ›
   Settings, details the assistant's decisions, not yet seen by the owner):** as the window in
-  the addon (see "Layout" in docs/window.md). **Since 2026-11-29 with the addon's new sidebar**
-  (the owner's request after #135): a head across the top (logo and name, then "Aliases · Names"
-  with the chosen tab muted beside the area, `.fwin__tabname`, its line, "Reset" on Settings
-  only, asking first, then close), a sidebar that is the same on every page (search, then the
-  three areas as cards: a 24 px tile with the icon, the name at 40 px, a muted number at the
-  right: Chronicle 18 and Fellowship 6 as the page's demos have them, Aliases the live count,
-  `#alias-count`; below a line Settings and About as plain rows; only Aliases works). The
-  Aliases card is open: the accent border, the fading accent on its head (square at the
-  bottom) with the glowing bar, and below it its tabs "Names" and "Settings" as the tablist
-  (`aria-orientation="vertical"`, arrow keys as before), by name at 40 px, the chosen one on a
-  soft accent with a glowing dot under the tile, Settings below a line (`.is-apart`). The
-  content starts right below the head; the tab bar with the gear and `--gear-w` are gone. The master
-  switch, the counters ("5/5", "6 of 10 active") and the tab's title and description are gone,
-  as in the addon (`state.master` stays on). Settings is a list of the features (`ALIAS_FEATURES`
-  in `main.js`: chat, tooltip, menu, Battle.net characters and, since 2026-11-27, Guildy, as if Guildy were
-  loaded; its switch changes nothing in the picture), each with its icon (`i-chat`, `i-tooltip`, `i-menu`, `i-link`, `i-shield`, from
-  `tools/make_media.py`), name, "On · 1 option" and its switch, and beside it the chosen one in
-  full: area, name, switch, "On" and "Default: on", description and, for chat, the option
-  "Display". No live picture: the game view below the window shows the effect. "Characters of
+  the addon (see "Layout" in docs/window.md), since 2026-11-29 with the Settings page: a head
+  across the top (logo and name, then the chosen page's name and its line, close), a sidebar that
+  is the same on every page (search, the three areas as cards with a tile, the name and a muted
+  number at the right: Chronicle 18 and Fellowship 6 as the page's demos have them, Aliases the
+  live count, `#alias-count`, "Off" while its main switch is off; below a line Settings and About
+  as rows). The Aliases card and the Settings row are buttons (`data-tab`, the chosen one with
+  `aria-current`, the fading accent and the glowing bar); Chronicle, Fellowship and About do
+  nothing. Aliases shows the list alone. Settings shows the Settings page's tabs (General,
+  Chronicle, Fellowship, Aliases, Appearance, Language & time; only Aliases is chosen, the others
+  are pictures) with "Reset" at their right end, asking first, and below them Settings › Aliases:
+  a list of the entries (`ALIAS_FEATURES` in `main.js`: the main switch `master`, chosen first as
+  in the addon, then chat, tooltip, menu, Battle.net characters and Guildy, as if Guildy were
+  loaded; its switch changes nothing in the picture), each with its icon (`i-tag`, `i-chat`,
+  `i-tooltip`, `i-menu`, `i-link`, `i-shield`, from `tools/make_media.py`), name, "On · 1 option" and
+  its switch, and beside it the chosen one in full: area, name, switch, "On" and "Default: on",
+  description and, for chat, the option "Display". No live picture: the game view below the
+  window shows the effect; the main switch off shows the real names there. "Characters of
   Battle.net friends" switches nothing else in the demo (in the addon it only stops learning new
-  characters). Below 900 px one column with the cards as a row (the open card with its tabs
-  side by side and the line upright; search, Settings and About hidden), below 680 px the
-  cards only as tiles and the open one only as its tabs (with its head, German did not fit
-  at 375 px), and the settings stack. Checked on 2026-11-29 at 1440, 1024, 768 and 375 px, the
-  row at 375 px in all five languages: tabs by click and arrow keys, the head's tab name, Reset
-  asks and resets, the count, no horizontal scrolling, no console messages.
+  characters). From the morning of 2026-11-29 to the evening the window showed the addon's
+  sidebar with the tabs inside the open card (#136); back with the addon. Below 900 px one column
+  with the cards and the Settings row as one row (search and About hidden), below 680 px only
+  their icons, on the Settings page only the chosen tab, and the settings stack. Checked on
+  2026-11-29 at 1440, 768 and 375 px in German: the list, Settings › Aliases, the main switch
+  (count "Off", real names in the chat, Reset active), no horizontal scrolling, no console
+  messages.
 - **Animated title of the aliases (2026-11-27, the owner's request: a title that shows by example
   how you name your friends; wording, examples and timing the assistant's decisions, not yet seen
   by the owner):** "To you, Grimtusk is just Tom." / "Nenn Grimtusk einfach Tom." (`al_title`

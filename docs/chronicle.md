@@ -836,7 +836,7 @@ picture-book look are built and checked against the mock only.
   Schattenflut) would stand twice; then the character name alone stands there (since
   2026-11-29), on the website too.
   - **Option** "Character name behind the alias" (`general.chronicleNames`, default on) as its
-    own entry under the heading "Display" in Chronicle › Settings, below the features (until
+    own entry under the heading "Display" in Settings › Chronicle, below the features (until
     2026-11-25 a card of its own, see "Settings tabs" in `docs/window.md`). Off: only the alias. The
     option only applies to the brackets; the class icon has no switch (confirmed by the owner,
     2026-11-24).

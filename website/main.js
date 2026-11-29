@@ -266,13 +266,14 @@
   const form = $('#alias-form');
   const nameField = $('#alias-name');
   const aliasField = $('#alias-alias');
-  // master stays on: since 2026-11-24 the addon has it under Settings › General,
-  // which the demo does not show. entry: the feature chosen in Settings.
-  const state = { master: true, chat: true, tooltip: true, menu: true, account: true, guildy: true, style: 'alias', tab: 'names', entry: 'chat', editing: null, tip: MIRA };
+  // master: the area's main switch, first in Settings › Aliases as in the
+  // addon. entry: the feature chosen in Settings.
+  const state = { master: true, chat: true, tooltip: true, menu: true, account: true, guildy: true, style: 'alias', tab: 'names', entry: 'master', editing: null, tip: MIRA };
 
-  // The aliases' features in Settings, as their entries in the addon (Guildy's
-  // as if Guildy were loaded).
+  // The aliases' entries in Settings, as in the addon: the main switch, then
+  // the features (Guildy's as if Guildy were loaded).
   const ALIAS_FEATURES = [
+    { key: 'master', icon: 'tag', name: 'w_aliases', desc: 'w_aliases_d' },
     { key: 'chat', icon: 'chat', name: 'f_chat', desc: 'f_chat_d', options: 1 },
     { key: 'tooltip', icon: 'tooltip', name: 'f_tooltip', desc: 'f_tooltip_d' },
     { key: 'menu', icon: 'menu', name: 'f_menu', desc: 'f_menu_d' },
@@ -339,7 +340,8 @@
   function renderAliases() {
     const list = $('#alias-list');
     list.textContent = '';
-    $('#alias-count').textContent = String(aliases.length); // the sidebar card counts them, as in the addon
+    // The sidebar card counts them, as in the addon; switched off it says so.
+    $('#alias-count').textContent = state.master ? String(aliases.length) : t('off');
     if (!aliases.length) {
       const empty = make('li', 'aliaslist__empty');
       empty.append(make('strong', '', t('w_list_empty')), make('span', '', t('w_list_empty_d')));
@@ -385,10 +387,10 @@
     }
   }
 
-  // Reset works on the settings section only, like in the addon: the
-  // features there. The first click asks; a second one within four seconds
+  // Reset works on Settings › Aliases only, like in the addon: the features
+  // there. The first click asks; a second one within four seconds
   // resets.
-  const DEFAULTS = { chat: true, tooltip: true, menu: true, account: true, guildy: true, style: 'alias' };
+  const DEFAULTS = { master: true, chat: true, tooltip: true, menu: true, account: true, guildy: true, style: 'alias' };
   const resetButton = $('#alias-reset');
   let asking = 0;
   const atDefaults = () => Object.entries(DEFAULTS).every(([key, value]) => state[key] === value);
@@ -502,9 +504,13 @@
   }
 
   function renderWindow() {
-    for (const tab of $$('[data-tab]', demo)) chooseTab(tab, tab.dataset.tab === state.tab);
+    // The sidebar's Aliases card opens the list, its Settings entry Settings › Aliases.
+    for (const page of $$('[data-tab]', demo)) {
+      if (page.dataset.tab === state.tab) page.setAttribute('aria-current', 'page');
+      else page.removeAttribute('aria-current');
+    }
     for (const pane of $$('[data-pane]', demo)) pane.hidden = pane.dataset.pane !== state.tab;
-    for (const name of $$('[data-tabname]', demo)) name.hidden = name.dataset.tabname !== state.tab; // in the head
+    for (const name of $$('[data-page]', demo)) name.hidden = name.dataset.page !== state.tab; // in the head
     renderSettings();
     renderReset();
   }
@@ -537,7 +543,6 @@
       renderWindow();
     });
   }
-  tablist($('.fwin__tabs', demo));
   demo.addEventListener('change', event => {
     if (event.target.id !== 'alias-style') return;
     state.style = event.target.value;

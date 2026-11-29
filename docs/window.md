@@ -19,13 +19,10 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     without a sidebar (`page.sidebar = false`); both are removed again.
   - **Header** (76 high, across the full width, dark ground like the sidebar): on the left logo, name
     and tagline; next to them name and description of the selected page (`window.area`, during a
-    search "Search" and the number of hits), and beside the name, muted, the chosen tab
-    ("Chronicle · Settings", `window.area.tab`; not on a page with one tab): so "Reset" reads as
-    resetting that tab, not the area. On the right Close, "Reset" to its left.
+    search "Search" and the number of hits); on the right only Close.
   - **Sidebar:** search at the top, below it the main features as cards (`navButtons`, 64 high,
     since 2026-11-27 at the owner's request: with three entries the rows left the sidebar
-    empty): the icon on a small tile (24 px, icon 16; 34 and 20 until 2026-11-29, made smaller so
-    that the name stands at 40 like its tabs), the name (wraps to a second line if long), and at the right a
+    empty): the icon on a tile, the name (wraps to a second line if long), and at the right a
     small live number without a label (12 px, semibold, `textMuted`) (`page.count`: the chronicle's entries, the fellow
     travellers, the aliases), redrawn with the window's refresh on `CHRONICLE_CHANGED`,
     `FELLOWS_CHANGED` and `ALIASES_CHANGED`. The owner first chose a live count as a subtitle
@@ -35,31 +32,14 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     "About" as plain rows. Seen in game and confirmed by the owner (2026-11-27: "good like this");
     the former line "x of y active" and the line "Active"
     under "About" are removed (the owner's decision, 2026-11-24).
-  - **Tabs in the sidebar (since 2026-11-29, the owner's request: more height for the content):**
-    the chosen page's sub-areas stand below its entry as rows (`window.tabs.buttons`, 30 high,
-    `RefreshTabs`), inside a main feature's card, which grows with them; the entries below move
-    down (the Settings row at the bottom moves up). Only the chosen page is open. The rows stand
-    6 px in from the card's edges, 2 px below its head and 8 px above its bottom. While open,
-    the accent of the entry's head is square at the bottom (`fillOpen`), running into the tabs,
-    and the chosen card has the accent border (`cardActive`, as the rail's chosen card; the
-    owner's wishes after a look in game, 2026-11-29). Each tab by
-    name, under the entry's name (40 px in, in a card and in a plain row alike); the chosen one
-    lies on a soft accent (`accentSoft`) with a glowing dot under the entry's icon, a hovered one
-    on the hover tone. An area's
-    settings tab (`CategoryTab`, "Settings", `ui_tab_display`) has no gear: it
-    would repeat the Settings page below (the owner's decision after the first look in game,
-    2026-11-29; before, the gear stood in front of it). Instead it stands apart from the views,
-    below a hairline (`divider`, across the card 8 px in from its edges like the rows' accent, 9 px of room;
-    `tab.split` on an area's page); the Settings page's own tabs, all settings, have none. A page with only
-    one sub-area ("About") shows none; during a search no page is chosen and none are shown. In a
-    fellow traveller's story the tabs stay, "Overview" chosen, and the way back
-    (`window.tabs.back`) stands at the top left of the content, above the person's card, which
-    moves down 28 px. Before, the tabs stood in a bar of 48 px at the top of the content. Seen in
-    game (screenshot, 2026-11-29): the tabs in the open card, Reset in the head. The rest (no
-    gear; the accent below the chosen tab, the tab in the head and the way back above the card
-    after a review with the `ux-designer` skill; the spacing, the square accent, the border of
-    the open card and the line above its settings) checked against the mock only.
-  - **Content:** begins 24 px below the head. Title and
+  - **Content:** at the very top the page's sub-areas as tabs (`window.tabs`, 48 high, stroke with
+    gradient under the selected one), "Reset" at their right end. An area's tabs are its views
+    only; its settings are a tab on the Settings page (see "Settings page"). No tab has an icon.
+    From 2026-11-29 the tabs stood for a few hours as rows in the sidebar, inside the chosen
+    area's card (PR #135); back in the content at the owner's request, since the sidebar moved
+    too much when cards opened and closed. A page with only one sub-area (Aliases, "About")
+    shows no tabs; during a search there are none. In a fellow traveller's story the way back
+    (`window.tabs.back`) stands in place of the tabs. Title and
     description of the sub-area are no longer shown above the content (their texts,
     `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
     (`Ground` in `UI/Window/Options.lua`), so that the grain runs over it as one band.
@@ -67,7 +47,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   - In the code the areas are still called "pages" (`pages`, buttons `navButtons`) and the
     sub-areas "tabs" (`page.tabs`, `window.tabs`, texts `ui_tab_<id>`); where the project notes
     say "tabs" of an area, they mean the entries of the sidebar. The tab row in the
-    content (`UI.Tabs`, later `window.tabs` as a bar) and the heading "Features" are gone.
+    content (`UI.Tabs`) with a sliding marker and the heading "Features" are gone.
   - Window 1180 × 730 like the settings window of FlareUI (the owner's request,
     2026-11-23; before that 880 × 590).
   - Seen and confirmed in game by the owner (2026-11-23, "looks great"), together with the
@@ -77,21 +57,28 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   test checks this). Order since 2026-11-24: Chronicle, Fellow travellers, Aliases (see
   "Requirements"); `ns.categories` follows it, so that the master switches are in the same order.
   Each area has a layout of its own (`layouts.<area>` in
-  `UI/Window/Options.lua`). `aliases`: tab "Names" with the card "New alias" and the card
-  "Your aliases" (avatar with initial), tab "Settings" (until 2026-11-23 "Display") with the alias
-  features. `chronicle`: see "Chronicle". `fellows`: see "Fellow travellers". The settings have the
-  tabs "General" (master switches, feedback in chat, minimap icon, character profile),
-  "Appearance" (colour scheme, embers, window size) and "Language & time" (German "Sprache &
-  Zeit": language, time format, date format; see "Time and date format"; tab id `language`).
+  `UI/Window/Options.lua`): it returns the page's views and its tab for the Settings page.
+  `aliases`: only the list, the card "New alias" and the card "Your aliases" (avatar with
+  initial), so no tabs. `chronicle`: see "Chronicle". `fellows`: see "Fellow travellers".
   The first page on opening is the first in the sidebar,
   so since 2026-11-24 the chronicle (before that the aliases).
+- **Settings page (since 2026-11-29, the owner's request: one place for all settings, instead of
+  a "Settings" tab in every area and the Settings page beside them):** tabs "General" (feedback in
+  chat, minimap icon, character profile), one per main feature in the sidebar's order
+  ("Chronicle", "Fellowship", "Aliases"; `CategoryTab`, tab id = category, label `area_<id>`),
+  "Appearance" (colour scheme, embers, window size) and "Language & time" (German "Sprache &
+  Zeit": language, time format, date format; see "Time and date format"; tab id `language`).
+  Until 2026-11-29 each area had a tab "Settings" (`ui_tab_record`, `ui_tab_display`) below a
+  hairline, and General held the master switches under the heading "Features" (`ui_features`).
+  A main feature's tab counts as data (`tab.live`) where it shows some (Fellowship: tidying up),
+  so data signals lay it out anew. Checked against the mock only, not yet seen in game.
 - **Master switch** (since 2026-11-24, the owner's decision: "Only the master switches"):
-  the three categories as the first entries, under the heading "Features", in Settings › General
-  (`CategoryItem`, texts `area_<id>` and `area_<id>_desc`). The switches of the individual features
-  stay on their tabs. If a category is off, its entry in the sidebar is greyed out and carries
-  "OFF", its tabs are greyed out, and instead of the content its page shows
-  a notice with the button "Switch on in settings" (`window.offNotice`), which
-  opens Settings › General.
+  the first entry on its main feature's tab of the Settings page (`CategoryItem`, texts
+  `area_<id>` and `area_<id>_desc`), above the switches of its features. That tab has no
+  `category`, so it stays whole while the category is off. If a category is off, its entry in
+  the sidebar is greyed out and carries "OFF", its tabs are greyed out, and instead of the
+  content its page shows a notice with the button "Switch on in settings" (`window.offNotice`),
+  which opens the category's tab on the Settings page.
 - **Welcome page (`UI/Window/Welcome.lua`, since 2026-11-26, issue #46; set up step by step since
   2026-11-27, the owner's request, chosen on the mockup "Famulus-Einrichtung in Schritten", claude.ai
   artifact `BhZh9kh6ZaBWSaaX84Rxxi`):** With the defaults a new player sees only the journey
@@ -183,13 +170,13 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `/fam report` or About › "Copy bug report". What it shows and why: see "Bug report" in
   docs/testing.md.
 - **Reset** acts on the tab (features of the whole section, addon options only their
-  key; on Settings › General also the three master switches). The first click asks
+  key; on a main feature's tab also its master switch). The first click asks
   ("Really reset?", red), a second within four seconds carries it out; greyed out on
   default values; not present without settings (list of aliases, "About") and on a
   switched-off page.
-- **Search:** in the header, across all pages and tabs, hits grouped per tab in cards ("Aliases ·
-  Settings"); no tabs in the results view. It leaves out the content of a switched-off feature,
-  but finds its master switch. On a page without a sidebar the
+- **Search:** in the header, across all pages and tabs, hits grouped per tab in cards ("Settings ·
+  Aliases"); no tabs in the results view. It leaves out an area's views while it is switched
+  off; its settings, master switch included, are still found (greyed out). On a page without a sidebar the
   hits take the full width. A person (an alias, a fellow traveller) is found by what their own
   row says, not by the name of the page or tab ("o" found all 500 fellow travellers through
   "overview"), and a tab shows at most 60 of them (`FELLOW_ROWS`), the rest as "N more" at the
@@ -197,7 +184,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   nothing; without one the search asks for its cards and built the book with every key.
 - **Drawing again (since 2026-11-28; checked against the mock only):** data signals
   (`CHRONICLE_CHANGED`, `ALIASES_CHANGED`, `FELLOWS_CHANGED`, `SOCIAL_CHANGED`) lay the window
-  out anew only on an area's page or during a search; on "Settings" and "About" they refresh
+  out anew only on an area's page, a settings tab marked `live` or during a search; elsewhere on "Settings" and on "About" they refresh
   numbers and switches (`RequestRefresh("state")`). `Render` closes an open dropdown unless the
   same settings tab is drawn again, so news that comes in does not take the menu away. What a
   tab's cards, book and rail all need is built once per drawing and kept in `window.drawn`
@@ -206,7 +193,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `UI/Window/Options.lua` had 198 at its fullest point. Extracting the chronicle's entries and shared
   book session headings leaves room for 20 more top-level locals (verified with LuaJIT).
 - **Time and date format (since 2026-11-26):** Settings › Language & time, below the language.
-  The three have a tab of their own, so that General keeps the master switches and how the addon
+  The three have a tab of their own, so that General keeps how the addon
   behaves, and resetting General no longer resets the language.
   `general.timeFormat`: `"24h"` (default, 21:40) or `"12h"` (9:40 PM; midnight 12 AM, noon
   12 PM; `g_timeFormat_am`/`_pm`). `general.dateFormat`: `"auto"` (default, the language's order,
@@ -272,7 +259,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   Do not build it back in without asking. The signal is still called `THEME_CHANGED` and fires on
   a change of colour scheme.
 - **Accents and effects:** Accent, gradient and glow stand only for "active / here": switch on
-  (gradient, glow), selected tab (soft accent and glowing dot in the sidebar), selected area in the
+  (gradient, glow), selected tab (stroke with gradient and glow), selected area in the
   sidebar (fading gradient, glowing bar, counter on an accent badge), the chosen entry of a
   settings tab (card, mark on the left; until 2026-11-25 the card of a running feature with a
   fine accent border), a lit chip, the pill "On", field with focus (ring), logo. In addition,
@@ -288,7 +275,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
 - **Background (2026-11-19, the owner's request):** A fine grain (`grain.tga`, pure
   noise, one texel per screen pixel via `SetTexCoord`, `UI.Grain`) lies as a band across the
   full window width, sidebar and content alike, as high as the header (`GRAIN_BAND`), and
-  fades out below the head. The owner's decisions after looks in game: a first
+  fades out below the tabs. The owner's decisions after looks in game: a first
   version with a cloudy layer looked blotchy; the same everywhere, the grain was too much; from five
   switchable variants the owner chose "sidebar and header", but as one continuous band at
   header height. The selection in the window is removed again. The content gets slightly darker
@@ -303,8 +290,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   room for pictures of what an option does later. The owner's own idea was a narrow list with a
   fixed panel that follows the mouse (variant A, the assistant's recommendation); also rejected:
   C (tiles, options in a drawer) and D (a list that unfolds, explanations as tooltips). Every tab
-  with settings (`tab.split`: Chronicle, Fellow travellers and Aliases › Settings, Settings ›
-  General, Appearance and Language & time) shows, instead of cards of rows (`Render` → `RenderSplit`):
+  with settings (`tab.split`: every tab of the Settings page: General, Chronicle, Fellowship, Aliases,
+  Appearance and Language & time) shows, instead of cards of rows (`Render` → `RenderSplit`):
   - **On the left the entries** (`LIST_W` 296 px, scrolls on its own): one per item that is no
     option of another (features, master switches, the addon's own options, tidying up), 56 px
     tall: its icon on a small tile (30 px, lit in the accent while a switch is on), the name,
@@ -316,7 +303,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     a click on another one chooses it. The choice is kept per tab (`chosenEntries`), at first the
     first entry.
   - **On the right the chosen entry in full** (a card of 584 px, scrolls on its own): its
-    picture if it has one, above the name the page's name ("Chronicle"; added on 2026-11-25 after
+    picture if it has one, above the name the page's name ("Settings"; added on 2026-11-25 after
     the owner's first look in game, as in the mockup), the name with its control at the right
     (switch, dropdown, swatches or
     button), pills with the state ("On" in the accent) and the default ("Default: on",

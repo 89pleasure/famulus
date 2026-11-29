@@ -11,7 +11,7 @@ Custom names for other players, modelled on the addon CustomNames
 - **Category of its own, `aliases`,** with a master switch, as an area of its own in the sidebar (since
   2026-11-18, see "The window"). Tab "Names": input row (character name, alias,
   "Save") and one row per alias (a click loads it into the input row, the cross removes
-  it); tab "Settings": the features. The search finds aliases and character names.
+  it); the features on Settings › Aliases (since 2026-11-29; before, a tab "Settings" here). The search finds aliases and character names.
 - **Data, not a setting:** `FamulusDB.aliases = { [key] = { name, alias } }`, account-wide,
   outside the profiles; "Reset" and switching profiles leave the list alone. Access only
   via `ns.AliasService` (`Modules/Aliases/AliasService.lua`); changes announce themselves with the
