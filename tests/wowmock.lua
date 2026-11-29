@@ -967,6 +967,27 @@ function UnitIsConnected(unit)
     local member = GroupMember(unit)
     return not (member and member.offline)
 end
+-- member.far: out of sight (UnitIsVisible false)
+function UnitIsVisible(unit)
+    local member = GroupMember(unit)
+    return member ~= nil and not member.far
+end
+-- Quests: mock.state.quests = { 101, 102 } (the player's log, by quest ID);
+-- member.quests = { [101] = true } (what a party member is on).
+C_QuestLog = {
+    GetNumQuestLogEntries = function()
+        local quests = mock.state.quests or {}
+        return #quests, #quests
+    end,
+    GetInfo = function(index)
+        local id = (mock.state.quests or {})[index]
+        return id and { questID = id, isHeader = false } or nil
+    end,
+    IsUnitOnQuest = function(unit, questID)
+        local member = GroupMember(unit)
+        return member ~= nil and member.quests ~= nil and member.quests[questID] == true
+    end,
+}
 function UnitIsDeadOrGhost(unit)
     local member = GroupMember(unit)
     return member and member.dead or false

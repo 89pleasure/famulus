@@ -556,15 +556,107 @@ local function OnLuaWarning(_, event, text)
     end
 end
 
+-- Quest probe: does the client tell when a party member's quests change, and
+-- does C_QuestLog.IsUnitOnQuest hold at a distance? Traced in developer mode
+-- (kind QUEST) to learn whether the groups can list quests done together.
+-- shortcut: a measurement only; remove once docs/fellows.md has the answer.
+local QUEST_EVENTS = { "UNIT_QUEST_LOG_CHANGED", "QUEST_ACCEPTED", "QUEST_WATCH_UPDATE", "QUEST_TURNED_IN", "QUEST_REMOVED" }
+local questsOf = {} -- [guid] = { [questID] = true }: which of the player's quests a party member was on
+
+local function Flag(value)
+    return ns.IsSecret(value) and "secret" or value and "yes" or "no"
+end
+
+-- The quests to ask about: the player's own, and those a member was on before
+-- (IsUnitOnQuest takes any ID, so a quest the player turned in can still be
+-- seen to leave the member's log).
+local function QuestIDs(old)
+    local ids, seen = {}, {}
+    for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+        local info = C_QuestLog.GetInfo(i)
+        local id = info and not info.isHeader and info.questID
+        if type(id) == "number" and not seen[id] then
+            seen[id], ids[#ids + 1] = true, id
+        end
+    end
+    for id in pairs(old or {}) do
+        if not seen[id] then
+            seen[id], ids[#ids + 1] = true, id
+        end
+    end
+    table.sort(ids)
+    return ids
+end
+
+local function OnItList(questID)
+    local units = {}
+    for i = 1, 4 do
+        local unit = "party" .. i
+        if UnitGUID(unit) then
+            local on = C_QuestLog.IsUnitOnQuest(unit, questID)
+            units[#units + 1] = ns.IsSecret(on) and (unit .. "?") or on and unit or nil
+        end
+    end
+    return #units > 0 and table.concat(units, " ") or "nobody"
+end
+
+local function OnQuestEvent(_, event, arg)
+    if event == "UNIT_QUEST_LOG_CHANGED" then
+        if arg == "player" then
+            ns:DevTrace("QUEST", "player log changed")
+            return
+        end
+        local guid = type(arg) == "string" and arg:match("^party%d$") and UnitGUID(arg)
+        if ns.IsSecret(guid) or not guid then
+            return
+        end
+        local old = questsOf[guid]
+        local now, gone, new = {}, {}, {}
+        for _, id in ipairs(QuestIDs(old)) do
+            local on = C_QuestLog.IsUnitOnQuest(arg, id)
+            if ns.IsSecret(on) then
+                ns:DevTrace("QUEST", arg .. " changed, IsUnitOnQuest secret")
+                return
+            end
+            now[id] = on or nil
+            if on and not (old and old[id]) then
+                new[#new + 1] = "+" .. id
+            elseif not on and old and old[id] then
+                gone[#gone + 1] = "-" .. id
+            end
+        end
+        questsOf[guid] = now
+        local diff = table.concat(gone, " ") .. (#gone > 0 and #new > 0 and " " or "") .. table.concat(new, " ")
+        local visible = UnitIsVisible and Flag(UnitIsVisible(arg)) or "unknown"
+        ns:DevTrace("QUEST", string.format("%s changed (visible %s, online %s)%s: %s", arg, visible,
+            Flag(UnitIsConnected(arg)), old and "" or " first look", diff ~= "" and diff or "same quests"))
+    elseif event == "QUEST_WATCH_UPDATE" then
+        ns:DevTrace("QUEST", "progress " .. tostring(arg))
+    elseif event == "QUEST_REMOVED" then
+        ns:DevTrace("QUEST", "removed " .. tostring(arg))
+    else
+        local what = event == "QUEST_ACCEPTED" and "accepted " or "turned in "
+        ns:DevTrace("QUEST", what .. tostring(arg) .. ", on it: " .. OnItList(arg))
+    end
+end
+
 local function SetDevEvents(enabled)
+    local probe = C_QuestLog and C_QuestLog.IsUnitOnQuest and C_QuestLog.GetInfo
     if enabled then
         ns:RegisterEvent("ADDON_ACTION_BLOCKED", devOwner, OnActionBlocked)
         ns:RegisterEvent("ADDON_ACTION_FORBIDDEN", devOwner, OnActionBlocked)
         ns:RegisterEvent("LUA_WARNING", devOwner, OnLuaWarning)
+        for _, event in ipairs(probe and QUEST_EVENTS or {}) do
+            ns:RegisterEvent(event, devOwner, OnQuestEvent)
+        end
     else
         ns:UnregisterEvent("ADDON_ACTION_BLOCKED", devOwner)
         ns:UnregisterEvent("ADDON_ACTION_FORBIDDEN", devOwner)
         ns:UnregisterEvent("LUA_WARNING", devOwner)
+        for _, event in ipairs(QUEST_EVENTS) do
+            ns:UnregisterEvent(event, devOwner)
+        end
+        questsOf = {}
     end
 end
 

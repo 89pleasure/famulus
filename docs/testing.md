@@ -191,6 +191,17 @@ at `D:\Games\World of Warcraft\_forever_`, the repo at `E:\Develop\wow\famulus`;
   payload argument (fixed and checked against the mock on 2026-11-29). Since 2026-11-25 sharing also
   writes every step of the exchange into `FamulusDB.devTrace` (see "Trace" under "Sharing"). Off by
   default, then it costs nothing. Switching it off clears log and trace.
+- **Quest probe (since 2026-11-29, temporary):** in developer mode the trace also gets lines of
+  kind `QUEST`, by unit token and quest ID only: `UNIT_QUEST_LOG_CHANGED` of a party member with
+  which of the player's quests it gained or lost (`C_QuestLog.IsUnitOnQuest`, also for a quest the
+  player already turned in), whether the member is visible (`UnitIsVisible`) and online; the
+  player's own `QUEST_ACCEPTED` and `QUEST_TURNED_IN` with who of the party is on the quest,
+  `QUEST_WATCH_UPDATE` and `QUEST_REMOVED`. Question: can the groups ("Runden") list quests done
+  together? Open: does the event fire for every bit of a member's progress or only on accepting
+  and turning in, and does `IsUnitOnQuest` hold for a member far away or in another zone. Test
+  with a second player: accept a quest together, make progress (once close, once apart), turn it
+  in one after the other. Remove the probe (`Core/SelfTest.lua`) once the answer is in
+  docs/fellows.md.
 - **Bug report (since 2026-11-26, issue #47; copying confirmed in game on 2026-11-26):**
   `/fam report` or About › "Copy bug report" runs the self-test quietly (`ns:RunSelfTest(true)`)
   and shows `ns:BugReport()` (`Core/SelfTest.lua`) in a small window of its own (`UI/Window/Report.lua`,
