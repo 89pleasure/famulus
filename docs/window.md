@@ -93,8 +93,12 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       with." and its lead), the website's four parts as tiles (chronicle, fellow travellers, live
       feed, aliases; "Already on" on what runs), the colour scheme as swatches (`UI.Swatches`,
       the owner's request, 2026-11-27; the window follows at once), "Set up now" (the owner's wording), "Switch
-      everything on", a note that each step shows an example and that sharing reaches only
-      friends and guild with Famulus, "Later".
+      everything on", a note that each step shows an example and that "Switch everything on"
+      also switches on sharing, "Later", and below it what "Later" leaves running: the chronicle
+      keeps recording, sharing stays off or on, as it is (`ui_welcome_later_off`/`_on`; hidden
+      while the journey is off). The sharing step names what goes out: milestones, those
+      recorded before included, and the stats. Both since 2026-11-29 after a review of the
+      onboarding with the `ux-designer` skill.
     - **A step** per feature in `Welcome.STEPS` the client can run, five: the four and, after
       sharing, the live feed with the reactions (the owner's request after the first look in game,
       2026-11-27). "Step 2 of 5" with a bar per step, the area, the

@@ -760,8 +760,16 @@ do
     check(#page.tiles == 4 and lit[1] and not lit[2] and lit[3] and lit[4],
         "four tiles as on the website; the journey, the live feed and the aliases run already")
     check(page.setup.label:GetText() == "Set up now" and page.all.label:GetText() == "Switch everything on"
-        and page.note:GetText():find("only to friends and guild", 1, true) ~= nil,
-        "set up step by step or all at once; sharing reaches only friends and guild")
+        and page.note:GetText():find("also switches on sharing", 1, true) ~= nil,
+        "set up step by step or all at once; the note says that all at once shares too")
+    check(page.laterNote:IsShown() and page.laterNote:GetText() == "Your chronicle keeps recording for you. Sharing stays off.",
+        "below \"Later\": the chronicle keeps recording, sharing stays off")
+    ns:SetOption("sharing", "enabled", true)
+    page:Refresh()
+    check(page.laterNote:GetText() == "Your chronicle keeps recording for you. Sharing stays on.",
+        "with sharing on, the note says it stays on")
+    ns:SetOption("sharing", "enabled", false)
+    page:Refresh()
     check(page.embers.playing, "the page's own sparks rise")
     local dots = page.scheme.swatches.dots
     check(page.scheme:IsShown() and page.scheme.label:GetText() == "Colour scheme" and #dots == #ns.UI.accents
@@ -1656,7 +1664,7 @@ do
         ns:SetOption("general", "language", language)
         mock.Advance(0.1)
         openAgain()
-        local laterBottom = -page.later.mockPoint[5] + page.later:GetHeight()
+        local laterBottom = -page.laterNote.mockPoint[5] + page.laterNote:GetStringHeight()
         local fits = page.start:IsShown() and page.title:GetText() == ns.L.ui_welcome_title and laterBottom <= PAGE_H
             and page.setup:GetWidth() + page.all:GetWidth() + 12 <= 960
         mock.Click(page.setup)
