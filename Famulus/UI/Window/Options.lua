@@ -2689,7 +2689,16 @@ do
             return item.desc(), "textMuted"
         end
         local state = item.get() and L.ui_state_on or L.ui_state_off
-        local count = #entry.options
+        -- A group of chips (the live feed's kinds) counts as one option.
+        local count, groups = 0, {}
+        for _, option in ipairs(entry.options) do
+            if not (option.group and groups[option.group]) then
+                count = count + 1
+            end
+            if option.group then
+                groups[option.group] = true
+            end
+        end
         if count > 0 then
             return ns.Plural("ui_entry_options", count):format(state, count), "textMuted"
         end

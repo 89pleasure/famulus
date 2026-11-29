@@ -44,8 +44,7 @@ local options = {
     { key = "keep", type = "toggle", default = false },
     { key = "sound", type = "toggle", default = true },
     { key = "own", type = "toggle", default = false },
-    { key = "group", type = "toggle", default = true },
-    { key = "groupZone", type = "toggle", default = true },
+    { key = "group", type = "select", default = "away", values = { "show", "away", "hide" } },
 }
 for _, kind in ipairs(KINDS) do
     options[#options + 1] = { key = kind, type = "toggle", default = not OFF_BY_DEFAULT[kind], group = "kinds", icon = ICONS[kind] }
@@ -198,18 +197,20 @@ local function Story(entry, kind, sample)
     return story
 end
 
--- With "group": a group member's event the player most likely saw, so no
--- card; with "groupZone" only while both are in the same zone (a dungeon
--- names itself in `instance`). Read only when a card would come.
+-- A group member's event the player most likely saw brings no card: with
+-- "group" on "away" only while both are in the same zone (a dungeon names
+-- itself in `instance`), on "hide" wherever they are. Read only when a card
+-- would come.
 local function SeenTogether(entry)
-    if feed:Get("group") ~= true then
+    local group = feed:Get("group")
+    if group ~= "away" and group ~= "hide" then
         return false
     end
     local Social = ns.SocialService
     local key = Social.Key(entry.who)
     for _, member in ipairs(ns.GroupService.Members(true)) do
         if Social.Key(member.name) == key then
-            return feed:Get("groupZone") ~= true or (entry.zone or entry.instance) == ns.Zone()
+            return group == "hide" or (entry.zone or entry.instance) == ns.Zone()
         end
     end
     return false

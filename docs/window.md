@@ -308,7 +308,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   - **On the left the entries** (`LIST_W` 296 px, scrolls on its own): one per item that is no
     option of another (features, master switches, the addon's own options, tidying up), 56 px
     tall: its icon on a small tile (30 px, lit in the accent while a switch is on), the name,
-    below it "On · 11 options" for a switch, what it does for the other kinds, or why it cannot
+    below it "On · 11 options" for a switch (a group of chips counts as one, since 2026-11-29:
+    the live feed's 14 kinds made it "20 options"), what it does for the other kinds, or why it cannot
     run; at the right the switch (with a hit area of its own), the chosen value of a select or the
     colour scheme's dot. A block's title ("Features", "Display", "Tidy up") stands as
     a heading above its entries. The chosen entry lies on a card with the accent mark at its left;

@@ -643,9 +643,9 @@ picture-book look are built and checked against the mock only.
   - **Not for the group (the owner's request, 2026-11-29):** a friend in the player's group
     (`GroupService.Members(true)`, name by `SocialService.Key`) gets no card while both are in
     the same zone (`entry.zone`, for a dungeon `entry.instance`, against `ns.Zone()`): the player
-    most likely saw it. Options `group` ("Not for my group") and `groupZone` ("Only in the same
-    zone"), both on; with `groupZone` off the group's cards stay away wherever they are. The book
-    still has the entries. Zone rather than distance: `UnitInRange`/`UnitIsVisible` may be secret
+    most likely saw it. One select `group` ("Group members"): `show` (always), `away` (only from
+    other zones, the default), `hide` (never). First two switches; the owner found the feed's
+    options too many, so they became one select. The book still has the entries. Zone rather than distance: `UnitInRange`/`UnitIsVisible` may be secret
     in combat, when deaths and bosses happen. An entry without a zone always comes. Checked
     against the mock only.
   - Switches per event kind (`level`, `death`, `boss`, `pvpRank`, `instance`, `achievement`,

@@ -2214,22 +2214,20 @@ do -- the live feed: what was just written down appears on screen for a while
     ns:SetOption("liveFeed", "level", true)
     -- A group member's event the player most likely saw brings no card.
     mock.state.group = { members = { { name = "Jaina", surname = "Proudmoore", guid = "Player-1-JAINA", level = 16 } } }
-    check(ns:GetOption("liveFeed", "group") == true and ns:GetOption("liveFeed", "groupZone") == true,
-        "from the start group members' events are left out, only in the same zone")
+    check(ns:GetOption("liveFeed", "group") == "away", "from the start group members' cards come only from other zones")
     Chronicle.Add("death", { zone = ns.Zone(), who = "Jaina Proudmoore", t = time() - 27, probe = true })
     check(#Feed.Shown() == 0, "a group member's event in the player's zone brings no card")
     Chronicle.Add("death", { zone = "Faraway", who = "Jaina Proudmoore", t = time() - 28, probe = true })
     check(#Feed.Shown() == 1, "in another zone it does")
     Feed.Clear()
-    ns:SetOption("liveFeed", "groupZone", false)
+    ns:SetOption("liveFeed", "group", "hide")
     Chronicle.Add("death", { zone = "Faraway", who = "Jaina Proudmoore", t = time() - 29, probe = true })
-    check(#Feed.Shown() == 0, "without the zone switch, no card for the group wherever they are")
-    ns:SetOption("liveFeed", "group", false)
+    check(#Feed.Shown() == 0, "\"never show\": no card for the group wherever they are")
+    ns:SetOption("liveFeed", "group", "show")
     Chronicle.Add("death", { zone = ns.Zone(), who = "Jaina Proudmoore", t = time() - 30, probe = true })
-    check(#Feed.Shown() == 1, "with the group switch off, the group's events come as any other")
+    check(#Feed.Shown() == 1, "\"always show\": the group's events come as any other")
     Feed.Clear()
-    ns:SetOption("liveFeed", "group", true)
-    ns:SetOption("liveFeed", "groupZone", true)
+    ns:SetOption("liveFeed", "group", "away")
     mock.state.group = nil
     enable("liveFeed", false)
     Chronicle.Add("level", { level = 17, who = "Jaina Proudmoore", t = time() - 25, probe = true })
@@ -4398,9 +4396,9 @@ do
     local kinds = chips()
     -- Every kind is a chip; all are on but the zones, the last two are the zones and the reactions.
     local n = #ns.features.liveFeed.KINDS
-    check(recording[4].sub:GetText() == "On  ·  " .. (n + 6) .. " options" and #visibleRows() == 6 and #kinds == n
+    check(recording[4].sub:GetText() == "On  ·  6 options" and #visibleRows() == 5 and #kinds == n
         and detail.chipsTitle:GetText() == "Kinds of events" and detail.chipsCount:GetText() == (n - 1) .. " of " .. n .. " on",
-        "the live feed: duration, keeping the last three, sound, own events and the group's two as rows, every kind as a chip, all but one on")
+        "the live feed: duration, keeping the last three, sound, own events and group members as rows, every kind as a chip, all but one on; the chips count as one option")
     check(kinds[2].label:GetText() == "Deaths" and kinds[2].on and kinds[2].option.icon == "skull" and ns.UI.media.skull
         and kinds[n - 1].label:GetText() == "New zones" and not kinds[n - 1].on and not kinds[n - 1].lit.parts[1]:IsShown() and kinds[n].label:GetText() == "Reactions" and kinds[n].option.icon == "cheer",
         "each chip with its kind's icon, lit while on")
