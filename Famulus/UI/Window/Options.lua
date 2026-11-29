@@ -3292,7 +3292,6 @@ local function RefreshTabs()
         button.id = tab.id
         button.label:SetText(tab.label and tab.label() or page.title())
         button.label:SetPoint("LEFT", indent, 0)
-        button.rule:SetPoint("BOTTOMLEFT", button, "TOPLEFT", indent, 4)
         button.dot:SetPoint("CENTER", button, "LEFT", column, 0)
         local alpha = tab.category ~= nil and not ns:IsCategoryEnabled(tab.category) and 0.5 or 1
         button.label:SetAlpha(alpha)
@@ -3859,7 +3858,9 @@ local function CreateTabs()
         button.hover:Hide()
         button.dot = UI.GlowDot(button, 6)
         button.rule = UI.Line(button) -- above it, while it stands apart
-        button.rule:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", -8, 4)
+        -- From card edge to card edge: the rows stand 6 px in from them.
+        button.rule:SetPoint("BOTTOMLEFT", button, "TOPLEFT", -6, 4)
+        button.rule:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", 6, 4)
         button.rule:Hide()
         function button:Paint(over)
             UI.Ink(self.label, (over or self.selected) and "text" or "textDim")
