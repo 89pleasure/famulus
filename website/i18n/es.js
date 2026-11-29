@@ -325,7 +325,7 @@ window.FAMULUS_I18N.es = {
   hp_q_friends: '¿Mis amigos también necesitan Famulus?',
   hp_a_friends: 'Puedes registrar tu viaje y usar Comunidad, «Cerca» y los alias por tu cuenta. Si tú y tus amigos activáis la opción de compartir, sus logros pueden aparecer en tu crónica y podrás reaccionar a ellos desde los avisos en pantalla.',
   hp_q_send: '¿Qué envía Famulus y a quién?',
-  hp_a_send: 'Si activas «Compartir con amigos», Famulus envía tus logros, algunas estadísticas del personaje y tus reacciones a las personas de tu lista de amigos y de tu hermandad que también usan el addon. Los datos de Comunidad y los alias se guardan en tu equipo.',
+  hp_a_send: 'Si activas «Compartir con amigos», Famulus envía tus logros, algunas estadísticas del personaje y tus reacciones a las personas de tu lista de amigos y de tu hermandad que también usan el addon. Los datos de Comunidad y los alias se guardan en tu equipo. En grupo, «Avisar a mi grupo en el chat» publica en el chat de grupo tus desafíos y las mazmorras que terminas y, al terminar una mazmorra, da las gracias al grupo por su nombre. Está activado desde el principio. Puedes desactivarlo en los ajustes de la Crónica.',
   hp_q_alias: '¿Pueden otros jugadores ver los alias que pongo?',
   hp_a_alias: 'Los alias solo aparecen en tu pantalla. Si compartes una captura o estás en directo, se podrán ver cuando muestres el chat o el cuadro de información del personaje.',
   hp_q_feed: '¿Cómo muevo los eventos en pantalla?',
