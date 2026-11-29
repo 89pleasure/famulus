@@ -177,6 +177,11 @@ change is in the game after `/reload`. On the Windows machine (since 2026-11-18)
 at `D:\Games\World of Warcraft\_forever_`, the repo at `E:\Develop\wow\famulus`;
 `Interface\AddOns\Famulus` there is a directory junction to `Famulus\`.
 
+- **An update needs no restart, `/reload` is enough** (checked in game on 2026-11-29, Windows):
+  `/reload` reads the `.toc` again (a changed `## Version` shows in `GetAddOnMetadata`), loads a
+  Lua file newly listed there and shows a newly added `.tga`. Unlike retail, where addons such as
+  DBM and WeakAuras ask for a restart after an update, Famulus therefore has no restart notice.
+  Not checked: new fonts and sounds; check that when a release adds one.
 - `/fam test` checks against the real client: the API each feature needs, the uncertain spots
   named above (textures, camera zoom, popup names, map, error text globals) and the assumptions from
   "WoW Forever: what you need to know". The report ends up in `FamulusDB.selfTest`.
