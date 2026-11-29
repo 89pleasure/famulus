@@ -1,9 +1,9 @@
--- Tells the player's party in chat what the group cares about: a level-up,
--- a challenge completed and a boss defeated for the first time (the last
--- boss of an instance: "Uldaman cleared"). Everyone in the party reads it,
--- with Famulus or without:
+-- Tells the player's party in chat what the group cares about: a challenge
+-- completed and a boss defeated for the first time (the last boss of an
+-- instance: "Uldaman cleared"). Level-ups stay out: they mean nothing to a
+-- group (the owner). Everyone in the party reads it, with Famulus or without:
 --
---   "{rt2} Famulus: Reached level 40"
+--   "{rt2} Famulus: Uldaman cleared"
 --
 -- The client draws {rt2} as the orange circle raid icon for everyone; an
 -- addon cannot send a picture of its own, the server removes |T escapes.
@@ -68,7 +68,7 @@ local function Line(entry)
     if kind == "boss" and not entry.first then
         return nil
     end
-    if kind ~= "level" and kind ~= "achievement" and kind ~= "boss" then
+    if kind ~= "achievement" and kind ~= "boss" then
         return nil
     end
     local told = entry

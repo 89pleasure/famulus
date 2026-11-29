@@ -2280,25 +2280,25 @@ do -- the live feed: what was just written down appears on screen for a while
     Feed.Clear()
     forgetProbes()
 end
-do -- telling the group: level-ups, challenges and first victories go to party chat
+do -- telling the group: challenges and first boss victories go to party chat
     local groupChat = ns.features.groupChat
     mock.Advance(3) -- (lines of earlier tests are out)
     mock.said = {}
     FamulusDB.groupChatTold = nil
     check(groupChat.enabled and mock.CountMessageFilters("CHAT_MSG_PARTY") == 1, "telling the group is on from the start")
     mock.state.group = nil
-    Chronicle.Add("level", { level = 31, t = time() - 40, probe = true })
+    Chronicle.Add("achievement", { id = 7, name = "Wanderer", t = time() - 40, probe = true })
     check(#mock.said == 0, "solo, nothing goes to chat")
     mock.state.group = { members = {} }
     mock.state.instanceType = "arena"
-    Chronicle.Add("level", { level = 31, t = time() - 39, probe = true })
+    Chronicle.Add("achievement", { id = 7, name = "Wanderer", t = time() - 39, probe = true })
     check(#mock.said == 0, "in an arena nothing goes to chat: the group is strangers")
     mock.state.instanceType = nil
     ns:SetOption("general", "chatOutput", false)
-    Chronicle.Add("level", { level = 32, t = time() - 41, probe = true })
+    Chronicle.Add("achievement", { id = 7, name = "Wanderer", t = time() - 41, probe = true })
     ns:SetOption("general", "chatOutput", true)
-    check(#mock.said == 1 and mock.said[1].chatType == "PARTY" and mock.said[1].text == "{rt2} Famulus: Reached level 32",
-        "in a party a level-up goes to party chat with the marker: " .. tostring(mock.said[1] and mock.said[1].text))
+    check(#mock.said == 1 and mock.said[1].chatType == "PARTY" and mock.said[1].text == "{rt2} Famulus: Challenge completed: Wanderer",
+        "in a party a challenge goes to party chat with the marker: " .. tostring(mock.said[1] and mock.said[1].text))
     check(FamulusDB.groupChatTold == true and lastChat():find(ns.L.msg_group_chat_told:format(ns.L.f_groupChat, ns.L.cat_general), 1, true) ~= nil,
         "the first line tells the player once where to switch it off, even with Famulus's chat feedback off")
     local told = #mock.chat
@@ -2306,9 +2306,10 @@ do -- telling the group: level-ups, challenges and first victories go to party c
     Chronicle.Add("death", { zone = "Nowhere", t = time() - 43, probe = true })
     Chronicle.Add("zone", { zone = "Nowhere", t = time() - 44, probe = true })
     Chronicle.Add("level", { level = 33, who = "Jaina Proudmoore", t = time() - 45, probe = true })
-    Chronicle.Add("level", { level = 34, t = time() - 3600, probe = true })
+    Chronicle.Add("achievement", { id = 8, name = "Old", t = time() - 3600, probe = true })
+    Chronicle.Add("level", { level = 34, t = time() - 50, probe = true })
     mock.Advance(2)
-    check(#mock.said == 1, "a boss defeated before, a death, a zone, a friend's news and old news stay out of chat")
+    check(#mock.said == 1, "a boss defeated before, a death, a zone, a friend's news, old news and a level-up stay out of chat")
     Chronicle.Add("boss", { name = "Archaedas", first = 1, instance = "Uldaman", t = time() - 46, probe = true })
     Chronicle.Add("boss", { name = "Grimlok", first = 1, t = time() - 47, probe = true })
     check(#mock.said == 2 and mock.said[2].text == "{rt2} Famulus: Uldaman cleared", "a first victory over the last boss clears the instance")
@@ -2325,16 +2326,16 @@ do -- telling the group: level-ups, challenges and first victories go to party c
     check(#mock.said == 4 and mock.said[4].text == "{rt2} Famulus: Challenge completed: Explorer", "after it, it goes")
     check(#mock.chat == told, "the notice comes only once")
     mock.state.group = { raid = true, members = {} }
-    Chronicle.Add("level", { level = 35, t = time() - 49, probe = true })
+    Chronicle.Add("achievement", { id = 9, name = "Raider", t = time() - 49, probe = true })
     mock.Advance(2)
     check(#mock.said == 4, "in a raid nothing goes to chat")
     -- Famulus users see the flame in place of the raid icon; other lines stay as they are.
-    check(mock.ChatMessage("CHAT_MSG_PARTY", "{rt2} Famulus: Reached level 32") == groupChat.LOGO .. " Famulus: Reached level 32"
+    check(mock.ChatMessage("CHAT_MSG_PARTY", "{rt2} Famulus: Uldaman cleared") == groupChat.LOGO .. " Famulus: Uldaman cleared"
         and mock.ChatMessage("CHAT_MSG_PARTY", "{rt2} pull now") == "{rt2} pull now",
         "the chat filter puts the flame on Famulus lines only")
     mock.state.group = { members = {} }
     enable("groupChat", false)
-    Chronicle.Add("level", { level = 36, t = time() - 50, probe = true })
+    Chronicle.Add("achievement", { id = 10, name = "Quiet", t = time() - 50, probe = true })
     mock.Advance(2)
     check(#mock.said == 4 and mock.CountMessageFilters("CHAT_MSG_PARTY") == 0, "switched off, nothing goes and the filter is gone")
     enable("groupChat")

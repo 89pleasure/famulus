@@ -823,8 +823,8 @@ picture-book look are built and checked against the mock only.
     calls methods of the manager and notes taint itself in the process. Whether the hook stays
     without a warning in the Forever client is not checked in game.
 - **Telling the group (`groupChat`, the owner's request, 2026-11-29; checked against the mock
-  only, not yet seen in game):** the player's own level-ups, challenges and bosses defeated for
-  the first time (the last boss of an instance: "Uldaman cleared") go to party chat as
+  only, not yet seen in game):** the player's own challenges and bosses defeated for the first
+  time (the last boss of an instance: "Uldaman cleared") go to party chat as
   `{rt2} Famulus: <the chronicle's headline>`, in the sender's language, a challenge as the
   game's link (`GetAchievementLink`). Everyone in the party reads it, with Famulus or without
   (the idea: make Famulus known, as Polestar does with its quest lines). The client draws
@@ -833,7 +833,7 @@ picture-book look are built and checked against the mock only.
   Famulus users. The player sees their own line too (Polestar hides it by default, so its line
   shows only as a speech bubble). Only in a party or an instance group: not solo, in a raid, a
   battleground or an arena. Left out on purpose (the owner: only what matters to a group):
-  deaths, zones, dungeons entered, professions, abilities, mounts, items, PvP ranks, friends'
+  level-ups ("they make no sense in a group"), deaths, zones, dungeons entered, professions, abilities, mounts, items, PvP ranks, friends'
   news. Lines go out 1.5 s apart, wait during chat lockdown, and are dropped after 120 s or when
   the player leaves the group. The first line tells the player once per account where to switch
   it off (`FamulusDB.groupChatTold`). On from the start (see "Defaults" in AGENTS.md); it listens

@@ -35,7 +35,7 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 | Chronicle | Follow my friends (level-ups on your friends list) | off |
 | Chronicle | Share with friends (addon messages between Famulus users) | off |
 | Chronicle | Show events on screen | **on** |
-| Chronicle | Tell my group in chat (level-ups, challenges, first victories) | **on** |
+| Chronicle | Tell my group in chat (challenges, first boss victories) | **on** |
 | Fellowship | Record my fellowship | off |
 | Fellowship | Nearby (friends and guild in your zone) | off |
 | Aliases | In chat, in the tooltip, in the context menu | **on** |

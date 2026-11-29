@@ -204,7 +204,7 @@ SCENES.feed = {
 }
 
 -- Telling the group: a few lines of party chat, among them the player's
--- level-up as the feature sends it, with the flame Famulus users see. Off,
+-- first victory over a boss as the feature sends it, with the flame Famulus users see. Off,
 -- the line is not there.
 SCENES.groupChat = {
     Build = function(scene, width, height)
@@ -218,7 +218,7 @@ SCENES.groupChat = {
         local lines = { Shared.Said(L.ui_preview_chat_party, lysa, L.ui_preview_chat_3, "chatParty") }
         if feature.enabled then
             local me = ns.ChronicleService.Character() or mira
-            local told = Shared.Said(L.ui_preview_chat_party, me, feature.LOGO .. " Famulus: " .. L.c_level:format(40), "chatParty")
+            local told = Shared.Said(L.ui_preview_chat_party, me, feature.LOGO .. " Famulus: " .. L.c_boss_first:format(ns.ChronicleService.Sample("boss").name), "chatParty")
             told.mark = 3
             lines[2] = told
         end

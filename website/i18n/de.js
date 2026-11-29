@@ -325,7 +325,7 @@ window.FAMULUS_I18N.de = {
   hp_q_friends: 'Brauchen meine Freunde Famulus auch?',
   hp_a_friends: 'Du kannst allein loslegen. Deine Chronik, die Gemeinschaft, „In der Nähe“ und deine Aliase funktionieren auch ohne Famulus bei deinen Freunden. Wenn ihr das Teilen einschaltet, siehst du ihre geteilten Meilensteine in der Chronik und kannst direkt in der Live-Einblendung darauf reagieren.',
   hp_q_send: 'Was verschickt Famulus und an wen?',
-  hp_a_send: 'Wenn du „Mit Freunden teilen“ einschaltest, sendet Famulus Meilensteine, ausgewählte Charakterstatistiken und deine Reaktionen. Empfänger sind Freunde auf deiner Freundesliste und Gildenmitglieder, die ebenfalls Famulus nutzen. Gemeinschaft und Aliase speichern ihre Daten lokal. In einer Gruppe schreibt „Meiner Gruppe im Chat erzählen“ deine Stufenaufstiege, Herausforderungen und ersten Bosssiege in den Gruppenchat. Das ist von Anfang an eingeschaltet. Abschalten kannst du es in den Chronik-Einstellungen.',
+  hp_a_send: 'Wenn du „Mit Freunden teilen“ einschaltest, sendet Famulus Meilensteine, ausgewählte Charakterstatistiken und deine Reaktionen. Empfänger sind Freunde auf deiner Freundesliste und Gildenmitglieder, die ebenfalls Famulus nutzen. Gemeinschaft und Aliase speichern ihre Daten lokal. In einer Gruppe schreibt „Meiner Gruppe im Chat erzählen“ deine Herausforderungen und ersten Bosssiege in den Gruppenchat. Das ist von Anfang an eingeschaltet. Abschalten kannst du es in den Chronik-Einstellungen.',
   hp_q_alias: 'Sehen andere die Aliase, die ich vergebe?',
   hp_a_alias: 'Aliase erscheinen nur bei dir. In einem Stream oder auf einem Screenshot können andere sie sehen, wenn dort dein Chat oder Tooltip zu sehen ist.',
   hp_q_feed: 'Wie verschiebe ich die Live-Einblendung?',
