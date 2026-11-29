@@ -3200,7 +3200,13 @@ local function RefreshNav()
         local button, page = navButtons[id], pages[id]
         local selected = not searching and id == currentPage
         button.selected = selected
-        button.fill:SetShown(selected)
+        -- Open, its tabs stand below it: the accent runs square into them.
+        local open = selected and #page.tabs > 1
+        button.fill:SetShown(selected and not open)
+        button.fillOpen:SetShown(open)
+        if button.card then
+            button.card.border:SetColor(selected and "cardActive" or "cardBorder")
+        end
         button.bar:SetShown(selected)
         button.label:SetText(page.title())
         UI.Ink(button.label, selected and "text" or "textDim")
@@ -3276,8 +3282,9 @@ local function RefreshTabs()
     local shown = not searching and #page.tabs > 1
     local current = CurrentTab(page).id
     local owner = navButtons[currentPage]
-    -- The icon's column and where the name begins, as in the entry above.
-    local column, indent = page.area and 27 or 22, page.area and 54 or 40
+    -- The icon's column and where the name begins, as in the entry above; the
+    -- rows stand 6 px in from its edges.
+    local column, indent = (page.area and 27 or 22) - 6, (page.area and 54 or 40) - 6
     for index, tab in ipairs(shown and page.tabs or {}) do
         local button = tabs.buttons[index] or tabs.NewTab(index)
         button.id = tab.id
@@ -3290,15 +3297,15 @@ local function RefreshTabs()
         UI.SetDot(button.dot, nil, button.selected)
         button:Paint(false)
         button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", owner, "TOPLEFT", 0, -(owner.baseHeight - 4 + (index - 1) * SUB_ROW))
-        button:SetWidth(owner:GetWidth())
+        button:SetPoint("TOPLEFT", owner, "TOPLEFT", 6, -(owner.baseHeight + 2 + (index - 1) * SUB_ROW))
+        button:SetWidth(owner:GetWidth() - 12)
         button:SetFrameLevel(owner:GetFrameLevel() + 4)
         button:Show()
     end
     for index = (shown and #page.tabs or 0) + 1, #tabs.buttons do
         tabs.buttons[index]:Hide()
     end
-    local extra = shown and #page.tabs * SUB_ROW + 4 or 0
+    local extra = shown and #page.tabs * SUB_ROW + 8 or 0
     for id, button in pairs(navButtons) do
         button:SetHeight(button.baseHeight + (id == currentPage and extra or 0))
     end
@@ -3751,7 +3758,7 @@ local function CreateNavButton(parent, page)
     button.baseHeight = height
 
     if page.area then
-        UI.Card(button, "card", "cardBorder", 10)
+        button.card = UI.Card(button, "card", "cardBorder", 10)
     end
     -- Its own frame above the card; what lies on the button itself would
     -- lie below the fill.
@@ -3763,6 +3770,12 @@ local function CreateNavButton(parent, page)
     button.fill = UI.Round(top, "accentFade", page.area and 10 or 8, { sublevel = 2 })
     button.fill:SetGradient("HORIZONTAL", "accentFade", "accentFadeEnd", width, height)
     button.fill:Hide()
+    button.fillOpen = UI.Round(top, "accentFade", page.area and 10 or 8, {
+        sublevel = 2,
+        square = { BOTTOMLEFT = true, BOTTOMRIGHT = true },
+    })
+    button.fillOpen:SetGradient("HORIZONTAL", "accentFade", "accentFadeEnd", width, height)
+    button.fillOpen:Hide()
     local hover = UI.Round(top, "hover", page.area and 10 or 8, { sublevel = 3 })
     hover:Hide()
 
@@ -3833,8 +3846,8 @@ local function CreateTabs()
         button.label:SetJustifyV("MIDDLE")
         button.label:SetWordWrap(false)
         -- The chosen one lies on a soft accent, as a hovered one on the hover tone.
-        button.fill = UI.Round(button, "accentSoft", 7, { inset = 3 })
-        button.hover = UI.Round(button, "hover", 7, { inset = 3, sublevel = 1 })
+        button.fill = UI.Round(button, "accentSoft", 7, { inset = 2 })
+        button.hover = UI.Round(button, "hover", 7, { inset = 2, sublevel = 1 })
         button.hover:Hide()
         button.dot = UI.GlowDot(button, 6)
         function button:Paint(over)

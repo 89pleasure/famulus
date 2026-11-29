@@ -37,7 +37,11 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   - **Tabs in the sidebar (since 2026-11-29, the owner's request: more height for the content):**
     the chosen page's sub-areas stand below its entry as rows (`window.tabs.buttons`, 30 high,
     `RefreshTabs`), inside a main feature's card, which grows with them; the entries below move
-    down (the Settings row at the bottom moves up). Only the chosen page is open. Each tab by
+    down (the Settings row at the bottom moves up). Only the chosen page is open. The rows stand
+    6 px in from the card's edges, 2 px below its head and 8 px above its bottom. While open,
+    the accent of the entry's head is square at the bottom (`fillOpen`), running into the tabs,
+    and the chosen card has the accent border (`cardActive`, as the rail's chosen card; the
+    owner's wishes after a look in game, 2026-11-29). Each tab by
     name, under the entry's name; the chosen one lies on a soft accent (`accentSoft`) with a
     glowing dot in the column of the entry's icon, a hovered one on the hover tone. An area's
     settings tab (`CategoryTab`, "Settings", `ui_tab_display`) has no gear: it
@@ -48,7 +52,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     (`window.tabs.back`) stands at the top left of the content, above the person's card, which
     moves down 28 px. Before, the tabs stood in a bar of 48 px at the top of the content. Seen in
     game (screenshot, 2026-11-29): the tabs in the open card, Reset in the head. The rest (no
-    gear, the accent below the chosen tab, the tab in the head, the way back above the card,
+    gear, the accent below the chosen tab, the tab in the head, the way back above the card, the
+    spacing, the square accent and the border of the open card,
     after a review with the `ux-designer` skill) checked against the mock only.
   - **Content:** begins 24 px below the head. Title and
     description of the sub-area are no longer shown above the content (their texts,

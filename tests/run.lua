@@ -829,6 +829,13 @@ do
         and not names.dot:IsShown(),
         "every tab only by its name, an area's settings too (the gear is the Settings page's); the chosen one has the dot")
     check(gear.fill.parts[1]:IsShown() and not names.fill.parts[1]:IsShown(), "and lies on a soft accent")
+    check(names.mockPoint[4] == 6 and names:GetWidth() == card:GetWidth() - 12 and -names.mockPoint[5] > card.baseHeight,
+        "the tabs stand in from the card's edges and below its head")
+    check(card.fillOpen.parts[1]:IsShown() and not card.fill.parts[1]:IsShown()
+        and not navButton("Chronicle").fillOpen.parts[1]:IsShown(),
+        "the open entry's accent runs square into its tabs")
+    check(card.card.border.token == "cardActive" and navButton("Chronicle").card.border.token == "cardBorder",
+        "the chosen card has an accent border, the others their plain one")
     check(window.area.name:GetText() == "Aliases" and window.area.tab:IsShown() and window.area.tab:GetText():find("Settings$"),
         "the head names the chosen tab beside the page, so Reset reads as resetting it")
     check(window.resetButton.mockPoint[2] == window.close and window.resetButton.mockPoint[1] == "RIGHT",
