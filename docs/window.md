@@ -145,7 +145,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     loading screen): the logo as its crest (`news` in `UI.BookPictures`), "Famulus 0.2.0",
     "3 new things", "Under "About" in the window", and in the slot of a reaction a button (`info`)
     that opens the window on About (`ns:ShowNews`, wins over the welcome page). 12 seconds, the
-    feed's sound. Only while the live feed runs; with it off there is no card, only the dots.
+    feed's sound. Also with the live feed off (the owner's request, 2026-11-29): the card is
+    Famulus's own, no friend's event, so the feed's options do not apply then ("keep" is set only
+    while it runs); only its sound switch is asked.
   - **Until the news is seen**, a glowing dot on the minimap button (with a line in its tooltip)
     and on "About" in the sidebar (`page.dot`). Seen means: About was in front of the player
     (`RefreshNav` calls `NewsService.MarkRead`, signal `NEWS_READ`).

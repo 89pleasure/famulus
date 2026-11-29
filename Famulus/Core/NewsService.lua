@@ -69,11 +69,13 @@ function News.Story()
     }
 end
 
--- Shows the card (also /fam news). False if the live feed is off.
+-- Shows the card (also /fam news), even with the live feed off: news of
+-- Famulus itself is no friend's event. Its options then do not apply ("keep"
+-- is set only while it runs); only its sound switch is asked.
 function News.ShowCard()
     local feed = ns.features.liveFeed
     local Feed = ns.UI and ns.UI.Feed
-    if not (feed and feed.enabled and Feed) then
+    if not (feed and Feed) then
         return false
     end
     Feed.Show(News.Story(), SECONDS)
