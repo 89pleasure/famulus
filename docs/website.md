@@ -516,7 +516,10 @@ owner.
   every upload. Since 2026-11-29 a second, ghost button beside it leads to Wago
   (`addons.wago.io/addons/famulus`, `in_rel_btn_wago`; see "Wago" in docs/release.md), and the
   texts `in_s1_d` and `in_rel_d` name both; the two buttons sit in `.release__btns` and wrap
-  when the box gets narrow.
+  when the box gets narrow. Each shows its store's mark before the text (the owner's request,
+  2026-11-29): `#i-curseforge` (Simple Icons, CC0) in the text's colour, `#i-wago` (Wago's own
+  logo from `addons.wago.io/images/wago-logo.svg`) in the text's colour with its red quarter;
+  filled symbols in the sprite, so the text sits in a `<span data-i18n>` of its own.
 - **Head and link previews (2026-11-25, the owner's request to check the metadata; details the
   assistant's decisions):** The description is at most about 155 characters in both languages
   (Google cuts longer ones). Open Graph and `twitter:card` (`summary`) tags make a card in
