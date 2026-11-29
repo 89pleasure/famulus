@@ -4399,6 +4399,10 @@ do
     check(recording[4].sub:GetText() == "On  ·  6 options" and #visibleRows() == 5 and #kinds == n
         and detail.chipsTitle:GetText() == "Kinds of events" and detail.chipsCount:GetText() == (n - 1) .. " of " .. n .. " on",
         "the live feed: duration, keeping the last three, sound, own events and group members as rows, every kind as a chip, all but one on; the chips count as one option")
+    local boxes = detail.boxes
+    check(boxes[1].title:GetText() == "Display" and boxes[2].title:GetText() == "Whose events"
+        and boxes[1].frame:IsShown() and boxes[2].frame:IsShown() and #boxes[1].rows == 3 and #boxes[2].rows == 2,
+        "its options stand under two headings: display, and whose events")
     check(kinds[2].label:GetText() == "Deaths" and kinds[2].on and kinds[2].option.icon == "skull" and ns.UI.media.skull
         and kinds[n - 1].label:GetText() == "New zones" and not kinds[n - 1].on and not kinds[n - 1].lit.parts[1]:IsShown() and kinds[n].label:GetText() == "Reactions" and kinds[n].option.icon == "cheer",
         "each chip with its kind's icon, lit while on")

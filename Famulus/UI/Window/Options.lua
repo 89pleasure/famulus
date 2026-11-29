@@ -182,6 +182,12 @@ local function OptionItem(feature, option)
             return list
         end
     end
+    if option.heading then
+        item.headingId = option.heading
+        item.heading = function()
+            return L["o_" .. feature.id .. "_" .. option.heading]
+        end
+    end
     if option.group then
         local group = "o_" .. feature.id .. "_" .. option.group
         item.groupLabel = function()
@@ -2894,6 +2900,17 @@ do
         detail.chipsCount:SetText(L.ui_chips_count:format(on, total))
     end
 
+    -- A heading and below it a block of option rows, which lie a little
+    -- deeper than the card; one per heading of the chosen entry, never freed.
+    local function NewOptionsBox(detail, body)
+        local box = { rows = {} }
+        box.title = UI.Text(body, 12, "textDim", "semibold")
+        box.frame = CreateFrame("Frame", nil, body)
+        UI.Card(box.frame, "window", "cardBorder", 8)
+        detail.boxes[#detail.boxes + 1] = box
+        return box
+    end
+
     -- A chip switches its option; pointed at, the line below the chips
     -- explains it, and the picture may show it.
     local function NewChip(detail)
@@ -2977,19 +2994,30 @@ do
             y = y + detail.off:GetStringHeight()
         end
 
-        detail.optionsTitle:SetShown(#plain > 0)
-        detail.options:SetShown(#plain > 0)
-        if #plain > 0 then
+        -- Plain options in blocks under their heading (option.heading), in the
+        -- order they come; those without one under "Options".
+        local blocks = {}
+        for _, option in ipairs(plain) do
+            local last = blocks[#blocks]
+            if not last or last.heading ~= option.headingId then
+                last = { heading = option.headingId, title = option.heading and option.heading() or L.ui_options }
+                blocks[#blocks + 1] = last
+            end
+            last[#last + 1] = option
+        end
+        for index, block in ipairs(blocks) do
+            local box = detail.boxes[index] or NewOptionsBox(detail, body)
             y = y + 24
-            detail.optionsTitle:ClearAllPoints()
-            detail.optionsTitle:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD + 2, -y)
-            detail.optionsTitle:SetText(L.ui_options)
+            box.title:ClearAllPoints()
+            box.title:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD + 2, -y)
+            box.title:SetText(block.title)
+            box.title:Show()
             y = y + 22
             local offset = 0
-            for index, option in ipairs(plain) do
-                local row = detailRows[index]
+            for number, option in ipairs(block) do
+                local row = box.rows[number]
                 if not row then
-                    row = CreateRow(detail.options)
+                    row = CreateRow(box.frame)
                     -- Pointed at, an option may show what it does in the picture.
                     row:HookScript("OnEnter", function(self)
                         UI.Previews.Focus(detail.stage, self.item and self.item.optionKey)
@@ -2997,21 +3025,27 @@ do
                     row:HookScript("OnLeave", function()
                         UI.Previews.Focus(detail.stage, nil)
                     end)
-                    detailRows[index] = row
+                    box.rows[number] = row
+                    detailRows[#detailRows + 1] = row
                 end
-                RowSetItem(row, option, index, width)
+                RowSetItem(row, option, number, width)
                 row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", detail.options, "TOPLEFT", 0, -offset)
+                row:SetPoint("TOPLEFT", box.frame, "TOPLEFT", 0, -offset)
                 row:Show()
                 offset = offset + row.height
             end
-            detail.options:ClearAllPoints()
-            detail.options:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
-            detail.options:SetSize(width, math.max(1, offset))
+            for number = #block + 1, #box.rows do
+                box.rows[number]:Hide()
+            end
+            box.frame:ClearAllPoints()
+            box.frame:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
+            box.frame:SetSize(width, math.max(1, offset))
+            box.frame:Show()
             y = y + offset
         end
-        for index = #plain + 1, #detailRows do
-            detailRows[index]:Hide()
+        for index = #blocks + 1, #detail.boxes do
+            detail.boxes[index].title:Hide()
+            detail.boxes[index].frame:Hide()
         end
 
         detail.chipsTitle:SetShown(#grouped > 0)
@@ -3108,10 +3142,11 @@ do
         detail.desc = UI.Text(body, 13, "textDim")
         detail.desc:SetSpacing(3)
         detail.off = UI.Text(body, 12, "textMuted")
-        detail.optionsTitle = UI.Text(body, 12, "textDim", "semibold")
-        -- The options lie a little deeper than the card.
-        detail.options = CreateFrame("Frame", nil, body)
-        UI.Card(detail.options, "window", "cardBorder", 8)
+        detail.boxes = {}
+        local first = NewOptionsBox(detail, body)
+        detail.optionsTitle, detail.options = first.title, first.frame
+        first.title:Hide()
+        first.frame:Hide()
         detail.chipsTitle = UI.Text(body, 12, "textDim", "semibold")
         detail.chipsCount = UI.Text(body, 12, "textMuted", "medium")
         detail.chipsCount:SetJustifyH("RIGHT")

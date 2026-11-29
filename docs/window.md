@@ -321,7 +321,10 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     (switch, dropdown, swatches or
     button), pills with the state ("On" in the accent) and the default ("Default: on",
     `UI.Pill`), the whole text, then its options: plain ones as rows with their help text in a
-    recessed card below "Options"; the options of a group (`option.group`) as chips (`UI.Chip`,
+    recessed card below "Options", or, for options that name a `heading` (since 2026-11-29, the
+    owner's choice over sub-entries in the list on the left: no fourth level), one such card per
+    heading (`o_<feature>_<heading>`, in the order the options come; `NewOptionsBox`; so far the
+    live feed's "Display" and "Whose events"); the options of a group (`option.group`) as chips (`UI.Chip`,
     three per line, an icon in front, `option.icon`, lit while on) below the group's heading
     (`o_<feature>_<group>`) with "8 of 9 on"; pointing at a chip explains it in the line below
     them (`o_<feature>_<group>_desc` while nothing is pointed at). So far only the live feed's

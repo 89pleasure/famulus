@@ -40,11 +40,11 @@ local ICONS = {
 }
 
 local options = {
-    { key = "duration", type = "select", default = "normal", values = { "short", "normal", "long" } },
-    { key = "keep", type = "toggle", default = false },
-    { key = "sound", type = "toggle", default = true },
-    { key = "own", type = "toggle", default = false },
-    { key = "group", type = "select", default = "away", values = { "show", "away", "hide" } },
+    { key = "duration", type = "select", default = "normal", values = { "short", "normal", "long" }, heading = "look" },
+    { key = "keep", type = "toggle", default = false, heading = "look" },
+    { key = "sound", type = "toggle", default = true, heading = "look" },
+    { key = "own", type = "toggle", default = false, heading = "whose" },
+    { key = "group", type = "select", default = "away", values = { "show", "away", "hide" }, heading = "whose" },
 }
 for _, kind in ipairs(KINDS) do
     options[#options + 1] = { key = kind, type = "toggle", default = not OFF_BY_DEFAULT[kind], group = "kinds", icon = ICONS[kind] }
