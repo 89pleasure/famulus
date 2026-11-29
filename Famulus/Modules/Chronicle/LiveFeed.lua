@@ -40,10 +40,11 @@ local ICONS = {
 }
 
 local options = {
-    { key = "duration", type = "select", default = "normal", values = { "short", "normal", "long" } },
-    { key = "keep", type = "toggle", default = false },
-    { key = "sound", type = "toggle", default = true },
-    { key = "own", type = "toggle", default = false },
+    { key = "duration", type = "select", default = "normal", values = { "short", "normal", "long" }, heading = "look" },
+    { key = "keep", type = "toggle", default = false, heading = "look" },
+    { key = "sound", type = "toggle", default = true, heading = "look" },
+    { key = "own", type = "toggle", default = false, heading = "whose" },
+    { key = "group", type = "select", default = "away", values = { "show", "away", "hide" }, heading = "whose" },
 }
 for _, kind in ipairs(KINDS) do
     options[#options + 1] = { key = kind, type = "toggle", default = not OFF_BY_DEFAULT[kind], group = "kinds", icon = ICONS[kind] }
@@ -196,6 +197,25 @@ local function Story(entry, kind, sample)
     return story
 end
 
+-- A group member's event the player most likely saw brings no card: with
+-- "group" on "away" only while both are in the same zone (a dungeon names
+-- itself in `instance`), on "hide" wherever they are. Read only when a card
+-- would come.
+local function SeenTogether(entry)
+    local group = feed:Get("group")
+    if group ~= "away" and group ~= "hide" then
+        return false
+    end
+    local Social = ns.SocialService
+    local key = Social.Key(entry.who)
+    for _, member in ipairs(ns.GroupService.Members(true)) do
+        if Social.Key(member.name) == key then
+            return group == "hide" or (entry.zone or entry.instance) == ns.Zone()
+        end
+    end
+    return false
+end
+
 local function OnChronicleChanged(entry)
     if not feed.enabled or type(entry) ~= "table" or entry.demo then
         return
@@ -210,6 +230,9 @@ local function OnChronicleChanged(entry)
         return
     end
     if not entry.who and not feed:Get("own") then
+        return
+    end
+    if type(entry.who) == "string" and SeenTogether(entry) then
         return
     end
     -- The player's own level-up is announced by the game itself, even with
