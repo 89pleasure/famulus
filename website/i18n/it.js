@@ -325,7 +325,7 @@ window.FAMULUS_I18N.it = {
   hp_q_friends: 'Anche i miei amici hanno bisogno di Famulus?',
   hp_a_friends: "Puoi registrare il tuo viaggio e usare Compagnia, «Nei dintorni» e gli alias per conto tuo. Se tu e i tuoi amici attivate la condivisione, i loro traguardi possono comparire nella cronaca e puoi reagire direttamente dagli eventi sullo schermo.",
   hp_q_send: 'Quali dati invia Famulus e a chi?',
-  hp_a_send: 'Se attivi «Condividi con gli amici», Famulus invia traguardi, alcune statistiche del personaggio e le tue reazioni agli amici in lista e ai compagni di gilda che usano l’addon. I dati di Compagnia e degli alias restano sul tuo computer.',
+  hp_a_send: 'Se attivi «Condividi con gli amici», Famulus invia traguardi, alcune statistiche del personaggio e le tue reazioni agli amici in lista e ai compagni di gilda che usano l’addon. I dati di Compagnia e degli alias restano sul tuo computer. In gruppo, «Avvisa il mio gruppo in chat» scrive nella chat di gruppo i tuoi passaggi di livello, le sfide e le prime vittorie sui boss, per tutto il gruppo. È attivo fin dall’inizio; puoi disattivarlo nelle impostazioni della Cronaca.',
   hp_q_alias: 'Gli altri vedono gli alias che assegno?',
   hp_a_alias: 'Gli alias compaiono solo sul tuo schermo. Chi guarda uno stream o uno screenshot può vederli se mostri la chat o il tooltip del personaggio.',
   hp_q_feed: 'Come sposto gli eventi sullo schermo?',

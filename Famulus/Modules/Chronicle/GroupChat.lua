@@ -85,7 +85,8 @@ local function TellOnce()
     local db = ns.global
     if db and not db.groupChatTold then
         db.groupChatTold = true
-        ns:Notify(ns.L.msg_group_chat_told:format(ns.L.cat_general))
+        -- Print, not Notify: it says once what was posted in the player's name, even with feedback off.
+        ns:Print(ns.L.msg_group_chat_told:format(ns.L.cat_general))
     end
 end
 

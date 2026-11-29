@@ -2103,17 +2103,17 @@ do -- special items, recognised by their ID
     Chronicle.Entries()[count + 1] = nil
     mock.state.owned = nil
 end
-do -- the live feed: what was just written down appears on screen for a while
-    local Feed = ns.UI.Feed
-    -- The probes carry times of their own, so they are found by a mark.
-    local function forget()
-        local entries = Chronicle.Entries()
-        for index = #entries, 1, -1 do
-            if entries[index].probe then
-                table.remove(entries, index)
-            end
+-- The live feed's and the group chat's probes carry times of their own, so they are found by a mark.
+local function forgetProbes()
+    local entries = Chronicle.Entries()
+    for index = #entries, 1, -1 do
+        if entries[index].probe then
+            table.remove(entries, index)
         end
     end
+end
+do -- the live feed: what was just written down appears on screen for a while
+    local Feed = ns.UI.Feed
     -- The sounds played so far, and the last one.
     local function sounds()
         local last
@@ -2278,18 +2278,10 @@ do -- the live feed: what was just written down appears on screen for a while
     check(sample:GetHeight() == 64 and sample:GetWidth() == 230 and not sample.head:IsShown() and not sample.detail:IsShown(),
         "one row stays in the band of 64, at least 230 wide")
     Feed.Clear()
-    forget()
+    forgetProbes()
 end
 do -- telling the group: level-ups, challenges and first victories go to party chat
     local groupChat = ns.features.groupChat
-    local function forget()
-        local entries = Chronicle.Entries()
-        for index = #entries, 1, -1 do
-            if entries[index].probe then
-                table.remove(entries, index)
-            end
-        end
-    end
     mock.Advance(3) -- (lines of earlier tests are out)
     mock.said = {}
     FamulusDB.groupChatTold = nil
@@ -2298,11 +2290,17 @@ do -- telling the group: level-ups, challenges and first victories go to party c
     Chronicle.Add("level", { level = 31, t = time() - 40, probe = true })
     check(#mock.said == 0, "solo, nothing goes to chat")
     mock.state.group = { members = {} }
+    mock.state.instanceType = "arena"
+    Chronicle.Add("level", { level = 31, t = time() - 39, probe = true })
+    check(#mock.said == 0, "in an arena nothing goes to chat: the group is strangers")
+    mock.state.instanceType = nil
+    ns:SetOption("general", "chatOutput", false)
     Chronicle.Add("level", { level = 32, t = time() - 41, probe = true })
+    ns:SetOption("general", "chatOutput", true)
     check(#mock.said == 1 and mock.said[1].chatType == "PARTY" and mock.said[1].text == "{rt2} Famulus: Reached level 32",
         "in a party a level-up goes to party chat with the marker: " .. tostring(mock.said[1] and mock.said[1].text))
-    check(FamulusDB.groupChatTold == true and lastChat():find("Settings", 1, true) ~= nil,
-        "the first line tells the player once where to switch it off")
+    check(FamulusDB.groupChatTold == true and lastChat():find(ns.L.msg_group_chat_told:format(ns.L.cat_general), 1, true) ~= nil,
+        "the first line tells the player once where to switch it off, even with Famulus's chat feedback off")
     local told = #mock.chat
     Chronicle.Add("boss", { name = "Hogger", t = time() - 42, probe = true })
     Chronicle.Add("death", { zone = "Nowhere", t = time() - 43, probe = true })
@@ -2341,18 +2339,10 @@ do -- telling the group: level-ups, challenges and first victories go to party c
     check(#mock.said == 4 and mock.CountMessageFilters("CHAT_MSG_PARTY") == 0, "switched off, nothing goes and the filter is gone")
     enable("groupChat")
     mock.state.group = nil
-    forget()
+    forgetProbes()
 end
 do -- the live feed keeps the last three if asked; the same event of several friends shares a card
     local Feed = ns.UI.Feed
-    local function forget()
-        local entries = Chronicle.Entries()
-        for index = #entries, 1, -1 do
-            if entries[index].probe then
-                table.remove(entries, index)
-            end
-        end
-    end
     -- Resting: a row, its content faint, its band opaque, its line gone.
     local function rests(card)
         return card.resting and card.slim and card:GetHeight() == 34 and card:GetAlpha() == 1
@@ -2435,7 +2425,7 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     Chronicle.Add("boss", { id = 8, name = "Edwin VanCleef", who = "Thrall Doomhammer", t = time() - 71, probe = true })
     check(#Feed.Shown() == 2 and not Feed.Shown()[1].badge:IsShown(), "seconds later, the same event is news of its own")
     Feed.Clear()
-    forget()
+    forgetProbes()
 end
 do -- sample entries for looking at the book
     local count = #Chronicle.Entries()
