@@ -674,6 +674,13 @@ local function ShowCharacters(name, all)
     Render()
 end
 
+-- The own characters, once per drawing: the rail and the filter above the book ask.
+local function DrawnCharacters()
+    local drawn = window.drawn
+    drawn.characters = drawn.characters or ns.ChronicleService.Characters()
+    return drawn.characters
+end
+
 -- Which own character My journey shows, while there is more than one; the
 -- one playing stands first and is chosen until another is.
 local function JourneyChoice(characters)
@@ -836,7 +843,7 @@ function layouts.chronicle()
             -- An entry from before characters were noted counts as the one playing.
             return Chronicle.IsOwn(entry) and (not character or (entry.c or Chronicle.Character()) == character)
         end, function()
-            local characters = Chronicle.Characters()
+            local characters = DrawnCharacters()
             local cards = {}
             if #characters > 1 then
                 cards[1] = JourneyChoice(characters)
@@ -3587,7 +3594,7 @@ function Render()
         window.bookFilter:Hide()
     end
     -- My journey with more than one character: one of them, or all.
-    local characters = railCards and tab.journey and ns.ChronicleService.Characters() or nil
+    local characters = railCards and tab.journey and DrawnCharacters() or nil
     if characters and #characters > 1 then
         local bar = window.journeyFilter
         if not bar then

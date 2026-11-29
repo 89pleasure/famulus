@@ -3756,10 +3756,14 @@ do -- My journey with other characters: the one playing, another chosen in the r
         "two characters: the one playing chosen and first, its events alone, the filter above the book")
     mock.Click(window.journeyFilter.all)
     check(#bookFrames("story") == 2, "All characters shows both")
+    -- An own entry from before characters were noted.
+    table.insert(FamulusDB.chronicle.entries, { k = "level", t = time() - 100, level = 21 })
     choice.spec.onSelect("Twink Alt")
     check(#bookFrames("story") == 1 and choice.select.dropdown.text:GetText() == "Twink Alt"
         and window.journeyFilter.only.label:GetText() == "Only Twink Alt",
         "another character chosen in the rail: its events alone")
+    choice.spec.onSelect(me)
+    check(#bookFrames("story") == 2, "an own entry without a character counts as the one playing")
     mock.Click(tabButton("Everyone"))
     mock.Click(tabButton("My journey"))
     check(window.rail.cards[1].select.dropdown.text:GetText() == me, "another tab forgets the choice")
