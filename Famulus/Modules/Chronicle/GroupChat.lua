@@ -1,7 +1,7 @@
 -- Tells the player's party in chat what the group cares about: a challenge
--- completed and a boss defeated for the first time (the last boss of an
--- instance: "Uldaman cleared"). Level-ups stay out: they mean nothing to a
--- group (the owner). A boss was the group's work, so its line thanks them.
+-- completed and an instance cleared (its last boss defeated: "Uldaman
+-- cleared"). Level-ups stay out: they mean nothing to a group (the owner).
+-- A cleared instance was the group's work, so its line thanks them.
 -- Everyone in the party reads it, with Famulus or without:
 --
 --   "{rt2} Famulus: Uldaman cleared. Thanks, Mira, Tom and Lysa!"
@@ -66,10 +66,9 @@ end
 -- What the party hears of an entry, or nil.
 local function Line(entry)
     local kind = entry.k
-    if kind == "boss" and not entry.first then
-        return nil
-    end
-    if kind ~= "achievement" and kind ~= "boss" then
+    -- A boss only as an instance cleared, on every run: "for the first time"
+    -- would mean "since Famulus runs", which is false for whoever played before.
+    if kind ~= "achievement" and not (kind == "boss" and type(entry.instance) == "string") then
         return nil
     end
     local told = entry

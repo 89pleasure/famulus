@@ -2302,23 +2302,23 @@ do -- telling the group: challenges and first boss victories go to party chat
     check(FamulusDB.groupChatTold == true and lastChat():find(ns.L.msg_group_chat_told:format(ns.L.f_groupChat, ns.L.cat_general), 1, true) ~= nil,
         "the first line tells the player once where to switch it off, even with Famulus's chat feedback off")
     local told = #mock.chat
-    Chronicle.Add("boss", { name = "Hogger", t = time() - 42, probe = true })
+    Chronicle.Add("boss", { name = "Hogger", first = 1, t = time() - 42, probe = true })
     Chronicle.Add("death", { zone = "Nowhere", t = time() - 43, probe = true })
     Chronicle.Add("zone", { zone = "Nowhere", t = time() - 44, probe = true })
     Chronicle.Add("level", { level = 33, who = "Jaina Proudmoore", t = time() - 45, probe = true })
     Chronicle.Add("achievement", { id = 8, name = "Old", t = time() - 3600, probe = true })
     Chronicle.Add("level", { level = 34, t = time() - 50, probe = true })
     mock.Advance(2)
-    check(#mock.said == 1, "a boss defeated before, a death, a zone, a friend's news, old news and a level-up stay out of chat")
+    check(#mock.said == 1, "a boss that clears nothing (a first victory too), a death, a zone, a friend's news, old news and a level-up stay out of chat")
     ns.AliasService.Set("Mira Sturmfeder", "Mimi") -- (aliases are the player's own and never go to chat)
-    Chronicle.Add("boss", { name = "Archaedas", first = 1, instance = "Uldaman", t = time() - 46, probe = true })
-    Chronicle.Add("boss", { name = "Grimlok", first = 1, with = { "Mira Sturmfeder", "Tom-Realm", "Lysa" }, t = time() - 47, probe = true })
+    Chronicle.Add("boss", { name = "Archaedas", instance = "Uldaman", t = time() - 46, probe = true })
+    Chronicle.Add("boss", { name = "Mutanus", instance = "Wailing Caverns", with = { "Mira Sturmfeder", "Tom-Realm", "Lysa" }, t = time() - 47, probe = true })
     check(#mock.said == 2 and mock.said[2].text == "{rt2} Famulus: Uldaman cleared. Thanks, everyone!",
-        "a first victory over the last boss clears the instance and thanks the group: " .. tostring(mock.said[2] and mock.said[2].text))
+        "the last boss clears the instance on every run and thanks the group: " .. tostring(mock.said[2] and mock.said[2].text))
     mock.Advance(1)
     check(#mock.said == 2, "lines go out some time apart")
     mock.Advance(0.6)
-    check(#mock.said == 3 and mock.said[3].text == "{rt2} Famulus: Grimlok defeated for the first time. Thanks, Mira, Tom and Lysa!",
+    check(#mock.said == 3 and mock.said[3].text == "{rt2} Famulus: Wailing Caverns cleared. Thanks, Mira, Tom and Lysa!",
         "then the next one, thanking the group by first name: " .. tostring(mock.said[3] and mock.said[3].text))
     ns.AliasService.Set("Mira Sturmfeder", nil)
     mock.state.lockdown = true

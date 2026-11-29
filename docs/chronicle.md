@@ -823,10 +823,13 @@ picture-book look are built and checked against the mock only.
     calls methods of the manager and notes taint itself in the process. Whether the hook stays
     without a warning in the Forever client is not checked in game.
 - **Telling the group (`groupChat`, the owner's request, 2026-11-29; checked against the mock
-  only, not yet seen in game):** the player's own challenges and bosses defeated for the first
-  time (the last boss of an instance: "Uldaman cleared") go to party chat as
+  only, not yet seen in game):** the player's own challenges and instances cleared (the last boss
+  of an instance, `entry.instance`: "Uldaman cleared", on every run) go to party chat as
   `{rt2} Famulus: <the chronicle's headline>`, in the sender's language, a challenge as the
-  game's link (`GetAchievementLink`). A boss was the group's work (the owner's request): its
+  game's link (`GetAchievementLink`). Other bosses stay out, a first victory too: `first` only
+  knows kills since Famulus runs (`FamulusCharDB.bosses`), so after installing every boss would
+  be "defeated for the first time", false for whoever played before (the owner chose clears on
+  every run, 2026-11-29). A clear was the group's work (the owner's request): its
   line thanks the group, "Uldaman cleared. Thanks, Mira, Tom and Lysa!" (`c_chat_thanks`), by
   first name from `with`, never by alias (aliases are the player's own); without names "Thanks,
   everyone!" (`c_chat_thanks_all`). A challenge gets no thanks: many are earned alone
