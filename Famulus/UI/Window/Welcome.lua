@@ -344,6 +344,9 @@ function Welcome.Build(window, size, actions)
         Welcome.Decide()
         actions.later()
     end, "ghost")
+    -- What "Later" leaves running, said before the click.
+    local laterNote = Centered(start, 11, "textMuted", nil, 640)
+    page.laterNote = laterNote
 
     local function RefreshStart()
         eyebrow:SetText(ns.Upper(L.ui_welcome_eyebrow))
@@ -361,6 +364,10 @@ function Welcome.Build(window, size, actions)
         buttons:SetWidth(page.setup:GetWidth() + 12 + page.all:GetWidth())
         note:SetText(L.ui_welcome_note)
         page.later:SetLabel(L.ui_welcome_later)
+        local recording = ns.features.ownJourney and ns.features.ownJourney.enabled
+        local sharing = ns.features.sharing and ns.features.sharing.enabled
+        laterNote:SetShown(recording and true or false)
+        laterNote:SetText(sharing and L.ui_welcome_later_on or L.ui_welcome_later_off)
 
         local parts = {
             { logo, LOGO, 0 },
@@ -373,6 +380,9 @@ function Welcome.Build(window, size, actions)
             { note, note:GetStringHeight(), 14 },
             { page.later, page.later:GetHeight(), 8 },
         }
+        if recording then
+            parts[#parts + 1] = { laterNote, laterNote:GetStringHeight(), 2 }
+        end
         local top = math.max(16, math.floor((height - SumHeight(parts)) * 0.42))
         Stack(start, parts, top)
         -- The tiles side by side where the stack put the row.
