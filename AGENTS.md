@@ -221,7 +221,8 @@ These points are design decisions; `tests/run.lua` checks most of them.
   listens to game events is `default = false`. Only harmless things are on. Exceptions:
   `accountAliases` listens only once the player has created an alias for a Battle.net account
   (see "Aliases"); `ownJourney` is on from the start (the owner's decision, 2026-11-27: the
-  journey is the core of the addon, and it stays with the player).
+  journey is the core of the addon, and it stays with the player); `groupChat` posts to party
+  chat from the start (the owner's decision, 2026-11-29: on, with a switch to turn it off).
 - **Chat:** Feedback via `ns:Notify` (can be switched off), at most one line per action.
 - **Global names:** only `FamulusDB`, `FamulusCharDB`, `SLASH_FAMULUS1/2`,
   `Famulus_OnAddonCompartmentClick` and the named frames `FamulusOptionsFrame` and
@@ -306,7 +307,7 @@ rm -f dist/Famulus-*.zip && /c/Windows/System32/tar.exe -a -c -f dist/Famulus-0.
   README has named no version since 2026-11-24. The `.toc` gets the version from the packager; a zip built by hand (above) says
   `dev`.
 - Add new Lua files to the `.toc`; the test fails if a file in the addon folder is missing there.
-  It also counts the features (`total == 11`); adjust the number with a new feature.
+  It also counts the features (`total == 12`); adjust the number with a new feature.
 - Repository: `github.com/89pleasure/famulus` (public, as of 2026-11-24; until 2026-11-19
   `schnitzel`), branch `main`. Commits as `89pleasure <89lenni+github@posteo.com>`; `user.name` is set
   only locally in this repo.

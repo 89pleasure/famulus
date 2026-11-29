@@ -35,6 +35,7 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 | Chronicle | Follow my friends (level-ups on your friends list) | off |
 | Chronicle | Share with friends (addon messages between Famulus users) | off |
 | Chronicle | Show events on screen | **on** |
+| Chronicle | Tell my group in chat (level-ups, challenges, first victories) | **on** |
 | Fellowship | Record my fellowship | off |
 | Fellowship | Nearby (friends and guild in your zone) | off |
 | Aliases | In chat, in the tooltip, in the context menu | **on** |
@@ -42,7 +43,7 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 | Aliases | In Guildy (only when Guildy is loaded) | **on** |
 
 Your own journey is recorded from the start and stays with you. Everything else that listens to game
-events or sends messages to other players starts switched off. Each
+events or sends messages to other players starts switched off, except the party chat lines. Each
 area has a main switch, first on its tab under Settings.
 
 More commands: `/fam feed` moves the live cards (or use the game's Edit Mode; `reset` and `test`

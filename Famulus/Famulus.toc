@@ -55,6 +55,7 @@ Modules\Chronicle\Companions.lua
 Modules\Chronicle\SharingCodecService.lua
 Modules\Chronicle\Sharing.lua
 Modules\Chronicle\LiveFeed.lua
+Modules\Chronicle\GroupChat.lua
 Modules\Fellows\FellowService.lua
 Modules\Fellows\Data\Samples.lua
 Modules\Fellows\RememberFellows.lua

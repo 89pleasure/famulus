@@ -402,12 +402,13 @@ FamulusDB.newcomer = nil -- announced in a test of its own (sharing, "joined")
 
 do
     local active, total = ns:CountActiveFeatures()
-    check(total == 11, "11 features registered (got " .. total .. ")")
-    check(active == 7, "7 features on by default (got " .. active .. ")")
+    check(total == 12, "12 features registered (got " .. total .. ")")
+    check(active == 8, "8 features on by default (got " .. active .. ")")
 end
 for _, feature in ipairs(ns.featureList) do
     -- The journey is the core and stays with the player; the rest that listens or sends waits for a choice.
-    local onByDefault = feature.id == "ownJourney" or feature.id == "liveFeed" or feature.category == "aliases"
+    local onByDefault = feature.id == "ownJourney" or feature.id == "liveFeed" or feature.id == "groupChat"
+        or feature.category == "aliases"
     check(feature.enabled == onByDefault, "only the journey and the harmless features are on by default: " .. feature.id)
 end
 -- With the defaults only the journey listens to the game.
@@ -2277,6 +2278,69 @@ do -- the live feed: what was just written down appears on screen for a while
     check(sample:GetHeight() == 64 and sample:GetWidth() == 230 and not sample.head:IsShown() and not sample.detail:IsShown(),
         "one row stays in the band of 64, at least 230 wide")
     Feed.Clear()
+    forget()
+end
+do -- telling the group: level-ups, challenges and first victories go to party chat
+    local groupChat = ns.features.groupChat
+    local function forget()
+        local entries = Chronicle.Entries()
+        for index = #entries, 1, -1 do
+            if entries[index].probe then
+                table.remove(entries, index)
+            end
+        end
+    end
+    mock.Advance(3) -- (lines of earlier tests are out)
+    mock.said = {}
+    FamulusDB.groupChatTold = nil
+    check(groupChat.enabled and mock.CountMessageFilters("CHAT_MSG_PARTY") == 1, "telling the group is on from the start")
+    mock.state.group = nil
+    Chronicle.Add("level", { level = 31, t = time() - 40, probe = true })
+    check(#mock.said == 0, "solo, nothing goes to chat")
+    mock.state.group = { members = {} }
+    Chronicle.Add("level", { level = 32, t = time() - 41, probe = true })
+    check(#mock.said == 1 and mock.said[1].chatType == "PARTY" and mock.said[1].text == "{rt2} Famulus: Reached level 32",
+        "in a party a level-up goes to party chat with the marker: " .. tostring(mock.said[1] and mock.said[1].text))
+    check(FamulusDB.groupChatTold == true and lastChat():find("Settings", 1, true) ~= nil,
+        "the first line tells the player once where to switch it off")
+    local told = #mock.chat
+    Chronicle.Add("boss", { name = "Hogger", t = time() - 42, probe = true })
+    Chronicle.Add("death", { zone = "Nowhere", t = time() - 43, probe = true })
+    Chronicle.Add("zone", { zone = "Nowhere", t = time() - 44, probe = true })
+    Chronicle.Add("level", { level = 33, who = "Jaina Proudmoore", t = time() - 45, probe = true })
+    Chronicle.Add("level", { level = 34, t = time() - 3600, probe = true })
+    mock.Advance(2)
+    check(#mock.said == 1, "a boss defeated before, a death, a zone, a friend's news and old news stay out of chat")
+    Chronicle.Add("boss", { name = "Archaedas", first = 1, instance = "Uldaman", t = time() - 46, probe = true })
+    Chronicle.Add("boss", { name = "Grimlok", first = 1, t = time() - 47, probe = true })
+    check(#mock.said == 2 and mock.said[2].text == "{rt2} Famulus: Uldaman cleared", "a first victory over the last boss clears the instance")
+    mock.Advance(1)
+    check(#mock.said == 2, "lines go out some time apart")
+    mock.Advance(0.6)
+    check(#mock.said == 3 and mock.said[3].text == "{rt2} Famulus: Grimlok defeated for the first time", "then the next one")
+    mock.state.lockdown = true
+    Chronicle.Add("achievement", { id = 42, name = "Explorer", t = time() - 48, probe = true })
+    mock.Advance(3)
+    check(#mock.said == 3, "during chat lockdown the line waits")
+    mock.state.lockdown = nil
+    mock.Advance(2.1)
+    check(#mock.said == 4 and mock.said[4].text == "{rt2} Famulus: Challenge completed: Explorer", "after it, it goes")
+    check(#mock.chat == told, "the notice comes only once")
+    mock.state.group = { raid = true, members = {} }
+    Chronicle.Add("level", { level = 35, t = time() - 49, probe = true })
+    mock.Advance(2)
+    check(#mock.said == 4, "in a raid nothing goes to chat")
+    -- Famulus users see the flame in place of the raid icon; other lines stay as they are.
+    check(mock.ChatMessage("CHAT_MSG_PARTY", "{rt2} Famulus: Reached level 32") == groupChat.LOGO .. " Famulus: Reached level 32"
+        and mock.ChatMessage("CHAT_MSG_PARTY", "{rt2} pull now") == "{rt2} pull now",
+        "the chat filter puts the flame on Famulus lines only")
+    mock.state.group = { members = {} }
+    enable("groupChat", false)
+    Chronicle.Add("level", { level = 36, t = time() - 50, probe = true })
+    mock.Advance(2)
+    check(#mock.said == 4 and mock.CountMessageFilters("CHAT_MSG_PARTY") == 0, "switched off, nothing goes and the filter is gone")
+    enable("groupChat")
+    mock.state.group = nil
     forget()
 end
 do -- the live feed keeps the last three if asked; the same event of several friends shares a card
@@ -4380,10 +4444,10 @@ do
     check(recording[1].entry.item.section == "categories" and recording[1].entry.item.key == "chronicle",
         "Settings › Chronicle starts with its master switch")
     table.remove(recording, 1)
-    check(#recording == 5 and recording[1].toggle:IsShown() and #bookFrames("story") == 0 and not window.railScroll:IsShown()
+    check(#recording == 6 and recording[1].toggle:IsShown() and #bookFrames("story") == 0 and not window.railScroll:IsShown()
         and window.list:IsShown() and window.detail:IsShown(),
-        "recording: the four switches and how people are named, as entries; no book, no rail (got " .. #recording .. ")")
-    check(recording[5].entry.item.key == "chronicleNames" and recording[5].toggle.on and recording[5].entry.title == "Display",
+        "recording: the five switches and how people are named, as entries; no book, no rail (got " .. #recording .. ")")
+    check(recording[6].entry.item.key == "chronicleNames" and recording[6].toggle.on and recording[6].entry.title == "Display",
         "the character name behind an alias is a switch of its own under a heading, on from the start")
     -- The live feed in full: its three options as rows, the kinds of events as chips.
     mock.Click(recording[4])

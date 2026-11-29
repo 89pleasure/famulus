@@ -822,6 +822,24 @@ picture-book look are built and checked against the mock only.
     to the grid, settings dialog in Edit Mode, position per Blizzard layout; for those the library
     calls methods of the manager and notes taint itself in the process. Whether the hook stays
     without a warning in the Forever client is not checked in game.
+- **Telling the group (`groupChat`, the owner's request, 2026-11-29; checked against the mock
+  only, not yet seen in game):** the player's own level-ups, challenges and bosses defeated for
+  the first time (the last boss of an instance: "Uldaman cleared") go to party chat as
+  `{rt2} Famulus: <the chronicle's headline>`, in the sender's language, a challenge as the
+  game's link (`GetAchievementLink`). Everyone in the party reads it, with Famulus or without
+  (the idea: make Famulus known, as Polestar does with its quest lines). The client draws
+  `{rt2}` as the orange circle raid icon; an addon cannot send pictures (the server removes `|T`),
+  so a chat filter on the party and instance channels puts the flame (`logo.tga`) in its place for
+  Famulus users. The player sees their own line too (Polestar hides it by default, so its line
+  shows only as a speech bubble). Only in a party or an instance group: not solo, in a raid, a
+  battleground or an arena. Left out on purpose (the owner: only what matters to a group):
+  deaths, zones, dungeons entered, professions, abilities, mounts, items, PvP ranks, friends'
+  news. Lines go out 1.5 s apart, wait during chat lockdown, and are dropped after 120 s or when
+  the player leaves the group. The first line tells the player once per account where to switch
+  it off (`FamulusDB.groupChatTold`). On from the start (see "Defaults" in AGENTS.md); it listens
+  to `CHRONICLE_CHANGED`, not to the game. Not checked in game: whether `{rt2}` and
+  `C_ChatInfo.SendChatMessage` work in party chat as Polestar's code assumes, and whether the
+  filter's `|T` shows in the chat frame.
 - **Class and name (the owner's request, 2026-11-24; checked against the mock only):** Next to
   a friend's name stood a circle with the initial; now the game's class icon stands there
   (`UI-Classes-Circles`, `UI.ClassIcon`/`UI.SetClass` in `UI/Widgets/People.lua`, which the fellow

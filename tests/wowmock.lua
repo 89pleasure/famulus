@@ -741,7 +741,12 @@ C_ChatInfo = {
     InChatMessagingLockdown = function()
         return mock.state.lockdown == true
     end,
+    -- Chat lines the player sends land in mock.said as { text, chatType }.
+    SendChatMessage = function(text, chatType)
+        mock.said[#mock.said + 1] = { text = text, chatType = chatType }
+    end,
 }
+mock.said = {}
 function strsplit(delimiter, text)
     local parts = {}
     for part in string.gmatch(text .. delimiter, "(.-)" .. delimiter:gsub("%p", "%%%0")) do
@@ -946,6 +951,9 @@ end
 function IsInRaid()
     return mock.state.group ~= nil and mock.state.group.raid == true
 end
+function IsInGroup()
+    return mock.state.group ~= nil
+end
 function IsInInstance()
     local kind = mock.state.instanceType
     return kind ~= nil, kind or "none"
@@ -1073,11 +1081,12 @@ ERR_FRIEND_OFFLINE_S = "%s has gone offline."
 -- chat frame does before it prints the line: the first return value drops
 -- it, a second one replaces the arguments. Returns the line as printed, or
 -- nil if a filter dropped it. chatFrame defaults to a plain frame.
+-- mock.ChatMessage does the same for another chat event.
 local messageFilters = {}
-function mock.SystemMessage(message, chatFrame)
+function mock.ChatMessage(event, message, chatFrame)
     local args = { message, "", "", "", "", "", 0, 0, "", 0, 0, "", 0, false }
-    for _, filter in ipairs(messageFilters.CHAT_MSG_SYSTEM or {}) do
-        local results = { filter(chatFrame or {}, "CHAT_MSG_SYSTEM", unpack(args, 1, 14)) }
+    for _, filter in ipairs(messageFilters[event] or {}) do
+        local results = { filter(chatFrame or {}, event, unpack(args, 1, 14)) }
         if results[1] then
             return nil
         end
@@ -1086,6 +1095,9 @@ function mock.SystemMessage(message, chatFrame)
         end
     end
     return args[1], #args
+end
+function mock.SystemMessage(message, chatFrame)
+    return mock.ChatMessage("CHAT_MSG_SYSTEM", message, chatFrame)
 end
 function mock.CountMessageFilters(event)
     return #(messageFilters[event] or {})
