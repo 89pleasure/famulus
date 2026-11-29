@@ -3858,9 +3858,9 @@ local function CreateTabs()
         button.hover:Hide()
         button.dot = UI.GlowDot(button, 6)
         button.rule = UI.Line(button) -- above it, while it stands apart
-        -- From card edge to card edge: the rows stand 6 px in from them.
-        button.rule:SetPoint("BOTTOMLEFT", button, "TOPLEFT", -6, 4)
-        button.rule:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", 6, 4)
+        -- Across the card, 8 px in from its edges, as the rows' accent (rows: 6 px in, accent 2 more).
+        button.rule:SetPoint("BOTTOMLEFT", button, "TOPLEFT", 2, 4)
+        button.rule:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", -2, 4)
         button.rule:Hide()
         function button:Paint(over)
             UI.Ink(self.label, (over or self.selected) and "text" or "textDim")

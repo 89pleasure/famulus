@@ -49,7 +49,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     settings tab (`CategoryTab`, "Settings", `ui_tab_display`) has no gear: it
     would repeat the Settings page below (the owner's decision after the first look in game,
     2026-11-29; before, the gear stood in front of it). Instead it stands apart from the views,
-    below a hairline (`divider`, from card edge to card edge, 9 px of room;
+    below a hairline (`divider`, across the card 8 px in from its edges like the rows' accent, 9 px of room;
     `tab.split` on an area's page); the Settings page's own tabs, all settings, have none. A page with only
     one sub-area ("About") shows none; during a search no page is chosen and none are shown. In a
     fellow traveller's story the tabs stay, "Overview" chosen, and the way back
