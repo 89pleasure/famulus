@@ -836,6 +836,8 @@ do
         "the open entry's accent runs square into its tabs")
     check(card.card.border.token == "cardActive" and navButton("Chronicle").card.border.token == "cardBorder",
         "the chosen card has an accent border, the others their plain one")
+    check(gear.rule:IsShown() and not names.rule:IsShown() and gear.mockPoint[5] == names.mockPoint[5] - 30 - 9,
+        "an area's settings stand apart from its views, below a line")
     check(window.area.name:GetText() == "Aliases" and window.area.tab:IsShown() and window.area.tab:GetText():find("Settings$"),
         "the head names the chosen tab beside the page, so Reset reads as resetting it")
     check(window.resetButton.mockPoint[2] == window.close and window.resetButton.mockPoint[1] == "RIGHT",
@@ -1255,6 +1257,8 @@ mock.Click(navButton("Settings"))
 mock.Click(tabButton("General"))
 check(tabButton("General").selected and tabButton("Appearance") and tabButton("Language & time"),
     "the settings page has a general, an appearance and a language & time tab")
+check(not tabButton("Appearance").rule:IsShown() and not tabButton("Language & time").rule:IsShown(),
+    "the settings page's tabs are all settings: no line between them")
 check(tabButton("General").label:IsShown()
     and window.resetButton.mockPoint[2] == window.close,
     "the settings page's own tabs keep their names, and reset stands in the head")

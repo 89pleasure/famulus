@@ -22,8 +22,9 @@ local CONTENT_W = WIDTH - SIDEBAR - PAD * 2
 -- HEAD: the band across the top: logo, the chosen page's name, reset, close.
 -- HEADER: from there to where the content begins.
 local HEAD, HEADER = 76, 24
--- SUB_ROW: a tab of the chosen page, in the sidebar below its entry.
-local SUB_ROW = 30
+-- SUB_ROW: a tab of the chosen page, in the sidebar below its entry; SUB_RULE:
+-- the room for the line above an area's settings.
+local SUB_ROW, SUB_RULE = 30, 9
 -- The chronicle's story tabs: the book, and beside it a rail that stays put
 -- while the book scrolls.
 local BOOK_W, RAIL_GAP = 600, 28
@@ -3285,19 +3286,26 @@ local function RefreshTabs()
     -- The icon's column and where the name begins, as in the entry above; the
     -- rows stand 6 px in from its edges.
     local column, indent = (page.area and 27 or 22) - 6, (page.area and 54 or 40) - 6
+    local y = owner.baseHeight + 2
     for index, tab in ipairs(shown and page.tabs or {}) do
         local button = tabs.buttons[index] or tabs.NewTab(index)
         button.id = tab.id
         button.label:SetText(tab.label and tab.label() or page.title())
         button.label:SetPoint("LEFT", indent, 0)
+        button.rule:SetPoint("BOTTOMLEFT", button, "TOPLEFT", indent, 4)
         button.dot:SetPoint("CENTER", button, "LEFT", column, 0)
         local alpha = tab.category ~= nil and not ns:IsCategoryEnabled(tab.category) and 0.5 or 1
         button.label:SetAlpha(alpha)
         button.selected = tab.id == current
         UI.SetDot(button.dot, nil, button.selected)
         button:Paint(false)
+        -- An area's settings stand apart from its views, below a line.
+        local apart = page.area ~= nil and tab.split == true and index > 1
+        button.rule:SetShown(apart)
+        y = y + (apart and SUB_RULE or 0)
         button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", owner, "TOPLEFT", 6, -(owner.baseHeight + 2 + (index - 1) * SUB_ROW))
+        button:SetPoint("TOPLEFT", owner, "TOPLEFT", 6, -y)
+        y = y + SUB_ROW
         button:SetWidth(owner:GetWidth() - 12)
         button:SetFrameLevel(owner:GetFrameLevel() + 4)
         button:Show()
@@ -3305,7 +3313,7 @@ local function RefreshTabs()
     for index = (shown and #page.tabs or 0) + 1, #tabs.buttons do
         tabs.buttons[index]:Hide()
     end
-    local extra = shown and #page.tabs * SUB_ROW + 8 or 0
+    local extra = shown and y - owner.baseHeight + 6 or 0
     for id, button in pairs(navButtons) do
         button:SetHeight(button.baseHeight + (id == currentPage and extra or 0))
     end
@@ -3850,6 +3858,9 @@ local function CreateTabs()
         button.hover = UI.Round(button, "hover", 7, { inset = 2, sublevel = 1 })
         button.hover:Hide()
         button.dot = UI.GlowDot(button, 6)
+        button.rule = UI.Line(button) -- above it, while it stands apart
+        button.rule:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", -8, 4)
+        button.rule:Hide()
         function button:Paint(over)
             UI.Ink(self.label, (over or self.selected) and "text" or "textDim")
             self.fill:SetShown(self.selected)

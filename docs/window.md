@@ -46,15 +46,17 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     glowing dot in the column of the entry's icon, a hovered one on the hover tone. An area's
     settings tab (`CategoryTab`, "Settings", `ui_tab_display`) has no gear: it
     would repeat the Settings page below (the owner's decision after the first look in game,
-    2026-11-29; before, the gear stood in front of it). A page with only
+    2026-11-29; before, the gear stood in front of it). Instead it stands apart from the views,
+    below a hairline (`divider`, from the names to 8 px before the card's edge, 9 px of room;
+    `tab.split` on an area's page); the Settings page's own tabs, all settings, have none. A page with only
     one sub-area ("About") shows none; during a search no page is chosen and none are shown. In a
     fellow traveller's story the tabs stay, "Overview" chosen, and the way back
     (`window.tabs.back`) stands at the top left of the content, above the person's card, which
     moves down 28 px. Before, the tabs stood in a bar of 48 px at the top of the content. Seen in
     game (screenshot, 2026-11-29): the tabs in the open card, Reset in the head. The rest (no
     gear; the accent below the chosen tab, the tab in the head and the way back above the card
-    after a review with the `ux-designer` skill; the spacing, the square accent and the border of
-    the open card) checked against the mock only.
+    after a review with the `ux-designer` skill; the spacing, the square accent, the border of
+    the open card and the line above its settings) checked against the mock only.
   - **Content:** begins 24 px below the head. Title and
     description of the sub-area are no longer shown above the content (their texts,
     `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
