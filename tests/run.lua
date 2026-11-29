@@ -6245,7 +6245,7 @@ end
 -- Developer mode.
 mock.reset()
 SlashCmdList.FAMULUS("dev")
-check(FamulusDB.dev == true and ns:CountRegisteredEvents() == eventsBefore + 3, "/fam dev starts listening for blocked actions")
+check(FamulusDB.dev == true and ns:CountRegisteredEvents() == eventsBefore + 8, "/fam dev starts listening for blocked actions and quests")
 mock.Fire("ADDON_ACTION_BLOCKED", "OtherAddon", "UseAction()")
 check(FamulusDB.devLog == nil, "other addons' blocked actions are ignored")
 mock.Fire("ADDON_ACTION_BLOCKED", "Famulus", "StaticPopup_Hide()")
@@ -6261,6 +6261,35 @@ end
 check(#FamulusDB.devLog == 100 and FamulusDB.devLog[100].text == "call 150", "the log keeps the newest 100 entries")
 result = ns:RunSelfTest()
 check(result.loggedProblems == 100, "the report says how many problems were logged")
+
+-- The quest probe traces what the client tells about party members' quests, by unit and ID only.
+do
+    local mira = { name = "Mira", guid = "Player-1-MIRA", quests = { [101] = true } }
+    setState({ quests = { 101, 102 }, group = { members = { mira, { name = "Borin", guid = "Player-1-BORIN" } } } })
+    FamulusDB.devTrace = nil
+    local function lastQuest()
+        local trace = FamulusDB.devTrace or {}
+        return trace[#trace] and trace[#trace].kind == "QUEST" and trace[#trace].text or nil
+    end
+    mock.Fire("UNIT_QUEST_LOG_CHANGED", "party1")
+    check(lastQuest() == "party1 changed (visible yes, online yes) first look: +101", "first look at a member: " .. tostring(lastQuest()))
+    mock.Fire("QUEST_TURNED_IN", 101, 0, 0)
+    check(lastQuest() == "turned in 101, on it: party1", "a turn-in names who is still on it: " .. tostring(lastQuest()))
+    mock.state.quests = { 102 }
+    mira.quests, mira.far = { [102] = true }, true
+    mock.Fire("UNIT_QUEST_LOG_CHANGED", "party1")
+    check(lastQuest() == "party1 changed (visible no, online yes): -101 +102",
+        "a quest the player turned in is still asked about: " .. tostring(lastQuest()))
+    mock.Fire("UNIT_QUEST_LOG_CHANGED", "raid3")
+    check(lastQuest() == "party1 changed (visible no, online yes): -101 +102", "only party members are traced")
+    mock.Fire("QUEST_WATCH_UPDATE", 102)
+    check(lastQuest() == "progress 102", "own progress is traced")
+    local text = ""
+    for _, entry in ipairs(FamulusDB.devTrace) do
+        text = text .. entry.text
+    end
+    check(not text:find("Mira", 1, true) and not text:find("MIRA", 1, true), "the probe names nobody")
+end
 SlashCmdList.FAMULUS("dev")
 check(FamulusDB.dev == nil and FamulusDB.devLog == nil and ns:CountRegisteredEvents() == eventsBefore, "/fam dev again stops and clears the log")
 FamulusDB.selfTest = nil
@@ -6270,7 +6299,7 @@ mock.Advance(13) -- cards of the live feed from the tests above run out
 FamulusDB.dev = true
 mock.reset()
 ns:Fire("LOGIN")
-check(ns:CountRegisteredEvents() == eventsBefore + 3 and FamulusDB.selfTest == nil, "login in developer mode listens, test waits for the UI")
+check(ns:CountRegisteredEvents() == eventsBefore + 8 and FamulusDB.selfTest == nil, "login in developer mode listens, test waits for the UI")
 mock.Advance(3.1)
 check(type(FamulusDB.selfTest) == "table" and mock.ActiveTimers() == 0, "the self-test runs once, three seconds after login")
 SlashCmdList.FAMULUS("dev")
