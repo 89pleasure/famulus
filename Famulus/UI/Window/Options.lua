@@ -78,6 +78,8 @@ local listKey, detailKey -- settings tab and entry the list and the detail were 
 local railKey -- page and tab the chronicle's rail was last filled for
 local chronicleWho -- the companion the chronicle's book is narrowed to, or nil
 local chroniclePages -- how many pages of 50 events its book shows; nil: one
+local journeyCharacter -- the own character My journey is narrowed to; nil: the one playing
+local journeyAll -- My journey shows every own character
 local fellowSort = "last" -- order of the fellow travellers' list: "last" or "time"
 local fellowStory -- the fellow traveller whose story is open, or nil
 local resetArmed, resetToken = false, 0
@@ -658,6 +660,47 @@ local function SelectCompanion(who)
     Render()
 end
 
+-- The own character My journey shows, or nil while it shows them all.
+local function JourneyCharacter()
+    if journeyAll then
+        return nil
+    end
+    return journeyCharacter or ns.ChronicleService.Character()
+end
+
+-- The dropdown chooses a character; the filter above the book it or all.
+local function ShowCharacters(name, all)
+    journeyCharacter, journeyAll, chroniclePages = name, all, nil
+    Render()
+end
+
+-- The own characters, once per drawing: the rail and the filter above the book ask.
+local function DrawnCharacters()
+    local drawn = window.drawn
+    drawn.characters = drawn.characters or ns.ChronicleService.Characters()
+    return drawn.characters
+end
+
+-- Which own character My journey shows, while there is more than one; the
+-- one playing stands first and is chosen until another is.
+local function JourneyChoice(characters)
+    local values = {}
+    for index, name in ipairs(characters) do
+        values[index] = { value = name, text = name }
+    end
+    local chosen = journeyCharacter or characters[1]
+    return {
+        kind = "select",
+        title = L.c_character,
+        text = chosen,
+        values = values,
+        current = chosen,
+        onSelect = function(name)
+            ShowCharacters(name, false)
+        end,
+    }
+end
+
 -- The button below the chronicle's book: the next page of older events. The
 -- page stays where it is scrolled (the drawing's key does not change).
 local function ShowOlder()
@@ -756,6 +799,8 @@ function layouts.chronicle()
             book = Book,
             -- One person's events read top to bottom: one column, no zigzag.
             single = id == "mine",
+            -- The player's own characters can be told apart.
+            journey = id == "mine",
             rail = rail,
             -- The search finds nothing in a book; asked for its cards instead,
             -- the tab would build one with every key.
@@ -793,8 +838,19 @@ function layouts.chronicle()
             end
             return cards
         end, true),
-        Tab("mine", Chronicle.IsOwn, function()
-            return { ChronicleWeek(), ChronicleCrafts() }
+        Tab("mine", function(entry)
+            local character = JourneyCharacter()
+            -- An entry from before characters were noted counts as the one playing.
+            return Chronicle.IsOwn(entry) and (not character or (entry.c or Chronicle.Character()) == character)
+        end, function()
+            local characters = DrawnCharacters()
+            local cards = {}
+            if #characters > 1 then
+                cards[1] = JourneyChoice(characters)
+            end
+            cards[#cards + 1] = ChronicleWeek()
+            cards[#cards + 1] = ChronicleCrafts()
+            return cards
         end),
         Tab("companions", function(entry)
             return not Chronicle.IsOwn(entry)
@@ -3455,6 +3511,7 @@ function Render()
     else
         blocks = off and {} or tab.blocks()
         key = page.id .. ":" .. tab.id .. ":" .. (chronicleWho or "") .. ":" .. (fellowStory or "")
+            .. ":" .. (tab.journey and (JourneyCharacter() or "*") or "")
     end
     window.offNotice:SetShown(off)
     window.offNotice.text:SetText(L.ui_off_notice:format(page.title()))
@@ -3535,6 +3592,34 @@ function Render()
         y = 40
     elseif window.bookFilter then
         window.bookFilter:Hide()
+    end
+    -- My journey with more than one character: one of them, or all.
+    local characters = railCards and tab.journey and DrawnCharacters() or nil
+    if characters and #characters > 1 then
+        local bar = window.journeyFilter
+        if not bar then
+            bar = CreateFrame("Frame", nil, content)
+            bar:SetSize(BOOK_W, 28)
+            bar.all = UI.Button(bar, function()
+                ShowCharacters(journeyCharacter, true)
+            end, "secondary")
+            bar.all:SetPoint("LEFT", 0, 0)
+            bar.only = UI.Button(bar, function()
+                ShowCharacters(journeyCharacter, false)
+            end, "secondary")
+            bar.only:SetPoint("LEFT", bar.all, "RIGHT", 4, 0)
+            window.journeyFilter = bar
+        end
+        bar.only:SetLabel(L.c_only_character:format(journeyCharacter or characters[1]))
+        bar.all:SetLabel(L.c_all_characters)
+        bar.only:SetTone(not journeyAll and "accent" or nil)
+        bar.all:SetTone(journeyAll and "accent" or nil)
+        bar:ClearAllPoints()
+        bar:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
+        bar:Show()
+        y = 40
+    elseif window.journeyFilter then
+        window.journeyFilter:Hide()
     end
     -- What is new, above the tab's cards (About).
     local news = not searching and not off and tab.news and tab.news() or nil
@@ -3697,6 +3782,7 @@ function SelectPage(id)
     DisarmReset()
     tidyArmed = false
     chronicleWho, chroniclePages, fellowStory = nil, nil, nil
+    journeyCharacter, journeyAll = nil, false
     currentPage = id
     if searchText ~= "" then
         window.search.edit:SetText("") -- triggers Render through the search callback
@@ -3710,6 +3796,7 @@ local function SelectTab(id)
     DisarmReset()
     tidyArmed = false
     chronicleWho, chroniclePages, fellowStory = nil, nil, nil
+    journeyCharacter, journeyAll = nil, false
     selectedTabs[currentPage] = id
     Render()
 end
@@ -4162,6 +4249,7 @@ local function Build()
         DisarmReset()
         tidyArmed = false
         renderedKey, railKey, chronicleWho, chroniclePages, fellowStory = nil, nil, nil, nil, nil
+        journeyCharacter, journeyAll = nil, false
         listKey, detailKey = nil, nil
         window.search.edit:ClearFocus()
         if aliasEditor then
