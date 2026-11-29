@@ -34,6 +34,8 @@ Core\Database.lua
 Core\Features.lua
 Core\ChatService.lua
 Core\GroupService.lua
+Core\BossService.lua
+Core\Data\BossCreatures.lua
 Core\SocialService.lua
 Core\NewsService.lua
 Core\SelfTest.lua

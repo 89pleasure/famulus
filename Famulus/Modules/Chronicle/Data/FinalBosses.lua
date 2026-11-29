@@ -18,6 +18,7 @@ ChronicleService.finalBosses = {
     [2910] = true, -- Blackfathom Deeps: Aku'mai
     [2760] = true, -- The Stockade: Bazil Thredd (no clear last boss)
     [2772] = true, -- Gnomeregan: Mekgineer Thermaplugg
+    [2940] = true, -- Gnomeregan: Mekgineer Thermaplugg (his other row; BossService names him by it)
     [2778] = true, -- Razorfen Kraul: Charlga Razorflank
     [2779] = true, -- Scarlet Monastery, Graveyard: Bloodmage Thalnos
     [447] = true, -- Scarlet Monastery, Library: Arcanist Doan

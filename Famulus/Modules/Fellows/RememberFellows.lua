@@ -72,7 +72,6 @@ function rememberFellows:OnEnable()
     self:RegisterEvent("GROUP_ROSTER_UPDATE", "Scan")
     -- Entering a battleground ends the stretch; leaving it starts it again.
     self:RegisterEvent("PLAYER_ENTERING_WORLD", "Scan")
-    self:RegisterEvent("BOSS_KILL")
     self:RegisterEvent("PLAYER_LOGOUT")
     self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
     self:ListenToFriends()
@@ -92,7 +91,8 @@ function rememberFellows:OnOptionChanged(key)
     end
 end
 
-function rememberFellows:BOSS_KILL(_, _, name)
+-- ns.BossService tells each boss once.
+function rememberFellows:OnBoss(_, name)
     self:Scan()
     Fellows.Boss(name, Zone(), ns.GroupService.InRaid())
 end

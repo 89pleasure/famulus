@@ -179,7 +179,6 @@ function journey:OnEnable()
     Chronicle.SeeZone(Zone())
     self:RegisterEvent("PLAYER_LEVEL_UP")
     self:RegisterEvent("PLAYER_DEAD")
-    self:RegisterEvent("BOSS_KILL")
     self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
     self:RegisterEvent("PLAYER_CONTROL_GAINED")
     self:RegisterEvent("NEW_MOUNT_ADDED")
@@ -246,13 +245,13 @@ function journey:PLAYER_DEAD()
 end
 
 -- The last boss of an instance clears it; another one defeated for the
--- first time says so.
-function journey:BOSS_KILL(_, encounterID, name)
+-- first time says so. ns.BossService tells each boss once.
+function journey:OnBoss(encounterID, name)
     local entry = { id = encounterID, name = name, zone = Zone() }
     if Chronicle.SeeBoss(encounterID) then
         entry.first = 1
     end
-    if not ns.IsSecret(encounterID) and encounterID and Chronicle.finalBosses[encounterID] then
+    if encounterID and Chronicle.finalBosses[encounterID] then
         entry.instance = Zone()
     end
     Chronicle.Add("boss", WithGroup(entry))
