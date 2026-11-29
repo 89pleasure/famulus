@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Builds the fonts Famulus ships (Famulus/Media/Fonts/*.ttf) from Inter.
+"""Builds the fonts Famulus ships (Famulus/Media/Fonts/*.ttf) from Commissioner.
 
-Inter (https://rsms.me/inter, SIL Open Font License 1.1) is cut down to the
-scripts the addon can show: Latin, Greek and Cyrillic plus punctuation. That
-keeps each file small; the window loads them only when it is first opened.
+Commissioner (https://github.com/kosbarts/Commissioner, SIL Open Font License
+1.1) is cut down to the scripts the addon can show: Latin, Greek and Cyrillic
+plus punctuation. That keeps each file small; the window loads them only when
+it is first opened. Headings use the game's own font, which is not ours to ship.
 
-Needs fontTools (pip install fonttools) and the static TTFs of an Inter
-release (Inter-<version>.zip, folder extras/ttf). Run:
+Needs fontTools (pip install fonttools) and a folder with the static TTFs
+Commissioner-Regular.ttf, -Medium.ttf and -SemiBold.ttf and the licence OFL.txt
+(Google Fonts' download of Commissioner has them). Run:
 
-    python3 tools/make_fonts.py path/to/Inter/extras/ttf
+    python3 tools/make_fonts.py path/to/that/folder
 """
 
 import os
@@ -19,6 +21,7 @@ from fontTools import subset
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Famulus", "Media", "Fonts")
 
+FAMILY = "Commissioner"
 WEIGHTS = ["Regular", "Medium", "SemiBold"]
 
 UNICODES = [
@@ -47,18 +50,18 @@ def main():
         options.name_IDs = ["*"]
         options.notdef_outline = True
         options.hinting = False
-        font = subset.load_font(os.path.join(source, "Inter-%s.ttf" % weight), options)
+        font = subset.load_font(os.path.join(source, "%s-%s.ttf" % (FAMILY, weight)), options)
         subsetter = subset.Subsetter(options)
         subsetter.populate(unicodes=codepoints)
         subsetter.subset(font)
-        target = os.path.join(OUT, "Inter-%s.ttf" % weight)
+        target = os.path.join(OUT, "%s-%s.ttf" % (FAMILY, weight))
         subset.save_font(font, target, options)
         print("wrote", os.path.relpath(target), os.path.getsize(target) // 1024, "KB")
 
-    license_file = os.path.join(source, "..", "..", "LICENSE.txt")
+    license_file = os.path.join(source, "OFL.txt")
     if os.path.exists(license_file):
         shutil.copyfile(license_file, os.path.join(OUT, "LICENSE.txt"))
-        print("copied LICENSE.txt")
+        print("copied OFL.txt as LICENSE.txt")
 
 
 if __name__ == "__main__":

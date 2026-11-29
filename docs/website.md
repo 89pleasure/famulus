@@ -13,12 +13,21 @@ owner.
 - **Technology:** a static page without a build step and without libraries: `index.html`,
   `styles.css`, `i18n/` (texts, one file per language), `scene.js` (landscape, parallax), `main.js` (language,
   demos), `legal.html` with `legal.js` (privacy, copyright), `pick.js` (the dropdown for scene
-  and language, on both pages), `assets/` (logo as SVG from the outlines in `tools/make_media.py`; Inter copied from
-  `Famulus/Media/Fonts`, including its licence). The page makes no requests to third-party
+  and language, on both pages), `assets/` (logo as SVG from the outlines in `tools/make_media.py`; Commissioner copied from
+  `Famulus/Media/Fonts`, including its licence; Inter until 2026-11-30). The page makes no requests to third-party
   servers (no web fonts, no tracking). Preview: `python3 -m http.server 4173 --directory website`
   (as `website` in `.claude/launch.json`). The Windows machine has no `python3`; there
   `website-node` in the same file starts a small Node server without packages (since
   2026-11-24).
+- **Sharp corners and Commissioner (2026-11-30, with the addon):** every `border-radius` is 0
+  except circles (`50%`) and `inherit`; the text is Commissioner instead of Inter. Headings stay
+  Commissioner: the addon's Friz Quadrata is Blizzard's and not ours to put on a web page. The
+  rebuilt window's outline is the darker accent, as in the addon
+  (`color-mix(in srgb, var(--accent) 62%, #000)`). **Behind:** the screenshots in the header and
+  the gallery still show round corners and Inter, and the pictures for CurseForge and Wago
+  (`tools/make_curseforge_art.js`) were not drawn again. Checked at 1440 px in all five
+  languages (title on two lines, fact chips on one row) and at 375 px; no horizontal scrolling,
+  no console messages.
 - **The look follows the addon:** the brightness ladder and the colour schemes from
   `UI/Theme.lua` as CSS variables (`--h`, `--s`, `--accent`, `--accent2`), accent and glow only for
   "active / here", grain, embers. All colours, including those of the landscape, hang on these

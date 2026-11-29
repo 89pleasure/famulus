@@ -163,7 +163,7 @@ picture-book look are built and checked against the mock only.
     time" below; until 2026-11-27 with the class icon, see "Class and name").
   - Headings and the level number are in the game's book font, read from the font object
     `QuestTitleFont` (`UI.SetDisplayFont`), so that every language gets its file; if the object
-    is missing, the window uses Inter. `QuestTitleFont` exists in the Forever client
+    is missing, the window's text font. `QuestTitleFont` exists in the Forever client
     (screenshot 2026-11-23, deDE: chapter headings in the book font). Italic type as in the
     draft does not exist.
 - **Rework after the first screenshot (2026-11-19, four proposals by the assistant, all accepted

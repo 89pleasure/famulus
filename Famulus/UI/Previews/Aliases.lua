@@ -44,7 +44,7 @@ SCENES.chat = {
 SCENES.tooltip = {
     Build = function(scene, width, height)
         Shared.World(scene, width, height)
-        local tip = Shared.Panel(scene, "tooltipFill", "tooltipBorder", 4)
+        local tip = Shared.Panel(scene, "tooltipFill", "tooltipBorder")
         tip:SetPoint("TOPLEFT", 150, -36)
         tip.title = Shared.GameText(tip, "GameTooltipHeaderText", 14)
         tip.guild = Shared.GameText(tip, "GameTooltipText", 12, "tooltipGuild")
@@ -87,7 +87,7 @@ SCENES.tooltip = {
 SCENES.menu = {
     Build = function(scene, width, height)
         Shared.World(scene, width, height)
-        local menu = Shared.Panel(scene, "tooltipFill", "tooltipBorder", 4)
+        local menu = Shared.Panel(scene, "tooltipFill", "tooltipBorder")
         menu:SetPoint("TOPLEFT", 170, -22)
         menu.title = Shared.GameText(menu, "GameFontNormal", 13, "menuTitle")
         menu.entries = {}
@@ -143,7 +143,7 @@ SCENES.menu = {
 SCENES.bnet = {
     Build = function(scene, width, height)
         Shared.World(scene, width, height)
-        local card = Shared.Panel(scene, "bnetFill", "bnetBorder", 6)
+        local card = Shared.Panel(scene, "bnetFill", "bnetBorder")
         card:SetSize(330, 104)
         card:SetPoint("CENTER", -40, 6)
         card.icon = UI.Icon(card, "circle", 28, "bnetBlue")
@@ -157,7 +157,7 @@ SCENES.bnet = {
         for index = 1, 3 do
             local chip = CreateFrame("Frame", nil, card)
             chip:SetHeight(20)
-            UI.Round(chip, "bnetChip", 10)
+            UI.Rect(chip, "bnetChip")
             chip.text = Shared.GameText(chip, "GameFontHighlightSmall", 11, "chatWhite")
             chip.text:SetPoint("LEFT", 9, 0)
             chip.text:SetJustifyV("MIDDLE")
@@ -193,7 +193,7 @@ SCENES.bnet = {
 SCENES.guildy = {
     Build = function(scene, width, height)
         Shared.World(scene, width, height)
-        local list = Shared.Panel(scene, "guildyFill", "guildyBorder", 6)
+        local list = Shared.Panel(scene, "guildyFill", "guildyBorder")
         list:SetPoint("CENTER", -40, 0)
         list.head = Shared.GameText(list, "GameFontNormal", 12, "guildyHead")
         list.head:SetPoint("TOPLEFT", 12, -9)

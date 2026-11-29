@@ -56,7 +56,7 @@ in `docs/`; read the matching file before you work in that area, and only then.
 
 | File | Content | Read when … |
 |---|---|---|
-| [docs/window.md](docs/window.md) | The window: layout (header, sidebar, tabs), areas, master switches, reset, search, colours and colour schemes, no light mode, accents and effects, background (grain, embers), cards, shape, font (how the client loads Inter) | you work on the window, widgets, colours, effects or fonts |
+| [docs/window.md](docs/window.md) | The window: layout (header, sidebar, tabs), areas, master switches, reset, search, colours and colour schemes, no light mode, accents and effects, background (grain, embers), cards, shape, fonts (Commissioner, Friz Quadrata for headings, how the client loads them) | you work on the window, widgets, colours, effects or fonts |
 | [docs/chronicle.md](docs/chronicle.md) | Chronicle: book with rail, chapter as a play session (route), picture book, weighting and layout of the cards, pictures, `ownJourney` (zones, professions, abilities, special items), sample entries, `companions`, live feed (`liveFeed`), class and name, what the client offers | you work on the chronicle, the books (`UI.ZigzagBook`, `UI.SingleRowBook`) or the live feed |
 | [docs/sharing.md](docs/sharing.md) | Sharing between players: protocol, guild, relaying, statistics, queue and throttling, catching up in rounds, analysis "Many users" | you work on addon messages or `Sharing.lua` |
 | [docs/fellows.md](docs/fellows.md) | Fellow travellers: data, counting, friends and guild only, cleanup, secret values, window (overview, "Your story", profile card), groups, bond, daily log, sample data, nearby (friends and guild in your zone) | you work on the fellow travellers |
@@ -278,7 +278,7 @@ python3 tools/make_media.py
 ```
 
 ```bash
-python3 tools/make_fonts.py <Inter-release>/extras/ttf   # needs fontTools
+python3 tools/make_fonts.py <folder with the Commissioner TTFs>   # needs fontTools
 ```
 
 ```bash

@@ -17,7 +17,7 @@ local UI = ns.UI
 local Sessions = UI.BookSessions
 
 local WIDTH, HEIGHT = 1180, 730
-local SIDEBAR, PAD, RADIUS = 224, 28, 12
+local SIDEBAR, PAD = 224, 28
 local CONTENT_W = WIDTH - SIDEBAR - PAD * 2
 -- HEAD: the band across the top: logo, the chosen page's name, close.
 -- TABS: the page's tabs at the top of the content; HEADER: from there to
@@ -2586,7 +2586,7 @@ local function CreateRow(parent)
     row:SetWidth(CONTENT_W)
     row:SetFrameLevel(parent:GetFrameLevel() + 3)
 
-    row.hover = UI.Round(row, "hover", 8, { inset = 4 })
+    row.hover = UI.Rect(row, "hover", { inset = 4 })
     row.hover:Hide()
 
     -- The line above every row but a card's first.
@@ -2616,7 +2616,7 @@ local function CreateCard(parent)
     local card = CreateFrame("Frame", nil, parent)
     card:SetWidth(CONTENT_W)
     card:SetFrameLevel(parent:GetFrameLevel() + 1)
-    UI.Card(card, "card", "cardBorder", 10)
+    UI.Card(card, "card", "cardBorder")
 
     -- A little light on the top edge.
     local pixel = UI.Pixel(card)
@@ -2624,7 +2624,7 @@ local function CreateCard(parent)
     sheen:SetPoint("TOPLEFT", 10, -pixel)
     sheen:SetPoint("TOPRIGHT", -10, -pixel)
 
-    card.title = UI.Text(card, 12, "textDim", "semibold")
+    card.title = UI.Text(card, 12, "textDim", "heading")
     card.title:SetPoint("BOTTOMLEFT", card, "TOPLEFT", 4, 9)
     card.note = UI.Text(card, 12, "textMuted", "medium")
     card.note:SetPoint("BOTTOMRIGHT", card, "TOPRIGHT", -4, 9)
@@ -2749,8 +2749,8 @@ do
         local entry = CreateFrame("Button", nil, parent)
         entry:SetSize(LIST_W, ENTRY_H)
         entry:SetFrameLevel(parent:GetFrameLevel() + 2)
-        entry.ground = UI.Card(entry, "card", "cardBorder", 9)
-        entry.hover = UI.Round(entry, "hover", 9, { sublevel = 3 })
+        entry.ground = UI.Card(entry, "card", "cardBorder")
+        entry.hover = UI.Rect(entry, "hover", { sublevel = 3 })
         entry.hover:Hide()
         entry.mark = entry:CreateTexture(nil, "BORDER")
         entry.mark:SetPoint("TOPLEFT", 0, -16)
@@ -2762,7 +2762,7 @@ do
         local tile = CreateFrame("Frame", nil, entry)
         tile:SetSize(ICON_TILE, ICON_TILE)
         tile:SetPoint("LEFT", 10, 0)
-        entry.tile = UI.Round(tile, "control", 8)
+        entry.tile = UI.Rect(tile, "control")
         entry.icon = UI.Icon(tile, "sparkle", 16, "textMuted")
         entry.icon:SetPoint("CENTER")
 
@@ -2891,9 +2891,9 @@ do
     -- deeper than the card; one per heading of the chosen entry, never freed.
     local function NewOptionsBox(detail, body)
         local box = { rows = {} }
-        box.title = UI.Text(body, 12, "textDim", "semibold")
+        box.title = UI.Text(body, 12, "textDim", "heading")
         box.frame = CreateFrame("Frame", nil, body)
-        UI.Card(box.frame, "window", "cardBorder", 8)
+        UI.Card(box.frame, "window", "cardBorder")
         detail.boxes[#detail.boxes + 1] = box
         return box
     end
@@ -3078,7 +3078,7 @@ do
         local detail = CreateFrame("Frame", nil, window)
         detail:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD + LIST_W + SPLIT_GAP, -(HEAD + HEADER))
         detail:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -PAD, 18)
-        UI.Card(detail, "card", "cardBorder", 10)
+        UI.Card(detail, "card", "cardBorder")
         local pixel = UI.Pixel(detail)
         local sheen = UI.Line(detail, "sheenSoft")
         sheen:SetPoint("TOPLEFT", 10, -pixel)
@@ -3097,7 +3097,7 @@ do
 
         detail.crumb = UI.Text(body, 12, "textMuted")
         detail.crumb:SetWordWrap(false)
-        detail.title = UI.Text(body, 17, "text", "semibold")
+        detail.title = UI.Text(body, 17, "text", "heading")
         detail.toggle = UI.Toggle(body)
         detail.switch = CreateFrame("Button", nil, body)
         detail.switch:SetSize(56, 40)
@@ -3134,7 +3134,7 @@ do
         detail.optionsTitle, detail.options = first.title, first.frame
         first.title:Hide()
         first.frame:Hide()
-        detail.chipsTitle = UI.Text(body, 12, "textDim", "semibold")
+        detail.chipsTitle = UI.Text(body, 12, "textDim", "heading")
         detail.chipsCount = UI.Text(body, 12, "textMuted", "medium")
         detail.chipsCount:SetJustifyH("RIGHT")
         detail.hint = UI.Text(body, 12, "textMuted")
@@ -3187,7 +3187,7 @@ do
                 titles = titles + 1
                 local heading = entryTitles[titles]
                 if not heading then
-                    heading = UI.Text(content, 12, "textDim", "semibold")
+                    heading = UI.Text(content, 12, "textDim", "heading")
                     entryTitles[titles] = heading
                 end
                 y = y + (index > 1 and 12 or 0)
@@ -3430,7 +3430,6 @@ local function ShowWelcome()
             width = WIDTH,
             height = HEIGHT,
             head = HEAD,
-            radius = RADIUS,
             grain = GRAIN_BAND,
         }, {
             -- Set up (step by step or all at once): then the chronicle.
@@ -3824,12 +3823,12 @@ local function CreateNavButton(parent, page)
     button.navId = page.id
 
     if page.area then
-        UI.Card(button, "card", "cardBorder", 10)
+        UI.Card(button, "card", "cardBorder")
     end
-    button.fill = UI.Round(button, "accentFade", page.area and 10 or 8, { sublevel = 2 })
-    button.fill:SetGradient("HORIZONTAL", "accentFade", "accentFadeEnd", width, height)
+    button.fill = UI.Rect(button, "accentFade", { sublevel = 2 })
+    button.fill:SetGradient("HORIZONTAL", "accentFade", "accentFadeEnd")
     button.fill:Hide()
-    local hover = UI.Round(button, "hover", page.area and 10 or 8, { sublevel = 3 })
+    local hover = UI.Rect(button, "hover", { sublevel = 3 })
     hover:Hide()
 
     button.bar = CreateFrame("Frame", nil, button)
@@ -3838,14 +3837,14 @@ local function CreateNavButton(parent, page)
     local stroke = button.bar:CreateTexture(nil, "ARTWORK")
     stroke:SetAllPoints(button.bar)
     UI.Shade(stroke, "VERTICAL", "accent2", "accent")
-    UI.Shadow(button.bar, 6, 1, 0, "accentGlow")
+    UI.Shadow(button.bar, 6, 0, "accentGlow")
     button.bar:Hide()
 
     if page.area then
         local tile = CreateFrame("Frame", nil, button)
         tile:SetSize(34, 34)
         tile:SetPoint("LEFT", 10, 0)
-        UI.Round(tile, "control", 9)
+        UI.Rect(tile, "control")
         button.icon = UI.Icon(tile, page.icon, 20, "textMuted")
         button.icon:SetPoint("CENTER")
         button.count = UI.Text(button, 12, "textMuted", "semibold")
@@ -3854,7 +3853,7 @@ local function CreateNavButton(parent, page)
         button.count:SetJustifyV("MIDDLE")
         button.pill = UI.Pill(button) -- "OFF" in place of the number
         button.pill:SetPoint("RIGHT", -10, 0)
-        button.label = UI.Text(button, 14, "textDim", "medium")
+        button.label = UI.Text(button, 14, "textDim", "heading")
         button.label:SetPoint("LEFT", tile, "RIGHT", 10, 0)
         button.label:SetPoint("RIGHT", button.count, "LEFT", -8, 0)
         button.label:SetJustifyV("MIDDLE")
@@ -3912,7 +3911,7 @@ local function CreateContentTabs()
         local stroke = button.bar:CreateTexture(nil, "OVERLAY")
         stroke:SetAllPoints(button.bar)
         UI.Shade(stroke, "HORIZONTAL", "accent", "accent2")
-        UI.Shadow(button.bar, 7, 1, 0, "accentGlow")
+        UI.Shadow(button.bar, 7, 0, "accentGlow")
         function button:Paint(over)
             UI.Ink(self.label, (over or self.selected) and "text" or "textDim")
         end
@@ -3972,27 +3971,13 @@ local function Ground(left, top, right, bottom)
     return piece
 end
 
--- A rounded corner of that ground: a quarter of circle.tga.
-local function GroundCorner(point, x, y, l, r, t, b)
-    local corner = RADIUS - UI.Pixel(window)
-    local round = window:CreateTexture(nil, "BACKGROUND", nil, 2)
-    round:SetTexture(UI.media.circle)
-    round:SetTexCoord(l, r, t, b)
-    round:SetSize(corner, corner)
-    round:SetPoint(point, window, point, x, y)
-    UI.Tint(round, "sidebar")
-    return round
-end
-
 local function BuildSidebar()
     local sidebar = CreateFrame("Frame", nil, window)
     sidebar:SetPoint("TOPLEFT")
     sidebar:SetPoint("BOTTOMLEFT")
     sidebar:SetWidth(SIDEBAR)
     local pixel = UI.Pixel(window)
-    Ground(pixel, HEAD, RADIUS, HEIGHT - RADIUS)
-    Ground(RADIUS, HEAD, SIDEBAR - pixel, HEIGHT - pixel)
-    GroundCorner("BOTTOMLEFT", pixel, pixel, 0, 0.5, 0.5, 1)
+    Ground(pixel, HEAD, SIDEBAR - pixel, HEIGHT - pixel)
     -- Below the head a line parts the sidebar from the content; the head
     -- itself runs on to the right on the same ground.
     local edge = UI.VLine(sidebar, "windowBorder")
@@ -4000,8 +3985,8 @@ local function BuildSidebar()
     edge:SetPoint("BOTTOMRIGHT")
 
     -- A soft glow in the accent colour behind the logo. It is one round
-    -- spot, much larger than the corner it sits in; the pieces leave out the
-    -- window's rounded corner. In the head it fades out across the window.
+    -- spot, much larger than the corner it sits in. In the head it fades out
+    -- across the window.
     local SPOT = { left = -116, top = -136, width = 400, height = 360 }
     local function Haze(left, top, right, bottom)
         local piece = window:CreateTexture(nil, "BACKGROUND", nil, 3)
@@ -4018,29 +4003,11 @@ local function BuildSidebar()
         return piece
     end
     local hazeBottom = SPOT.top + SPOT.height
-    Haze(RADIUS, pixel, SPOT.left + SPOT.width, HEAD)
-    Haze(pixel, RADIUS, RADIUS, HEAD)
-    Haze(RADIUS, HEAD, SIDEBAR - pixel, hazeBottom)
-    Haze(pixel, HEAD, RADIUS, hazeBottom)
+    Haze(pixel, pixel, SPOT.left + SPOT.width, HEAD)
+    Haze(pixel, HEAD, SIDEBAR - pixel, hazeBottom)
 
     -- A few sparks that rise behind the entries.
     embers[#embers + 1] = UI.Embers(sidebar, 7, 0, SIDEBAR, HEIGHT, 11)
-
-    -- The corner itself: a quarter circle in the glow's strength at that
-    -- spot (the falloff of shadow.tga, see tools/make_media.py). Without
-    -- it the corner shows as a dark square in the glow.
-    local function SpotAlpha(x, y)
-        local dx = ((x - SPOT.left) / SPOT.width - 0.5) * 64
-        local dy = ((y - SPOT.top) / SPOT.height - 0.5) * 64
-        local distance = math.max(0, math.sqrt(dx * dx + dy * dy) - 4)
-        return (1 - math.min(1, distance / 28)) ^ 2.2
-    end
-    local corner = window:CreateTexture(nil, "BACKGROUND", nil, 3)
-    corner:SetTexture(UI.media.circle)
-    corner:SetTexCoord(0, 0.5, 0, 0.5)
-    corner:SetSize(RADIUS - pixel, RADIUS - pixel)
-    corner:SetPoint("TOPLEFT", window, "TOPLEFT", pixel, -pixel)
-    UI.Tint(corner, "accentHaze", SpotAlpha(RADIUS * 0.6, RADIUS * 0.6))
 
     -- Logo: the flame, free on the head's left end. It is a picture with
     -- its own colours and glow and looks the same in every scheme.
@@ -4051,7 +4018,7 @@ local function BuildSidebar()
     picture:SetTexture(UI.media.logo)
     picture:SetAllPoints(logo)
 
-    local wordmark = UI.Text(logo, 16, "text", "semibold")
+    local wordmark = UI.Text(logo, 16, "text", "heading")
     wordmark:SetPoint("TOPLEFT", logo, "TOPRIGHT", 8, -4)
     wordmark:SetText("Famulus")
 
@@ -4096,11 +4063,7 @@ end
 -- that the grain lies over it as over the content.
 local function BuildHead()
     local pixel = UI.Pixel(window)
-    Ground(RADIUS, pixel, WIDTH - RADIUS, HEAD)
-    Ground(pixel, RADIUS, RADIUS, HEAD)
-    Ground(WIDTH - RADIUS, RADIUS, WIDTH - pixel, HEAD)
-    GroundCorner("TOPLEFT", pixel, -pixel, 0, 0.5, 0, 0.5)
-    GroundCorner("TOPRIGHT", -pixel, -pixel, 0.5, 1, 0, 0.5)
+    Ground(pixel, pixel, WIDTH - pixel, HEAD)
 
     local line = UI.Line(window, "windowBorder")
     line:SetPoint("TOPLEFT", pixel, -HEAD)
@@ -4109,7 +4072,7 @@ local function BuildHead()
     local area = CreateFrame("Frame", nil, window)
     area:SetPoint("TOPLEFT", SIDEBAR + PAD, -20)
     area:SetSize(CONTENT_W - 60, 40)
-    area.name = UI.Text(area, 17, "text", "semibold")
+    area.name = UI.Text(area, 17, "text", "heading")
     area.name:SetPoint("TOPLEFT")
     area.desc = UI.Text(area, 12, "textMuted")
     area.desc:SetPoint("TOPLEFT", area.name, "BOTTOMLEFT", 0, -6)
@@ -4155,16 +4118,16 @@ local function Build()
     window:RegisterForDrag("LeftButton")
     window:Hide()
     ApplyScale()
-    UI.Shadow(window, 32, RADIUS, 10)
-    UI.Card(window, "window", "windowBorder", RADIUS)
+    UI.Shadow(window, 32, 10)
+    UI.Card(window, "window", "accentEdge")
 
     -- Light catching the top edge, across sidebar and content alike. Its
     -- own frame, so that it lies above the sidebar's ground.
     local pixel = UI.Pixel(window)
     local gloss = CreateFrame("Frame", nil, window)
     gloss:SetFrameLevel(window:GetFrameLevel() + 30)
-    gloss:SetPoint("TOPLEFT", RADIUS, -pixel)
-    gloss:SetPoint("TOPRIGHT", -RADIUS, -pixel)
+    gloss:SetPoint("TOPLEFT", pixel, -pixel)
+    gloss:SetPoint("TOPRIGHT", -pixel, -pixel)
     gloss:SetHeight(pixel)
     UI.Fill(gloss, "sheen")
 

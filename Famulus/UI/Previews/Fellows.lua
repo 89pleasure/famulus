@@ -14,7 +14,7 @@ local LIST_W, LIST_ROW = 400, 34
 local function List(scene, count)
     local list = CreateFrame("Frame", nil, scene)
     list:SetWidth(LIST_W)
-    UI.Card(list, "card", "cardBorder", 10)
+    UI.Card(list, "card", "cardBorder")
     list.rows = {}
     for index = 1, count do
         local row = CreateFrame("Frame", nil, list)
@@ -81,7 +81,7 @@ local TILE_W, TILE_GAP = 200, 12
 
 SCENES.fellows = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
+        Shared.Ground(scene)
         scene.holder = CreateFrame("Frame", nil, scene)
         scene.tiles = {}
         for index = 1, 3 do
@@ -133,7 +133,7 @@ SCENES.fellows = {
 -- Tidy up: who goes, who stays.
 SCENES.tidy = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
+        Shared.Ground(scene)
         scene.list = List(scene, 4)
         scene.list:SetPoint("TOP", 0, -Shared.PAD)
         scene.caption = Shared.Caption(scene)

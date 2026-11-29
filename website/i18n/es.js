@@ -357,7 +357,7 @@ window.FAMULUS_I18N.es = {
   ft_privacy: 'Privacidad',
   ft_rights: 'Derechos de autor y marcas',
   ft_licence: 'Licencia',
-  ft_legal: 'Famulus es un proyecto de fans y no está afiliado a Blizzard Entertainment ni cuenta con su respaldo. World of Warcraft y Blizzard Entertainment son marcas comerciales o marcas registradas de Blizzard Entertainment, Inc. Las capturas muestran contenido del juego © Blizzard Entertainment, Inc. Tipografía: Inter, SIL Open Font License 1.1.',
+  ft_legal: 'Famulus es un proyecto de fans y no está afiliado a Blizzard Entertainment ni cuenta con su respaldo. World of Warcraft y Blizzard Entertainment son marcas comerciales o marcas registradas de Blizzard Entertainment, Inc. Las capturas muestran contenido del juego © Blizzard Entertainment, Inc. Tipografía: Commissioner, SIL Open Font License 1.1.',
   ft_copy: '© 2026 89pleasure. Todos los derechos reservados.',
 
   // Only on legal.html (legal.js); the legal texts themselves stand there

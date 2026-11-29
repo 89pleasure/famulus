@@ -98,22 +98,30 @@ UI.media = {
 }
 
 ---------------------------------------------------------------------------
--- Fonts: Inter in three weights. Clients whose own texts need glyphs that
--- Inter lacks (Korean, Chinese) keep the game's font.
+-- Fonts: Commissioner in three weights for text, the game's own font
+-- (Friz Quadrata) for headings. Clients whose own texts need glyphs that
+-- Commissioner lacks (Korean, Chinese) keep the game's font.
 ---------------------------------------------------------------------------
 
 local FONT_DIR = MEDIA .. "Fonts\\"
 UI.fonts = {
-    regular = FONT_DIR .. "Inter-Regular.ttf",
-    medium = FONT_DIR .. "Inter-Medium.ttf",
-    semibold = FONT_DIR .. "Inter-SemiBold.ttf",
+    regular = FONT_DIR .. "Commissioner-Regular.ttf",
+    medium = FONT_DIR .. "Commissioner-Medium.ttf",
+    semibold = FONT_DIR .. "Commissioner-SemiBold.ttf",
 }
 
 local GAME_FONT_LOCALES = { koKR = true, zhCN = true, zhTW = true }
 
+-- weight: "regular" (default), "medium", "semibold" or "heading".
 function UI.FontPath(weight)
     if GAME_FONT_LOCALES[GetLocale and GetLocale() or ""] then
         return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    end
+    if weight == "heading" then
+        -- From the client's font object, so a Russian client gets the file
+        -- with Cyrillic letters.
+        local path = GameFontNormal and GameFontNormal.GetFont and GameFontNormal:GetFont()
+        return type(path) == "string" and path or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
     end
     return UI.fonts[weight or "regular"] or UI.fonts.regular
 end

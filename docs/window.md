@@ -8,7 +8,7 @@ the index there says which file it is in.
 window should stay clear as more main features are added. Requirements: main features
 in the sidebar with a layout of their own per feature, modern and
 plain like Polestar, light and dark design (the light one has been removed again since 2026-11-19,
-see "Colours"), round corners, a font of its own. The owner left a free hand;
+see "Colours"), round corners (sharp since 2026-11-30, see "Shape"), a font of its own. The owner left a free hand;
 layout, colours and font are the assistant's decisions and not yet confirmed.
 
 - **Layout (since 2026-11-23, the owner's request following the example of OneForAll, confirmed
@@ -357,8 +357,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       little accent; 46 seeded stars, about a fifth twinkling; Azeroth's two moons, a large one at
       the right with rim, brighter top left and glow, a small blue one at the top left; tokens
       `sky*`, `star`, `moon*` follow the colour scheme). Scenes of the window stand on its ground
-      (`window` into `sidebar` with its hairline). Stars and glows stay clear of the rounded
-      corners (the stage clips square). The game's places are drawn in its fonts
+      (`window` into `sidebar` with its hairline). Stars and glows stay inside the stage. The game's places are drawn in its fonts
       (`UI.SetGameFont` with `ChatFontNormal`, `GameTooltipText`, `GameFontNormal` ...) and default
       colours (tokens `chat*`, `tooltip*`, `menuTitle`, `bnet*`, `guildy*`, `minimap*`,
       `class<FILE>`). What a setting changes is framed in the accent (`Outline`).
@@ -418,15 +417,14 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
 - **Cards:** Tabs without settings (the alias list, "About", empty books) and the search show
   cards of rows; the search groups them per tab.
 - **Technique for this:** `UI.Shade(texture, direction, from, to)` for gradients (`SetGradient`,
-  follows the theme like `UI.Paint`); `Shape:SetGradient` spreads a gradient over the parts of a
-  round shape and needs its size. Glow needs no new texture: `UI.Shadow` with an
+  follows the theme like `UI.Paint`); `Shape:SetGradient` shades a shape from one colour into another. Glow needs no new texture: `UI.Shadow` with an
   accent colour name instead of `shadow`, `UI.Halo` and the glow behind the logo use `shadow.tga`.
   The glowing dot in the accent (the book's line, the head of a live feed card) is a widget since
   2026-11-27, the owner's request: `UI.GlowDot(parent, size, layer)` gives the dot with its glow
   (`accentGlow`, three times as large, a layer below), `UI.SetDot(dot, size, shown)` changes
   size or visibility of both. Use it wherever such a dot is wanted. The live feed and the
   chronicle's book share the reaction button and its picker in `UI/Widgets/Reactions.lua`.
-  `UI.ReactionButton(parent, size, iconSize)` draws a rounded square with a muted or lit icon
+  `UI.ReactionButton(parent, size, iconSize)` draws a square with a muted or lit icon
   (`accentDeep`, accent icon). `button:Set(icon, lit, count, second)` widens it for a count
   and draws a second icon half behind the first. The owner sets `button.over` and calls
   `button:Paint()` for the hover tint. A button that shows only its icon names
@@ -440,33 +438,48 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   Bare and ghost stay only for Reset in the head and the search's clear; Close (window and bug
   report) and the welcome page's "Later", "Back" and "Skip" are framed as well. Checked against the mock only.
   All checked against the mock only; open in game are above all `SetGradient` on image textures
-  (round corners of switch, button, logo), horizontal gradients and the strength of the glow effects.
-- **Shape:** round corners from quarter circles of `circle.tga` plus three rectangles (`UI.Round`,
-  `UI.Card` with a hairline border); window 12, cards 10, controls 6–8. Soft shadow around
-  window and menus (`UI.Shadow`, `shadow.tga`). The former gradient frame (`UI.GradientFrame`) is
+  (switch, button, logo), horizontal gradients and the strength of the glow effects.
+- **Shape: sharp corners (since 2026-11-30, the owner's request; seen in game).** A shape is one texture (`UI.Rect`), a card two
+  (`UI.Card`: the border's colour under a fill one pixel inside). The switch's knob is a square
+  too. Dots, avatars, crests and the minimap button stay round: they are circles, not rounded
+  corners, and WoW's portraits are round as well (the owner). The window's outline is the darker
+  accent (`accentEdge`). Until 2026-11-30 corners were quarter circles of `circle.tga` plus three
+  rectangles (`UI.Round`, seven textures; window 12, cards 10, controls 6–8); git has them. Soft
+  shadow around window and menus (`UI.Shadow(frame, spread, drop, token)`, `shadow.tga`); its
+  corner pieces reach `drop` into the frame, or a strip below it stays without shadow (seen in
+  game when the corners first went square). The former gradient frame (`UI.GradientFrame`) is
   gone.
 - **Memory (measured 2026-11-27 against the mock, with the owner's saved data; the client figures
   are estimates for Lua 5.1, about ±30 %):** Before the window opens Famulus holds about 1.8 MB
   (code ~0.9, the seven languages ~0.5, features and data). The window is the rest, and it only
   grows: frames and textures cannot be freed in WoW, so every pool stays at the largest content it
   ever showed until `/reload` (no leak: showing the same pages again costs nothing). Most of it
-  is textures: a rounded shape (`UI.Round`) is 7, a card (`UI.Card`) 14, a card of the chronicle's
-  book about 57; with 80 entries the first page of the chronicle draws 50 such cards. Each texture
+  is textures: then a rounded shape was 7, a card 14, a card of the chronicle's book about 57
+  (since 2026-11-30 a shape is 1 and a card 2, so a book card has about 40 fewer; not measured); with 80 entries the first page of the chronicle draws 50 such cards. Each texture
   costs its own Lua table, and whatever the addon keeps per texture multiplies by thousands.
   Hence, since 2026-11-27: `UI.Paint`/`Tint`/`Ink`/`Swipe` keep one shared record per mode, token
   and alpha (a region points to it; a fading level is kept apart, only while it is not 1) instead
-  of a table per region, and the spans `Shape:SetGradient` needs are shared by every `UI.Round` of
-  the same inset and radius instead of a table per texture. With the owner's data that took the
+  of a table per region. With the owner's data that took the
   window with every page and picture from about 9.2 to 5.3 MB (first page alone 4.4 to 3.1). Keep
   it that way: nothing per texture that can be shared. Building every page makes about 3 MB of
   garbage, every picture of the settings another 4.7; the game's memory figure counts it until
   the collector runs. The tab "Groups" makes most per click (about 3.5 MB at 100 groups, 10 MB at
   400), because `TimelineData` builds every subset of a group's people as a table (measured when
-  it still ran three times per drawing; once since 2026-11-28, see "Drawing again"). Further levers, not done: one texture per rounded shape (`SetTextureSliceMargins`;
-  unchecked in Forever), building the rarely seen parts of a book card only when needed.
-- **Font:** Inter (SIL Open Font License 1.1) in Regular, Medium and SemiBold, cut down with
-  `tools/make_fonts.py` to Latin, Greek, Cyrillic and punctuation (~100 KB each).
-  On koKR/zhCN/zhTW clients the game font stays.
+  it still ran three times per drawing; once since 2026-11-28, see "Drawing again"). Further lever, not done: building the rarely seen parts of a book card only when needed.
+- **Font (since 2026-11-30, the owner's request: less "code style", not playful):**
+  Commissioner (OFL 1.1, `kosbarts/Commissioner`) in Regular, Medium and SemiBold for text, and
+  headings take the
+  game's own font, Friz Quadrata (weight `"heading"`: read from `GameFontNormal`, so a Russian
+  client gets `FRIZQT___CYR.TTF`; it ships with the client and is not ours to bundle). Headings
+  are the window's wordmark and page title, the sidebar's area names, section and settings
+  titles, the bug report's title, the news card's heading and the welcome page's titles; the
+  chronicle keeps its storybook font (`UI.SetDisplayFont`). Friz has one weight and lacks Polish
+  letters, so headings are a reason more why Polish stays unoffered. On koKR/zhCN/zhTW clients the
+  game font stays for everything. The three Commissioner files are Google Fonts' static
+  instances, not cut down (~155 KB each; the Windows machine has no Python for
+  `tools/make_fonts.py`, which would bring them to about 100 KB). Seen in game on 2026-11-30.
+  Until then Inter (cut down to ~100 KB each); the text below names Inter, but holds for any
+  font file the addon ships.
   **How the client loads fonts (cleared up 2026-11-25, from FlareUI's source code, comment
   above `ns.FontRedraw` in `Core.lua`; learned there from players' bug reports):** A
   font file only loads once a **visible** FontString **with text** asks for it. Until then

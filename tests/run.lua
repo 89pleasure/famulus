@@ -200,8 +200,8 @@ local function letters(text)
     return list
 end
 for _, weight in ipairs({ "Regular", "Medium", "SemiBold" }) do
-    local has = fontLetters("Famulus/Media/Fonts/Inter-" .. weight .. ".ttf")
-    check(has ~= nil and has(65) and has(0x416) and not has(0x4E00), "the character map of Inter " .. weight .. " can be read")
+    local has = fontLetters("Famulus/Media/Fonts/Commissioner-" .. weight .. ".ttf")
+    check(has ~= nil and has(65) and has(0x416) and not has(0x4E00), "the character map of Commissioner " .. weight .. " can be read")
     if has then
         local missing = {}
         for _, code in ipairs(codes) do
@@ -214,7 +214,7 @@ for _, weight in ipairs({ "Regular", "Medium", "SemiBold" }) do
             end
         end
         table.sort(missing)
-        check(#missing == 0, "Inter " .. weight .. " has every letter of every language: " .. table.concat(missing, ", ", 1, math.min(#missing, 5)))
+        check(#missing == 0, "Commissioner " .. weight .. " has every letter of every language: " .. table.concat(missing, ", ", 1, math.min(#missing, 5)))
     end
 end
 
@@ -4769,21 +4769,15 @@ do -- colours by token: they follow the scheme, fading and gradients; shapes of 
     UI.Paint(texture, "card")
     check(Same(texture.fill[4], card[4]), "painted after a gradient, it starts at level 1 again")
 
-    local shape = UI.Round(frame, "card", 6)
+    local shape = UI.Rect(frame, "card")
     for _, part in ipairs(shape.parts) do
         Recorded(part)
     end
-    shape:SetGradient("HORIZONTAL", "accent", "accent2", 100, 20)
+    shape:SetGradient("HORIZONTAL", "accent", "accent2")
     local accent, accent2 = UI.colors.accent, UI.colors.accent2
-    local first, last = shape.parts[1].gradient, shape.parts[2].gradient -- top left and top right corner
-    check(first[2].r == accent[1] and Same(last[3].r, accent2[1]) and Same(shape.parts[5].gradient[2].r, accent[1] + (accent2[1] - accent[1]) * 0.06),
-        "a rounded shape spreads its gradient over its parts by where each lies")
-    local spanless = true
-    for _, part in ipairs(shape.parts) do
-        spanless = spanless and rawget(part, "span") == nil
-    end
-    check(#shape.parts == 7 and spanless and UI.Round(frame, "card", 6).spans == shape.spans and UI.Round(frame, "card", 8).spans ~= shape.spans,
-        "shapes of the same size share where their parts lie; their textures carry nothing for it")
+    local gradient = shape.parts[1].gradient
+    check(#shape.parts == 1 and Same(gradient[2].r, accent[1]) and Same(gradient[3].r, accent2[1]),
+        "a shape is one texture, and its gradient runs from edge to edge")
 end
 
 ---------------------------------------------------------------------------

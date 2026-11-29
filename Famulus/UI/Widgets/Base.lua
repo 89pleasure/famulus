@@ -1,8 +1,7 @@
 -- Shared shapes and controls. Frames and regions are created on demand.
 --
--- Rounded shapes are drawn from quarters of circle.tga for the corners and
--- three plain rectangles in between, so any size works without stretching
--- and every piece follows the theme through UI.Paint / UI.Tint.
+-- Shapes have sharp corners (since 2026-11-30): each is one plain texture
+-- that follows the theme through UI.Paint.
 
 local _, ns = ...
 local UI = ns.UI
@@ -17,33 +16,15 @@ Shape.__index = Shape
 function Shape:SetColor(token, alpha)
     self.token, self.alpha = token, alpha or 1
     for _, part in ipairs(self.parts) do
-        if part.rounded then
-            UI.Tint(part, token, self.alpha)
-        else
-            UI.Paint(part, token, self.alpha)
-        end
+        UI.Paint(part, token, self.alpha)
     end
 end
 
 -- Shades the shape from one colour token into another ("HORIZONTAL": left
--- to right, "VERTICAL": top to bottom). The shape is made of several
--- textures, so it needs the size of its frame to give each its share.
-function Shape:SetGradient(orientation, fromToken, toToken, width, height, alpha)
-    local vertical = orientation == "VERTICAL"
-    local inset = self.inset or 0
-    local length = math.max(1, (vertical and height or width) - inset * 2)
-    for index, part in ipairs(self.parts) do
-        -- Each end of a part is { 0 or 1 (near or far edge), offset from it }.
-        local span = self.spans[index]
-        local near = span[vertical and 3 or 1]
-        local far = span[vertical and 4 or 2]
-        local size = vertical and height or width
-        UI.Shade(part, orientation, fromToken, toToken, {
-            start = (near[1] * size + near[2] - inset) / length,
-            stop = (far[1] * size + far[2] - inset) / length,
-            alpha = alpha,
-            textured = part.rounded,
-        })
+-- to right, "VERTICAL": top to bottom).
+function Shape:SetGradient(orientation, fromToken, toToken, alpha)
+    for _, part in ipairs(self.parts) do
+        UI.Shade(part, orientation, fromToken, toToken, { alpha = alpha })
     end
 end
 
@@ -87,110 +68,26 @@ function Shape:Hide()
     self:SetShown(false)
 end
 
-local CORNERS = {
-    { "TOPLEFT", 1, -1, 0, 0.5, 0, 0.5 },
-    { "TOPRIGHT", -1, -1, 0.5, 1, 0, 0.5 },
-    { "BOTTOMLEFT", 1, 1, 0, 0.5, 0.5, 1 },
-    { "BOTTOMRIGHT", -1, 1, 0.5, 1, 0.5, 1 },
-}
-
--- Where each of the seven parts of a rounded shape lies inside its frame, for
--- gradients: the four corners (in the order of CORNERS), the middle, the left
--- and the right side. Each is { left, right, top, bottom }, and each of those
--- { 0 or 1 (near or far edge), offset }. They depend only on inset and radius,
--- so all shapes of the same size share them instead of a table per texture.
-local spansBySize = {} -- inset -> radius -> spans
-
-local function Spans(inset, r)
-    local byRadius = spansBySize[inset]
-    if not byRadius then
-        byRadius = {}
-        spansBySize[inset] = byRadius
-    end
-    local spans = byRadius[r]
-    if not spans then
-        local nearA, nearB = { 0, inset }, { 0, inset + r }
-        local farA, farB = { 1, -inset - r }, { 1, -inset }
-        spans = {}
-        for index, c in ipairs(CORNERS) do
-            local onLeft, onTop = c[2] > 0, c[3] < 0
-            spans[index] = {
-                onLeft and nearA or farA,
-                onLeft and nearB or farB,
-                onTop and nearA or farA,
-                onTop and nearB or farB,
-            }
-        end
-        spans[5] = { nearB, farA, nearA, farB } -- middle
-        spans[6] = { nearA, nearB, nearB, farA } -- left
-        spans[7] = { farA, farB, nearB, farA } -- right
-        byRadius[r] = spans
-    end
-    return spans
-end
-
--- A filled rectangle with rounded corners covering `frame`.
--- opts: layer, sublevel, inset (distance from the frame's edges), square
--- (set of corner names that stay square, e.g. { TOPRIGHT = true }).
-function UI.Round(frame, token, radius, opts)
+-- A filled rectangle covering `frame`, one texture that follows the theme.
+-- opts: layer, sublevel, inset (distance from the frame's edges).
+function UI.Rect(frame, token, opts)
     opts = opts or {}
-    local layer, sublevel = opts.layer or "BACKGROUND", opts.sublevel or 0
-    local inset, r = opts.inset or 0, radius
-    -- The parts are created in the order of Spans.
-    local shape = setmetatable({ parts = {}, inset = inset, spans = Spans(inset, r) }, Shape)
-
-    local function Part()
-        local texture = frame:CreateTexture(nil, layer, nil, sublevel)
-        shape.parts[#shape.parts + 1] = texture
-        return texture
-    end
-
-    for _, c in ipairs(CORNERS) do
-        local corner = Part()
-        corner:SetSize(r, r)
-        corner:SetPoint(c[1], frame, c[1], c[2] * inset, c[3] * inset)
-        if not (opts.square and opts.square[c[1]]) then
-            corner.rounded = true
-            corner:SetTexture(UI.media.circle)
-            corner:SetTexCoord(c[4], c[5], c[6], c[7])
-        end
-    end
-
-    local middle = Part()
-    middle:SetPoint("TOPLEFT", frame, "TOPLEFT", inset + r, -inset)
-    middle:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset - r, inset)
-
-    local left = Part()
-    left:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset - r)
-    left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset, inset + r)
-    left:SetWidth(r)
-
-    local right = Part()
-    right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, -inset - r)
-    right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset + r)
-    right:SetWidth(r)
-
+    local inset = opts.inset or 0
+    local texture = frame:CreateTexture(nil, opts.layer or "BACKGROUND", nil, opts.sublevel or 0)
+    texture:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
+    texture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+    local shape = setmetatable({ parts = { texture } }, Shape)
     shape:SetColor(token)
     return shape
 end
 
--- A rounded card with a hairline border: the border colour fills the whole
--- shape and the (opaque) fill sits one pixel inside it.
-function UI.Card(frame, fillToken, borderToken, radius, opts)
+-- A card with a hairline border: the border colour fills the whole frame
+-- and the (opaque) fill sits one pixel inside it.
+function UI.Card(frame, fillToken, borderToken, opts)
     opts = opts or {}
-    local pixel = UI.Pixel(frame)
     local sublevel = opts.sublevel or 0
-    local border = UI.Round(frame, borderToken, radius, {
-        layer = opts.layer,
-        sublevel = sublevel,
-        square = opts.square,
-    })
-    local fill = UI.Round(frame, fillToken, math.max(1, radius - pixel), {
-        layer = opts.layer,
-        sublevel = sublevel + 1,
-        inset = pixel,
-        square = opts.square,
-    })
+    local border = UI.Rect(frame, borderToken, { layer = opts.layer, sublevel = sublevel })
+    local fill = UI.Rect(frame, fillToken, { layer = opts.layer, sublevel = sublevel + 1, inset = UI.Pixel(frame) })
     return { border = border, fill = fill }
 end
 
@@ -198,8 +95,9 @@ end
 -- itself covers the middle. spread: how far it reaches beyond the edges.
 -- With an accent token instead of "shadow" it is a glow. Returns a shape, so
 -- it can be shown, hidden and faded.
-function UI.Shadow(frame, spread, radius, drop, token)
-    local size = spread + radius
+function UI.Shadow(frame, spread, drop, token)
+    -- The corners reach `drop` inside, or a strip under the frame stays bare.
+    local size = spread + (drop or 0)
     local pieces = {}
     local function Piece(l, r, t, b)
         local texture = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -476,7 +374,7 @@ function UI.SetGameFont(region, object, size)
     end
 end
 
--- weight: "regular" (default), "medium" or "semibold".
+-- weight: "regular" (default), "medium", "semibold" or "heading" (the game's font).
 function UI.Text(parent, size, token, weight)
     local text = parent:CreateFontString(nil, "OVERLAY")
     UI.SetFont(text, size, weight)
@@ -534,20 +432,19 @@ function UI.Button(parent, onClick, variant, icon)
     button:SetHeight(28)
     button.variant = variant
 
-    local radius = variant == "primary" and 7 or 6
     local ground, face, rim
     if variant == "primary" then
         -- Depth without a bulge: a soft shadow below, a darker border, a
         -- light line just inside it, and the accent running left to right.
         local pixel = UI.Pixel(button)
-        UI.Shadow(button, 6, radius, 2, "shadowSoft")
-        ground = UI.Round(button, "accentEdge", radius)
-        rim = UI.Round(button, "accentRim", math.max(1, radius - pixel), { sublevel = 1, inset = pixel })
-        face = UI.Round(button, "accent", math.max(1, radius - pixel * 2), { sublevel = 2, inset = pixel * 2 })
+        UI.Shadow(button, 6, 2, "shadowSoft")
+        ground = UI.Rect(button, "accentEdge")
+        rim = UI.Rect(button, "accentRim", { sublevel = 1, inset = pixel })
+        face = UI.Rect(button, "accent", { sublevel = 2, inset = pixel * 2 })
     elseif variant == "secondary" then
-        ground = UI.Card(button, "control", "controlBorder", radius)
+        ground = UI.Card(button, "control", "controlBorder")
     end
-    local hover = UI.Round(button, variant == "primary" and "knob" or "hover", radius, { layer = "ARTWORK" })
+    local hover = UI.Rect(button, variant == "primary" and "knob" or "hover", { layer = "ARTWORK" })
     hover:SetColor(variant == "primary" and "knob" or "hover", variant == "primary" and 0.12 or 1)
     hover:Hide()
 
@@ -592,9 +489,8 @@ function UI.Button(parent, onClick, variant, icon)
         self:SetWidth(width)
         if face then
             -- The gradient needs the final size; it changes with the label.
-            local height = self:GetHeight()
-            rim:SetGradient("HORIZONTAL", "accentRim", "accentRim2", width, height)
-            face:SetGradient("HORIZONTAL", "accent", "accent2", width, height)
+            rim:SetGradient("HORIZONTAL", "accentRim", "accentRim2")
+            face:SetGradient("HORIZONTAL", "accent", "accent2")
         end
         Layout()
     end
@@ -669,9 +565,9 @@ function UI.IconButton(parent, media, onClick, size, bare)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(size, size)
     if not bare then
-        button.ground = UI.Card(button, "control", "controlBorder", 6)
+        button.ground = UI.Card(button, "control", "controlBorder")
     end
-    local hover = UI.Round(button, "hover", 6, { layer = "BORDER" })
+    local hover = UI.Rect(button, "hover", { layer = "BORDER" })
     hover:Hide()
     local icon = UI.Icon(button, media, 14, "textMuted")
     icon:SetPoint("CENTER")
@@ -703,20 +599,18 @@ function UI.Toggle(parent)
     local toggle = CreateFrame("Frame", nil, parent)
     toggle:SetSize(TOGGLE_W, TOGGLE_H)
 
-    local track = UI.Round(toggle, "track", TOGGLE_H / 2, { layer = "ARTWORK" })
+    local track = UI.Rect(toggle, "track", { layer = "ARTWORK" })
     -- Switched on, the track runs through the accent and glows a little.
-    local glow = UI.Shadow(toggle, 6, TOGGLE_H / 2, 0, "accentGlow")
+    local glow = UI.Shadow(toggle, 6, 0, "accentGlow")
     glow:Hide()
 
     local knobShadow = toggle:CreateTexture(nil, "OVERLAY", nil, 0)
-    knobShadow:SetTexture(UI.media.circle)
+    knobShadow:SetColorTexture(0, 0, 0, 0.18)
     knobShadow:SetSize(KNOB + 2, KNOB + 2)
-    knobShadow:SetVertexColor(0, 0, 0, 0.18)
 
     local knob = toggle:CreateTexture(nil, "OVERLAY", nil, 1)
-    knob:SetTexture(UI.media.circle)
     knob:SetSize(KNOB, KNOB)
-    UI.Tint(knob, "knob")
+    UI.Paint(knob, "knob")
 
     local knobX
 
@@ -730,7 +624,7 @@ function UI.Toggle(parent)
         on = on and true or false
         local changed = self.on ~= on
         self.on = on
-        track:SetGradient("HORIZONTAL", on and "accent" or "track", on and "accent2" or "track", TOGGLE_W, TOGGLE_H)
+        track:SetGradient("HORIZONTAL", on and "accent" or "track", on and "accent2" or "track")
 
         local target = on and KNOB_ON or KNOB_OFF
         if animate and changed and knobX then
@@ -816,7 +710,7 @@ end
 function UI.Pill(parent)
     local pill = CreateFrame("Frame", nil, parent)
     pill:SetHeight(22)
-    pill.ground = UI.Round(pill, "chip", 6)
+    pill.ground = UI.Rect(pill, "chip")
     pill.text = UI.Text(pill, 11, "textDim", "medium")
     pill.text:SetPoint("LEFT", 8, 0)
     pill.text:SetJustifyV("MIDDLE")
@@ -837,16 +731,16 @@ end
 -- sets chip.onEnter and chip.onLeave to explain it somewhere.
 ---------------------------------------------------------------------------
 
-local CHIP_H, CHIP_RADIUS = 34, 7
+local CHIP_H = 34
 
 function UI.Chip(parent, onClick)
     local chip = CreateFrame("Button", nil, parent)
     chip:SetHeight(CHIP_H)
     local pixel = UI.Pixel(chip)
-    chip.card = UI.Card(chip, "control", "controlBorder", CHIP_RADIUS)
-    chip.lit = UI.Round(chip, "accentSoft", CHIP_RADIUS - pixel, { sublevel = 2, inset = pixel })
+    chip.card = UI.Card(chip, "control", "controlBorder")
+    chip.lit = UI.Rect(chip, "accentSoft", { sublevel = 2, inset = pixel })
     chip.lit:Hide()
-    local hover = UI.Round(chip, "hover", CHIP_RADIUS, { sublevel = 3 })
+    local hover = UI.Rect(chip, "hover", { sublevel = 3 })
     hover:Hide()
 
     chip.icon = UI.Icon(chip, "circle", 14, "textMuted")
@@ -923,8 +817,8 @@ local function BuildMenu()
     menu:SetFrameLevel(catcher:GetFrameLevel() + 10)
     menu:EnableMouse(true)
     menu:Hide()
-    UI.Shadow(menu, 14, 8, 3)
-    UI.Card(menu, "card", "cardBorder", 8)
+    UI.Shadow(menu, 14, 3)
+    UI.Card(menu, "card", "cardBorder")
     menu.rows = {}
     menu:SetScript("OnHide", function()
         catcher:Hide()
@@ -941,7 +835,7 @@ local function MenuRow(index)
     row:SetHeight(MENU_ROW)
     row:SetPoint("TOPLEFT", MENU_PAD, -(index - 1) * MENU_ROW - MENU_PAD)
     row:SetPoint("TOPRIGHT", -MENU_PAD, -(index - 1) * MENU_ROW - MENU_PAD)
-    local hover = UI.Round(row, "hover", 5)
+    local hover = UI.Rect(row, "hover")
     hover:Hide()
     row.hover = hover
     row.text = UI.Text(row, 12, "text", "medium")
@@ -1000,7 +894,7 @@ end
 function UI.Dropdown(parent)
     local dropdown = CreateFrame("Frame", nil, parent)
     dropdown:SetSize(DROPDOWN_W, 28)
-    UI.Card(dropdown, "control", "controlBorder", 6)
+    UI.Card(dropdown, "control", "controlBorder")
 
     local chevron = UI.Icon(dropdown, "chevron", 12, "textMuted")
     chevron:SetPoint("RIGHT", -10, 0)
@@ -1018,15 +912,15 @@ end
 -- Text fields
 ---------------------------------------------------------------------------
 
--- Shared body of the search box and the input: a rounded field whose border
+-- Shared body of the search box and the input: a field whose border
 -- takes the accent colour while it has the focus.
-local function Field(parent, height, radius, maxLetters, leftInset, rightInset)
+local function Field(parent, height, maxLetters, leftInset, rightInset)
     local box = CreateFrame("Frame", nil, parent)
     box:SetHeight(height)
     -- Soft ring in the accent colour around the field that has the focus.
-    local ring = UI.Round(box, "accentSoft", radius + 3, { sublevel = -1, inset = -3 })
+    local ring = UI.Rect(box, "accentSoft", { sublevel = -1, inset = -3 })
     ring:Hide()
-    local card = UI.Card(box, "field", "fieldBorder", radius)
+    local card = UI.Card(box, "field", "fieldBorder")
 
     local edit = CreateFrame("EditBox", nil, box)
     edit:SetPoint("TOPLEFT", leftInset, 0)
@@ -1063,7 +957,7 @@ local function Field(parent, height, radius, maxLetters, leftInset, rightInset)
 end
 
 function UI.SearchBox(parent, onChange)
-    local box, edit, placeholder = Field(parent, 32, 8, 40, 32, 28)
+    local box, edit, placeholder = Field(parent, 32, 40, 32, 28)
 
     local icon = UI.Icon(box, "search", 14, "textMuted")
     icon:SetPoint("LEFT", 11, 0)
@@ -1096,7 +990,7 @@ end
 -- Text input with a placeholder. The owner sets input.onEnter and
 -- input.onTab; Escape gives the focus back.
 function UI.Input(parent, maxLetters)
-    local box, edit, placeholder = Field(parent, 32, 7, maxLetters, 12, 12)
+    local box, edit, placeholder = Field(parent, 32, maxLetters, 12, 12)
 
     edit:SetScript("OnTextChanged", function(self)
         placeholder:SetShown((self:GetText() or "") == "")
@@ -1118,7 +1012,7 @@ function UI.Input(parent, maxLetters)
 end
 
 ---------------------------------------------------------------------------
--- Scroll area with a slim rounded position indicator
+-- Scroll area with a slim position indicator
 ---------------------------------------------------------------------------
 
 local WHEEL_STEP = 48
@@ -1132,7 +1026,7 @@ function UI.Scroll(parent)
 
     local thumb = CreateFrame("Frame", nil, parent)
     thumb:SetWidth(4)
-    UI.Round(thumb, "thumb", 2, { layer = "OVERLAY" })
+    UI.Rect(thumb, "thumb", { layer = "OVERLAY" })
     thumb:Hide()
 
     local function Range()

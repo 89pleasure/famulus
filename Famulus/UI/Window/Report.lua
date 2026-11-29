@@ -12,7 +12,7 @@ local Report = {}
 UI.Report = Report
 
 local ISSUES = "github.com/89pleasure/famulus/issues"
-local WIDTH, HEIGHT, RADIUS, PAD = 640, 500, 14, 24
+local WIDTH, HEIGHT, PAD = 640, 500, 24
 local TEXT_SIZE = 11
 
 local dialog
@@ -31,12 +31,12 @@ local function Build()
     dialog:SetScript("OnDragStart", dialog.StartMoving)
     dialog:SetScript("OnDragStop", dialog.StopMovingOrSizing)
     dialog:Hide()
-    UI.Shadow(dialog, 32, RADIUS, 10)
-    UI.Card(dialog, "window", "windowBorder", RADIUS)
+    UI.Shadow(dialog, 32, 10)
+    UI.Card(dialog, "window", "windowBorder")
 
     local icon = UI.Icon(dialog, "info", 18, "accent")
     icon:SetPoint("TOPLEFT", PAD, -PAD)
-    local title = UI.Text(dialog, 18, "text", "semibold")
+    local title = UI.Text(dialog, 18, "text", "heading")
     title:SetPoint("LEFT", icon, "RIGHT", 10, 0)
     dialog.title = title
     dialog.close = UI.IconButton(dialog, "close", function()
@@ -54,7 +54,7 @@ local function Build()
     local field = CreateFrame("Frame", nil, dialog)
     field:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -16)
     field:SetPoint("BOTTOMRIGHT", -PAD, PAD)
-    UI.Card(field, "field", "fieldBorder", 8)
+    UI.Card(field, "field", "fieldBorder")
     local scroll = UI.Scroll(field)
     scroll:SetPoint("TOPLEFT", 12, -10)
     scroll:SetPoint("BOTTOMRIGHT", -20, 10)

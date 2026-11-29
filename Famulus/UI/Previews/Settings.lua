@@ -15,8 +15,8 @@ local NAV_ROW = 36
 -- shows them; a switched-off one greyed out with "OFF".
 SCENES.areas = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
-        local panel = Shared.Panel(scene, "sidebar", "cardBorder", 10)
+        Shared.Ground(scene)
+        local panel = Shared.Panel(scene, "sidebar", "cardBorder")
         panel:SetSize(250, #ns.categories * NAV_ROW + 16)
         panel:SetPoint("TOP", 0, -Shared.PAD - 4)
         panel.rows = {}
@@ -59,17 +59,17 @@ local PILL_H, PILL_GAP = 24, 6
 
 SCENES.lang = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
+        Shared.Ground(scene)
         scene.pills = {}
         for index, code in ipairs(ns:GetLocaleCodes()) do
-            local pill = Shared.Panel(scene, "card", "cardBorder", PILL_H / 2)
+            local pill = Shared.Panel(scene, "card", "cardBorder")
             pill:SetHeight(PILL_H)
             pill.code = code
             pill.label = Shared.Centered(pill, 11, "textMuted", "medium")
             pill.label:SetPoint("CENTER")
             scene.pills[index] = pill
         end
-        local card = Shared.Panel(scene, "card", "accentLine", 10)
+        local card = Shared.Panel(scene, "card", "accentLine")
         card:SetSize(300, 66)
         card.small = UI.Text(card, 11, "accent", "medium")
         card.small:SetPoint("TOPLEFT", 14, -12)
@@ -130,7 +130,7 @@ local function FormatCards(scene, width, count, height, top)
     scene.cards = {}
     for index = 1, count do
         local column, row = (index - 1) % 2, math.floor((index - 1) / 2)
-        local card = Shared.Panel(scene, "card", "cardBorder", 10)
+        local card = Shared.Panel(scene, "card", "cardBorder")
         card:SetSize(FORMAT_W, height)
         card:SetPoint("TOPLEFT", width / 2 - FORMAT_W - FORMAT_GAP / 2 + column * (FORMAT_W + FORMAT_GAP), -(top + row * (height + 10)))
         card.small = UI.Text(card, 11, "textMuted", "medium")
@@ -158,7 +158,7 @@ end
 
 SCENES.time = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
+        Shared.Ground(scene)
         FormatCards(scene, width, #ns.TIME_FORMATS, 74, 40)
     end,
 
@@ -177,7 +177,7 @@ SCENES.time = {
 
 SCENES.date = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
+        Shared.Ground(scene)
         FormatCards(scene, width, #ns.DATE_FORMATS, 56, 22)
     end,
 
@@ -271,10 +271,10 @@ SCENES.minimap = {
 -- Settings for this character only: which characters share the settings.
 SCENES.profile = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
+        Shared.Ground(scene)
         scene.boxes = {}
         for index = 1, 2 do
-            local box = Shared.Panel(scene, "card", "cardBorder", 10)
+            local box = Shared.Panel(scene, "card", "cardBorder")
             box:SetSize(220, 92)
             box:SetPoint("TOPLEFT", width / 2 - 230 + (index - 1) * 240, -46)
             box.label = UI.Text(box, 11, "textMuted", "medium")
@@ -322,27 +322,27 @@ local SCHEME_W, SCHEME_H, SCHEME_GAP = 66, 86, 14
 
 SCENES.accent = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
+        Shared.Ground(scene)
         scene.schemes = {}
         local left = (width - #UI.accents * SCHEME_W - (#UI.accents - 1) * SCHEME_GAP) / 2
         for index, id in ipairs(UI.accents) do
-            local window = Shared.Panel(scene, "schemeWindow_" .. id, "cardBorder", 8)
+            local window = Shared.Panel(scene, "schemeWindow_" .. id, "cardBorder")
             window:SetSize(SCHEME_W, SCHEME_H)
             window:SetPoint("TOPLEFT", left + (index - 1) * (SCHEME_W + SCHEME_GAP), -(height - SCHEME_H) / 2)
             local bar = CreateFrame("Frame", nil, window)
             bar:SetSize(SCHEME_W * 0.62, 7)
             bar:SetPoint("TOPLEFT", 9, -11)
-            UI.Round(bar, "schemeAccent_" .. id, 3):SetGradient("HORIZONTAL", "schemeAccent_" .. id, "schemeAccent2_" .. id, SCHEME_W * 0.62, 7)
+            UI.Rect(bar, "schemeAccent_" .. id):SetGradient("HORIZONTAL", "schemeAccent_" .. id, "schemeAccent2_" .. id)
             for line, share in ipairs({ 0.8, 0.55 }) do
                 local track = CreateFrame("Frame", nil, window)
                 track:SetSize((SCHEME_W - 18) * share, 6)
                 track:SetPoint("TOPLEFT", 9, -(24 + line * 11))
-                UI.Round(track, "schemeTrack_" .. id, 3)
+                UI.Rect(track, "schemeTrack_" .. id)
             end
             local card = CreateFrame("Frame", nil, window)
             card:SetSize(SCHEME_W - 18, 20)
             card:SetPoint("BOTTOMLEFT", 9, 9)
-            UI.Round(card, "schemeCard_" .. id, 4)
+            UI.Rect(card, "schemeCard_" .. id)
             window.id = id
             scene.schemes[index] = window
         end
@@ -359,7 +359,7 @@ SCENES.accent = {
 -- Embers: the window's sparks, rising while they are on.
 SCENES.embers = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
+        Shared.Ground(scene)
         scene.embers = UI.Embers(scene, 24, 0, width, height, 9341)
         scene.players[#scene.players + 1] = scene.embers
         scene.caption = Shared.Caption(scene)
@@ -381,11 +381,11 @@ local SIZES = { 80, 100, 120, 140 }
 
 SCENES.scale = {
     Build = function(scene, width, height)
-        Shared.Ground(scene, width, height)
+        Shared.Ground(scene)
         scene.frames = {}
         for index = 1, #SIZES + 1 do
             local frame = CreateFrame("Frame", nil, scene)
-            frame.fill = UI.Round(frame, "accentSoft", 6)
+            frame.fill = UI.Rect(frame, "accentSoft")
             frame.outline = Shared.Outline(frame, "controlBorder")
             frame.outline:SetAllPoints()
             frame.outlineOn = Shared.Outline(frame, "accent")
