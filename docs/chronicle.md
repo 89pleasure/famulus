@@ -857,7 +857,7 @@ picture-book look are built and checked against the mock only.
   game's link (`GetAchievementLink`). Other bosses stay out, a first victory too: `first` only
   knows kills since Famulus runs (`FamulusCharDB.bosses`), so after installing every boss would
   be "defeated for the first time", false for whoever played before (the owner chose clears on
-  every run, 2026-11-29). A clear was the group's work (the owner's request): its
+  every run, 2026-11-29). True first clears from the server's kill statistics: issue #146. A clear was the group's work (the owner's request): its
   line thanks the group, "Uldaman cleared. Thanks, Mira, Tom and Lysa!" (`c_chat_thanks`), by
   first name from `with`, never by alias (aliases are the player's own); without names "Thanks,
   everyone!" (`c_chat_thanks_all`). A challenge gets no thanks: many are earned alone
