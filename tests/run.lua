@@ -3770,9 +3770,18 @@ do -- a click on a companion narrows the book to them, a second one widens it ag
     end
     single:SetChapters({ ns.UI.ChronicleChapter(mine) })
     local a, b = single.events[1], single.events[2]
-    check(b.dot:IsShown() and b.dot.mockPoint[4] == 300 and b.dot.mockPoint[5] == 13 and b.dot:GetWidth() == 5
-        and b.top == a.top + a.cardHeight + 26 and single.trails[1].mockPoint[3] == "TOP",
-        "in one column the dot sits in the gap between two cards, on the line behind them")
+    local trail = single.trails[1]
+    local lineMiddle = trail.mockPoint[4] + trail:GetWidth() / 2
+    check(b.dot:IsShown() and b.dot.mockPoint[4] == lineMiddle and trail.mockPoint[4] == math.floor(trail.mockPoint[4])
+        and b.dot.mockPoint[5] == 13 and b.dot:GetWidth() == 5 and b.top == a.top + a.cardHeight + 26,
+        "in one column the dot sits in the gap between two cards, on the middle of the line, which keeps to whole pixels")
+    check(trail.above:IsShown() and trail.below:IsShown() and trail.above:GetHeight() == 14
+        and trail.above.mockPoint[1] == "BOTTOMLEFT" and trail.below.mockPoint[1] == "TOPLEFT",
+        "the line reaches out above the first card and below the last, fading out")
+    single.single = false
+    single:SetChapters({ ns.UI.ChronicleChapter(mine) })
+    check(not trail.above:IsShown() and not trail.below:IsShown() and single.events[1].dot.mockPoint[4] == lineMiddle,
+        "in the zigzag the line ends at its cards, and each dot sits on its middle too")
     mock.Click(people.rows[1])
     mock.Click(tabButton("My journey"))
     mock.Click(tabButton("Everyone"))

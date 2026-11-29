@@ -800,7 +800,8 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 .story:nth-child(odd) .story__card { margin-left: auto; }
 /* One friend's book: one column of cards, all 400 px, centred on the line, which runs
    behind them; the dots sit in the gaps, all of one size (SINGLE_W in Layout.lua). */
-.is-single .chapter__events::before { left: 50%; }
+/* The line reaches 14 px past the first and last card and fades out there (the events keep 4 px above the first card, 28 below the last). */
+.is-single .chapter__events::before { left: 50%; top: -10px; bottom: 14px; background: linear-gradient(180deg, transparent, var(--accent-trail) 14px, var(--accent-trail) calc(100% - 14px), transparent); }
 .is-single .story, .is-single .story:nth-child(odd), .is-single .story:nth-child(even) { --dot: 5px; float: none; width: auto; max-width: 400px; margin: 0 auto 26px; }
 .is-single .story:nth-child(n) .story__card { width: 100%; margin-left: 0; }
 .is-single .story:nth-child(n) .story__dot { left: 50%; right: auto; top: -13px; margin-left: calc(var(--dot) / -2); }

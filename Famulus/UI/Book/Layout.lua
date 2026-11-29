@@ -52,6 +52,7 @@ local WIDTHS = { low = 0.8, medium = 0.9, high = 1 }
 -- all of one size. Shares by weight would only fray the edges there.
 local SINGLE_W = 400
 local SINGLE_GAP = 26 -- room for a dot and its glow between two cards
+local SINGLE_REACH = 14 -- how far the line fades out above the first card and below the last
 -- The room between a card's edge and what it holds, the same on every card:
 -- UI.BookPad. Measured from the outer edge; the frame's hairline takes a
 -- pixel of it.
@@ -447,9 +448,7 @@ local function EventSet(event, story, onLeft, width, single)
     event.hover:Hide()
     event.bar:SetShown(big)
 
-    -- The dot at the height of the card's middle.
-    event.dot:ClearAllPoints()
-    event.dot:SetPoint("CENTER", event, "TOPLEFT", width / 2, -cardHeight / 2)
+    -- The book places the dot on its line (SetChapters); the stroke follows it.
     event.tick:ClearAllPoints()
     event.tick:SetPoint(onLeft and "RIGHT" or "LEFT", event.dot, onLeft and "LEFT" or "RIGHT", 0, 0)
 
@@ -472,6 +471,11 @@ function UI.Book(parent, width)
     -- closing line; with onFooter it is a button that does that on a click.
     function book:SetChapters(chapters, footer, onFooter)
         local y, eventCount = 0, 0
+        -- The line on a whole screen pixel, the dots on its middle: centred
+        -- on a half pixel, the client snaps the line aside and the dots not.
+        local pixel = UI.Pixel(self)
+        local lineX = math.floor(self.width / 2 / pixel) * pixel
+        local center = lineX + pixel / 2
         for index, chapter in ipairs(chapters) do
             local head = self.heads[index]
             if not head then
@@ -503,13 +507,17 @@ function UI.Book(parent, width)
                 EventSet(event, story, side == 1, self.width, self.single)
                 local height = event.cardHeight
                 local top = columnY[side]
+                event.dot:ClearAllPoints()
                 if self.single then
                     -- The dot in the gap above the card; the first has none.
                     UI.SetDot(event.dot, DOTS.low, position > 1)
-                    event.dot:ClearAllPoints()
-                    event.dot:SetPoint("CENTER", event, "TOPLEFT", self.width / 2, gap / 2)
-                elseif lastDot then
-                    top = math.max(top, lastDot + DOT_GAP - height / 2)
+                    event.dot:SetPoint("CENTER", event, "TOPLEFT", center, gap / 2)
+                else
+                    -- The dot at the height of the card's middle.
+                    event.dot:SetPoint("CENTER", event, "TOPLEFT", center, -height / 2)
+                    if lastDot then
+                        top = math.max(top, lastDot + DOT_GAP - height / 2)
+                    end
                 end
                 top = math.floor(top + 0.5)
                 event:ClearAllPoints()
@@ -520,24 +528,43 @@ function UI.Book(parent, width)
                 columnY[side] = top + height + gap
             end
             y = math.max(columnY[1], columnY[2])
-            -- The chapter's line, from its first card to its last.
+            -- The chapter's line, from its first card to its last. In a
+            -- single column it runs behind the cards, so it reaches out
+            -- above the first and below the last and fades out there.
             local trail = self.trails[index]
             if not trail then
                 trail = self:CreateTexture(nil, "BACKGROUND")
-                trail:SetWidth(UI.Pixel(self))
                 UI.Paint(trail, "accentTrail")
+                trail.above = self:CreateTexture(nil, "BACKGROUND")
+                UI.Shade(trail.above, "VERTICAL", "accentNone", "accentTrail")
+                trail.below = self:CreateTexture(nil, "BACKGROUND")
+                UI.Shade(trail.below, "VERTICAL", "accentTrail", "accentNone")
                 self.trails[index] = trail
             end
+            local shown = #chapter.events > 0
+            local bottom = y - gap
+            trail:SetWidth(pixel)
             trail:ClearAllPoints()
-            trail:SetPoint("TOP", self, "TOP", 0, -start)
-            trail:SetHeight(math.max(1, y - gap - start))
-            trail:SetShown(#chapter.events > 0)
+            trail:SetPoint("TOPLEFT", self, "TOPLEFT", lineX, -start)
+            trail:SetHeight(math.max(1, bottom - start))
+            trail:SetShown(shown)
+            local fades = shown and self.single or false
+            for _, fade in ipairs({ trail.above, trail.below }) do
+                fade:SetSize(pixel, SINGLE_REACH)
+                fade:ClearAllPoints()
+                fade:SetShown(fades)
+            end
+            trail.above:SetPoint("BOTTOMLEFT", trail, "TOPLEFT")
+            trail.below:SetPoint("TOPLEFT", trail, "BOTTOMLEFT")
             y = y + CHAPTER_GAP
         end
         for index = #chapters + 1, #self.heads do
             self.heads[index]:Hide()
-            if self.trails[index] then
-                self.trails[index]:Hide()
+            local trail = self.trails[index]
+            if trail then
+                trail:Hide()
+                trail.above:Hide()
+                trail.below:Hide()
             end
         end
         for index = eventCount + 1, #self.events do

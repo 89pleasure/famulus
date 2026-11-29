@@ -61,7 +61,11 @@ picture-book look are built and checked against the mock only.
     in game):** the filtered book reads top to bottom. Every card is 400 px wide and centred on
     the line, which stays in the middle as in the zigzag and runs behind the cards; the dots sit
     in the gaps between them (26 px, `SINGLE_GAP`), all 5 px, without the stroke to a card
-    (`book.single`, `SINGLE_W` in `UI/Book/Layout.lua`). Tried first in game: the line at the
+    (`book.single`, `SINGLE_W` in `UI/Book/Layout.lua`). The line reaches 14 px above the first
+    card and below the last and fades out there (`SINGLE_REACH`). In every book the line keeps to
+    whole screen pixels and the dots sit on its middle (`lineX`, `center` in `SetChapters`):
+    centred on a half pixel, the client had snapped the line aside and not the dots (seen in
+    game, 2026-11-29). Tried first in game: the line at the
     left and the cards beside it, their widths by weight (the right edge frayed) or 440 px (the
     cards stood off the centred chapter heads). The zigzag stays for the whole book. The website
     does the same (`.is-single`).
