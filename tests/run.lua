@@ -6617,6 +6617,15 @@ do
     News.Check()
     mock.Advance(10)
     check(#Feed.Shown() == 0 and News.Unread(), "the card comes once; the news stays unread")
+    ns:SetOption("liveFeed", "keep", true)
+    check(Feed.IsKeeping(), "(keep is on while the live feed runs)")
+    enable("liveFeed", false)
+    Feed.Clear()
+    check(News.ShowCard() and #Feed.Shown() == 1 and not Feed.IsKeeping(),
+        "with the live feed off the card comes all the same, without keeping the last three")
+    Feed.Clear()
+    ns:SetOption("liveFeed", "keep", false)
+    enable("liveFeed")
     local window = FamulusOptionsFrame
     window:Show()
     local about = navButton(ns.L.cat_about)
