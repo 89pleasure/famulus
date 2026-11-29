@@ -428,6 +428,11 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   variant, icon)` plus `button:SetIconOnly(size, iconSize)` before `SetLabel` (a square; the label becomes
   the tooltip, `button.tip`), or `UI.IconButton` with `button.tip` set by its owner. The tooltip
   goes when the mouse leaves or the button hides.
+  **Every action button has a border** (since 2026-11-29, the owner's request: like the
+  reactions and the buttons on a fellow traveller's card): `UI.IconButton` draws the control's
+  card unless `bare` is given, and actions in the content use `"secondary"`, not `"ghost"`.
+  Bare and ghost stay only for the window's own controls (Close, Reset, the search's clear);
+  the welcome page's "Later", "Back" and "Skip" are framed as well. Checked against the mock only.
   All checked against the mock only; open in game are above all `SetGradient` on image textures
   (round corners of switch, button, logo), horizontal gradients and the strength of the glow effects.
 - **Shape:** round corners from quarter circles of `circle.tga` plus three rectangles (`UI.Round`,

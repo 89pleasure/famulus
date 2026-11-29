@@ -41,7 +41,7 @@ local function Build()
     dialog.title = title
     dialog.close = UI.IconButton(dialog, "close", function()
         dialog:Hide()
-    end, 26)
+    end, 26, true)
     dialog.close:SetPoint("TOPRIGHT", -14, -14)
 
     local hint = UI.Text(dialog, 12, "textDim")
