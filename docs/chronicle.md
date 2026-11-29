@@ -310,7 +310,7 @@ picture-book look are built and checked against the mock only.
   The names in `UI.gameIcons` are icons from Vanilla and not checked in game in the Forever
   client; `/fam test` reports per kind (group `media`, "icon …") whether the client has the file.
   The icons are not tinted and do not follow the colour scheme; the frame around them does.
-- **`ownJourney`:** `PLAYER_LEVEL_UP`, `PLAYER_DEAD`, `BOSS_KILL`, `ACHIEVEMENT_EARNED` and
+- **`ownJourney`:** `PLAYER_LEVEL_UP`, `PLAYER_DEAD`, `BOSS_KILL` and `ENCOUNTER_END`, `ACHIEVEMENT_EARNED` and
   `ZONE_CHANGED_NEW_AREA`. A zone leaves exactly one "arrival" per character
   (`FamulusCharDB.zones`), and only when the character newly discovers it (the owner's request,
   2026-11-19):
@@ -428,14 +428,21 @@ picture-book look are built and checked against the mock only.
     `Modules/Chronicle/Data/FinalBosses.lua`,
     one row per wing) makes the entry "Uldaman cleared" instead: `instance` carries the
     instance's name (`GetRealZoneText` inside it), on every clear, not only the first. Both
-    fields are shared; older versions drop them and show the plain boss. Still `BOSS_KILL`, not
-    `ENCOUNTER_END`: `BOSS_KILL` already delivers the ID and the name, and whether
-    `ENCOUNTER_END` fires in Forever's dungeons is not known. The encounter IDs come from the
+    fields are shared; older versions drop them and show the plain boss.
+    **`BOSS_KILL` does not come in Forever's dungeons** (in game, 2026-11-29: the Deadmines
+    cleared in a group, neither the chronicle nor the fellow travellers' group counted a boss).
+    Since then a won `ENCOUNTER_END` (`success == 1`) counts as well; `ns.BossKill` in
+    `Core/Init.lua` reads both and drops the second event for the same encounter within ten
+    seconds, for each feature on its own. In developer mode every kill writes a line `BOSS` with
+    the event's name into the `devLog`, so the next dungeon shows which of the two comes. Not
+    checked in game whether `ENCOUNTER_END` comes there. Both events are declared alike for
+    Forever (API docs, build 1.60.1.71037), but no UI of Forever's own uses either: the boss
+    banner that listens to `BOSS_KILL` (`BossBannerToast.lua`) loads only in retail. The encounter IDs come from the
     client's DungeonEncounter table (wago.tools, Forever build 1.60.1.71139), none checked in
     game. Forever's nine new dungeons are in it too (since 2026-11-28): their last boss is the one
     the table orders last (`OrderIndex`), which the guides on Wowhead and Mobalytics confirm. A
     tenth map with encounters (3002: Deathulus, Crushfist Bloodbreaker) has no name in the map
-    table and is left out; whether `BOSS_KILL` fires in five-player dungeons in Forever is not checked either.
+    table and is left out.
   - **First time in a dungeon or a raid (the owner's request, 2026-11-28):** A zone the
     character discovers while `IsInInstance` says `party` or `raid` is kind `instance` instead of
     an arrival: `{ instance = <name>, level }`, with who came along as for a boss (`with` or

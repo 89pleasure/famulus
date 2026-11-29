@@ -1805,12 +1805,21 @@ do -- a boss again is no first; the last boss of an instance clears it
         return realTime() + 5
     end
     mock.Fire("BOSS_KILL", 77, "Edwin VanCleef")
+    check(#Chronicle.Entries() == count, "the same boss again within seconds is one kill")
+    -- Forever's dungeons send no BOSS_KILL, only ENCOUNTER_END (in game, 2026-11-29).
+    mock.now = mock.now + 20
+    mock.Fire("ENCOUNTER_END", 77, "Edwin VanCleef", 1, 5, 0)
+    check(#Chronicle.Entries() == count, "a lost encounter is no kill")
+    mock.Fire("ENCOUNTER_END", 77, "Edwin VanCleef", 1, 5, 1)
+    mock.Fire("BOSS_KILL", 77, "Edwin VanCleef")
     local again = Chronicle.Entries()[count + 1]
+    check(#Chronicle.Entries() == count + 1, "a won encounter is a kill, and BOSS_KILL after it is the same one")
     check(again and again.first == nil and Chronicle.Text(again) == "Edwin VanCleef defeated", "a boss defeated before is no first")
     Chronicle.finalBosses[77] = true
     time = function()
         return realTime() + 6
     end
+    mock.now = mock.now + 20
     mock.Fire("BOSS_KILL", 77, "Edwin VanCleef")
     local cleared = Chronicle.Entries()[count + 2]
     check(cleared and cleared.instance == "Westfall" and Chronicle.Text(cleared) == "Westfall cleared"
@@ -4620,7 +4629,8 @@ check(select(3, Fellows.Tier(3000)) == 600, "and below it, the time to the next 
 check(not fellows.enabled and FamulusDB.fellows == nil, "nobody is remembered until the feature is switched on")
 setState({ zone = "Westfall", level = 18 })
 enable("rememberFellows")
-check(fellows.enabled and fellows.events.GROUP_ROSTER_UPDATE and fellows.events.BOSS_KILL and fellows.events.PLAYER_LOGOUT,
+check(fellows.enabled and fellows.events.GROUP_ROSTER_UPDATE and fellows.events.BOSS_KILL and fellows.events.ENCOUNTER_END
+    and fellows.events.PLAYER_LOGOUT,
     "switched on, it listens to the group")
 check(FamulusDB.fellows == nil, "outside a group nothing is written")
 
@@ -4641,9 +4651,11 @@ check(mock.ActiveTimers() == timersBeforeFellows, "counting the time together ne
 
 -- An hour later a boss falls, then Tom leaves.
 clock = clock + 3600
+mock.now = mock.now + 20
+mock.Fire("ENCOUNTER_END", 1, "Edwin VanCleef", 1, 5, 1)
 mock.Fire("BOSS_KILL", 1, "Edwin VanCleef")
 local tomData = FamulusDB.fellows["Player-1-TOM"]
-check(miraData.bosses == 1 and tomData.bosses == 1, "a boss counts for everyone in the group")
+check(miraData.bosses == 1 and tomData.bosses == 1, "a boss counts for everyone in the group, once from both events")
 mock.state.group = { members = { mira } }
 mock.Fire("GROUP_ROSTER_UPDATE")
 check(not Fellows.IsTogether("Player-1-TOM") and tomData.seconds == 3600 and tomData.zone == "The Deadmines",
