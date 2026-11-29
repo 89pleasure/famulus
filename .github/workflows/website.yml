@@ -1,4 +1,4 @@
-# Publishes the website (the folder website/, served as it is, no build step) on GitHub Pages
+# Publishes the website (the folder website/, minified, otherwise no build step) on GitHub Pages
 # whenever a push to main changes it, and after every release uploaded to CurseForge and Wago, so
 # that the page names the new release. Commits that only touch the addon do not trigger it.
 #
@@ -77,6 +77,18 @@ jobs:
             grep -Eq "(Version|Versión|Versione) $version" "$file" || { echo "::error::$file does not name Version $version."; exit 1; }
           done
           echo "Version $version"
+
+      # Only the published copy is minified; website/ in the repo stays readable. After the version
+      # step, whose sed and grep read the plain files. es2020 so that minifying does not write
+      # newer syntax (such as ||=) than the source uses; utf8 keeps the umlauts as they are.
+      # conservative-collapse leaves one space between tags, so inline text keeps its gaps.
+      - name: Minify the website
+        working-directory: website
+        run: |
+          npx --yes esbuild@0.28.2 *.js i18n/*.js styles.css --minify --charset=utf8 --target=es2020 \
+            --outdir=. --allow-overwrite --log-level=warning
+          npx --yes html-minifier-terser@7.2.0 --collapse-whitespace --conservative-collapse \
+            --remove-comments --minify-css true --minify-js true --input-dir . --output-dir . --file-ext html
 
       - name: Pack the website
         uses: actions/upload-pages-artifact@v5
