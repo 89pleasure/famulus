@@ -958,6 +958,11 @@ function IsInInstance()
     local kind = mock.state.instanceType
     return kind ~= nil, kind or "none"
 end
+-- mock.state.instanceMap: the map ID inside an instance
+function GetInstanceInfo()
+    local kind = mock.state.instanceType
+    return mock.state.zone or "", kind or "none", 0, "", 5, 0, false, kind and mock.state.instanceMap or 0
+end
 function UnitGUID(unit)
     local member = GroupMember(unit)
     if unit == "player" or (member and member.player) then

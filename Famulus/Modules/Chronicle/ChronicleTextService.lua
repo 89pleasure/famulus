@@ -113,6 +113,12 @@ local function AbilityName(entry, known)
     return entry.name or L.c_an_ability
 end
 
+-- A count as the game writes large numbers ("10,000").
+local function Count(n)
+    n = tonumber(n) or 0
+    return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n)
+end
+
 -- title(entry): the headline. detail(entry): the line below it, or nil.
 -- An entry with `who` tells of a companion and names them in the headline.
 local kinds = {
@@ -262,6 +268,23 @@ local kinds = {
                 return L.c_their_skill:format(Label(e), e.name or L.c_a_craft, tonumber(e.rank) or 0)
             end
             return L.c_skill:format(e.name or L.c_a_craft, tonumber(e.rank) or 0)
+        end,
+    },
+    -- A statistic of the game passed a mark (ChronicleService.milestones):
+    -- "Hugs given: 100". One this version does not know (a friend's newer
+    -- addon) still tells its number.
+    milestone = {
+        title = function(e)
+            local known = type(e.milestone) == "string" and ns.ChronicleService.Milestone(e.milestone)
+            local told = known and L["c_ms_" .. e.milestone]:format(Count(e.count))
+                or L.c_ms_unknown:format(Count(e.count))
+            if e.who then
+                return L.c_their_milestone:format(Label(e), told)
+            end
+            return told
+        end,
+        detail = function(e)
+            return e.level and L.c_at_level:format(tonumber(e.level) or 0) or nil
         end,
     },
     -- Famulus is new on this account; friends and guild can welcome them

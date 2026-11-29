@@ -65,6 +65,13 @@ local function EntryTexture(entry, kind, special)
     if recorded then
         return recorded
     end
+    -- The first time in an instance and clearing it show the instance's own icon.
+    if kind == "instance" or kind == "boss" and entry.instance then
+        local icon = UI.InstanceIcon(entry.map)
+        if icon then
+            return icon
+        end
+    end
     if kind == "item" then
         local icon = ItemIcon(entry.item)
         if icon then
@@ -75,6 +82,8 @@ local function EntryTexture(entry, kind, special)
         if not ns.IsSecret(icon) and type(icon) == "number" then
             return icon
         end
+    elseif kind == "milestone" and special and special.picture then
+        return UI.gameIcons[special.picture]
     end
     return UI.gameIcons[kind == "skill" and "profession" or kind]
 end
@@ -89,7 +98,10 @@ function UI.ChronicleEvent(entry)
     local own, other = Chronicle.IsOwn(entry), Chronicle.OtherCharacter(entry)
     -- An ability or an item from the service's tables may bring a picture.
     local special = kind == "ability" and Chronicle.Ability(entry.ability)
-        or kind == "item" and Chronicle.Item(entry.item) or nil
+        or kind == "item" and Chronicle.Item(entry.item)
+        or kind == "milestone" and Chronicle.Milestone(entry.milestone) or nil
+    -- Every tenth level has an icon of its own with the number in it, so none stands on it.
+    local round = kind == "level" and UI.gameIcons["level" .. tostring(tonumber(entry.level))] or nil
     local chip
     if not own then
         chip = { text = Chronicle.Label(entry) }
@@ -101,11 +113,11 @@ function UI.ChronicleEvent(entry)
         title = title,
         detail = detail,
         when = ns.FormatTime(entry.t),
-        number = kind == "level" and tonumber(entry.level) or (kind == "skill" or kind == "pvpRank") and tonumber(entry.rank) or nil,
+        number = kind == "level" and not round and tonumber(entry.level) or (kind == "skill" or kind == "pvpRank") and tonumber(entry.rank) or nil,
         -- The player's own level-ups and what the tables mark as great are the milestones of the book.
-        icon = special and special.picture or nil,
+        icon = kind ~= "milestone" and special and special.picture or nil, -- a milestone's names a game icon
         -- The picture is an icon of the game.
-        texture = EntryTexture(entry, kind, special),
+        texture = round or EntryTexture(entry, kind, special),
         -- A profession opens on a click: the player's own, or the recipe
         -- book of a companion. Not those of the player's other characters.
         onClick = (kind == "profession" or kind == "skill")

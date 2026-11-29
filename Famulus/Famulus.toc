@@ -51,6 +51,8 @@ Modules\Chronicle\ChronicleService.lua
 Modules\Chronicle\Data\Abilities.lua
 Modules\Chronicle\Data\Items.lua
 Modules\Chronicle\Data\FinalBosses.lua
+Modules\Chronicle\Data\Milestones.lua
+Modules\Chronicle\Data\InstanceIcons.lua
 Modules\Chronicle\Data\Samples.lua
 Modules\Chronicle\OwnJourney.lua
 Modules\Chronicle\Companions.lua

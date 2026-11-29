@@ -2010,13 +2010,22 @@ do -- who was there when the player died
 end
 do -- the first time in a dungeon or a raid
     local count, zone = #Chronicle.Entries(), mock.state.zone
-    mock.state.zone, mock.state.instanceType = "The Deadmines", "party"
+    mock.state.zone, mock.state.instanceType, mock.state.instanceMap = "The Deadmines", "party", 36
     mock.state.group = { members = { { name = "Mira", surname = "Sturmfeder", guid = "Player-1-MIRA", level = 20, class = "MAGE" } } }
     mock.Fire("ZONE_CHANGED_NEW_AREA")
     local first = Chronicle.Entries()[count + 1]
     local title, detail = Chronicle.Text(first or {})
     check(first and first.k == "instance" and #Chronicle.Entries() == count + 1 and title == "First time in The Deadmines"
         and detail == "with Mira", "the first time in a dungeon, with who came along: " .. tostring(title) .. " / " .. tostring(detail))
+    check(first.map == 36 and ns.UI.FeedStory(first).texture == "Interface\\Icons\\Achievement_Boss_EdwinVancleef"
+        and ns.UI.FeedStory({ k = "instance", instance = "Gnomeregan", map = 90, t = time() }).texture == 236424
+        and ns.UI.FeedStory({ k = "instance", instance = "The Shaper's Terrace", map = 3001, t = time() }).texture == ns.UI.gameIcons.instance
+        and ns.UI.FeedStory({ k = "boss", id = 2747, name = "Edwin VanCleef", instance = "The Deadmines", map = 36, t = time() }).texture
+            == "Interface\\Icons\\Achievement_Boss_EdwinVancleef"
+        and ns.UI.FeedStory({ k = "boss", id = 1, name = "Mr. Smite", map = 36, t = time() }).texture == ns.UI.gameIcons.boss
+        and ns.SharingCodecService.EncodeEntry(first):find("map=36", 1, true) ~= nil,
+        "the first time in a dungeon and clearing it show its own icon, by its map ID; it travels to friends")
+    mock.state.instanceMap = nil
     check(Chronicle.Text({ k = "instance", instance = "Molten Core", who = "Jaina Proudmoore" }) == "Jaina Proudmoore enters Molten Core for the first time",
         "a friend's first time in a raid")
     mock.Fire("ZONE_CHANGED_NEW_AREA")
@@ -2060,6 +2069,61 @@ do -- a new PvP rank, the renown track 2800, with its title
         "a new PvP rank with its title: " .. tostring(title) .. " / " .. tostring(detail))
     Enum.PvPRanks, UnitSex, GetText = nil, nil, nil
     table.remove(Chronicle.Entries(), count + 1)
+end
+do -- every tenth level has an icon of its own with the number in it
+    local round, plain = ns.UI.ChronicleEvent({ k = "level", level = 30, t = time() }), ns.UI.ChronicleEvent({ k = "level", level = 31, t = time() })
+    check(round.texture == ns.UI.gameIcons.level30 and round.number == nil
+        and plain.texture == ns.UI.gameIcons.level and plain.number == 31,
+        "level 30 shows its own icon without a number on it; level 31 the number on the level icon")
+end
+do -- milestones from the game's statistics; the first look only takes note
+    local count, statistics = #Chronicle.Entries(), mock.state.statistics
+    check(Chronicle.StatisticValue("--") == nil and Chronicle.StatisticValue("1.234") == 1234
+        and Chronicle.StatisticValue("12g 3s") == 120300 and Chronicle.StatisticValue("2 Äpfel") == nil,
+        "a statistic's text as a number, money with the coin letters in copper")
+    GOLD_AMOUNT_SYMBOL, SILVER_AMOUNT_SYMBOL, COPPER_AMOUNT_SYMBOL = "G", "S", "K"
+    check(Chronicle.StatisticValue("16G 49K") == 160049 and Chronicle.StatisticValue("13G 39S 58K") == 133958,
+        "money as a German client writes it (seen in game)")
+    GOLD_AMOUNT_SYMBOL, SILVER_AMOUNT_SYMBOL, COPPER_AMOUNT_SYMBOL = nil, nil, nil
+    mock.state.statistics = { [60] = "120", [1042] = "8", [334] = "99g 50s", [594] = "--" }
+    mock.Fire("PLAYER_MONEY")
+    mock.Advance(6)
+    local seen = FamulusCharDB.milestones or {}
+    check(#Chronicle.Entries() == count and seen.deaths == 100 and seen.hugs == 0 and seen.goldOwned == 0 and seen.hogger == 0,
+        "marks passed before the chronicle looked are only taken note of; one never counted (\"--\") is 0")
+    mock.state.statistics[1042], mock.state.statistics[334] = "10", "1,234g"
+    mock.Fire("CHAT_MSG_TEXT_EMOTE", "Jaina hugs you.", "Jaina", "", "", "", "", 0, 0, "", 0, 1, "Player-1-JAINA")
+    mock.Advance(6)
+    check(#Chronicle.Entries() == count, "someone else's emote does not read the statistics")
+    mock.Fire("CHAT_MSG_TEXT_EMOTE", "You hug Jaina.", "Me", "", "", "", "", 0, 0, "", 0, 2, "Player-1-SELF")
+    mock.Fire("PLAYER_MONEY")
+    mock.Advance(6)
+    local hugs, gold1000 = Chronicle.Entries()[count + 1], Chronicle.Entries()[count + 2]
+    check(#Chronicle.Entries() == count + 2 and hugs.k == "milestone" and Chronicle.Text(hugs) == "Hugs given: 10"
+        and gold1000.milestone == "goldOwned" and gold1000.count == 1000 and Chronicle.Text(gold1000) == "Most gold at once: 1000",
+        "an own emote and money read the statistics once; each mark passed is an entry")
+    mock.Fire("PLAYER_MONEY")
+    mock.Advance(6)
+    check(#Chronicle.Entries() == count + 2, "a mark is told once")
+    check(Chronicle.Text({ k = "milestone", milestone = "hogger", count = 1, who = "Jaina Proudmoore" }) == "Jaina Proudmoore – Done in by Hogger: 1"
+        and Chronicle.Text({ k = "milestone", milestone = "newer", count = 5 }) == "Milestone: 5",
+        "a friend's milestone names them; one this version does not know tells its number")
+    check(ns.UI.FeedStory(hugs).texture == ns.UI.gameIcons.milestone
+        and ns.UI.FeedStory({ k = "milestone", milestone = "deaths", count = 100, t = time() }).texture == ns.UI.gameIcons.death
+        and ns.UI.FeedStory(gold1000).texture == ns.UI.gameIcons.gold,
+        "a milestone's picture is the game icon its row names")
+    local sent = ns.SharingCodecService.EncodeEntry(hugs)
+    check(sent:find("milestone=hugs", 1, true) ~= nil and sent:find("count=10", 1, true) ~= nil, "a milestone travels to friends: " .. sent)
+    mock.state.statistics[594] = "1"
+    mock.Fire("PLAYER_MONEY")
+    mock.Advance(6)
+    local hogger = Chronicle.Entries()[count + 3]
+    check(#Chronicle.Entries() == count + 3 and hogger.milestone == "hogger" and hogger.count == 1,
+        "the first count of a statistic never counted before is news: Done in by Hogger: 1")
+    table.remove(Chronicle.Entries(), count + 3)
+    table.remove(Chronicle.Entries(), count + 2)
+    table.remove(Chronicle.Entries(), count + 1)
+    mock.state.statistics, FamulusCharDB.milestones = statistics, nil
 end
 do -- professions
     local count = #Chronicle.Entries()
@@ -3836,10 +3900,10 @@ check(events[1].story.chip and events[1].story.chip.text == "Jaina Proudmoore" a
     and events[1].chipText:GetText() == "Jaina Proudmoore" and events[1].foot == nil
     and events[2].strip:IsShown() and events[2].chipText:GetText() == (Chronicle.Character() or ""),
     "every card names whose event it is in its strip, not in the headline; the player's own name their character")
-check(events[1].number:IsShown() and events[1].number:GetText() == "20" and not events[1].icon:IsShown()
-    and events[1].photo:IsShown() and events[1].dim:IsShown() and events[1].story.texture == ns.UI.gameIcons.level
+check(not events[1].number:IsShown() and not events[1].icon:IsShown()
+    and events[1].photo:IsShown() and not events[1].dim:IsShown() and events[1].story.texture == ns.UI.gameIcons.level20
     and events[1].story.weight == "high" and events[1].bar:IsShown(),
-    "a level shows its number on an icon of the game; a companion's weighs high too")
+    "level 20 shows its own icon of the game, the number in it; a companion's weighs high too")
 check(events[6].story.weight == "high" and events[6].bar:IsShown() and events[6].number:GetText() == "13"
     and events[3].story.kind == "boss" and events[3].story.weight == "high" and events[3].bar:IsShown()
     and events[2].story.weight == "medium" and not events[2].bar:IsShown()
@@ -4538,8 +4602,9 @@ do -- an item is shown with the game's icon of it, in its own colours
     mock.Advance(0.1)
     mock.Click(tabButton("Friends"))
     mock.Advance(0.1)
-    check(#bookFrames("story") == 1 and bookFrames("story")[1].story.texture == ns.UI.gameIcons.level
-        and bookFrames("story")[1].story.item == nil, "a frame used again shows the picture of its new event")
+    local story = #bookFrames("story") == 1 and bookFrames("story")[1].story or {}
+    check(story.kind == "level" and story.texture ~= nil and story.texture ~= ns.UI.gameIcons.item
+        and story.item == nil, "a frame used again shows the picture of its new event")
 end
 openSettings("Chronicle")
 do
@@ -4608,7 +4673,7 @@ do
     check(detail.stage.current == "feed" and feed:IsVisible() and detail.title.mockPoint[5] < -200
         and cards[1]:IsShown() and cards[2]:IsShown() and cards[1]:GetParent() == feed
         and cards[1].title:GetText() == ns.UI.FeedStory(Sample("level")).title and cards[1].head:GetText():find("Mira Stormfeather", 1, true)
-        and cards[2].title:GetText() == ns.UI.FeedStory(Sample("boss")).title and cards[1].number:GetText() == "40",
+        and cards[2].title:GetText() == ns.UI.FeedStory(Sample("boss")).title and not cards[1].number:IsShown(),
         "above the live feed its cards, as the feed draws them: Mira's level, Borin's boss: "
         .. cards[1].head:GetText() .. " / " .. cards[1].title:GetText())
     check(feed.caption.text:GetText() == "Visible for 7 seconds" and cards[1].bar:IsShown() and feed.animations[1]:IsPlaying()

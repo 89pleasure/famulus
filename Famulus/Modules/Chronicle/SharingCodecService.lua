@@ -28,10 +28,10 @@ ns.SharingCodecService = Codec
 local FIELDS = {
     level = { level = "n", zone = "s" },
     death = { level = "n", zone = "s" },
-    boss = { id = "n", name = "s", zone = "s", first = "n", instance = "s" },
+    boss = { id = "n", name = "s", zone = "s", first = "n", instance = "s", map = "n" },
     achievement = { id = "n", name = "s", icon = "n" },
     zone = { level = "n", zone = "s" },
-    instance = { instance = "s", level = "n" },
+    instance = { instance = "s", level = "n", map = "n" },
     pvpRank = { rank = "n", name = "s" },
     profession = { skill = "n", name = "s", icon = "n" },
     ability = { ability = "s", name = "s", level = "n" },
@@ -39,6 +39,7 @@ local FIELDS = {
     mount = { mount = "n", name = "s", icon = "n", level = "n", zone = "s" },
     skill = { skill = "n", name = "s", rank = "n", icon = "n" },
     joined = { level = "n" },
+    milestone = { milestone = "s", count = "n", level = "n", zone = "s" },
 }
 local PREVIOUS = { p = "n" }
 

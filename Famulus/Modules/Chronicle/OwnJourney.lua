@@ -1,7 +1,7 @@
 -- Writes the milestones of the player's own character into the chronicle:
 -- levels, deaths, bosses, PvP ranks, Legacy challenges, professions, abilities such as
--- riding, mounts, special items, zones discovered and the first time in a dungeon or
--- a raid.
+-- riding, mounts, special items, zones discovered, the first time in a dungeon or
+-- a raid, and the game's statistics passing a mark (100 deaths, 100 hugs).
 
 local _, ns = ...
 local Chronicle = ns.ChronicleService
@@ -166,6 +166,57 @@ function journey:CheckItems()
     end
 end
 
+-- Milestones (ChronicleService.milestones): a statistic of the game passing
+-- one of its marks. The client tells no change of a statistic, so they are
+-- read a while after what may change them; several such moments share one
+-- reading. Marks passed before are only taken note of (PassMilestone).
+local MILESTONE_DELAY = 5 -- seconds; the client counts a moment after the event
+
+function journey:CheckMilestones()
+    self.milestonesDue = false
+    local wanted = {}
+    for _, row in ipairs(Chronicle.milestones) do
+        wanted[row.stat] = true
+    end
+    local texts = Chronicle.Statistics(wanted)
+    for _, row in ipairs(Chronicle.milestones) do
+        -- A statistic never counted reads "--": it is 0, so its first count is news.
+        local value = texts[row.stat] and (Chronicle.StatisticValue(texts[row.stat]) or 0)
+        if value then
+            value = row.money and math.floor(value / 10000) or value
+            local mark = 0
+            for _, at in ipairs(row.at) do
+                if value >= at then
+                    mark = at
+                end
+            end
+            if Chronicle.PassMilestone(row.id, mark) then
+                Chronicle.Add("milestone", { milestone = row.id, count = mark, level = UnitLevel("player"), zone = Zone() })
+            end
+        end
+    end
+end
+
+function journey:MilestonesSoon()
+    if not self.milestonesDue then
+        self.milestonesDue = true
+        self:After(MILESTONE_DELAY, self.CheckMilestones)
+    end
+end
+
+-- Only the player's own emotes count (hugs, facepalms ...).
+function journey:CHAT_MSG_TEXT_EMOTE(_, ...)
+    local guid = select(12, ...) -- text, sender, ..., the sender's GUID
+    if not ns.IsSecret(guid) and guid ~= nil and guid == UnitGUID("player") then
+        self:MilestonesSoon()
+    end
+end
+
+function journey:BAG_UPDATE_DELAYED()
+    self:CheckItems()
+    self:MilestonesSoon() -- food eaten, a fish caught, an epic looted
+end
+
 function journey:OnEnable()
     explored = KnowExplored()
     -- What the character can do already is no news.
@@ -173,7 +224,18 @@ function journey:OnEnable()
     self:SKILL_LINES_CHANGED()
     self:CheckItems()
     self.skillsKnown = true
-    self:RegisterEvent("BAG_UPDATE_DELAYED", "CheckItems")
+    -- A timer of the last time it was on has lapsed (Feature:After). The first
+    -- look comes with the first event that reads them, not now: no timer while
+    -- idle, and right after login the statistics may not be there yet.
+    -- shortcut: if they read 0 then, old marks come later as news; check in game.
+    self.milestonesDue = false
+    self:RegisterEvent("BAG_UPDATE_DELAYED")
+    self:RegisterEvent("PLAYER_MONEY", "MilestonesSoon")
+    self:RegisterEvent("PLAYER_REGEN_ENABLED", "MilestonesSoon") -- creatures and critters killed
+    self:RegisterEvent("QUEST_TURNED_IN", "MilestonesSoon")
+    self:RegisterEvent("QUEST_REMOVED", "MilestonesSoon") -- a quest given up
+    self:RegisterEvent("DUEL_FINISHED", "MilestonesSoon")
+    self:RegisterEvent("CHAT_MSG_TEXT_EMOTE")
     self:RegisterEvent("SKILL_LINES_CHANGED")
     self:RegisterEvent("SPELLS_CHANGED", "CheckAbilities")
     -- Where the character stands now is no arrival.
@@ -234,6 +296,7 @@ function journey:PLAYER_DEAD()
         return
     end
     lastDeath = now
+    self:MilestonesSoon()
     local entry = WithGroup({ zone = Zone(), level = UnitLevel("player") })
     Chronicle.Add("death", entry)
     if entry.with then
@@ -245,6 +308,17 @@ function journey:PLAYER_DEAD()
     end
 end
 
+-- The map ID of the instance the character is in (GetInstanceInfo), or nil:
+-- by it the book finds the instance's picture (ChronicleService.instanceIcons)
+-- whatever the language names it.
+local function InstanceMap()
+    if not GetInstanceInfo then
+        return nil
+    end
+    local map = select(8, GetInstanceInfo())
+    return not ns.IsSecret(map) and type(map) == "number" and map > 0 and map or nil
+end
+
 -- The last boss of an instance clears it; another one defeated for the
 -- first time says so. ns.BossService tells each boss once.
 function journey:OnBoss(encounterID, name)
@@ -254,7 +328,7 @@ function journey:OnBoss(encounterID, name)
     end
     local final = encounterID and Chronicle.finalBosses[encounterID]
     if final then
-        entry.instance = Zone()
+        entry.instance, entry.map = Zone(), InstanceMap()
     end
     WithGroup(entry)
     if type(final) ~= "number" then
@@ -347,13 +421,14 @@ function journey:ZONE_CHANGED_NEW_AREA()
     if UnitOnTaxi and UnitOnTaxi("player") then
         return
     end
+    self:MilestonesSoon() -- a flight or the hearthstone brought the character here
     if not explored then
         explored = KnowExplored()
     end
     local zone = Zone()
     if zone and Chronicle.SeeZone(zone) then
         if Instance() then
-            Chronicle.Add("instance", WithGroup({ instance = zone, level = UnitLevel("player") }))
+            Chronicle.Add("instance", WithGroup({ instance = zone, map = InstanceMap(), level = UnitLevel("player") }))
         else
             Chronicle.Add("zone", { zone = zone, level = UnitLevel("player") })
         end

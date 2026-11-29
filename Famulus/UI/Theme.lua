@@ -18,19 +18,34 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 -- spell's, a profession's). The self-test checks that the client has them.
 local ICONS = "Interface\\Icons\\"
 UI.gameIcons = {
-    level = ICONS .. "Spell_Holy_GreaterBlessingofKings", -- the number stands on it
+    level = ICONS .. "XP_Icon", -- the number stands on it
+    -- Every tenth level has its own, with the number in the picture.
+    level10 = ICONS .. "Achievement_Level_10",
+    level20 = ICONS .. "Achievement_Level_20",
+    level30 = ICONS .. "Achievement_Level_30",
+    level40 = ICONS .. "Achievement_Level_40",
+    level50 = ICONS .. "Achievement_Level_50",
+    level60 = ICONS .. "Achievement_Level_60",
     death = ICONS .. "INV_Misc_Bone_HumanSkull_01",
     boss = ICONS .. "Ability_DualWield",
     instance = ICONS .. "INV_Misc_Key_03",
     pvpRank = ICONS .. "INV_BannerPVP_01", -- the number stands on it
-    zone = ICONS .. "INV_Misc_Map_01",
+    zone = ICONS .. "INV_Misc_Map02",
     achievement = ICONS .. "Spell_Holy_ChampionsBond",
     profession = ICONS .. "Trade_BlackSmithing",
     ability = ICONS .. "Spell_Nature_Swiftness",
     item = ICONS .. "INV_Misc_Bag_08",
     mount = ICONS .. "Ability_Mount_RidingHorse",
     joined = ICONS .. "Spell_Fire_Fire", -- a campfire to gather round
+    milestone = ICONS .. "INV_Scroll_03", -- a statistic's mark; a row may name another icon here
+    gold = ICONS .. "INV_Misc_Coin_02", -- no kind: the milestones of money (Data/Milestones.lua)
 }
+
+-- The game icon of a dungeon or raid by its map ID (ChronicleService.instanceIcons), or nil.
+function UI.InstanceIcon(map)
+    local icon = ns.ChronicleService.instanceIcons[tonumber(map) or false]
+    return type(icon) == "string" and ICONS .. icon or icon
+end
 
 UI.media = {
     circle = MEDIA .. "circle.tga",

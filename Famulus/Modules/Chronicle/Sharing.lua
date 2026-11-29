@@ -205,20 +205,8 @@ local function OwnStatistics()
     for _, id in ipairs(Chronicle.STATISTICS) do
         wanted[id] = true
     end
-    if not (GetStatisticsCategoryList and GetCategoryNumAchievements and GetStatistic) then
-        return values
-    end
-    for _, category in ipairs(GetStatisticsCategoryList() or {}) do
-        for index = 1, GetCategoryNumAchievements(category) or 0 do
-            local quantity, _, id = GetStatistic(category, index)
-            if wanted[id] and not ns.IsSecret(quantity) then
-                -- "1,234" or "1.234" or "--"
-                local number = tonumber((string.gsub(tostring(quantity), "[^%d]", "")))
-                if number then
-                    values[id] = number
-                end
-            end
-        end
+    for id, text in pairs(Chronicle.Statistics(wanted)) do
+        values[id] = Chronicle.StatisticValue(text)
     end
     return values
 end

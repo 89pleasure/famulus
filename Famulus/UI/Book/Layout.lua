@@ -84,6 +84,7 @@ local PICTURES = {
     boss = { icon = "swords", fill = "bossGround", border = "bossLine", ink = "bossInk" },
     instance = { icon = "shield", fill = "bossGround", border = "bossLine", ink = "bossInk" },
     joined = { icon = "people", fill = "accentDeep", border = "accentLine", ink = "accent2" },
+    milestone = { icon = "sparkle", fill = "accentDeep", border = "accentLine", ink = "accent2" },
     -- A friend's reaction, in the live feed; story.icon names it ("cheer").
     reaction = { icon = "cheer", fill = "accentDeep", border = "accentLine", ink = "accent2" },
     -- News after an update, in the live feed: the logo as its picture (Core/NewsService.lua).

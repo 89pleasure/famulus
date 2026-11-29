@@ -19,6 +19,7 @@
 --   FamulusCharDB.abilities = { ["<ability id>"] = true, ... }   -- learned by this character
 --   FamulusCharDB.items = { [<item ID>] = true, ... }            -- owned once by this character
 --   FamulusCharDB.bosses = { [<encounter ID>] = true, ... }      -- defeated by this character
+--   FamulusCharDB.milestones = { ["<milestone id>"] = <highest mark passed>, ... }
 --
 -- An entry about a companion carries `who` (their character name) instead
 -- of `c`, and `via` (who passed it on) when it did not come from them.
@@ -59,8 +60,18 @@ ChronicleService.LINK_AGE = 30 * 86400
 local character -- "First Last" of the character that is playing
 local characterClass -- its class as the game names it in code ("MAGE")
 
--- The abilities, items and last bosses the chronicle knows are data:
--- Modules/Chronicle/Data/ (Abilities.lua, Items.lua, FinalBosses.lua).
+-- The abilities, items, last bosses and milestones the chronicle knows are
+-- data: Modules/Chronicle/Data/ (Abilities.lua, Items.lua, FinalBosses.lua,
+-- Milestones.lua).
+function ChronicleService.Milestone(id)
+    for _, milestone in ipairs(ChronicleService.milestones) do
+        if milestone.id == id then
+            return milestone
+        end
+    end
+    return nil
+end
+
 function ChronicleService.Item(itemID)
     for _, item in ipairs(ChronicleService.items) do
         if item.item == itemID then
@@ -226,7 +237,7 @@ function ChronicleService.Add(kind, entry)
         end
         if old.k == kind and old.who == entry.who and old.c == entry.c and old.skill == entry.skill
             and old.rank == entry.rank and old.ability == entry.ability
-            and old.item == entry.item then
+            and old.item == entry.item and old.milestone == entry.milestone then
             return ToldAgain(old, entry)
         end
     end
@@ -374,6 +385,7 @@ ChronicleService.REACTION_SETS = {
     skill = { "clap", "cheer" },
     profession = { "clap", "cheer" },
     joined = { "cheer", "heart", "clap" },
+    milestone = { "clap", "cheer", "heart" },
 }
 
 -- Each kind's default: the first of its set.
@@ -384,7 +396,7 @@ end
 
 -- What tells two entries of one kind in one second apart, as for the same
 -- event twice in Add: field -> "n" (number) or "s" (text).
-ChronicleService.MARKS = { skill = "n", rank = "n", ability = "s", item = "n" }
+ChronicleService.MARKS = { skill = "n", rank = "n", ability = "s", item = "n", milestone = "s" }
 
 -- Whether reactions are given and shown: sharing is on, and so is its
 -- option (Modules/Chronicle/Sharing.lua). The book and the live feed ask.
@@ -625,11 +637,74 @@ function ChronicleService.BossKills(statistic)
             if ns.IsSecret(quantity) then
                 return nil
             end
-            -- "1,234", "1.234", or "--" for none
-            return tonumber((string.gsub(tostring(quantity), "[^%d]", ""))) or 0
+            return ChronicleService.StatisticValue(tostring(quantity)) or 0 -- "--" for none
         end
     end
     return nil
+end
+
+-- The game's statistics of the playing character as it prints them ("1,234",
+-- "--", money with coin icons): { [id] = text } for the IDs in wanted
+-- ({ [id] = true }). The client lists them by category only, so this walks
+-- them all.
+function ChronicleService.Statistics(wanted)
+    local texts = {}
+    if not (GetStatisticsCategoryList and GetCategoryNumAchievements and GetStatistic) then
+        return texts
+    end
+    for _, category in ipairs(GetStatisticsCategoryList() or {}) do
+        for index = 1, GetCategoryNumAchievements(category) or 0 do
+            local quantity, _, id = GetStatistic(category, index)
+            if not ns.IsSecret(id) and wanted[id] and not ns.IsSecret(quantity) and quantity ~= nil then
+                texts[id] = tostring(quantity)
+            end
+        end
+    end
+    return texts
+end
+
+-- A statistic's text as a number, or nil ("--"). Money is written with the
+-- client's coin letters ("13G 39S 58K" in German, seen in game 2026-11-29)
+-- and comes back in copper; a letter that is no coin gives nil.
+function ChronicleService.StatisticValue(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    if not string.find(text, "%d%s*[^%d%s%.,]") then
+        return tonumber((string.gsub(text, "[^%d]", ""))) -- "1,234", "1.234"
+    end
+    local coins = {
+        [ns.Lower(GOLD_AMOUNT_SYMBOL or "g")] = 10000,
+        [ns.Lower(SILVER_AMOUNT_SYMBOL or "s")] = 100,
+        [ns.Lower(COPPER_AMOUNT_SYMBOL or "c")] = 1,
+    }
+    local copper = 0
+    for amount, coin in string.gmatch(text, "(%d[%d%.,]*)%s*([^%d%s%.,]+)") do
+        local worth = coins[ns.Lower(coin)]
+        if not worth then
+            return nil
+        end
+        copper = copper + tonumber((string.gsub(amount, "[^%d]", ""))) * worth
+    end
+    return copper
+end
+
+-- Notes the highest mark a milestone has passed for this character. True if
+-- that is news: the milestone was known with a lower mark. The first look
+-- only takes note, so what was passed before the chronicle is no news.
+function ChronicleService.PassMilestone(id, mark)
+    if type(FamulusCharDB) ~= "table" or type(id) ~= "string" or type(mark) ~= "number" then
+        return false
+    end
+    if type(FamulusCharDB.milestones) ~= "table" then
+        FamulusCharDB.milestones = {}
+    end
+    local before = FamulusCharDB.milestones[id]
+    if before ~= nil and mark <= before then
+        return false
+    end
+    FamulusCharDB.milestones[id] = mark
+    return before ~= nil
 end
 
 function ChronicleService.Character()
@@ -999,6 +1074,7 @@ function ChronicleService.Sample(kind, own)
         instance = { instance = zone[2], level = 38, who = borin, with = { mira } },
         pvpRank = { rank = 6, name = name.knight, who = borin },
         joined = { level = 12, who = lysa },
+        milestone = { milestone = "hugs", count = 100, level = 40, zone = zone[3], who = mira },
     }
     local entry = samples[kind]
     if not entry then
@@ -1067,7 +1143,9 @@ function ChronicleService.Demo()
         { day + 4 * hour, "death", { zone = zone[3], level = 31, who = borin } },
         { day + 3 * hour, "skill", { skill = 197, name = name.tailoring, rank = 75 } },
         { day + 2 * hour, "ability", { ability = "riding", level = 40, who = mira } },
+        { day + 1 * hour, "milestone", { milestone = "hogger", count = 1, level = 32, zone = zone[3], who = borin } },
         { 3 * hour, "zone", { zone = zone[4], level = 39 } },
+        { 2.8 * hour, "milestone", { milestone = "hugs", count = 100, level = 40, zone = zone[4] } },
         -- Friends reacted to some of the player's events, and the player to
         -- one of Borin's.
         { 2.5 * hour, "level", { level = 40, zone = zone[4], r = { [mira] = "cheer", [borin] = "strong", [lysa] = "cheer" } } },

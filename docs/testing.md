@@ -115,6 +115,10 @@ the index there says which file it is in.
   game):** see "Class abilities" under "Chronicle". In game: `/fam test`, group `chronicle`,
   names every spell and item ID the client does not know; a druid, paladin or warlock learning
   one of them shows whether the entry and its name come.
+- **Milestones from statistics (2026-11-29, first seen in game):** see "Milestones from the
+  game's statistics" under "Chronicle". `/fam test` found all 22 statistics; a real milestone
+  (25 quests given up) was written and shared. Open: the money milestones with the coin letters
+  (check "coins G S K" and the numbers in "milestone statistics"), an emote milestone.
 - **Welcome page (2026-11-26, checked against the mock only, not yet in game):** see "Welcome
   page" in `docs/window.md`. To see it again in game: "About" › "Show welcome page"; as a new
   player would, with `/run FamulusDB.welcome = nil` and the four main features off.
