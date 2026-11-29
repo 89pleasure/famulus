@@ -3220,6 +3220,13 @@ local function RefreshNav()
     end
     window.tagline:SetText(L.ui_tagline)
     local page = pages[currentPage]
+    -- The chosen tab beside the page's name: what Reset beside it acts on.
+    local named = not searching and #page.tabs > 1
+    window.area.tab:SetShown(named)
+    if named then
+        local tab = CurrentTab(page)
+        window.area.tab:SetText("·  " .. (tab.label and tab.label() or page.title()))
+    end
     if not searching then
         window.area.name:SetText(page.title())
         window.area.desc:SetText(page.desc())
@@ -3254,8 +3261,8 @@ end
 -- The chosen page's tabs, in the sidebar below its entry (inside a main
 -- feature's card): each by name, under the entry's name; the chosen one with
 -- a glowing dot in the column of the entry's icon (no icons of their own:
--- a gear would repeat the Settings page's). The entries below make room. In a fellow
--- traveller's story the way back stands in the head. While searching no
+-- a gear would repeat the Settings page's) on a soft accent. The entries below make room. In a fellow
+-- traveller's story the way back stands above the card. While searching no
 -- page is chosen and no tabs are shown; a page with a single tab shows none.
 local function RefreshTabs()
     local tabs = window.tabs
@@ -3464,6 +3471,7 @@ function Render()
     local left, contentWidth, top = SIDEBAR + PAD, CONTENT_W, HEAD + HEADER
     if storyPerson then
         left, contentWidth = left + FELLOW_CARD_W + FELLOW_GAP, contentWidth - FELLOW_CARD_W - FELLOW_GAP
+        top = top + 28 -- the way back stands above it (CreateTabs)
     end
     window.scroll:SetPoint("TOPLEFT", window, "TOPLEFT", left, -top)
     window.scroll.content:SetWidth(contentWidth)
@@ -3813,8 +3821,8 @@ local function CreateNavButton(parent, page)
 end
 
 -- The chosen page's tabs, rows in the sidebar that RefreshTabs fills and
--- lays below the page's entry; the way back from a story and Reset in the
--- head, to the left of close.
+-- lays below the page's entry; Reset in the head, to the left of close; the
+-- way back from a story above its card.
 local function CreateTabs()
     local tabs = { buttons = {} }
     function tabs.NewTab(index)
@@ -3824,15 +3832,27 @@ local function CreateTabs()
         button.label:SetPoint("RIGHT", -10, 0)
         button.label:SetJustifyV("MIDDLE")
         button.label:SetWordWrap(false)
+        -- The chosen one lies on a soft accent, as a hovered one on the hover tone.
+        button.fill = UI.Round(button, "accentSoft", 7, { inset = 3 })
+        button.hover = UI.Round(button, "hover", 7, { inset = 3, sublevel = 1 })
+        button.hover:Hide()
         button.dot = UI.GlowDot(button, 6)
         function button:Paint(over)
             UI.Ink(self.label, (over or self.selected) and "text" or "textDim")
+            self.fill:SetShown(self.selected)
+            if self.selected then
+                self.hover:Hide()
+            end
         end
         button:SetScript("OnEnter", function(self)
             self:Paint(true)
+            if not self.selected then
+                self.hover:Fade(true)
+            end
         end)
         button:SetScript("OnLeave", function(self)
             self:Paint(false)
+            self.hover:Fade(false)
         end)
         button:SetScript("OnClick", function(self)
             SelectTab(self.id)
@@ -3847,7 +3867,7 @@ local function CreateTabs()
         Render()
     end, "ghost", "chevron")
     tabs.back.icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) -- the chevron turned to point left
-    tabs.back:SetPoint("RIGHT", window.close, "LEFT", -8, 0)
+    tabs.back:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD - 8, -(HEAD + 14))
     tabs.back:Hide()
 
     window.resetButton = UI.Button(window, ResetClicked, "ghost", "reset")
@@ -3990,9 +4010,9 @@ local function BuildSidebar()
     LayoutNav()
 end
 
--- The head right of the logo: the chosen page's name and what it is for, on
--- the sidebar's dark ground, and the close button (reset and the way back
--- from a story to its left, see CreateTabs). The ground is drawn on the window itself, so
+-- The head right of the logo: the chosen page's name, its chosen tab and what it is for, on
+-- the sidebar's dark ground, and the close button (reset to its left, see
+-- CreateTabs). The ground is drawn on the window itself, so
 -- that the grain lies over it as over the content.
 local function BuildHead()
     local pixel = UI.Pixel(window)
@@ -4011,6 +4031,8 @@ local function BuildHead()
     area:SetSize(CONTENT_W - 200, 40) -- room for reset at the right
     area.name = UI.Text(area, 17, "text", "semibold")
     area.name:SetPoint("TOPLEFT")
+    area.tab = UI.Text(area, 17, "textMuted", "medium")
+    area.tab:SetPoint("TOPLEFT", area.name, "TOPRIGHT", 8, 0)
     area.desc = UI.Text(area, 12, "textMuted")
     area.desc:SetPoint("TOPLEFT", area.name, "BOTTOMLEFT", 0, -6)
     area.desc:SetWidth(CONTENT_W - 200)

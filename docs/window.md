@@ -19,8 +19,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     without a sidebar (`page.sidebar = false`); both are removed again.
   - **Header** (76 high, across the full width, dark ground like the sidebar): on the left logo, name
     and tagline; next to them name and description of the selected page (`window.area`, during a
-    search "Search" and the number of hits); on the right Close, to its left "Reset" or, in a
-    fellow traveller's story, the way back (`window.tabs.back`).
+    search "Search" and the number of hits), and beside the name, muted, the chosen tab
+    ("Chronicle · Settings", `window.area.tab`; not on a page with one tab): so "Reset" reads as
+    resetting that tab, not the area. On the right Close, "Reset" to its left.
   - **Sidebar:** search at the top, below it the main features as cards (`navButtons`, 64 high,
     since 2026-11-27 at the owner's request: with three entries the rows left the sidebar
     empty): the icon on a tile, the name (wraps to a second line if long), and at the right a
@@ -37,13 +38,18 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     the chosen page's sub-areas stand below its entry as rows (`window.tabs.buttons`, 30 high,
     `RefreshTabs`), inside a main feature's card, which grows with them; the entries below move
     down (the Settings row at the bottom moves up). Only the chosen page is open. Each tab by
-    name, under the entry's name; the chosen one has a glowing dot in the column of the entry's
-    icon. An area's settings tab (`CategoryTab`, "Settings", `ui_tab_display`) has no gear: it
+    name, under the entry's name; the chosen one lies on a soft accent (`accentSoft`) with a
+    glowing dot in the column of the entry's icon, a hovered one on the hover tone. An area's
+    settings tab (`CategoryTab`, "Settings", `ui_tab_display`) has no gear: it
     would repeat the Settings page below (the owner's decision after the first look in game,
     2026-11-29; before, the gear stood in front of it). A page with only
     one sub-area ("About") shows none; during a search no page is chosen and none are shown. In a
-    fellow traveller's story the tabs stay, "Overview" chosen. Before, the tabs stood in a bar of
-    48 px at the top of the content. Seen in game (screenshot, 2026-11-29): the tabs in the open card, Reset in the head; without the gear checked against the mock only.
+    fellow traveller's story the tabs stay, "Overview" chosen, and the way back
+    (`window.tabs.back`) stands at the top left of the content, above the person's card, which
+    moves down 28 px. Before, the tabs stood in a bar of 48 px at the top of the content. Seen in
+    game (screenshot, 2026-11-29): the tabs in the open card, Reset in the head. The rest (no
+    gear, the accent below the chosen tab, the tab in the head, the way back above the card,
+    after a review with the `ux-designer` skill) checked against the mock only.
   - **Content:** begins 24 px below the head. Title and
     description of the sub-area are no longer shown above the content (their texts,
     `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
@@ -257,7 +263,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   Do not build it back in without asking. The signal is still called `THEME_CHANGED` and fires on
   a change of colour scheme.
 - **Accents and effects:** Accent, gradient and glow stand only for "active / here": switch on
-  (gradient, glow), selected tab (glowing dot in the sidebar), selected area in the
+  (gradient, glow), selected tab (soft accent and glowing dot in the sidebar), selected area in the
   sidebar (fading gradient, glowing bar, counter on an accent badge), the chosen entry of a
   settings tab (card, mark on the left; until 2026-11-25 the card of a running feature with a
   fine accent border), a lit chip, the pill "On", field with focus (ring), logo. In addition,

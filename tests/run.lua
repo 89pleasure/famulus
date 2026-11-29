@@ -828,6 +828,9 @@ do
     check(gear.label:GetText() == "Settings" and gear.dot:IsShown() and gear.icon == nil
         and not names.dot:IsShown(),
         "every tab only by its name, an area's settings too (the gear is the Settings page's); the chosen one has the dot")
+    check(gear.fill.parts[1]:IsShown() and not names.fill.parts[1]:IsShown(), "and lies on a soft accent")
+    check(window.area.name:GetText() == "Aliases" and window.area.tab:IsShown() and window.area.tab:GetText():find("Settings$"),
+        "the head names the chosen tab beside the page, so Reset reads as resetting it")
     check(window.resetButton.mockPoint[2] == window.close and window.resetButton.mockPoint[1] == "RIGHT",
         "reset stands in the head, to the left of close")
     mock.Click(navButton("Chronicle"))
@@ -1061,7 +1064,7 @@ local tabsShown = false
 for _, button in ipairs(window.tabs.buttons) do
     tabsShown = tabsShown or button:IsShown()
 end
-check(not navButton("Über").selected and not tabsShown and window.area.desc:GetText():find("^%d"),
+check(not navButton("Über").selected and not tabsShown and not window.area.tab:IsShown() and window.area.desc:GetText():find("^%d"),
     "search results belong to no page: no entry chosen, no tabs, the head names the hits")
 local firstCard
 for _, frame in ipairs(mock.frames) do
@@ -4790,8 +4793,9 @@ end
 mock.Click(overview.tiles[2])
 mock.Advance(0.1)
 check(overview.card:IsShown() and overview.card.name:GetText() == "Tom Hartwig" and overview.card.status:GetText() == "In your group now"
-    and not overview:IsShown() and window.tabs.back:IsShown() and pageTab("Overview").selected,
-    "a click on a tile opens the story, the way back in the head; the tab stays chosen")
+    and not overview:IsShown() and window.tabs.back:IsShown() and pageTab("Overview").selected and window.tabs.back.mockPoint[2] == window
+        and -window.tabs.back.mockPoint[5] + window.tabs.back:GetHeight() <= 76 + 24 + 28, -- head, gap, room above the card
+    "a click on a tile opens the story, the way back above the card; the tab stays chosen")
 mock.Click(window.tabs.back)
 mock.Click(overview.tiles[1])
 mock.Advance(0.1)
@@ -5055,7 +5059,7 @@ mock.Click(overview.tiles[1])
 mock.Advance(0.1)
 check(overview.card:IsShown() and overview.card.name:GetText() == "Lysa Morgentau"
     and overview.card.alias:IsShown() and window.tabs.back:IsShown() and not overview:IsShown(),
-    "the story keeps the person's card on the left and a way back in the head")
+    "the story keeps the person's card on the left and a way back above it")
 check(window.fellowBook:IsShown() and window.fellowBook.width == 1180 - 224 - 2 * 28 - 320 - 20,
     "the book fills the rest of the width beside the card")
 check(window.fellowBook.events[1].card:GetWidth() == 400 and not window.fellowBook.events[1].tick:IsShown()
