@@ -2299,7 +2299,7 @@ do -- telling the group: level-ups, challenges and first victories go to party c
     ns:SetOption("general", "chatOutput", true)
     check(#mock.said == 1 and mock.said[1].chatType == "PARTY" and mock.said[1].text == "{rt2} Famulus: Reached level 32",
         "in a party a level-up goes to party chat with the marker: " .. tostring(mock.said[1] and mock.said[1].text))
-    check(FamulusDB.groupChatTold == true and lastChat():find(ns.L.msg_group_chat_told:format(ns.L.cat_general), 1, true) ~= nil,
+    check(FamulusDB.groupChatTold == true and lastChat():find(ns.L.msg_group_chat_told:format(ns.L.f_groupChat, ns.L.cat_general), 1, true) ~= nil,
         "the first line tells the player once where to switch it off, even with Famulus's chat feedback off")
     local told = #mock.chat
     Chronicle.Add("boss", { name = "Hogger", t = time() - 42, probe = true })
