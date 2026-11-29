@@ -658,13 +658,15 @@ local handlers = {}
 -- "I am here", to the guild: greet them, they answer with their news. It
 -- goes out once per session, after a login or a reload: whoever sends it
 -- knows nobody yet, even if they are still linked here.
-function handlers.P(key)
+function handlers.P(key, release)
+    ns.NewsService.Heard(release, key)
     SendHello(key, "their guild greeting")
 end
 
 -- "I have your news up to <time>": send what is newer, the statistics and
 -- what we know of others, and the reactions to their news they missed.
-function handlers.H(key, since)
+function handlers.H(key, since, release)
+    ns.NewsService.Heard(release, key)
     CatchUp(key, Codec.Int(since) or 0)
     Send(key, StatisticsMessage())
     SendOffers(key)
@@ -858,7 +860,7 @@ function sharing:CHAT_MSG_ADDON(_, prefix, text, channel, sender)
     end
     Trace("got %s from %s", label, Tag(key))
     if kind == "P" then
-        handler(key)
+        handler(key, a)
         return
     end
     -- Whoever speaks the protocol is linked. A first contact is greeted
@@ -955,7 +957,7 @@ function sharing:GUILD_ROSTER_UPDATE()
     -- and are taken only from members.
     if not greetedGuild and next(guild) then
         greetedGuild = true
-        Queue(nil, Codec.GUILD_GREETING, "GUILD", true)
+        Queue(nil, Codec.GuildGreeting(), "GUILD", true)
         Trace("guild greeting queued")
     end
 end

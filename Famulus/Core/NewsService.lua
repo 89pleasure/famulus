@@ -53,32 +53,38 @@ local function NotGiven()
     return false
 end
 
--- The card: whose (Famulus and the release), how many, and where to find them.
--- Its button opens the window on About; it is never "given", so the card stays.
-function News.Story()
-    local L = ns.L
+-- A card of Famulus itself: whose (Famulus and the release) and what. Its
+-- button opens the window on About; it is never "given", so the card stays.
+local function Card(release, title, detail)
     return {
         kind = "news",
         texture = ns.UI.media.logoRound,
-        chip = { text = "Famulus " .. News.RELEASE },
-        title = ns.Plural("ui_news_card", News.COUNT):format(News.COUNT),
-        detail = L.ui_news_card_detail:format(L.cat_about),
-        reaction = { icon = "info", label = L.ui_news_view, given = NotGiven, give = function()
+        chip = { text = "Famulus " .. release },
+        title = title,
+        detail = detail,
+        reaction = { icon = "info", label = ns.L.ui_news_view, given = NotGiven, give = function()
             ns:ShowNews()
         end },
     }
 end
 
--- Shows the card (also /fam news), even with the live feed off: news of
--- Famulus itself is no friend's event. Its options then do not apply ("keep"
--- is set only while it runs); only its sound switch is asked.
-function News.ShowCard()
+-- The news card: how many, and where to find them.
+function News.Story()
+    local L = ns.L
+    return Card(News.RELEASE, ns.Plural("ui_news_card", News.COUNT):format(News.COUNT),
+        L.ui_news_card_detail:format(L.cat_about))
+end
+
+-- Shows the card (also /fam news), or story, even with the live feed off:
+-- news of Famulus itself is no friend's event. Its options then do not apply
+-- ("keep" is set only while it runs); only its sound switch is asked.
+function News.ShowCard(story)
     local feed = ns.features.liveFeed
     local Feed = ns.UI and ns.UI.Feed
     if not (feed and Feed) then
         return false
     end
-    Feed.Show(News.Story(), SECONDS)
+    Feed.Show(story or News.Story(), SECONDS)
     feed:Chime()
     return true
 end
@@ -93,6 +99,103 @@ function News.Check()
             Saved().card = News.RELEASE
         end
     end)
+end
+
+---------------------------------------------------------------------------
+-- A newer release. The client cannot reach the internet, so friends and guild
+-- members with Famulus tell it: their greetings carry their release
+-- (Modules/Chronicle/SharingCodecService.lua). Only plain releases count,
+-- never an alpha, a beta or "dev"; a player who runs "dev" hears of none.
+-- Announced once two different players tell the same one, so a single
+-- changed addon cannot claim one; once per release per account
+-- (FamulusDB.news.update).
+---------------------------------------------------------------------------
+
+local REPORTS = 2
+-- This session only: release -> { [key] = true }, release -> how many keys,
+-- and the newest release told by REPORTS.
+local heard, voices, best = {}, {}, nil
+
+-- The numbers of a release ("0.10.0" -> { 0, 10, 0 }); nil for anything else.
+local function Parts(version)
+    local a, b, c = string.match(type(version) == "string" and version or "", "^(%d+)%.(%d+)%.(%d+)$")
+    return a and { tonumber(a), tonumber(b), tonumber(c) } or nil
+end
+
+local function Before(a, b)
+    for i = 1, 3 do
+        if a[i] ~= b[i] then
+            return a[i] < b[i]
+        end
+    end
+    return false
+end
+
+-- Whether release is newer than installed. A release is newer than its own
+-- alphas and betas ("0.4.0" than "0.4.0-alpha.2"), not than an older release.
+function News.IsNewer(release, installed)
+    local new = Parts(release)
+    local base, pre = string.match(type(installed) == "string" and installed or "", "^(%d+%.%d+%.%d+)(.*)$")
+    local own = Parts(base)
+    if not (new and own) then
+        return false
+    end
+    return Before(own, new) or (pre ~= "" and not Before(new, own))
+end
+
+-- The newer release the card told of, while it is newer than what runs.
+function News.Available()
+    local saved = ns.global and ns.global.news
+    local told = type(saved) == "table" and saved.update or nil
+    if News.IsNewer(told, ns.version) then
+        return told
+    end
+end
+
+local function Told(release)
+    local told = Saved().update
+    return told ~= nil and not News.IsNewer(release, told)
+end
+
+-- The card of a newer release; About says where to get it.
+function News.UpdateStory(release)
+    local L = ns.L
+    return Card(release, L.ui_update_card, L.ui_update_card_detail:format(ns.version, L.cat_about))
+end
+
+-- Shows the newest release told often enough, not the one whose timer
+-- fired: after a release a guild runs several, which came in the same burst.
+local function ShowUpdate()
+    if not best or Told(best) then
+        return
+    end
+    if InCombatLockdown() then
+        C_Timer.After(DELAY, ShowUpdate)
+        return
+    end
+    if News.ShowCard(News.UpdateStory(best)) then
+        Saved().update = best
+    end
+end
+
+-- A friend or guild member (key) runs release: untrusted, whatever they sent.
+-- shortcut: key is a character, so one person's alt is a second voice; fine
+-- while the worst a forger gets is one card with a wrong number.
+function News.Heard(release, key)
+    if not ns.global or not News.IsNewer(release, ns.version) or Told(release) then
+        return
+    end
+    local who = heard[release] or {}
+    heard[release] = who
+    if who[key] then
+        return
+    end
+    who[key], voices[release] = true, (voices[release] or 0) + 1
+    if voices[release] == REPORTS and not (best and News.IsNewer(best, release)) then
+        best = release
+        -- Later, as the news card: greetings come at login, under the loading screen.
+        C_Timer.After(DELAY, ShowUpdate)
+    end
 end
 
 -- Before login: FamulusDB.seen is still missing on a new install.

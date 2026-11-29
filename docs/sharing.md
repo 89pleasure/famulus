@@ -99,6 +99,14 @@ guild channel), only known fields; `|` and control characters are removed.
   (statistics and, since 2026-11-24, the class, e.g. `MAGE`; older versions do not send it
   and skip the field on receipt), `1~X~<time>~<kind>~<reaction>~k=v` (a reaction, see
   "Reactions" below).
+- **The sender's release in the greetings (issue #151, since 2026-11-29; checked against the
+  mock only):** the guild greeting `1~P~<release>` and the hello `1~H~<time>~<release>` end in
+  the installed Famulus, only a plain release (`0.4.0`; nothing for an alpha, a beta or `dev`,
+  `Release` in `SharingCodecService.lua`). Older versions skip it: `handlers.P` took only the
+  key, `handlers.H` only the time, and the dispatch passes further fields without reading them.
+  The receiver hands it to `NewsService.Heard`, which tells of a newer release (see "What is
+  new" in docs/window.md). Both greetings together reach friends (hello by whisper) and the
+  guild (`P`) without a message of their own (the owner's decision, 2026-11-29).
 - **Reactions (the owner's request, 2026-11-25; checked against the mock only, not yet in
   game):** A click on a friend's card in the chronicle, or on the button of their card in the
   live feed, reacts to it (see "Reactions" under "Chronicle"). The message `1~X~<time>~<kind>~<reaction>~k=v` goes by whisper to the person

@@ -149,6 +149,18 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     feed's sound. Also with the live feed off (the owner's request, 2026-11-29): the card is
     Famulus's own, no friend's event, so the feed's options do not apply then ("keep" is set only
     while it runs); only its sound switch is asked.
+  - **A newer release (issue #151, since 2026-11-29; checked against the mock only):** the
+    client cannot reach the internet, so friends and guild members with Famulus tell it: both
+    greetings of sharing carry their release (see "Messages" in docs/sharing.md), so it needs
+    `sharing` on both sides. `NewsService.Heard` announces a release once two different players
+    tell the same one (the owner's decision: a single changed addon cannot claim one; no hash or
+    signature, the code is public), once per release per account (`FamulusDB.news.update`), 8 s
+    later and not in combat. Only plain releases (`%d+.%d+.%d+`) count, compared as numbers; a
+    release is newer than its own alphas and betas (`NewsService.IsNewer`); a reported alpha,
+    beta or `dev` is never announced, and a player on `dev` gets no card. The card: the logo,
+    "Famulus 0.5.0", "A newer version is out", the installed version and "About"; its button
+    ("View") opens About, where the row "Updates" names CurseForge (and the newer release, while
+    it is newer than what runs). No restart notice: `/reload` is enough (docs/testing.md).
   - **Until the news is seen**, a glowing dot on the minimap button (with a line in its tooltip)
     and on "About" in the sidebar (`page.dot`). Seen means: About was in front of the player
     (`RefreshNav` calls `NewsService.MarkRead`, signal `NEWS_READ`).
