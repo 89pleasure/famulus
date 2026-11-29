@@ -3,6 +3,50 @@
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
 That section becomes the changelog of the file on CurseForge.
 
+## 0.3.0
+
+Still a beta. Your chronicle is easier to read, the live feed shows fewer cards you have already
+seen, and every setting now lives on one page.
+
+### What is new in game
+- After an update, Famulus tells you what changed. Once per account, a card in the live feed
+  points you to "About", which lists each change. Until you have looked, a dot marks the minimap
+  button and "About". No window opens at login.
+
+### Chronicle
+- With more than one character, pick one from the dropdown in "My journey". Above the book you
+  switch between all characters and the one you picked.
+- My journey, a single friend's book and a fellow traveller's story now read top to bottom in one
+  column. Everyone and Friends keep the zigzag.
+- Below the book, a button shows the next 50 events, up to 200. Before, the book stopped at 50.
+- Zone cards name the zone ("Discovered Ironforge"). Zones you discover one after another share a
+  card.
+- Walking into an inn no longer counts as discovering a new zone. Famulus names your zone the way
+  the world map does.
+- An alias that matches a friend's first name no longer shows the name twice.
+- A friend's line in the rail starts with the time, so a long event gets cut off and the time
+  stays.
+
+### Live feed
+- While you and a friend from your group are in the same zone, their events get no card. You most
+  likely saw them happen. Under "Group members" you choose: always, only from other zones (the
+  default), or never. The book keeps every entry.
+- The live feed's settings sit under headings, with shorter texts.
+
+### Window
+- Every setting is on the Settings page, with a tab each for Chronicle, Fellowship and Aliases.
+  Each tab starts with the area's main switch. The areas' own pages keep only their views.
+- Every action button has a border, so buttons look alike across the window.
+
+### Welcome page
+- The sharing step says what goes out: your milestones, including those recorded before, and your
+  stats. Below "Later", the page says that the chronicle keeps recording and sharing stays as it
+  is.
+
+### Fixes
+- Famulus checks learned abilities like riding with Forever's spellbook API.
+- Developer mode now catches Famulus's Lua warnings. Before, it missed them.
+
 ## 0.2.0
 
 Still a beta. Thanks to everyone who tried 0.1.0 and told me what they saw; much of what follows

@@ -159,7 +159,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     side (look best with exactly three, cramped with long texts). The texts (`ui_news_<n>_t`,
     `ui_news_<n>`) and icons are written anew for a release that brings news (see "Course of a
     release" in docs/release.md); `RELEASE` names the version they belong to, so a release without
-    news keeps the old ones and shows nothing new. The first texts tell 0.2.0's highlights.
+    news keeps the old ones and shows nothing new. The texts tell 0.3.0's highlights.
   - Saved in `FamulusDB.news = { card = release, read = release }`. A new install has seen it all
     (the welcome page tells it); a build by hand (`dev`) shows nothing by itself. `/fam news`
     shows the card anyway, to see it in game.
