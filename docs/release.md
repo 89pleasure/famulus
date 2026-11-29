@@ -140,6 +140,19 @@ assistant's decision. First file: `v0.1.0-alpha.1` as alpha, uploaded on 2026-11
   by the owner (2026-11-29): Wago ID `96EXbWNg`, in the `.toc`; `addons.wago.io/addons/famulus`
   and `…/addons/96EXbWNg` both open it, the website links the first (release box and footer).
   Not yet seen on a real tag.
+  - **Project page** (set by hand in Wago's developer dashboard; the workflow uploads only files):
+    name "Famulus", the same summary as on CurseForge, logo `docs/curseforge/logo.png`, category
+    "Chat & Communication", links to the website, GitHub (source and issues), `LICENSE` and
+    Discord, the gallery of `docs/curseforge/gallery.md`. Until it is pasted the page shows the
+    README, which Wago took from GitHub. The description is `docs/wago/description.md`: the
+    CurseForge text as Markdown, because Wago renders Markdown (with some raw HTML such as
+    `<div align>`, as WeakAuras uses; read 2026-11-29). Inline colours are left out, since it is
+    not known whether Wago keeps them; the beta note asks for feedback on Discord and GitHub
+    instead of in comments. Its pictures are the CurseForge ones drawn on Wago's page colour
+    (`#212121`, column about 715 px) into `website/assets/wago/`
+    (`PAGE=#212121 node tools/make_curseforge_art.js website/assets/wago`), so they load from
+    famulus.camp once the website with them is published. Redraw them together with the
+    CurseForge set.
 - **Open:** an approval environment for the secrets (none set up).
 - Run on GitHub (2026-11-24): the test workflow, a trial run without upload and the upload
   of `v0.1.0-alpha.1` ("Uploading Famulus-v0.1.0-alpha.1-forever.zip (1.60.1 alpha) … Success!").

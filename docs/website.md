@@ -536,7 +536,8 @@ owner.
   heads and the framed screenshots of the CurseForge description, drawn from this page by
   `tools/make_curseforge_art.js` (see "Description with pictures" in docs/release.md). The page
   itself does not use them; it only publishes them, so the description can load them from
-  famulus.camp. Redraw them when a screenshot here or an area's title changes.
+  famulus.camp. Redraw them when a screenshot here or an area's title changes. The same pictures
+  on Wago's page colour lie in `assets/wago/` (since 2026-11-29, see "Wago" in docs/release.md).
 - **Deliberately not included yet:** a preview image
   for shared links (see "Head and link previews"), WOFF2 fonts (the TTFs from the addon are
   loaded, ~100 KB each).
