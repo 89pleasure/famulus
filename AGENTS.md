@@ -35,7 +35,7 @@ itself to, the following:
 
 **Publishing:** Since 2026-11-24 a first alpha is to appear on CurseForge, with automatic upload
 (the owner's decision, see "Publishing on CurseForge"; before that, as of 2026-11-16: later, time
-and platform open). The feature set and design are still not finished and take priority over
+and platform open). Since 2026-11-29 the same release also goes to Wago (see "Wago"). The feature set and design are still not finished and take priority over
 release work. So make decisions that work for players you do not know: clean versioning, no
 assumptions about your own addon collection, behaviour next to other addons in mind.
 
@@ -65,7 +65,7 @@ in `docs/`; read the matching file before you work in that area, and only then.
 | [docs/testing.md](docs/testing.md) | Tests against the mock, state of checks in game (self-tests, bug 2026-11-24), testing in game (paths, `/fam test`, `/fam dev`, Lua errors, BugSack) | you test in game, hunt a bug from the game, work on the mock or want to know what is already confirmed in game |
 | [docs/branding.md](docs/branding.md) | Name, logo, tagline, rejected names and logos | you work on the name, logo or tagline |
 | [docs/website.md](docs/website.md) | Website: technology, layout, demos, campfire in the header, window in the header (screenshot), footer and legal page, languages, hosting, what to update when the addon changes | you work on `website/` or the window changes visibly |
-| [docs/release.md](docs/release.md) | Publishing on CurseForge: packager, tags and file types, release steps, version, licence, project logo, project ID, open items | you prepare a release or work on workflows, `.pkgmeta`, `LICENSE` |
+| [docs/release.md](docs/release.md) | Publishing on CurseForge and Wago: packager, tags and file types, release steps, version, licence, project logo, project ID, open items | you prepare a release or work on workflows, `.pkgmeta`, `LICENSE` |
 | `docs/curseforge/` | Description, logo and gallery of the CurseForge project page | the project page changes |
 | `docs/superpowers/` | Specs and plans of single projects (as of their date) | the origin of a decision is unclear |
 
