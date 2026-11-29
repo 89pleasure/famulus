@@ -3719,6 +3719,38 @@ do -- more than a page: a button below the book shows the next one
     mock.Click(tabButton("My journey"))
     mock.Click(tabButton("Everyone"))
 end
+do -- My journey with other characters: the one playing, another chosen in the rail, or all
+    local saved, Character = FamulusDB.chronicle, ns.ChronicleService.Character
+    local me = "Kip Hollow"
+    ns.ChronicleService.Character = function()
+        return me
+    end
+    FamulusDB.chronicle = { entries = { { k = "level", t = time() - 200, level = 20, c = me } }, friends = {} }
+    mock.Click(tabButton("My journey"))
+    check(window.rail.cards[1].spec.kind ~= "select" and not (window.journeyFilter and window.journeyFilter:IsVisible()),
+        "one character: no choice of characters")
+    table.insert(FamulusDB.chronicle.entries, 1, { k = "death", t = time() - 300, c = "Twink Alt" })
+    mock.Click(tabButton("Everyone"))
+    mock.Click(tabButton("My journey"))
+    local choice = window.rail.cards[1]
+    check(choice.spec.kind == "select" and choice.select.dropdown.text:GetText() == me
+        and choice.spec.values[1].value == me and choice.spec.values[2].value == "Twink Alt"
+        and #bookFrames("story") == 1 and window.journeyFilter:IsVisible()
+        and window.journeyFilter.only.label:GetText() == "Only " .. me
+        and window.journeyFilter.all.label:GetText() == "All characters",
+        "two characters: the one playing chosen and first, its events alone, the filter above the book")
+    mock.Click(window.journeyFilter.all)
+    check(#bookFrames("story") == 2, "All characters shows both")
+    choice.spec.onSelect("Twink Alt")
+    check(#bookFrames("story") == 1 and choice.select.dropdown.text:GetText() == "Twink Alt"
+        and window.journeyFilter.only.label:GetText() == "Only Twink Alt",
+        "another character chosen in the rail: its events alone")
+    mock.Click(tabButton("Everyone"))
+    mock.Click(tabButton("My journey"))
+    check(window.rail.cards[1].select.dropdown.text:GetText() == me, "another tab forgets the choice")
+    FamulusDB.chronicle, ns.ChronicleService.Character = saved, Character
+    mock.Click(tabButton("Everyone"))
+end
 do -- a text taller than the picture: the foot adds its line, without a place there is none
     local part = CreateFrame("Frame")
     local story = { kind = "death", weight = "low", title = string.rep("Fallen ", 8), when = "21:14" }

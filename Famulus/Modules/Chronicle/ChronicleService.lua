@@ -696,6 +696,24 @@ function ChronicleService.IsOwn(entry)
     return entry.who == nil
 end
 
+-- The player's own characters with entries: the one playing first, the
+-- others by their latest entry. My journey offers them to choose from.
+function ChronicleService.Characters()
+    local list, seen = {}, {}
+    local playing = ChronicleService.Character()
+    if playing then
+        list[1], seen[playing] = playing, true
+    end
+    local entries = ChronicleService.Entries()
+    for i = #entries, 1, -1 do
+        local c = entries[i].who == nil and entries[i].c
+        if c and not seen[c] then
+            list[#list + 1], seen[c] = c, true
+        end
+    end
+    return list
+end
+
 -- The character an own entry belongs to, if it is not the one playing.
 function ChronicleService.OtherCharacter(entry)
     if entry.c and entry.c ~= character then

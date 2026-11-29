@@ -19,6 +19,9 @@
 --         selected = false, stats = { ... } or nil, empty = "No profile",
 --         onSelect = function(key) end },
 --       { kind = "note", title = "Profiles", text = "..." },
+--       { kind = "select", title = "Character", text = "Kip Hollow",
+--         values = { { value = "Kip Hollow", text = "Kip Hollow" } }, current = "Kip Hollow",
+--         onSelect = function(value) end },
 --       { kind = "group", title = "Most frequent group", note = "4×",
 --         people = { { name = "Mira Stormfeather", class = "MAGE", progress = 0.7 } },
 --         names = "Mira and Borin", line = "12 h 20 min together", text = "..." },
@@ -236,6 +239,9 @@ local function Reset(card)
     if card.names then
         card.names:Hide()
         card.groupLine:Hide()
+    end
+    if card.select then
+        card.select:Hide()
     end
 end
 
@@ -456,6 +462,28 @@ function layouts.places(card, spec, width)
         y = y + 4 + card.text:GetStringHeight()
     end
     return y + 10
+end
+
+-- A choice: the title, and a dropdown below it across the card.
+function layouts.select(card, spec, width)
+    Title(card, spec)
+    local box = card.select
+    if not box then
+        box = CreateFrame("Button", nil, card)
+        box.dropdown = UI.Dropdown(box)
+        box.dropdown:SetAllPoints(box)
+        box:SetScript("OnClick", function(self)
+            local current = card.spec
+            UI.OpenMenu(self, current.values, current.current, current.onSelect)
+        end)
+        card.select = box
+    end
+    box:SetSize(width - PAD * 2, 28)
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -BODY_TOP)
+    box.dropdown.text:SetText(spec.text or "")
+    box:Show()
+    return BODY_TOP + 28 + 14
 end
 
 function layouts.note(card, spec)

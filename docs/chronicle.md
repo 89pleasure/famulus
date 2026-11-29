@@ -57,6 +57,15 @@ picture-book look are built and checked against the mock only.
     or closing the window forgets the choice (`chronicleWho`). If the fellow travellers know the
     person (`FellowService.Find`, name in any spelling) and are switched on, "Your story" also
     stands there and opens their story.
+  - **My journey by character (since 2026-11-29, the owner's request):** the chronicle is
+    account-wide, so My journey holds every own character. With more than one
+    (`ChronicleService.Characters`: the one playing first, the others by their latest entry) the
+    rail starts with a card "Character" and a dropdown (`kind = "select"` in `UI.Rail`), and above
+    the book stand "All characters" and "Only <name>" (`window.journeyFilter`, the chosen one in
+    the accent). The one playing is chosen at first; another tab, page or closing the window
+    forgets the choice (`journeyCharacter`, `journeyAll`). An entry without `c` counts as the one
+    playing. "This week" and "Professions" stay the playing character's. Checked against the
+    mock only.
     **One column (since 2026-11-29, after a UX review; the layout the owner's idea after a look
     in game):** the filtered book reads top to bottom. Every card is 400 px wide and centred on
     the line, which stays in the middle as in the zigzag and runs behind the cards; the dots sit
