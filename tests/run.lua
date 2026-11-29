@@ -6716,6 +6716,79 @@ do
     check(not news:IsShown(), "and only there")
     window:Hide()
     local version = ns.version
+
+    -- A newer release, told by friends and guild members in their greetings.
+    ns.version = "0.4.0-alpha.2"
+    check(News.IsNewer("0.4.0", ns.version) and not News.IsNewer("0.3.9", ns.version) and News.IsNewer("0.10.0", "0.9.0")
+        and not News.IsNewer("0.4.0", "0.4.0") and not News.IsNewer("0.5.0-beta.1", "0.4.0")
+        and not News.IsNewer("dev", "0.4.0") and not News.IsNewer("0.5.0", "dev"),
+        "releases compare as numbers, newer than their own alphas and betas; an alpha, a beta or dev is never one")
+    Feed.Clear()
+    News.Heard("0.5.0", "jaina")
+    News.Heard("0.5.0", "jaina")
+    News.Heard("0.6.0-beta.1", "jaina")
+    News.Heard("0.6.0-beta.1", "thrall")
+    News.Heard("0.6.0|cff", "thrall")
+    News.Heard(nil, "thrall")
+    mock.Advance(10)
+    check(#Feed.Shown() == 0 and News.Available() == nil, "one player alone, a beta or a field of junk tells of no release")
+    mock.state.inCombat = true
+    News.Heard("0.5.0", "thrall")
+    mock.Advance(10)
+    check(#Feed.Shown() == 0, "told by two, still no card in combat")
+    mock.state.inCombat = false
+    mock.Advance(10)
+    card = Feed.Shown()[1]
+    check(card and card.head:GetText() == "Famulus 0.5.0" and card.title:GetText() == ns.L.ui_update_card
+        and card.react.count:GetText() == ns.L.ui_news_view and FamulusDB.news.update == "0.5.0" and News.Available() == "0.5.0",
+        "after combat a card tells of the release two players run; its button opens About")
+    Feed.Clear()
+    News.Heard("0.5.0", "garrosh")
+    News.Heard("0.4.1", "jaina")
+    News.Heard("0.4.1", "thrall")
+    mock.Advance(20)
+    check(#Feed.Shown() == 0, "once per release, and an older one after it is no news")
+    ns.version = "0.5.0"
+    check(News.Available() == nil, "once it runs, About no longer names it")
+    ns.version = "dev"
+    News.Heard("0.7.0", "jaina")
+    News.Heard("0.7.0", "thrall")
+    mock.Advance(20)
+    check(#Feed.Shown() == 0, "a build by hand hears of no release")
+    local Codec = ns.SharingCodecService
+    check(Codec.EncodeHello(5) == "1~H~5" and Codec.GuildGreeting() == "1~P", "a build by hand sends no release")
+    ns.version = "0.4.0"
+    check(Codec.EncodeHello(5) == "1~H~5~0.4.0" and Codec.GuildGreeting() == "1~P~0.4.0",
+        "both greetings carry the release as a last field, which older versions skip")
+    ns.version = "0.4.0-beta.1"
+    check(Codec.EncodeHello(5) == "1~H~5", "a beta sends none")
+
+    ns.version = "0.4.0"
+    FamulusDB.news.update = nil
+    Feed.Clear()
+    News.Heard("0.8.0", "jaina")
+    News.Heard("0.8.0", "thrall")
+    News.Heard("0.9.0", "garrosh")
+    News.Heard("0.9.0", "varian")
+    mock.Advance(10)
+    check(#Feed.Shown() == 1 and Feed.Shown()[1].head:GetText() == "Famulus 0.9.0",
+        "of several releases told in one burst, as after a release, one card names the newest")
+    -- The greetings bring it: a guild member's to the guild, a friend's hello by whisper.
+    FamulusDB.news.update = nil
+    Feed.Clear()
+    enable("sharing", false)
+    setState({ friends = { jaina }, guild = { { name = "Thrall Hellscream-Forever", online = true } } })
+    enable("sharing")
+    mock.Advance(2)
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~P~9.9.9", "GUILD", "Thrall Hellscream-Forever")
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~0~9.9.9", "WHISPER", "Jaina Proudmoore")
+    mock.Advance(10)
+    check(#Feed.Shown() == 1 and Feed.Shown()[1].head:GetText() == "Famulus 9.9.9" and FamulusDB.news.update == "9.9.9",
+        "the guild greeting and a friend's hello carry the release to the card")
+    enable("sharing", false)
+    Feed.Clear()
+    FamulusDB.news.update = nil
+
     ns.version = "dev"
     FamulusDB.news = nil
     check(not News.Unread(), "a build by hand shows no news by itself")

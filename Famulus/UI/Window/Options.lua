@@ -2247,6 +2247,11 @@ local function BuildPages()
         InfoItem("version", function()
             return ns.version
         end),
+        -- Where to get an update; a newer release friends told of is named (Core/NewsService.lua).
+        InfoItem("update", function()
+            local release = ns.NewsService.Available()
+            return release and L.about_update_newer:format(release) or L.about_update_value
+        end),
         InfoItem("commands", function()
             return L.about_commands_value
         end),

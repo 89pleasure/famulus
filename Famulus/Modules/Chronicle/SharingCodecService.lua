@@ -1,7 +1,10 @@
 -- Wire format for the chronicle's addon messages.
 -- Messages (fields separated by "~", at most 255 bytes):
---   1~P                   to the guild: "I am here"; answered with a hello
---   1~H~<time>            hello: "I have your news up to <time>"
+--   1~P~<release>         to the guild: "I am here"; answered with a hello
+--   1~H~<time>~<release>  hello: "I have your news up to <time>"
+--                         <release>: the sender's Famulus ("0.4.0"), only a
+--                         plain release; older versions skip it
+--                         (Core/NewsService.lua tells of a newer one)
 --   1~E~<time>~<kind>~k=v;k=v   one chronicle entry of the sender; among
 --                         the values p=<time of the sender's entry before
 --                         it>, by which the receiver sees that one got lost
@@ -21,7 +24,7 @@ local Chronicle = ns.ChronicleService
 
 local VERSION = "1"
 local MAX_TEXT = 60 -- bytes of a name or place in a message
-local Codec = { VERSION = VERSION, GUILD_GREETING = VERSION .. "~P" }
+local Codec = { VERSION = VERSION }
 ns.SharingCodecService = Codec
 
 -- What may travel, per kind: field -> "n" (number) or "s" (text).
@@ -135,8 +138,18 @@ local function DecodeFields(text, fields)
     return values
 end
 
+-- The installed release for the greetings; none for an alpha, a beta or a
+-- build by hand ("dev").
+local function Release()
+    return string.match(ns.version or "", "^%d+%.%d+%.%d+$")
+end
+
+function Codec.GuildGreeting()
+    return table.concat({ VERSION, "P", Release() }, "~")
+end
+
 function Codec.EncodeHello(since)
-    return table.concat({ VERSION, "H", string.format("%d", since) }, "~")
+    return table.concat({ VERSION, "H", string.format("%d", since), Release() }, "~")
 end
 
 function Codec.EncodeOffer(who, newest)
