@@ -52,9 +52,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     (`window.tabs.back`) stands at the top left of the content, above the person's card, which
     moves down 28 px. Before, the tabs stood in a bar of 48 px at the top of the content. Seen in
     game (screenshot, 2026-11-29): the tabs in the open card, Reset in the head. The rest (no
-    gear, the accent below the chosen tab, the tab in the head, the way back above the card, the
-    spacing, the square accent and the border of the open card,
-    after a review with the `ux-designer` skill) checked against the mock only.
+    gear; the accent below the chosen tab, the tab in the head and the way back above the card
+    after a review with the `ux-designer` skill; the spacing, the square accent and the border of
+    the open card) checked against the mock only.
   - **Content:** begins 24 px below the head. Title and
     description of the sub-area are no longer shown above the content (their texts,
     `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
