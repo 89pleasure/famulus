@@ -42,7 +42,8 @@ picture-book look are built and checked against the mock only.
     (see "Settings tabs" in `docs/window.md`).
   - "Everyone": card "This week" (level with number of level-ups, deaths, newly discovered zones,
     professions and milestones; only the character being played, last seven days, first name on
-    the right) and card "Friends" (alias, last event with time or day, level, online/offline).
+    the right) and card "Friends" (alias, then time or day and the last event, so a long event is cut off
+    rather than the time; level, online/offline).
     "My journey": "This week" and "Professions" with points and bars. "Friends": one card per
     person with their "Stats" (until 2026-11-24 "Profile"; level, online, the four shared
     numbers), without shared numbers "No stats shared yet."; these cards no longer stand above
@@ -56,6 +57,18 @@ picture-book look are built and checked against the mock only.
     or closing the window forgets the choice (`chronicleWho`). If the fellow travellers know the
     person (`FellowService.Find`, name in any spelling) and are switched on, "Your story" also
     stands there and opens their story.
+    **One column (since 2026-11-29, after a UX review; the layout the owner's idea after a look
+    in game):** the filtered book reads top to bottom. Every card is 400 px wide and centred on
+    the line, which stays in the middle as in the zigzag and runs behind the cards; the dots sit
+    in the gaps between them (26 px, `SINGLE_GAP`), all 5 px, without the stroke to a card
+    (`book.single`, `SINGLE_W` in `UI/Book/Layout.lua`). The line reaches 14 px above the first
+    card and below the last and fades out there (`SINGLE_REACH`). In every book the line keeps to
+    whole screen pixels and the dots sit on its middle (`lineX`, `center` in `SetChapters`):
+    centred on a half pixel, the client had snapped the line aside and not the dots (seen in
+    game, 2026-11-29). Tried first in game: the line at the
+    left and the cards beside it, their widths by weight (the right edge frayed) or 440 px (the
+    cards stood off the centred chapter heads). The zigzag stays for the whole book. The website
+    does the same (`.is-single`).
   - **Bundle repeats:** If deaths in the same zone or level-ups of the same companion follow
     each other directly in the book, they share one card (`SameRun`, `ChronicleRun` in
     `UI/ChronicleEntries.lua`; sentence from `ChronicleService.TextRun`): "Fallen 3 times in
@@ -65,6 +78,9 @@ picture-book look are built and checked against the mock only.
     2026-11-27, see "Weighting").
     The player's own level-ups stay single. The number of
     events in the chapter head still counts every entry.
+    Zones one person discovers one after another share a card too (since 2026-11-29):
+    "Discovered 3 new zones", below it the zones in the order found, three at most ("A, B and
+    6 more zones", `ns.NameList` with `ui_near_places_more`), no place in the foot.
   - **Chapter head on one line:** the time on the left (until 2026-11-24 the day), in the middle
     the title in the book font (22 px; until 2026-11-24 the zone), levels and number of events on
     the right, on the outside a line on each side that fades out towards the edge. About 36 px
@@ -111,8 +127,16 @@ picture-book look are built and checked against the mock only.
   yet seen in game:
   - A chapter was named after the zone in which most of its events take place; since
     2026-11-24 it is a play session with its own title (see above). There is no chapter number
-    as in the draft (only the last 50 events are shown, so a count would not be
+    as in the draft (the book starts with the last 50 events, so a count would not be
     stable).
+  - **Older events (since 2026-11-29):** the book shows 50 events (`CHRONICLE_ROWS`); below it
+    a button "Show older events" (`c_more`) adds the next 50 (`chroniclePages` in
+    `UI/Window/Options.lua`, `onFooter` of `book:SetChapters`), up to four pages, 200 events
+    (`MAX_PAGES` in `UI/ChronicleEntries.lua`, the owner's choice); then the closing line
+    "Older events are kept, but not shown here." (`c_more_kept`). The limit, because card frames
+    are never freed (the window keeps as many as the longest book it showed) and every event
+    that comes in lays the whole book out again. The scroll position stays; another tab,
+    another person, another page or closing the window starts again at 50.
   - Pictures are own icons (`skull.tga`, `swords.tga`, `peaks.tga`, `star.tga`, 64 px) or, for
     levels, the number; death and boss have fixed hues of their own, the rest follows the colour
     scheme. The player's own level-up is the milestone: larger card, accent border, accent mark
@@ -230,11 +254,14 @@ picture-book look are built and checked against the mock only.
     milestones 15 px). The assistant's decisions in detail; not yet seen
     in game. The sunken strip with the name below the card
     is gone; the fellow travellers keep their strip (`story.foot`).
-  - **The place never stands in the text:** The book reads the sentences with the zone hidden
-    (`Placeless` in `UI/ChronicleEntries.lua`): "Fallen" instead of "Fallen in Darkshore",
-    "Discovered a new zone" (`c_zone_nowhere`) instead of "Arrived in Feralas". The line below a
-    boss drops "in Uldaman" and keeps "with Mira and Tom". Since 2026-11-27 the live feed uses
-    the same wording and names the place first on its detail line (see "Three rows").
+  - **The place never stands in the text, except for a zone discovered:** The book reads the
+    sentences with the zone hidden (`Placeless` in `UI/ChronicleEntries.lua`): "Fallen" instead
+    of "Fallen in Darkshore". The line below a boss drops "in Uldaman" and keeps "with Mira and
+    Tom". A zone discovered is its place (since 2026-11-29, after a UX review: "Discovered a new
+    zone" said nothing, the zone stood small in the foot): the book's headline names it,
+    "Discovered Feralas" (`c_zone`), and the foot stays empty; so does the rail's line of a
+    friend. Since 2026-11-27 the live feed uses the placeless wording ("Discovered a new zone",
+    `c_zone_nowhere`) and names the place first on its detail line (see "Three rows").
   - **The book sets the design, each feature the content of its cards** (the owner's
     requirement, 2026-11-25, after the first version had also rebuilt the boss cards in "Your
     story": "that way each feature can decide for itself what the card's content is, but we
@@ -770,7 +797,9 @@ picture-book look are built and checked against the mock only.
   player's crest). After an alias the character name stands in brackets,
   "Papa (Borin Eisenbart)" (`ChronicleService.Label`), everywhere the chronicle names the
   person: strip, rail, filter line "Only events of …" and the sentences of the live feed. Without
-  an alias only the name stands there.
+  an alias only the name stands there. An alias that is the first name ("Ori" for Ori
+  Schattenflut) would stand twice; then the character name alone stands there (since
+  2026-11-29), on the website too.
   - **Option** "Character name behind the alias" (`general.chronicleNames`, default on) as its
     own entry under the heading "Display" in Chronicle › Settings, below the features (until
     2026-11-25 a card of its own, see "Settings tabs" in `docs/window.md`). Off: only the alias. The
@@ -809,9 +838,8 @@ picture-book look are built and checked against the mock only.
     since the update nor been online while the window was open, still shows the letter.
   - The website's book names people by name alone, as the addon since #69; its rail keeps
     initials in the class colour (no graphics from Blizzard on the page).
-- **The three recording features are off by default**, because the test fixes that with default
-  values no game event is registered. Whether the chronicle should record by default is an
-  open decision for the owner.
+- **Defaults of the recording features:** `ownJourney` is on from the start (see "Defaults" in
+  AGENTS.md); `companions` and `sharing` are off.
 - **What the client provides (researched 2026-11-19 in the UI source code, branch `forever`, and
   in the wiki; none of it checked in game):**
   - Without the friend's involvement only level, zone and online status are visible (friends

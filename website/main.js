@@ -792,13 +792,14 @@
   // The headline and the line below it, without the place: the book has it
   // in the card's foot, the live feed on the card's last row (Placeless in
   // Famulus/UI/ChronicleEntries.lua). Whose event it is stands above, in both.
-  function tell(event) {
+  // `named`: a zone discovered names itself, as in the book and the rail.
+  function tell(event, named) {
     const level = event.level ? t('c_at_level', event.level) : null;
     switch (event.kind) {
       case 'level': return { title: t('c_level', event.number) };
       case 'death': return { title: t('c_death_nowhere'), detail: level };
       case 'boss': return { title: t('c_boss', 'Archaedas') };
-      case 'zone': return { title: t('c_zone_nowhere'), detail: level };
+      case 'zone': return { title: named ? t('c_zone', event.zone) : t('c_zone_nowhere'), detail: level };
       case 'ability': return { title: t('c_ability_riding'), detail: level };
       case 'item': return { title: t('c_item', t('n_bag')) };
       case 'skill': return { title: t('c_skill', t('n_tailoring'), event.number) };
@@ -807,7 +808,12 @@
   }
 
   // "Alias (Character Name)", as ChronicleService.Label; without an alias the name.
-  const labelOf = name => (aliasOf(name) ? `${aliasOf(name)} (${name})` : name);
+  // An alias that is the first name would stand twice: then the name alone.
+  const labelOf = name => {
+    const alias = aliasOf(name);
+    if (!alias) return name;
+    return name.split(' ')[0].toLowerCase() === alias.toLowerCase() ? name : `${alias} (${name})`;
+  };
 
   // `count`: how many events a bundled card stands for, in the corner of a
   // picture that has no number of its own.
@@ -819,11 +825,11 @@
     return frame;
   }
 
-  // Events that follow each other share a card: deaths in the same zone, and
-  // levels of the same friend. Your own levels stay single; they are the
-  // milestones. As SameRun in Famulus/UI/ChronicleEntries.lua.
+  // Events that follow each other share a card: deaths in the same zone, zones
+  // discovered, and levels of the same friend. Your own levels stay single;
+  // they are the milestones. As SameRun in Famulus/UI/ChronicleEntries.lua.
   const sameRun = (a, b) => a.kind === b.kind && a.who === b.who
-    && ((a.kind === 'death' && a.zone === b.zone) || (a.kind === 'level' && a.who != null));
+    && ((a.kind === 'death' && a.zone === b.zone) || a.kind === 'zone' || (a.kind === 'level' && a.who != null));
 
   function runsOf(events) {
     const runs = [];
@@ -842,6 +848,9 @@
       const low = Math.min(...levels);
       const high = Math.max(...levels);
       return { title: t('c_deaths_nowhere', run.length), detail: low === high ? t('c_at_level', low) : t('c_at_levels', low, high) };
+    }
+    if (run[0].kind === 'zone') {
+      return { title: t('c_zones', run.length), detail: run.map(event => event.zone).reverse().join(', ') };
     }
     const numbers = run.map(event => event.number);
     return { title: t('c_levels', Math.min(...numbers), Math.max(...numbers)) };
@@ -938,6 +947,8 @@
   function renderBook() {
     const book = $('#book');
     book.textContent = '';
+    // One friend's events read top to bottom: one column, as in the addon.
+    book.classList.toggle('is-single', Boolean(bookWho));
     for (const chapter of CHAPTERS) {
       const events = chapter.events.filter(wanted);
       if (!events.length) continue;
@@ -970,7 +981,7 @@
         const event = run[0];
         const many = run.length > 1;
         const weight = weightOf(event);
-        const told = many ? tellRun(run) : tell(event);
+        const told = many ? tellRun(run) : tell(event, true);
         const story = make('article', `story story--${PICTURES[event.kind].tone} story--${weight} reveal${weight === 'high' ? ' is-big' : ''}`);
 
         // The sunken strip: whose event it is (your own character's too), and
@@ -983,7 +994,7 @@
         text.append(make('h4', '', told.title));
         if (told.detail) text.append(make('p', '', told.detail));
         // The foot: the place, and the reaction at its right.
-        const place = run.every(each => each.zone === event.zone) ? event.zone : null;
+        const place = event.kind !== 'zone' && run.every(each => each.zone === event.zone) ? event.zone : null;
         const react = reaction(run);
         if (place || react) {
           const foot = make('div', 'story__place');
@@ -1097,7 +1108,7 @@
     const card = railCard(t('c_companions'), String(list.length));
     for (const { who, event, day } of list) {
       const when = day === 'c_today' ? event.time : t(day);
-      card.append(personButton(who, `${tell(event).title}  ·  ${when}`));
+      card.append(personButton(who, `${when}  ·  ${tell(event, true).title}`));
     }
     card.append(make('p', 'rcard__hint', t('c_rail_filter')));
     return card;

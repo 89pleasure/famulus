@@ -134,6 +134,8 @@ window.FAMULUS_I18N.it = {
   c_death_nowhere: 'Morte',
   c_deaths_nowhere: '%d morti',
   c_zone_nowhere: 'Nuova zona scoperta',
+  c_zone: 'Zona scoperta: %s',
+  c_zones: '%d nuove zone scoperte',
   c_react: 'Reagisci a questo evento',
   c_react_given: 'Rimuovi la reazione',
   c_reactions_from: 'Reazioni di',

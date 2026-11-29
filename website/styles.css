@@ -798,6 +798,16 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 .story--low .story__card { width: 80%; }
 .story--medium .story__card { width: 90%; }
 .story:nth-child(odd) .story__card { margin-left: auto; }
+/* One friend's book: one column of cards, all 400 px, centred on the line, which runs
+   behind them; the dots sit in the gaps, all of one size (SINGLE_W in Layout.lua). */
+/* The line reaches 14 px past the first and last card and fades out there (the events keep 4 px above the first card, 28 below the last). */
+.is-single .chapter__events::before { left: 50%; top: -10px; bottom: 14px; background: linear-gradient(180deg, transparent, var(--accent-trail) 14px, var(--accent-trail) calc(100% - 14px), transparent); }
+.is-single .story, .is-single .story:nth-child(odd), .is-single .story:nth-child(even) { --dot: 5px; float: none; width: auto; max-width: 400px; margin: 0 auto 26px; }
+.is-single .story:nth-child(n) .story__card { width: 100%; margin-left: 0; }
+.is-single .story:nth-child(n) .story__dot { left: 50%; right: auto; top: -13px; margin-left: calc(var(--dot) / -2); }
+.is-single .story:nth-child(n) .story__dot::before, .is-single .story:first-child .story__dot { display: none; }
+.js .is-single .story.reveal:nth-child(n) { transform: translate3d(0, 18px, 0); }
+.js .is-single .story.reveal.is-in:nth-child(n) { transform: none; }
 .story__strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 29px; padding: 0 14px; border-bottom: 1px solid var(--divider); background: rgb(0 0 0 / 0.16); font-size: 11.5px; }
 .story__strip span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-dim); }
 .story__strip time { flex: none; color: var(--text-muted); font-variant-numeric: tabular-nums; }

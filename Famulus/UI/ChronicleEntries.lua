@@ -5,7 +5,10 @@ local L = ns.L
 local UI = ns.UI
 local Sessions = UI.BookSessions
 
-local CHRONICLE_ROWS = 50 -- events in the book; older ones stay in the saved data
+local CHRONICLE_ROWS = 50 -- events on a page of the book; older ones stay in the saved data
+-- Pages the button below the book may add up to: card frames are never freed,
+-- so every page shown is kept until /reload.
+local MAX_PAGES = 4
 
 -- A function that opens the profession window of a skill line, or nil if
 -- this client cannot.
@@ -116,8 +119,9 @@ function UI.ChronicleEvent(entry)
 end
 
 -- Whether two entries next to each other in the book tell the same thing
--- again: deaths in one place, or levels of one companion. They then share a
--- card. The player's own level-ups stay milestones of their own.
+-- again: deaths in one place, zones one discovered, or levels of one
+-- companion. They then share a card. The player's own level-ups stay
+-- milestones of their own.
 local function SameRun(a, b)
     local kindA = a.k == "friendLevel" and "level" or a.k
     local kindB = b.k == "friendLevel" and "level" or b.k
@@ -126,6 +130,9 @@ local function SameRun(a, b)
     end
     if kindA == "death" then
         return a.zone == b.zone
+    end
+    if kindA == "zone" then
+        return true
     end
     return kindA == "level" and a.who ~= nil
 end
@@ -241,9 +248,11 @@ local function ChronicleRun(run)
     local newest = run[1]
     local event = UI.ChronicleEvent(newest)
     local told, zone = {}, type(newest.zone) == "string" and newest.zone or nil
+    -- A zone discovered is its place: the headline names it, the foot does not.
+    local found = event.kind == "zone"
     for index, entry in ipairs(run) do
-        told[index] = Placeless(entry)
-        if entry.zone ~= zone then
+        told[index] = found and entry or Placeless(entry)
+        if found or entry.zone ~= zone then
             zone = nil
         end
     end
@@ -329,18 +338,20 @@ end
 -- One chapter per session of play (Sessions.GAP), the newest event first;
 -- what repeats right away shares a card (SameRun). The wanted(entry) filter
 -- selects entries for the tab, and who optionally narrows them to one companion.
--- Returns nil for an empty book, or the chapters and a closing line if older
--- entries were left out.
-function UI.ChronicleBook(wanted, who)
+-- Returns nil for an empty book, or the chapters, a closing line if older
+-- entries were left out, and whether another page may still be shown.
+-- pages: how many pages of CHRONICLE_ROWS it shows (1).
+function UI.ChronicleBook(wanted, who, pages)
     local Chronicle = ns.ChronicleService
     local entries = Chronicle.Entries()
     local now = time()
     local chapters, chapter, shown, more = {}, nil, 0, false
+    local limit = CHRONICLE_ROWS * (pages or 1)
     local run
     for i = #entries, 1, -1 do
         local entry = entries[i]
         if wanted(entry) and (not who or entry.who == who) then
-            if shown == CHRONICLE_ROWS then
+            if shown == limit then
                 more = true
                 break
             end
@@ -371,5 +382,11 @@ function UI.ChronicleBook(wanted, who)
         each.runs = nil
         TitleChapter(each, now)
     end
-    return chapters, more and L.c_more or nil
+    if not more then
+        return chapters
+    end
+    if (pages or 1) < MAX_PAGES then
+        return chapters, L.c_more, true
+    end
+    return chapters, L.c_more_kept
 end

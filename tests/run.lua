@@ -1750,13 +1750,13 @@ setState({ zone = "Westfall", level = 13 })
 mock.Fire("PLAYER_CONTROL_GAINED")
 check(#Chronicle.Entries() == 1, "the landing waits a moment")
 mock.Advance(1.1)
-check(#Chronicle.Entries() == 2 and Chronicle.Text(Chronicle.Entries()[2]) == "Arrived in Westfall",
+check(#Chronicle.Entries() == 2 and Chronicle.Text(Chronicle.Entries()[2]) == "Discovered Westfall",
     "landing in a new zone is an arrival")
 Chronicle.Entries()[2] = nil
 FamulusCharDB.zones["Westfall"] = nil
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 mock.Fire("ZONE_CHANGED_NEW_AREA")
-check(#Chronicle.Entries() == 2 and Chronicle.Text(Chronicle.Entries()[2]) == "Arrived in Westfall", "a new zone is an arrival, once")
+check(#Chronicle.Entries() == 2 and Chronicle.Text(Chronicle.Entries()[2]) == "Discovered Westfall", "a new zone is an arrival, once")
 mock.Fire("PLAYER_DEAD")
 mock.Fire("PLAYER_DEAD")
 check(#Chronicle.Entries() == 3 and Chronicle.Text(Chronicle.Entries()[3]) == "Fallen in Westfall", "a death is written once, with the place")
@@ -1840,6 +1840,11 @@ do -- who was there when the player died
         "a death in a party names who was there: " .. tostring(detail))
     local _, runDetail = Chronicle.TextRun({ death, { k = "death", zone = death.zone, level = death.level } })
     check(runDetail and runDetail:find("  ·  with Ori$"), "a wipe names who was there: " .. tostring(runDetail))
+    local zonesTitle, zonesDetail = Chronicle.TextRun({ { k = "zone", zone = "Duskwood" }, { k = "zone", zone = "Westfall" } }, true)
+    check(zonesTitle == "Discovered 2 new zones" and zonesDetail == "Westfall and Duskwood",
+        "zones found one after another are one card, naming them in the order found: " .. tostring(zonesTitle) .. " / " .. tostring(zonesDetail))
+    local _, manyDetail = Chronicle.TextRun({ { k = "zone", zone = "D" }, { k = "zone", zone = "C" }, { k = "zone", zone = "B" }, { k = "zone", zone = "A" } }, true)
+    check(manyDetail == "A, B and 2 more zones", "a long run of zones names two and counts the rest: " .. tostring(manyDetail))
     mock.state.group.members[1].dead = true
     mock.Advance(15)
     _, detail = Chronicle.Text(death)
@@ -2390,6 +2395,8 @@ ns:SetOption("general", "chronicleNames", false)
 check(Chronicle.Text(friendEntry) == "Anna reaches level 20" and select(2, Chronicle.Text(friendEntry)) == "in Duskwood"
     and Chronicle.Label(friendEntry) == "Anna", "switched off, the alias stands alone")
 ns:SetOption("general", "chronicleNames", true)
+ns.AliasService.Set("Jaina Proudmoore", "jaina")
+check(Chronicle.Label(friendEntry) == "Jaina Proudmoore", "an alias that is the first name does not stand twice: " .. Chronicle.Label(friendEntry))
 ns.AliasService.Set("Jaina Proudmoore", nil)
 check(Chronicle.Label(friendEntry) == "Jaina Proudmoore", "without an alias, the name alone")
 enable("companions", false)
@@ -3658,10 +3665,43 @@ check(events[4].photo:IsShown() and not events[4].icon:IsShown() and not events[
     and events[4].story.texture == ns.UI.gameIcons.death and events[4].story.title == "Fallen"
     and events[4].detail:GetText() == "at level 13" and events[4].time:GetText():match("^%d%d:%d%d$") ~= nil
     and events[4].place:GetText() == "Westfall" and events[4].place:IsShown()
-    and events[5].story.title == "Discovered a new zone" and events[1].place:GetText() == "Duskwood"
+    and events[5].story.title == "Discovered Westfall" and not events[5].place:IsShown() and events[1].place:GetText() == "Duskwood"
     and not events[1].detail:IsShown() and events[2].time:GetText():match("^%d%d:%d%d$") ~= nil
     and not events[2].place:IsShown() and not events[2].react:IsShown(),
-    "other events show an icon of the game; the strip tells the time, the foot the place alone, the text never the place")
+    "other events show an icon of the game; the strip tells the time, the foot the place alone, the text the place only for a zone discovered")
+do -- more than a page: a button below the book shows the next one
+    local saved = FamulusDB.chronicle
+    local entries = {}
+    for i = 1, 260 do
+        entries[i] = { k = "level", t = time() - 6000 + i * 10, level = i }
+    end
+    FamulusDB.chronicle = { entries = entries, friends = {} }
+    mock.Click(tabButton("My journey"))
+    mock.Click(tabButton("Everyone"))
+    local function Shown()
+        local count = 0
+        for _, event in ipairs(window.book.events) do
+            count = count + (event:IsShown() and 1 or 0)
+        end
+        return count
+    end
+    local more = window.book.more
+    check(Shown() == 50 and more and more:IsShown() and more.label:GetText() == "Show older events",
+        "a book of more than 50 events shows 50 and a button for older ones: " .. Shown())
+    mock.Click(more)
+    check(Shown() == 100 and more:IsShown(), "the button shows the next 50: " .. Shown())
+    mock.Click(more)
+    mock.Click(more)
+    check(Shown() == 200 and not more:IsShown() and window.book.footer:IsShown()
+        and window.book.footer:GetText() == "Older events are kept, but not shown here.",
+        "after four pages the button gives way to a closing line: " .. Shown())
+    mock.Click(tabButton("My journey"))
+    mock.Click(tabButton("Everyone"))
+    check(Shown() == 50, "another tab starts again at one page")
+    FamulusDB.chronicle = saved
+    mock.Click(tabButton("My journey"))
+    mock.Click(tabButton("Everyone"))
+end
 do -- a text taller than the picture: the foot adds its line, without a place there is none
     local part = CreateFrame("Frame")
     local story = { kind = "death", weight = "low", title = string.rep("Fallen ", 8), when = "21:14" }
@@ -3702,15 +3742,46 @@ check(week[1].plus == "+1" and week[2].value == "1" and week[3].value == "1" and
     "the week in numbers: a level gained, a death, a new zone, no profession")
 local people = railCard("people")
 check(#people.spec.people == 1 and people.spec.people[1].name == "Jaina Proudmoore" and people.spec.people[1].level == "Level 20"
-    and people.spec.people[1].line:find("Reached level 20", 1, true) == 1 and not people.spec.people[1].online,
-    "a companion with their level and latest event, offline")
+    and people.spec.people[1].line:find("^%d%d:%d%d  ·  Reached level 20") ~= nil and not people.spec.people[1].online,
+    "a companion with their level and latest event, the time first, offline")
 do -- a click on a companion narrows the book to them, a second one widens it again
     mock.Click(people.rows[1])
     check(#bookFrames("story") == 1 and bookFrames("story")[1].story.chip and window.bookFilter:IsVisible()
         and window.bookFilter.text:GetText() == "Only events of Jaina Proudmoore" and people.rows[1].selected,
         "a click on a companion shows only their events, and says so above the book")
+    local only = window.book.events[1]
+    check(window.book.single and only.card:GetWidth() == 400
+        and only.card.mockPoint[4] == (window.book:GetWidth() - 400) / 2 and not only.dot:IsShown() and not only.tick:IsShown(),
+        "one person's book is one column: every card 400 px wide, centred on the line; the first has no dot above it")
     mock.Click(window.bookFilter.clear)
-    check(#bookFrames("story") == 6 and not window.bookFilter:IsVisible(), "show all brings the whole book back")
+    check(#bookFrames("story") == 6 and not window.bookFilter:IsVisible() and not window.book.single
+        and not window.book.events[2].onLeft and window.book.events[3].onLeft
+        and window.book.events[1].dot:IsShown() and window.book.events[1].tick:IsShown(),
+        "show all brings the whole book back, cards on both sides again, each dot beside its card")
+    local host = CreateFrame("Frame")
+    host:Hide() -- out of sight, so bookFrames does not count it
+    local single = ns.UI.Book(host, 600)
+    single.single = true
+    local mine = {}
+    for _, entry in ipairs(Chronicle.Entries()) do
+        if not entry.who and #mine < 2 then
+            mine[#mine + 1] = entry
+        end
+    end
+    single:SetChapters({ ns.UI.ChronicleChapter(mine) })
+    local a, b = single.events[1], single.events[2]
+    local trail = single.trails[1]
+    local lineMiddle = trail.mockPoint[4] + trail:GetWidth() / 2
+    check(b.dot:IsShown() and b.dot.mockPoint[4] == lineMiddle and trail.mockPoint[4] == math.floor(trail.mockPoint[4])
+        and b.dot.mockPoint[5] == 13 and b.dot:GetWidth() == 5 and b.top == a.top + a.cardHeight + 26,
+        "in one column the dot sits in the gap between two cards, on the middle of the line, which keeps to whole pixels")
+    check(trail.above:IsShown() and trail.below:IsShown() and trail.above:GetHeight() == 14
+        and trail.above.mockPoint[1] == "BOTTOMLEFT" and trail.below.mockPoint[1] == "TOPLEFT",
+        "the line reaches out above the first card and below the last, fading out")
+    single.single = false
+    single:SetChapters({ ns.UI.ChronicleChapter(mine) })
+    check(not trail.above:IsShown() and not trail.below:IsShown() and single.events[1].dot.mockPoint[4] == lineMiddle,
+        "in the zigzag the line ends at its cards, and each dot sits on its middle too")
     mock.Click(people.rows[1])
     mock.Click(tabButton("My journey"))
     mock.Click(tabButton("Everyone"))

@@ -134,6 +134,8 @@ window.FAMULUS_I18N.fr = {
   c_death_nowhere: 'Décès',
   c_deaths_nowhere: '%d décès',
   c_zone_nowhere: 'Nouvelle zone découverte',
+  c_zone: 'Découverte : %s',
+  c_zones: '%d nouvelles zones découvertes',
   c_react: 'Réagir à cet événement',
   c_react_given: 'Retirer la réaction',
   c_reactions_from: 'Réactions de',
