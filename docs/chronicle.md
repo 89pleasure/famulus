@@ -185,7 +185,9 @@ picture-book look are built and checked against the mock only.
      side (see below).
   4. **Number on icon:** Levels and profession milestones show their number on a darkened
      game icon (level: `UI.gameIcons.level`, profession: the profession icon) instead of on a
-     flat tile.
+     flat tile. Since 2026-11-29 (the owner's choice) the level icon is `XP_Icon`, and levels
+     10 to 60 show `Achievement_Level_<n>` (`level10` … `level60`) without a number on it: the
+     icon has it. A friend's bundle ending on such a level shows its count in the corner instead.
   Seen in game (second screenshot): all game icons load, including the fixed ones for
   level, boss, zone and the riding icon from the spell. Improved afterwards (the assistant's
   decisions, not yet confirmed): the time stands at the end of the line below the heading
@@ -302,6 +304,8 @@ picture-book look are built and checked against the mock only.
   Order (`EntryTexture` in `UI/ChronicleEntries.lua`):
   1. the icon stored with the entry (`entry.icon`, a file ID): for professions
      from `GetProfessionInfo`, for challenges from `GetAchievementInfo`; it is shared;
+     for the first time in an instance and clearing it, the instance's own icon by its map ID
+     (`entry.map`, see "Instance icons");
   2. the icon of the item (`C_Item.GetItemIconByID`) or of the spell of an ability
      (`C_Spell.GetSpellTexture`);
   3. the icon of the kind from `UI.gameIcons` (`UI/Theme.lua`): death, boss, PvP rank (a
@@ -491,6 +495,18 @@ picture-book look are built and checked against the mock only.
     a switch in the live feed, on by default. Not checked in game: whether
     `ZONE_CHANGED_NEW_AREA` fires on entering an instance in Forever, and whether
     `GetRealZoneText` names the instance there.
+  - **Instance icons (the owner's request, 2026-11-29):** the first time in a dungeon or raid
+    and its clear show the instance's own game icon, mostly the one retail gives its
+    achievement (the last boss): `ChronicleService.instanceIcons`
+    (`Modules/Chronicle/Data/InstanceIcons.lua`), by map ID, an icon name or a file ID (Gnomeregan:
+    Blizzard's file name has a space before `.blp`). Found via retail's Achievement table and the
+    community listfile; Forever's own Achievement table has no dungeon achievements. The map IDs
+    are those of Forever's Map table (the classic ones unchanged). Forever's nine own dungeons have
+    no icon and keep the kind's; Blackrock Spire is one map, so lower and upper share the upper
+    one's icon. The entry carries `map` (`select(8, GetInstanceInfo())`), shared with friends;
+    older entries without it keep the kind's picture. `/fam test`, group `media`, "instance
+    icons", names any the client lacks; only Onyxia and Upper Blackrock Spire are known to be in
+    the client (Forever's own Achievement table uses them). Checked against the mock only.
   - **Mounts (the owner's request, 2026-11-28):** `NEW_MOUNT_ADDED` with
     `C_MountJournal.GetMountInfoByID` (the collections with the mount journal load in Forever,
     `Blizzard_Collections/Camelot`). Kind `mount`: `{ mount = <mount ID>, name, icon, level, zone }`;
@@ -510,8 +526,50 @@ picture-book look are built and checked against the mock only.
     on their faction and sex). A rank lost (decay, a new season) is no news. The picture shows
     the number, like a level; weight high; reactions `cheer strong fire`; a switch in the live
     feed. Not checked in game: whether the event fires for the PvP track and the titles.
+  - **Milestones from the game's statistics (the owner's request, 2026-11-29):** a statistic
+    passing a mark is kind `milestone`: `{ milestone = "<id>", count = <mark>, level, zone }`,
+    "Hugs given: 100". The rows are in `ChronicleService.milestones`
+    (`Modules/Chronicle/Data/Milestones.lua`: `id`, `stat`, `at` = the marks, `money` = the marks
+    are gold, `picture` = a name in `UI.gameIcons`: a kind's icon, or one only milestones use
+    such as `gold`, `INV_Misc_Coin_02`); **a new milestone is one row plus its text
+    `c_ms_<id>`** in every language. So far 22: deaths, falls, drowning, Hogger, creatures and
+    critters killed, quests done and given up, hugs, facepalms, /lol, /violin, hearthstone, flight
+    paths, food, fish, duels won and lost, epics looted, gold earned, most gold owned, gold spent on
+    flights. The IDs come from the Forever client's Achievement table (wago.tools, build
+    1.60.1.71139, rows with the statistic flag; 205 statistics, none for gold spent on repairs).
+    - The texts are "label: number" (`c_ms_<id>`, a friend's `c_their_milestone` "Mira – …"), so
+      they need no plural or gendered forms in any language; the number through
+      `BreakUpLargeNumbers`. A row this version does not know shows `c_ms_unknown`.
+    - **Reading:** the client tells no change of a statistic and lists them only by category
+      (`ChronicleService.Statistics(wanted)` walks them all; sharing's stats use it too).
+      `ownJourney` reads them 5 seconds after what may change them, several moments sharing one
+      reading (`MilestonesSoon`): death, money, leaving combat, a quest turned in or given up, a duel, the
+      player's own emote (`CHAT_MSG_TEXT_EMOTE` by the sender's GUID), bags changed, a new zone
+      or landing. `FamulusCharDB.milestones = { [id] = <highest mark passed> }`; the first look
+      at a row only takes note (`PassMilestone`), so marks passed before are no news, also for a
+      row added by an update. Only the highest mark passed in one reading is told. The first look
+      comes with the first such event after login, not by a timer (nothing runs while idle).
+      Not checked in game: whether the statistics are there by then; if the client reads 0
+      before its data arrives, old marks would come as news once.
+    - Money: Forever writes it with the client's coin letters, "13G 39S 58K" on a German client
+      (seen in game, 2026-11-29); `StatisticValue` reads it as copper by `GOLD_AMOUNT_SYMBOL`,
+      `SILVER_AMOUNT_SYMBOL`, `COPPER_AMOUNT_SYMBOL` (else g, s, c); a letter that is no coin
+      gives nil. `/fam test`, group `chronicle`, "milestone statistics", shows the three letters
+      and each row's name, raw text and number.
+    - **In game (2026-11-29, deDE, Kip):** the client knows all 22 statistics; a statistic never
+      counted reads "--", which counts as 0, so its first count is news ("Done in by Hogger: 1";
+      before a review found it, that first look only took note of the 1). The first look took note of 2,125 creatures and 205 quests without an
+      entry; giving up the 25th quest wrote "Abgebrochene Quests: 25" and sent it to a guild
+      member. It came only after a `/reload`, so `QUEST_REMOVED` reads them too since then.
+      Not seen yet: an emote milestone (`/hug` at a target), money milestones with the coin
+      letters, a friend's milestone in the book.
+    - Picture: the row's game icon (`picture`), else `INV_Scroll_03`; the money rows the coins,
+      the flight paths the zone's map (`INV_Misc_Map02` since 2026-11-29, the owner's choice,
+      for zones too; before `INV_Misc_Map_01`); weight medium; reactions
+      `clap cheer heart`; a switch in the live feed (on). Shared with friends. Checked against
+      the mock only.
   - Two entries of the same kind in the same second count as a duplicate, unless they differ
-    in `skill`, `rank`, `ability` or `item`. A friend's entry keeps the time the friend wrote
+    in `skill`, `rank`, `ability`, `item` or `milestone`. A friend's entry keeps the time the friend wrote
     (see "Numbers and times that come in" in [sharing.md](sharing.md)).
 - **Sample entries (2026-11-19):** `/fam chronicle demo` writes 21 made-up entries over three
   days (own ones and from two made-up companions, every kind at least once; since 2026-11-23 also
@@ -694,7 +752,7 @@ picture-book look are built and checked against the mock only.
     in combat, when deaths and bosses happen. An entry without a zone always comes. Checked
     against the mock only.
   - Switches per event kind (`level`, `death`, `boss`, `pvpRank`, `instance`, `achievement`,
-    `ability`, `mount`, `item`, `profession`, `skill`, `joined`, `zone`; `joined`: see "A newcomer
+    `ability`, `mount`, `item`, `profession`, `skill`, `milestone`, `joined`, `zone`; `joined`: see "A newcomer
     is welcomed" in [sharing.md](sharing.md)); only `zone` is off by default (the
     owner's requirement: zones rather not, level-ups yes). Plus `own` (own events too, default off),
     `sound` (see below), `duration` (4, 7 or 12 seconds) and `keep` (the last three stay, see

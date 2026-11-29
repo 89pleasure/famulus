@@ -221,6 +221,17 @@ local function CheckMedia()
             Add("media", "icon " .. kinds[i], "warn", "the client has no " .. ns.UI.gameIcons[kinds[i]] .. "; the chronicle's picture stays empty")
         end
     end
+    -- The dungeons' and raids' own icons (ChronicleService.instanceIcons), one texture for all.
+    local probe, total, missing = probeFrame:CreateTexture(), 0, {}
+    for map in pairs(ns.ChronicleService.instanceIcons) do
+        total = total + 1
+        if not probe:SetTexture(ns.UI.InstanceIcon(map)) then
+            missing[#missing + 1] = map .. " " .. tostring(ns.ChronicleService.instanceIcons[map])
+        end
+    end
+    table.sort(missing)
+    Add("media", "instance icons", #missing == 0 and "ok" or "warn", #missing == 0 and ("all " .. total .. " loaded")
+        or string.format("%d of %d missing, the kind's picture stays empty there: %s", #missing, total, table.concat(missing, ", ")))
     -- The crest of a fellow traveller: the game's class icons, and the ring
     -- drawn as a paused Cooldown swipe.
     local classes = probeFrame:CreateTexture()
@@ -463,6 +474,27 @@ local function CheckChronicleIds()
         Add("chronicle", "boss kill counts", "warn", string.format("%d of %d not found in category %d, first clears unknown: %s",
             #missing, total, Chronicle.BOSS_KILLS, table.concat(missing, ", ")))
     end
+    -- The milestones' statistics: name and value as this client reports them,
+    -- and the number read from it (money in copper), so a wrong ID or an
+    -- unknown way of writing money shows here.
+    local wanted, lines, unknown = {}, {}, 0
+    for _, row in ipairs(Chronicle.milestones) do
+        wanted[row.stat] = true
+    end
+    local texts = Chronicle.Statistics(wanted)
+    for _, row in ipairs(Chronicle.milestones) do
+        local name = GetAchievementInfo and select(2, GetAchievementInfo(row.stat))
+        local text = texts[row.stat]
+        if not IsPlainText(name) or text == nil then
+            unknown = unknown + 1
+        end
+        lines[#lines + 1] = string.format("%d %s = %s -> %s", row.stat, IsPlainText(name) and name or "?",
+            -- the bug report's edit box takes "|" for the start of a code
+            text and (string.gsub(text, "|", "!")) or "?", tostring(Chronicle.StatisticValue(text)))
+    end
+    Add("chronicle", "milestone statistics", unknown == 0 and "ok" or "warn", string.format("%d of %d unknown; coins %s %s %s; %s",
+        unknown, #Chronicle.milestones, tostring(GOLD_AMOUNT_SYMBOL), tostring(SILVER_AMOUNT_SYMBOL), tostring(COPPER_AMOUNT_SYMBOL),
+        table.concat(lines, "; ")))
 end
 
 local function CheckIdleCost()
