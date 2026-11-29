@@ -43,7 +43,7 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 
 Your own journey is recorded from the start and stays with you. Everything else that listens to game
 events or sends messages to other players starts switched off. Each
-area also has a main switch under Settings › General.
+area has a main switch, first on its tab under Settings.
 
 More commands: `/fam feed` moves the live cards (or use the game's Edit Mode; `reset` and `test`
 after it), `/fam chronicle demo` and `/fam fellows demo` add sample data (`clear` after it removes

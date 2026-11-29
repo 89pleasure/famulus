@@ -66,7 +66,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     explicitly calls one counts as a Battle.net friend (`isFriend` or `isBattleTagFriend` true;
     according to the API docs of the `forever` branch both are never nil). When in doubt, someone
     is not a friend, and their BattleTag is not remembered.
-  - **Cleanup** ("Settings" tab, its own card below the feature): removes everyone who is
+  - **Cleanup** (Settings › Fellowship, its own entry below the features): removes everyone who is
     currently neither on the friends list nor a Battle.net friend nor in the guild, so also
     strangers from the time before the option. The assistant's decision: "former" cannot be
     determined for older entries, because it was never noted who was a friend back then, and

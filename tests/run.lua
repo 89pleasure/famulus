@@ -728,6 +728,13 @@ local function tabButton(text)
     end
 end
 
+-- A main feature's settings: its tab on the Settings page.
+local function openSettings(label)
+    mock.Click(navButton("Settings"))
+    mock.Click(tabButton(label))
+    mock.Advance(0.1)
+end
+
 -- A tab in the bar of a page without sidebar.
 local function pageTab(text)
     for _, button in ipairs(window.tabs.buttons) do
@@ -808,8 +815,8 @@ check(tabButton("Everyone") and tabButton("Everyone").selected
 check(navButton("Chronicle") and navButton("Fellowship") and navButton("Aliases") and navButton("Settings") and navButton("About"),
     "the head lists the main features and the addon's own pages")
 mock.Click(navButton("Aliases"))
-check(tabButton("Names") and tabButton("Names").selected and window.area.name:GetText() == "Aliases"
-    and window.area.desc:GetText() == ns.L.area_aliases_desc, "the aliases page opens on its first tab")
+check(not tabButton("Names") and not tabButton("Settings") and window.area.name:GetText() == "Aliases"
+    and window.area.desc:GetText() == ns.L.area_aliases_desc, "the aliases page is only its list: no tabs, its settings are on the Settings page")
 check(not navButton("Quality of Life") and not navButton("Journal"), "and nothing else")
 check(window.search:GetParent() == window.sidebar and window.search:IsShown(), "the search sits at the top of the sidebar")
 check(navButton("Aliases"):GetParent() == window.sidebar and navButton("Settings"):GetParent() == window.sidebar
@@ -817,36 +824,29 @@ check(navButton("Aliases"):GetParent() == window.sidebar and navButton("Settings
 check(navButton("Aliases").selected and navButton("Aliases"):GetHeight() > navButton("Settings"):GetHeight()
     and navButton("Aliases").count:GetText() == "0" and not navButton("Aliases").pill:IsShown(),
     "the main feature is a selected card that counts its aliases: " .. tostring(navButton("Aliases").count:GetText()))
-mock.Click(tabButton("Settings"))
-check(tabButton("Settings").selected and not tabButton("Names").selected, "a click on a tab chooses it")
+mock.Click(navButton("Chronicle"))
+mock.Click(tabButton("My journey"))
+check(tabButton("My journey").selected and not tabButton("Everyone").selected, "a click on a tab chooses it")
 do
-    local gear, names, card = tabButton("Settings"), tabButton("Names"), navButton("Aliases")
-    check(gear:GetParent() == window.sidebar and names.mockPoint[2] == card and gear.mockPoint[2] == card
-        and gear.mockPoint[5] < names.mockPoint[5] and names.mockPoint[5] < -card.baseHeight + 8
-        and card:GetHeight() > card.baseHeight + 2 * 28 and navButton("Chronicle"):GetHeight() == navButton("Chronicle").baseHeight,
-        "the chosen area's tabs stand in the sidebar inside its card, one below the other; the other cards stay closed")
-    check(gear.label:GetText() == "Settings" and gear.dot:IsShown() and gear.icon == nil
-        and not names.dot:IsShown(),
-        "every tab only by its name, an area's settings too (the gear is the Settings page's); the chosen one has the dot")
-    check(gear.fill.parts[1]:IsShown() and not names.fill.parts[1]:IsShown(), "and lies on a soft accent")
-    check(names.mockPoint[4] == 6 and names:GetWidth() == card:GetWidth() - 12 and -names.mockPoint[5] > card.baseHeight,
-        "the tabs stand in from the card's edges and below its head")
-    check(card.fillOpen.parts[1]:IsShown() and not card.fill.parts[1]:IsShown()
-        and not navButton("Chronicle").fillOpen.parts[1]:IsShown(),
-        "the open entry's accent runs square into its tabs")
-    check(card.card.border.token == "cardActive" and navButton("Chronicle").card.border.token == "cardBorder",
-        "the chosen card has an accent border, the others their plain one")
-    check(gear.rule:IsShown() and not names.rule:IsShown() and gear.mockPoint[5] == names.mockPoint[5] - 30 - 9,
-        "an area's settings stand apart from its views, below a line")
-    check(window.area.name:GetText() == "Aliases" and window.area.tab:IsShown() and window.area.tab:GetText():find("Settings$"),
-        "the head names the chosen tab beside the page, so Reset reads as resetting it")
-    check(window.resetButton.mockPoint[2] == window.close and window.resetButton.mockPoint[1] == "RIGHT",
-        "reset stands in the head, to the left of close")
-    mock.Click(navButton("Chronicle"))
-    check(tabButton("Settings") ~= nil,
-        "the chronicle's settings are named Settings as well, not after the area")
-    mock.Click(navButton("Aliases"))
-    mock.Click(tabButton("Settings"))
+    local mine, everyone = tabButton("My journey"), tabButton("Everyone")
+    check(mine:GetParent() == window.tabs and everyone.mockPoint[1] == "BOTTOMLEFT"
+        and mine.mockPoint[4] > everyone.mockPoint[4] and navButton("Chronicle"):GetHeight() == navButton("Aliases"):GetHeight(),
+        "the chosen area's tabs stand side by side at the top of the content; its sidebar entry stays a plain card")
+    check(not tabButton("Settings") and mine.bar:IsShown() and not everyone.bar:IsShown(),
+        "an area's tabs are its views only, each by its name; the chosen one is underlined")
+    check(window.resetButton.mockPoint[2] == window.tabs and window.resetButton.mockPoint[1] == "RIGHT",
+        "reset stands at the right end of the tabs")
+    mock.Click(tabButton("Everyone"))
+    mock.Click(navButton("Settings"))
+    local labels = {}
+    for _, button in ipairs(window.tabs.buttons) do
+        if button:IsShown() then
+            labels[#labels + 1] = button.label:GetText()
+        end
+    end
+    check(table.concat(labels, ", ") == "General, Chronicle, Fellowship, Aliases, Appearance, Language & time",
+        "the Settings page holds every setting: general, one tab per main feature, appearance, language: " .. table.concat(labels, ", "))
+    mock.Click(tabButton("Aliases"))
 end
 -- A settings tab: its features as entries on the left, the chosen one in
 -- full on the right.
@@ -861,11 +861,16 @@ local function visibleEntries()
 end
 local detail = window.detail
 local entries = visibleEntries()
-check(#entries == 5 and entries[1].label:GetText() == ns.L.f_chatAliases and entries[1].chosen and not entries[2].chosen,
-    "the display tab lists its five features, the first one chosen (got " .. #entries .. ")")
+local master = entries[1]
+check(#entries == 6 and master.entry.item.section == "categories" and master.entry.item.key == "aliases" and master.chosen
+    and detail.title:GetText() == ns.L.area_aliases and entries[2].label:GetText() == ns.L.f_chatAliases,
+    "Settings › Aliases starts with the master switch, chosen, then the five features (got " .. #entries .. ")")
+table.remove(entries, 1) -- the features, as the checks below count them
+mock.Click(entries[1])
+check(entries[1].chosen and not entries[2].chosen and not master.chosen, "a click chooses the first feature")
 check(not window.scroll:IsShown() and window.list:GetWidth() == 296 and detail:IsVisible() and detail.title:GetText() == ns.L.f_chatAliases
     and detail.desc:GetText() == ns.L.f_chatAliases_desc, "on the right the chosen feature in full: its name and what it does")
-check(detail.crumb:GetText() == "Aliases", "above the name the page it belongs to")
+check(detail.crumb:GetText() == "Settings", "above the name the page it belongs to")
 check(entries[1].entry.item.icon == "chat" and entries[1].icon:IsShown() and entries[1].tile.token == "accentSoft"
     and entries[5].entry.item.icon == "shield", "every entry has its feature's icon, on a lit tile while it runs")
 local iconsKnown = true
@@ -927,7 +932,7 @@ check(window.resetButton:IsShown() and window.resetButton.disabled, "reset is gr
 mock.Click(window.resetButton)
 check(window.resetButton.label:GetText() == "Reset", "and a click on it does nothing")
 check(window.master == nil, "the pages carry no master switch any more")
--- The master switches live in Settings › General; tests flip them directly.
+-- The master switch is the first entry on Settings › Aliases; tests flip it directly too.
 local function flipAliases()
     ns:SetOption("categories", "aliases", not ns:IsCategoryEnabled("aliases"))
 end
@@ -962,15 +967,13 @@ check(not menuOpen and ns:GetOption("chatAliases", "style") == "both", "and clic
 ns:SetOption("chatAliases", "style", "alias")
 
 -- Master switch: everything on the tab stops, the choices stay.
-flipAliases()
+mock.Click(master.switch)
 mock.Advance(0.3)
 check(not ns:IsCategoryEnabled("aliases") and not ns.features.tooltipAliases.enabled, "the master switch stops the features of its category")
 check(mock.CountSenderFilters() == 0, "nothing of a switched-off category reacts to the game")
 check(ns:GetOption("tooltipAliases", "enabled") == true and ns:GetOption("chatAliases", "enabled") == false, "the features' own settings are kept")
-check(window.area.name:GetText() == "Aliases", "the page's name stays in the head")
-check(window.offNotice:IsShown() and #visibleRows() == 0 and #visibleEntries() == 0 and not detail:IsVisible()
-    and not window.resetButton:IsShown(), "the page shows only the notice")
-check(tabButton("Settings").label:GetAlpha() < 1, "the tab of the category is greyed out")
+check(not window.offNotice:IsShown() and #visibleEntries() == 6 and detail:IsVisible() and not master.toggle.on
+    and tabButton("Aliases").label:GetAlpha() == 1, "its tab in the settings stays whole, so it can be switched on again there")
 check(FamulusDB.profile.categories.aliases == false, "the switch is saved")
 enable("chatAliases")
 check(not ns.features.chatAliases.enabled, "a feature cannot be started while its category is off")
@@ -979,8 +982,7 @@ check(ns.features.liveFeed.enabled, "other categories keep running")
 flipAliases()
 mock.Advance(0.3)
 check(ns.features.tooltipAliases.enabled and FamulusDB.profile.categories == nil, "switching the category on again resumes the features")
-check(tabButton("Settings").label:GetAlpha() == 1 and not window.offNotice:IsShown() and #visibleEntries() == 5 and detail:IsVisible(),
-    "and the tab is back to normal")
+check(master.toggle.on and #visibleEntries() == 6 and detail:IsVisible(), "and the tab shows it on again")
 
 mock.Click(detail.switch)
 check(ns.features.chatAliases.enabled, "the switch beside the feature's name turns it on again")
@@ -1001,17 +1003,14 @@ mock.Click(detail.switch)
 mock.Advance(0.3)
 check(ns.features.tooltipAliases.enabled and entries[2].toggle.on, "and on again")
 
--- Tabs.
-mock.Click(tabButton("Names"))
-check(tabButton("Names").selected, "a click on a tab opens it")
-check(#visibleEntries() == 0 and not detail:IsVisible() and window.scroll:IsShown(), "a tab without settings shows cards of rows")
-mock.Advance(0.3)
-check(mock.CountOnUpdateFrames() == 0, "the sliding tab bar comes to rest")
-mock.Click(tabButton("Settings"))
-mock.Click(navButton("Settings"))
+-- Pages and tabs.
 check(navButton("Settings").bar:IsShown(), "the chosen icon carries the accent stroke")
 mock.Click(navButton("Aliases"))
-check(tabButton("Settings").selected, "a page remembers its tab")
+check(#visibleEntries() == 0 and not detail:IsVisible() and window.scroll:IsShown(), "a page without settings shows cards of rows")
+mock.Advance(0.3)
+check(mock.CountOnUpdateFrames() == 0, "the sliding tab bar comes to rest")
+mock.Click(navButton("Settings"))
+check(tabButton("Aliases").selected, "a page remembers its tab")
 check(entries[2].chosen and detail.title:GetText() == ns.L.f_tooltipAliases, "and the tab its chosen entry")
 mock.Click(entries[1])
 
@@ -1027,7 +1026,7 @@ for _, language in ipairs({ "enUS", "esES", "frFR", "itIT", "deDE" }) do
             check(window.area.name:GetText() == ns.L[page], "page title for " .. page)
             local tabs = {}
             for _, tab in ipairs(window.tabs.buttons) do
-                if tab:IsShown() then
+                if tab:IsShown() and window.tabs:IsShown() then
                     tabs[#tabs + 1] = tab
                 end
             end
@@ -1035,9 +1034,13 @@ for _, language in ipairs({ "enUS", "esES", "frFR", "itIT", "deDE" }) do
                 check(#visibleRows() > 0, "page " .. page .. " has rows")
             end
             for _, tab in ipairs(tabs) do
-                mock.Click(tab)
-                check(#visibleRows() > 0 or (#visibleEntries() > 0 and detail.title:GetText() ~= ""),
-                    "tab " .. tab.label:GetText() .. " of " .. page .. " has rows or entries")
+                -- Left out like the fellowship's page: its tidy entry would ask for the
+                -- friends list, which the fellowship's own tests expect not to have come.
+                if tab.label:GetText() ~= ns.L.area_fellows then
+                    mock.Click(tab)
+                    check(#visibleRows() > 0 or (#visibleEntries() > 0 and detail.title:GetText() ~= ""),
+                        "tab " .. tab.label:GetText() .. " of " .. page .. " has rows or entries")
+                end
             end
         end
     end
@@ -1073,7 +1076,7 @@ local tabsShown = false
 for _, button in ipairs(window.tabs.buttons) do
     tabsShown = tabsShown or button:IsShown()
 end
-check(not navButton("Über").selected and not tabsShown and not window.area.tab:IsShown() and window.area.desc:GetText():find("^%d"),
+check(not navButton("Über").selected and not tabsShown and window.area.desc:GetText():find("^%d"),
     "search results belong to no page: no entry chosen, no tabs, the head names the hits")
 local firstCard
 for _, frame in ipairs(mock.frames) do
@@ -1081,7 +1084,7 @@ for _, frame in ipairs(mock.frames) do
         firstCard = firstCard or frame
     end
 end
-check(firstCard and firstCard.title:GetText() == "Aliase  ·  Einstellungen", "hits are grouped by where they live")
+check(firstCard and firstCard.title:GetText() == "Einstellungen  ·  Aliase", "hits are grouped by where they live: " .. tostring(firstCard and firstCard.title:GetText()))
 window.search.edit:SetText("zzzz")
 check(#visibleRows() == 0, "search with no hit shows no rows")
 mock.Click(window.search.clear)
@@ -1091,9 +1094,9 @@ check(not window.search.clear:IsShown(), "and disappears again")
 -- Reset.
 ns:SetOption("general", "language", "enUS")
 mock.Advance(0.1)
-mock.Click(navButton("Aliases"))
-mock.Click(tabButton("Settings"))
-check(tabButton("Settings").selected, "back on the display tab")
+mock.Click(navButton("Settings"))
+mock.Click(tabButton("Aliases"))
+check(tabButton("Aliases").selected, "back on Settings › Aliases")
 enable("chatAliases", false)
 enable("tooltipAliases", false)
 enable("liveFeed", false)
@@ -1105,8 +1108,8 @@ check(window.resetButton.label:GetText() == "Really reset?", "it asks for confir
 mock.Advance(4.1)
 check(window.resetButton.label:GetText() == "Reset", "the question goes away by itself")
 mock.Click(window.resetButton)
-mock.Click(tabButton("Names"))
-mock.Click(tabButton("Settings"))
+mock.Click(tabButton("General"))
+mock.Click(tabButton("Aliases"))
 check(window.resetButton.label:GetText() == "Reset", "and when the tab is left")
 mock.Click(window.resetButton)
 mock.Click(window.resetButton)
@@ -1116,54 +1119,57 @@ check(window.resetButton.disabled and window.resetButton.label:GetText() == "Res
 check(ns:GetOption("liveFeed", "enabled") == false, "other pages are left alone")
 enable("liveFeed")
 
--- Aliases page: the list first, where aliases show on the second tab.
+-- Aliases page: only the list; where aliases show is in Settings › Aliases.
 mock.Click(navButton("Aliases"))
-mock.Click(tabButton("Names"))
-check(window.area.name:GetText() == "Aliases" and tabButton("Names").selected and tabButton("Settings"), "the aliases page has its own tabs")
-check(not window.resetButton:IsShown(), "the list tab has no reset: aliases are data")
+check(window.area.name:GetText() == "Aliases" and not tabButton("Names"), "the aliases page is the list alone, without tabs")
+check(not window.resetButton:IsShown(), "the list has no reset: aliases are data")
 local aliasRows = visibleRows()
 check(#aliasRows == 2, "the list tab shows the input row and an empty hint (got " .. #aliasRows .. ")")
 local editor = aliasRows[1].editor
 check(editor ~= nil and editor:IsVisible() and aliasRows[2].item.kind == "info", "the input row comes before the hint")
 check(editor.name.placeholder:GetText() == "Character or BattleTag#1234" and editor.save.label:GetText() == "Save", "the input row is labelled")
 check(navButton("Aliases").count:GetText() ~= "" and not navButton("Aliases").pill:IsShown(), "the sidebar card shows its count, not OFF")
-mock.Click(tabButton("Settings"))
-check(#visibleEntries() == 5 and window.resetButton:IsShown(), "the display tab lists the five features, and reset")
--- The master switches in Settings › General.
+-- The master switches, each first on its main feature's tab in the settings.
+do
 mock.Click(navButton("Settings"))
 mock.Click(tabButton("General"))
-local switches = visibleEntries()
 local function itemOf(entry)
     return entry.entry.item
 end
-check(itemOf(switches[1]).section == "categories" and itemOf(switches[1]).key == "chronicle" and itemOf(switches[2]).key == "fellows"
-    and itemOf(switches[3]).key == "aliases" and switches[3].toggle.on and switches[1].chosen
-    and detail.title:GetText() == ns.L.area_chronicle,
-    "settings › general starts with the three main features, in the sidebar's order")
-mock.Click(switches[3].switch)
+local generalItems = visibleEntries()
+local switchOnGeneral = false
+for _, entry in ipairs(generalItems) do
+    switchOnGeneral = switchOnGeneral or itemOf(entry).section == "categories"
+end
+check(#generalItems == 3 and not switchOnGeneral, "settings › general keeps the addon's own settings, no master switches")
+-- Each main feature's tab starts with its switch (checked for Settings › Chronicle and
+-- Fellowship with their own tests: the latter would ask for the friends list here).
+mock.Click(tabButton("Aliases"))
+local switch = visibleEntries()[1]
+mock.Click(switch.switch)
 mock.Advance(0.1)
 check(not ns:IsCategoryEnabled("aliases") and navButton("Aliases").pill:IsShown() and navButton("Aliases").pill.text:GetText() == "OFF" and navButton("Aliases").count:GetText() == ""
     and navButton("Aliases").label:GetAlpha() < 1,
     "switching one off greys it in the head")
-check(not window.resetButton.disabled, "and makes settings › general resettable")
+check(not window.resetButton.disabled, "and makes its tab resettable")
 mock.Click(navButton("Aliases"))
 check(window.offNotice:IsShown() and #visibleRows() == 0 and #visibleEntries() == 0 and window.offNotice.text:GetText():find("Aliases", 1, true),
     "its page shows only the notice")
-window.search.edit:SetText("kontextm")
-check(#visibleRows() == 0, "search leaves a switched-off feature out")
+window.search.edit:SetText("context m")
+check(#visibleRows() == 1 and visibleRows()[1].disabled, "search still finds a switched-off feature in the settings, greyed out")
 window.search.edit:SetText("aliases")
-check(visibleRows()[1] and visibleRows()[1].item.section == "categories", "but finds its switch")
+check(visibleRows()[1] and visibleRows()[1].item.section == "categories", "and its master switch")
 window.search.edit:SetText("")
 mock.Click(window.offNotice.button)
-check(window.area.name:GetText() == ns.L.cat_general and tabButton(ns.L.ui_tab_general).selected and not window.offNotice:IsShown(),
-    "the notice's button opens settings › general")
+check(window.area.name:GetText() == ns.L.cat_general and tabButton(ns.L.area_aliases).selected and not window.offNotice:IsShown(),
+    "the notice's button opens settings › aliases, where its master switch is")
 mock.Click(window.resetButton)
 mock.Click(window.resetButton)
 mock.Advance(0.1)
 check(ns:IsCategoryEnabled("aliases") and ns:GetOption("general", "language") == "enUS",
-    "reset there switches the main features back on; the language, on a tab of its own, stays")
+    "reset there switches the main feature back on; the language, on a tab of its own, stays")
+end
 mock.Click(navButton("Aliases"))
-mock.Click(tabButton("Names"))
 mock.Click(editor.save)
 check(ns.AliasService.Count() == 0 and mock.focus == editor.name.edit, "saving without a name asks for the name")
 editor.name.edit:SetText("Jaina Proudmoore")
@@ -1197,7 +1203,7 @@ check(#visibleRows() == 1, "and a character name")
 mock.Click(navButton("Chronicle"))
 window.search.edit:SetText("proudm")
 mock.Click(visibleRows()[1])
-check(window.search.edit:GetText() == "" and window.area.name:GetText() == "Aliases" and tabButton("Names").selected and editor.alias.edit:GetText() == "Annie",
+check(window.search.edit:GetText() == "" and window.area.name:GetText() == "Aliases" and not tabButton("Names") and editor.alias.edit:GetText() == "Annie",
     "clicking the hit opens it on the aliases page")
 local annieRow
 for _, row in ipairs(visibleRows()) do
@@ -1235,13 +1241,12 @@ check(ns.AliasService.Count() == 1 and FamulusDB.accountAliases == nil and ns:Co
 mock.state.bnFriends = nil
 editor:Load("", "")
 -- From the context menu: the window opens on the list with the name filled in.
-mock.Click(tabButton("Settings"))
 mock.Click(navButton("Chronicle"))
 SlashCmdList.FAMULUS("")
 check(not window:IsShown(), "window closed for the menu test")
 mock.OpenMenu("MENU_UNIT_PLAYER", { name = "Varian", surname = "Wrynn" })[2].click()
 mock.Advance(0.3)
-check(window:IsShown() and window.area.name:GetText() == "Aliases" and tabButton("Names").selected, "\"Set alias\" in a context menu opens the alias list")
+check(window:IsShown() and window.area.name:GetText() == "Aliases" and editor:IsVisible(), "\"Set alias\" in a context menu opens the alias list")
 check(editor.name.edit:GetText() == "Varian Wrynn" and editor.alias.edit:GetText() == "" and mock.focus == editor.alias.edit,
     "with the character filled in and the cursor in the alias field")
 mock.OpenMenu("MENU_UNIT_PLAYER", { name = "Thrall" })[2].click()
@@ -1257,27 +1262,24 @@ mock.Click(navButton("Settings"))
 mock.Click(tabButton("General"))
 check(tabButton("General").selected and tabButton("Appearance") and tabButton("Language & time"),
     "the settings page has a general, an appearance and a language & time tab")
-check(not tabButton("Appearance").rule:IsShown() and not tabButton("Language & time").rule:IsShown(),
-    "the settings page's tabs are all settings: no line between them")
-check(tabButton("General").label:IsShown()
-    and window.resetButton.mockPoint[2] == window.close,
-    "the settings page's own tabs keep their names, and reset stands in the head")
+check(tabButton("General").label:IsShown() and window.resetButton.mockPoint[2] == window.tabs,
+    "the settings page's own tabs keep their names, and reset stands at the right end")
 local generalRows = visibleEntries()
-check(#generalRows == 6, "the three main features, chat feedback, minimap button and character profile (got " .. #generalRows .. ")")
+check(#generalRows == 3, "chat feedback, minimap button and character profile (got " .. #generalRows .. ")")
 local generalIcons = {}
 for index, entry in ipairs(generalRows) do
     generalIcons[index] = entry.entry.item.icon
 end
-check(table.concat(generalIcons, " ") == "flag people tag chat compass person",
+check(table.concat(generalIcons, " ") == "chat compass person",
     "the addon's own settings have icons as well: " .. table.concat(generalIcons, " "))
 
 -- Character profile.
 enable("tooltipAliases", false)
-mock.Click(generalRows[6].switch)
+mock.Click(generalRows[3].switch)
 mock.Advance(0.1)
 check(ns:UsesCharacterProfile() and not ns.features.tooltipAliases.enabled, "character profile starts as a copy")
 enable("tooltipAliases")
-mock.Click(generalRows[6].switch)
+mock.Click(generalRows[3].switch)
 mock.Advance(0.1)
 check(not ns:UsesCharacterProfile() and not ns.features.tooltipAliases.enabled, "switching back restores the account settings")
 enable("tooltipAliases")
@@ -3599,8 +3601,8 @@ end
 mock.Click(navButton("Chronicle"))
 mock.Click(tabButton("Everyone")) -- the page remembers the tab the window tests left it on
 mock.Advance(0.1)
-check(window.area.name:GetText() == "Chronicle" and tabButton("Everyone").selected and tabButton("Everyone") and tabButton("My journey") and tabButton("Friends") and tabButton("Settings"),
-    "the chronicle has its own page: everyone, my journey, companions, recording")
+check(window.area.name:GetText() == "Chronicle" and tabButton("Everyone").selected and tabButton("Everyone") and tabButton("My journey") and tabButton("Friends") and not tabButton("Settings"),
+    "the chronicle has its own page: everyone, my journey, friends; its settings are on the Settings page")
 check(navButton("Chronicle").count:GetText() == tostring(#ns.ChronicleService.Entries()), "the chronicle's card counts its entries: " .. tostring(navButton("Chronicle").count:GetText()))
 -- The entries are told as a picture book: chapters, and events on a line.
 -- A card's content is a frame of its own (event.content); the tests read
@@ -4372,10 +4374,12 @@ do -- an item is shown with the game's icon of it, in its own colours
     check(#bookFrames("story") == 1 and bookFrames("story")[1].story.texture == ns.UI.gameIcons.level
         and bookFrames("story")[1].story.item == nil, "a frame used again shows the picture of its new event")
 end
-mock.Click(tabButton("Settings"))
-mock.Advance(0.1)
+openSettings("Chronicle")
 do
     local recording = visibleEntries()
+    check(recording[1].entry.item.section == "categories" and recording[1].entry.item.key == "chronicle",
+        "Settings › Chronicle starts with its master switch")
+    table.remove(recording, 1)
     check(#recording == 5 and recording[1].toggle:IsShown() and #bookFrames("story") == 0 and not window.railScroll:IsShown()
         and window.list:IsShown() and window.detail:IsShown(),
         "recording: the four switches and how people are named, as entries; no book, no rail (got " .. #recording .. ")")
@@ -4483,6 +4487,7 @@ end
 FamulusDB.chronicle = nil
 ns:Fire("CHRONICLE_CHANGED")
 mock.Advance(0.1)
+mock.Click(navButton("Chronicle"))
 mock.Click(tabButton("Everyone"))
 mock.Advance(0.1)
 check(#visibleRows() == 1 and visibleRows()[1].label:GetText() == "Nothing recorded yet" and #bookFrames("story") == 0,
@@ -4808,8 +4813,8 @@ SlashCmdList.FAMULUS("")
 mock.Click(navButton("Fellowship"))
 mock.Advance(0.1)
 check(window.sidebar:IsShown() and window.area.name:GetText() == "Fellowship" and window.area.desc:GetText() == ns.L.area_fellows_desc
-    and pageTab("Overview") and pageTab("Overview").selected and pageTab("Settings") and not pageTab("Most often"),
-    "fellow travellers: the sidebar as everywhere, the name in the head, overview and settings as tabs")
+    and pageTab("Overview") and pageTab("Overview").selected and not pageTab("Settings") and not pageTab("Most often"),
+    "fellow travellers: the sidebar as everywhere, the name in the head, its views as tabs")
 check(window.fellows:GetHeight() > 200, "the overview has a height, so the client can place what is in it")
 check(window.fellows:GetWidth() == 1180 - 224 - 2 * 28 and not window.fellows.card:IsShown(),
     "the overview takes the content's width; no card beside it")
@@ -4861,9 +4866,8 @@ end
 mock.Click(overview.tiles[2])
 mock.Advance(0.1)
 check(overview.card:IsShown() and overview.card.name:GetText() == "Tom Hartwig" and overview.card.status:GetText() == "In your group now"
-    and not overview:IsShown() and window.tabs.back:IsShown() and pageTab("Overview").selected and window.tabs.back.mockPoint[2] == window
-        and -window.tabs.back.mockPoint[5] + window.tabs.back:GetHeight() <= 76 + 24 + 28, -- head, gap, room above the card
-    "a click on a tile opens the story, the way back above the card; the tab stays chosen")
+    and not overview:IsShown() and window.tabs.back:IsShown() and not pageTab("Overview"),
+    "a click on a tile opens the story, the way back instead of the tabs")
 mock.Click(window.tabs.back)
 mock.Click(overview.tiles[1])
 mock.Advance(0.1)
@@ -4920,13 +4924,16 @@ do -- the card: its buttons as icons in one row, each named by a tooltip
     mock.Advance(0.1)
 end
 mock.Click(window.tabs.back)
-mock.Click(pageTab("Settings"))
-mock.Advance(0.1)
+openSettings("Fellowship")
 local fellowEntries = visibleEntries()
+check(fellowEntries[1].entry.item.section == "categories" and fellowEntries[1].entry.item.key == "fellows",
+    "Settings › Fellowship starts with its master switch")
+table.remove(fellowEntries, 1)
+mock.Click(fellowEntries[1])
 check(#fellowEntries == 3 and fellowEntries[1].toggle:IsShown() and fellowEntries[1].sub:GetText():find("2 options", 1, true)
     and #visibleRows() == 2 and fellowEntries[2].label:GetText() == "Nearby" and fellowEntries[2].sub:GetText() == "Off  ·  3 options"
     and fellowEntries[3].entry.item.kind == "action" and fellowEntries[3].entry.title == "Tidy up"
-    and pageTab("Settings").selected and window.resetButton:IsShown() and not overview:IsShown() and not overview.card:IsShown(),
+    and pageTab("Fellowship").selected and window.resetButton:IsShown() and not overview:IsShown() and not overview.card:IsShown(),
     "settings: the two switches with their options, then tidying up, with reset beside the tabs; no overview")
 mock.Click(fellowEntries[3])
 do -- tidying up: whoever is neither a friend nor in the guild goes, after asking
@@ -5014,10 +5021,12 @@ do -- tidying up: whoever is neither a friend nor in the guild goes, after askin
     ns:Fire("FELLOWS_CHANGED")
     mock.Advance(0.1)
 end
+mock.Click(navButton("Fellowship"))
+mock.Click(pageTab("Groups"))
 mock.Click(navButton("Chronicle"))
 check(window.area.name:GetText() == "Chronicle" and pageTab("Everyone"), "another page from the sidebar, with its own tabs")
 mock.Click(navButton("Fellowship"))
-check(pageTab("Settings").selected, "the page remembers its tab")
+check(pageTab("Groups").selected, "the page remembers its tab")
 
 -- The card gives someone an alias; the overview then shows it.
 mock.Click(pageTab("Overview"))
@@ -5025,7 +5034,7 @@ mock.Advance(0.1)
 mock.Click(overview.tiles[2])
 mock.Click(overview.card.alias)
 mock.Advance(0.1)
-check(window.area.name:GetText() == "Aliases" and tabButton("Names").selected and editor.name.edit:GetText() == "Tom Hartwig",
+check(window.area.name:GetText() == "Aliases" and editor:IsVisible() and editor.name.edit:GetText() == "Tom Hartwig",
     "the alias button opens the alias input with the name")
 ns.AliasService.Set("Tom Hartwig", "Tommy")
 mock.Click(navButton("Fellowship"))
@@ -5126,8 +5135,8 @@ check(overview.tiles[1].guid == "Player-1-STORY", "the one with the most time to
 mock.Click(overview.tiles[1])
 mock.Advance(0.1)
 check(overview.card:IsShown() and overview.card.name:GetText() == "Lysa Morgentau"
-    and overview.card.alias:IsShown() and window.tabs.back:IsShown() and not overview:IsShown(),
-    "the story keeps the person's card on the left and a way back above it")
+    and overview.card.alias:IsShown() and window.tabs.back:IsShown() and not pageTab("Overview") and not overview:IsShown(),
+    "the story keeps the person's card on the left and a way back instead of the tabs")
 check(window.fellowBook:IsShown() and window.fellowBook.width == 1180 - 224 - 2 * 28 - 320 - 20,
     "the book fills the rest of the width beside the card")
 check(window.fellowBook.events[1].card:GetWidth() == 400 and not window.fellowBook.events[1].tick:IsShown()
@@ -5467,7 +5476,7 @@ end
 -- The timeline: every group as a book, the week beside it.
 mock.Click(navButton("Fellowship"))
 mock.Advance(0.1)
-check(pageTab("Overview") and pageTab("Groups") and pageTab("Settings"), "fellow travellers: overview, groups and settings")
+check(pageTab("Overview") and pageTab("Groups") and not pageTab("Settings"), "fellow travellers: overview, groups, no settings")
 do -- (the cards, the book and the rail of one drawing share what they read)
     local read, readRuns = 0, Fellows.Runs
     Fellows.Runs = function(...)
@@ -5951,36 +5960,36 @@ mock.Advance(0.1)
     end
 
     -- Chronicle: its own book with samples.
-    choose("area_chronicle", "ui_tab_record", ns.L.f_ownJourney)
+    choose("cat_general", "area_chronicle", ns.L.f_ownJourney)
     local stories = pictureStories()
     check(stage.current == "book" and #stories == 2 and stories[1].title == "Reached level 40" and stories[1].big
         and stories[1].content == ns.UI.ChronicleCard and stories[1].onClick == nil,
         "record my journey: the chronicle's own book, the player's level-up as its milestone, nothing to click")
-    choose("area_chronicle", "ui_tab_record", ns.L.f_companions)
+    choose("cat_general", "area_chronicle", ns.L.f_companions)
     stories = pictureStories()
     check(stage.current == "friends" and #stories == 2 and stories[1].chip.text == "Mira Stormfeather"
         and stories[2].chip.text ~= nil, "follow my friends: their level-ups, each with the friend's name")
-    choose("area_chronicle", "ui_tab_record", ns.L.g_chronicleNames)
+    choose("cat_general", "area_chronicle", ns.L.g_chronicleNames)
     check(stage.current == "names" and pictureStories()[1].chip.text == "Dad (Borin Ironbeard)",
         "a friend under an alias, the name behind it: " .. tostring(pictureStories()[1].chip.text))
     set("general", "chronicleNames", false)
     check(pictureStories()[1].chip.text == "Dad", "without the name")
     set("general", "chronicleNames", true)
-    local share = choose("area_chronicle", "ui_tab_record", ns.L.f_sharing)
+    local share = choose("cat_general", "area_chronicle", ns.L.f_sharing)
     check(stage.current == "share" and not share.pills[1]:IsShown() and share.crests[1]:GetAlpha() < 1
         and share.names[2]:GetText() == "Mira Stormfeather", "share with friends, while it is off: faint, nothing travels")
     set("sharing", "enabled", true)
     check(share.pills[1]:IsShown() and share.pills[1].text:GetText() == "Level 40" and share.pills[2].text:GetText() == "Challenge"
         and share.caption.text:GetText() == "Only to friends and guild", "switched on, news goes both ways")
     -- The live feed's cards with their button to react, as in the feed, while reactions are on.
-    local feed = choose("area_chronicle", "ui_tab_record", ns.L.f_liveFeed)
+    local feed = choose("cat_general", "area_chronicle", ns.L.f_liveFeed)
     check(stage.current == "feed" and feed.cards[1].react:IsShown() and not feed.cards[1].react.mouseEnabled,
         "with reactions on, a friend's card shows its button, which catches no mouse here")
     set("sharing", "enabled", false)
     check(not feed.cards[1].react:IsShown(), "without them, none")
 
     -- Fellow travellers: the overview's tiles; their options as lists.
-    local fellows = choose("area_fellows", "ui_tab_record", ns.L.f_rememberFellows)
+    local fellows = choose("cat_general", "area_fellows", ns.L.f_rememberFellows)
     check(stage.current == "fellows" and fellows.tiles[1].name:GetText() == "Mira Stormfeather" and fellows.tiles[3].numeral:GetText() == "III"
         and not fellows.list:IsShown(), "remember fellow travellers: the three closest as the overview's tiles")
     local function optionRow(key)
@@ -6003,11 +6012,11 @@ mock.Advance(0.1)
         "\"friends and guild only\": a stranger from a random group is not remembered")
     only.scripts.OnLeave(only)
     set("rememberFellows", "friendsOnly", false)
-    local tidy = choose("area_fellows", "ui_tab_record", ns.L.ui_fellow_tidy)
+    local tidy = choose("cat_general", "area_fellows", ns.L.ui_fellow_tidy)
     check(stage.current == "tidy" and not tidy.list.rows[1].out and tidy.list.rows[3].out and tidy.list.rows[4].out
         and tidy.list.rows[3].strike:IsShown(), "tidying up: who goes is struck out")
     -- Who is nearby: the feature's own cards on the feed's place.
-    local near = choose("area_fellows", "ui_tab_record", ns.L.f_nearbyFriends)
+    local near = choose("cat_general", "area_fellows", ns.L.f_nearbyFriends)
     check(stage.current == "nearby" and near.cards[1].head:GetText() == "Kael and Mira" and near.cards[1].title:GetText() == "Also in Tanaris"
         and near.cards[2].head:GetText() == "Borin" and near.cards[2].title:GetText() == ns.L.ui_near_came:format("Tanaris")
         and near.cards[1]:GetAlpha() < 1,
@@ -6026,21 +6035,21 @@ mock.Advance(0.1)
     set("nearbyFriends", "enabled", false)
 
     -- Aliases: the game's own places, with the alias where the feature puts it.
-    local tooltip = choose("area_aliases", "ui_tab_display", ns.L.f_tooltipAliases)
+    local tooltip = choose("cat_general", "area_aliases", ns.L.f_tooltipAliases)
     check(stage.current == "tooltip" and tooltip.tip.title:GetText() == "Borin Ironbeard" and tooltip.tip.alias:GetText() == "Dad"
         and tooltip.tip.label:GetText() == ns.L.tt_alias and tooltip.tip.outline:IsShown(), "the tooltip with the alias line")
     set("tooltipAliases", "enabled", false)
     check(not tooltip.tip.alias:IsShown(), "switched off, without it")
     set("tooltipAliases", "enabled", true)
-    local menu = choose("area_aliases", "ui_tab_display", ns.L.f_aliasMenu)
+    local menu = choose("cat_general", "area_aliases", ns.L.f_aliasMenu)
     check(stage.current == "menu" and menu.menu.entries[3]:GetText() == ns.L.menu_alias_set and menu.menu.outline:IsShown(),
         "the player menu with the feature's entry")
-    local bnet = choose("area_aliases", "ui_tab_display", ns.L.f_accountAliases)
+    local bnet = choose("cat_general", "area_aliases", ns.L.f_accountAliases)
     check(stage.current == "bnet" and bnet.card.name:GetText() == "Dad" and bnet.card.note:GetText() == ns.L.ui_preview_bnet_note,
         "a Battle.net friend under the alias")
 
     -- Settings.
-    local areas = choose("cat_general", "ui_tab_general", ns.L.area_fellows)
+    local areas = choose("cat_general", "area_fellows", ns.L.area_fellows)
     check(stage.current == "areas" and not areas.panel.rows[2].badge:IsShown(), "the main features in the sidebar")
     set("categories", "fellows", false)
     check(areas.panel.rows[2].badge:IsShown() and areas.panel.rows[2].badge.text:GetText() == "OFF", "a switched-off one marked OFF")

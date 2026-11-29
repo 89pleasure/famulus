@@ -309,47 +309,40 @@
         <div class="duo reveal">
           <!-- The addon's window, rebuilt: it works. -->
           <div class="fwin" id="alias-demo">
-            <!-- The head across the window: logo and name, the chosen area with
-                 its chosen tab and its line, Reset (on Settings only) and close
-                 (UI/Window/Options.lua since 2026-11-29). -->
+            <!-- The head across the window: logo and name, the chosen page with
+                 its line, and close (UI/Window/Options.lua). -->
             <div class="fwin__brand" aria-hidden="true">
               <span class="fwin__logo"><img src="assets/logo.svg" width="34" height="34" alt=""></span>
               <div><strong>Famulus</strong><span data-i18n="tagline">Together through Azeroth</span></div>
             </div>
             <div class="fwin__top">
               <div class="fwin__page">
-                <strong><span data-i18n="w_aliases">Aliases</span><em class="fwin__tabname" aria-hidden="true"><span data-tabname="names" data-i18n="w_tab_names">Names</span><span data-tabname="display" data-i18n="w_tab_display" hidden>Settings</span></em></strong>
-                <span data-i18n="w_aliases_d">Your own names for other players. Only you see them.</span>
+                <strong data-page="names" data-i18n="w_aliases">Aliases</strong>
+                <span data-page="names" data-i18n="w_aliases_d">Your own names for other players. Only you see them.</span>
+                <strong data-page="display" data-i18n="w_settings" hidden>Settings</strong>
+                <span data-page="display" data-i18n="w_settings_d" hidden>Settings for the addon itself, not for the game.</span>
               </div>
-              <button type="button" class="fwin__reset" id="alias-reset" hidden></button>
               <span class="fwin__close" aria-hidden="true"><svg class="icon" width="14" height="14"><use href="#i-close"/></svg></span>
             </div>
 
             <!-- The sidebar, the same on every page: search, the three areas as
-                 cards, and below a line Settings and About. The chosen area's
-                 card holds its tabs; its settings stand apart below a line.
-                 Only the aliases work here. -->
+                 cards, and below a line Settings and About. Only Aliases and
+                 Settings work here. -->
             <aside class="fwin__side">
               <div class="fwin__search" aria-hidden="true"><svg class="icon" width="14" height="14"><use href="#i-search"/></svg><span data-i18n="w_search">Search settings</span></div>
               <div class="fwin__nav">
-                <span class="fwin__card" aria-hidden="true"><span class="fwin__tile"><svg class="icon" width="16" height="16"><use href="#i-flag"/></svg></span><span class="fwin__name" data-i18n="w_chronicle">Chronicle</span><b>18</b></span>
-                <span class="fwin__card" aria-hidden="true"><span class="fwin__tile"><svg class="icon" width="16" height="16"><use href="#i-people"/></svg></span><span class="fwin__name" data-i18n="w_fellows">Fellowship</span><b>6</b></span>
-                <div class="fwin__card is-open">
-                  <span class="fwin__head" aria-hidden="true"><span class="fwin__tile"><svg class="icon" width="16" height="16"><use href="#i-tag"/></svg></span><span class="fwin__name" data-i18n="w_aliases">Aliases</span><b id="alias-count"></b></span>
-                  <div class="fwin__tabs" role="tablist" aria-orientation="vertical" aria-label="Aliases" data-i18n-attr="aria-label:w_aliases">
-                    <button type="button" role="tab" id="alias-tab-names" aria-controls="alias-pane-names" aria-selected="true" data-tab="names" data-i18n="w_tab_names">Names</button>
-                    <button type="button" role="tab" class="is-apart" id="alias-tab-display" aria-controls="alias-pane-display" aria-selected="false" tabindex="-1" data-tab="display" data-i18n="w_tab_display">Settings</button>
-                  </div>
-                </div>
+                <span class="fwin__card" aria-hidden="true"><span class="fwin__tile"><svg class="icon" width="20" height="20"><use href="#i-flag"/></svg></span><span class="fwin__name" data-i18n="w_chronicle">Chronicle</span><b>18</b></span>
+                <span class="fwin__card" aria-hidden="true"><span class="fwin__tile"><svg class="icon" width="20" height="20"><use href="#i-people"/></svg></span><span class="fwin__name" data-i18n="w_fellows">Fellowship</span><b>6</b></span>
+                <button type="button" class="fwin__card" data-tab="names" aria-current="page"><span class="fwin__tile"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-tag"/></svg></span><span class="fwin__name" data-i18n="w_aliases">Aliases</span><b id="alias-count"></b></button>
               </div>
-              <div class="fwin__nav fwin__nav--foot" aria-hidden="true">
-                <span class="fwin__entry"><svg class="icon" width="16" height="16"><use href="#i-gear"/></svg><span data-i18n="w_settings">Settings</span></span>
-                <span class="fwin__entry"><svg class="icon" width="16" height="16"><use href="#i-info"/></svg><span data-i18n="w_about">About</span></span>
+              <div class="fwin__nav fwin__nav--foot">
+                <button type="button" class="fwin__entry" data-tab="display"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-gear"/></svg><span data-i18n="w_settings">Settings</span></button>
+                <span class="fwin__entry" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-info"/></svg><span data-i18n="w_about">About</span></span>
               </div>
             </aside>
 
             <div class="fwin__main">
-              <div class="fwin__pane" data-pane="names" id="alias-pane-names" role="tabpanel" aria-labelledby="alias-tab-names">
+              <div class="fwin__pane" data-pane="names" id="alias-pane-names">
                 <section class="fcard">
                   <h4 data-i18n="w_new">New alias</h4>
                   <form class="aliasform" id="alias-form" autocomplete="off">
@@ -364,11 +357,26 @@
                 </section>
               </div>
 
-              <!-- As in the addon: the features as a list with their icons on the
-                   left, the chosen one in full on the right (main.js builds both). -->
-              <div class="fwin__pane fsets" data-pane="display" id="alias-pane-display" role="tabpanel" aria-labelledby="alias-tab-display" hidden>
-                <div class="fsets__list" id="alias-entries"></div>
-                <div class="fdetail" id="alias-detail" aria-live="polite"></div>
+              <!-- Settings › Aliases, as in the addon: the Settings page's tabs at
+                   the top (only Aliases works here), Reset at their right end;
+                   below them the features as a list with their icons on the left,
+                   the chosen one in full on the right (main.js builds both). -->
+              <div class="fwin__pane" data-pane="display" id="alias-pane-display" hidden>
+                <div class="fwin__tabbar">
+                  <div class="fwin__tabs" aria-hidden="true">
+                    <span data-i18n="w_tab_general">General</span>
+                    <span data-i18n="w_chronicle">Chronicle</span>
+                    <span data-i18n="w_fellows">Fellowship</span>
+                    <span class="is-chosen" data-i18n="w_aliases">Aliases</span>
+                    <span data-i18n="w_tab_appearance">Appearance</span>
+                    <span data-i18n="w_tab_language">Language &amp; time</span>
+                  </div>
+                  <button type="button" class="fwin__reset" id="alias-reset"></button>
+                </div>
+                <div class="fsets">
+                  <div class="fsets__list" id="alias-entries"></div>
+                  <div class="fdetail" id="alias-detail" aria-live="polite"></div>
+                </div>
               </div>
             </div>
           </div>
