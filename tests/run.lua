@@ -2310,13 +2310,17 @@ do -- telling the group: challenges and first boss victories go to party chat
     Chronicle.Add("level", { level = 34, t = time() - 50, probe = true })
     mock.Advance(2)
     check(#mock.said == 1, "a boss defeated before, a death, a zone, a friend's news, old news and a level-up stay out of chat")
+    ns.AliasService.Set("Mira Sturmfeder", "Mimi") -- (aliases are the player's own and never go to chat)
     Chronicle.Add("boss", { name = "Archaedas", first = 1, instance = "Uldaman", t = time() - 46, probe = true })
-    Chronicle.Add("boss", { name = "Grimlok", first = 1, t = time() - 47, probe = true })
-    check(#mock.said == 2 and mock.said[2].text == "{rt2} Famulus: Uldaman cleared", "a first victory over the last boss clears the instance")
+    Chronicle.Add("boss", { name = "Grimlok", first = 1, with = { "Mira Sturmfeder", "Tom-Realm", "Lysa" }, t = time() - 47, probe = true })
+    check(#mock.said == 2 and mock.said[2].text == "{rt2} Famulus: Uldaman cleared. Thanks, everyone!",
+        "a first victory over the last boss clears the instance and thanks the group: " .. tostring(mock.said[2] and mock.said[2].text))
     mock.Advance(1)
     check(#mock.said == 2, "lines go out some time apart")
     mock.Advance(0.6)
-    check(#mock.said == 3 and mock.said[3].text == "{rt2} Famulus: Grimlok defeated for the first time", "then the next one")
+    check(#mock.said == 3 and mock.said[3].text == "{rt2} Famulus: Grimlok defeated for the first time. Thanks, Mira, Tom and Lysa!",
+        "then the next one, thanking the group by first name: " .. tostring(mock.said[3] and mock.said[3].text))
+    ns.AliasService.Set("Mira Sturmfeder", nil)
     mock.state.lockdown = true
     Chronicle.Add("achievement", { id = 42, name = "Explorer", t = time() - 48, probe = true })
     mock.Advance(3)

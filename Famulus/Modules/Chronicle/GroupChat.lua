@@ -1,9 +1,10 @@
 -- Tells the player's party in chat what the group cares about: a challenge
 -- completed and a boss defeated for the first time (the last boss of an
 -- instance: "Uldaman cleared"). Level-ups stay out: they mean nothing to a
--- group (the owner). Everyone in the party reads it, with Famulus or without:
+-- group (the owner). A boss was the group's work, so its line thanks them.
+-- Everyone in the party reads it, with Famulus or without:
 --
---   "{rt2} Famulus: Uldaman cleared"
+--   "{rt2} Famulus: Uldaman cleared. Thanks, Mira, Tom and Lysa!"
 --
 -- The client draws {rt2} as the orange circle raid icon for everyone; an
 -- addon cannot send a picture of its own, the server removes |T escapes.
@@ -77,8 +78,28 @@ local function Line(entry)
     if IsPlainText(link) then
         told = setmetatable({ name = link }, { __index = entry })
     end
-    local text = MARKER .. ns.ChronicleService.Text(told)
+    local line = ns.ChronicleService.Text(told)
+    if kind == "boss" then
+        line = groupChat.Thanks(line, entry.with)
+    end
+    local text = MARKER .. line
     return #text <= MAX_BYTES and text or nil
+end
+
+-- A boss is the group's doing: the line thanks them by first name, as players
+-- call each other in chat. Never by alias: aliases are the player's own.
+function groupChat.Thanks(line, with)
+    local names = {}
+    for _, name in ipairs(type(with) == "table" and with or {}) do
+        local first = IsPlainText(name) and name:match("^[^%s%-]+")
+        if first then
+            names[#names + 1] = first
+        end
+    end
+    if #names == 0 then
+        return ns.L.c_chat_thanks_all:format(line)
+    end
+    return ns.L.c_chat_thanks:format(line, ns.NameList(names))
 end
 
 local function TellOnce()

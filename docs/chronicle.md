@@ -826,7 +826,11 @@ picture-book look are built and checked against the mock only.
   only, not yet seen in game):** the player's own challenges and bosses defeated for the first
   time (the last boss of an instance: "Uldaman cleared") go to party chat as
   `{rt2} Famulus: <the chronicle's headline>`, in the sender's language, a challenge as the
-  game's link (`GetAchievementLink`). Everyone in the party reads it, with Famulus or without
+  game's link (`GetAchievementLink`). A boss was the group's work (the owner's request): its
+  line thanks the group, "Uldaman cleared. Thanks, Mira, Tom and Lysa!" (`c_chat_thanks`), by
+  first name from `with`, never by alias (aliases are the player's own); without names "Thanks,
+  everyone!" (`c_chat_thanks_all`). A challenge gets no thanks: many are earned alone
+  (exploring, professions). Everyone in the party reads it, with Famulus or without
   (the idea: make Famulus known, as Polestar does with its quest lines). The client draws
   `{rt2}` as the orange circle raid icon; an addon cannot send pictures (the server removes `|T`),
   so a chat filter on the party and instance channels puts the flame (`logo.tga`) in its place for
