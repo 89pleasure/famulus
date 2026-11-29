@@ -268,9 +268,17 @@ owner.
     in both languages: two lines, nothing overflows. German is smaller as a result (76 instead of
     90 px at 1440 × 900, 40 instead of 43 px on a phone).
   - **Hero lead (`hero_lead`, since 2026-11-27):** the core of Famulus, not its features: it
-    takes up what WoW Forever is about, spending time in Azeroth together, and makes the game
-    even better and more open to everyone. The sections below show the features; a copy pass should
-    not turn the lead back into a feature list.
+    takes up what WoW Forever is about, spending time in Azeroth together. Since the copy pass of
+    2026-11-29 it tells a scene ("One quick dungeon, you said. Hours later, you're still talking
+    around the campfire. Famulus is for those nights in Azeroth."). The sections below show the
+    features; a copy pass should not turn the lead back into a feature list. The meta description
+    no longer repeats the lead; it names the three areas.
+  - **Copy pass (2026-11-29, the owner's request, with the skills `copy-editing` and
+    `ux-writing`):** all five languages, `legal.html` included; shorter sentences, buttons and hints
+    say what happens. The fact chip `fact_libs` names the setting ("Share with friends"); Italian
+    shortens it to "Condividi con amici" and French writes "Partager entre amis" so the chips stay on
+    one row at 1024 px (Spanish breaks onto two rows there, as before). Feature names stay the
+    addon's; the demo's descriptions of the alias features are the page's own shorter texts.
   - **Screenshot instead of a rebuild** (the assistant's recommendation, chosen by the owner): It
     is the real addon, and an image is quickly swapped while the window is still changing;
     Polestar shows screenshots there too. Consequence: game icons and the game's book font
