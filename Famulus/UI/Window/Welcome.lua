@@ -343,7 +343,7 @@ function Welcome.Build(window, size, actions)
     page.later = UI.Button(start, function()
         Welcome.Decide()
         actions.later()
-    end, "ghost")
+    end, "secondary")
     -- What "Later" leaves running, said before the click.
     local laterNote = Centered(start, 11, "textMuted", nil, 640)
     page.laterNote = laterNote
@@ -503,9 +503,9 @@ function Welcome.Build(window, size, actions)
     end
     page.back = UI.Button(step, function()
         Go(page.view > 1 and page.view - 1 or "start")
-    end, "ghost")
+    end, "secondary")
     page.back:SetHeight(40)
-    page.back:SetPoint("BOTTOMLEFT", SIDE - 10, (FOOT_H - 40) / 2)
+    page.back:SetPoint("BOTTOMLEFT", SIDE, (FOOT_H - 40) / 2)
     page.on = UI.Button(step, function()
         local feature = ns.features[page.current.id]
         if not feature.enabled then
@@ -527,7 +527,7 @@ function Welcome.Build(window, size, actions)
         page.switched[feature.id] = nil
         page.via = page.view
         Next()
-    end, "ghost")
+    end, "secondary")
     page.skip:SetHeight(40)
     page.skip:SetPoint("RIGHT", page.on, "LEFT", -8, 0)
 
@@ -649,7 +649,7 @@ function Welcome.Build(window, size, actions)
     page.open = BigButton(done, Finish, "primary")
     page.again = UI.Button(done, function()
         Go(page.via)
-    end, "ghost")
+    end, "secondary")
 
     -- kind: "on", "off" (skipped) or "running" (on without a choice).
     -- note: a short word at the right; a long one would crowd out the name.

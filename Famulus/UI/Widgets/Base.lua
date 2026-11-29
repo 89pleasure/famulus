@@ -662,12 +662,16 @@ function UI.Button(parent, onClick, variant, icon)
 end
 
 -- Small square button showing one of the media icons; button.tip names it in
--- a tooltip under the mouse.
-function UI.IconButton(parent, media, onClick, size)
+-- a tooltip under the mouse. Framed like the other action buttons; bare (no
+-- frame) only inside a field, such as the search's clear.
+function UI.IconButton(parent, media, onClick, size, bare)
     size = size or 26
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(size, size)
-    local hover = UI.Round(button, "hover", 6)
+    if not bare then
+        button.ground = UI.Card(button, "control", "controlBorder", 6)
+    end
+    local hover = UI.Round(button, "hover", 6, { layer = "BORDER" })
     hover:Hide()
     local icon = UI.Icon(button, media, 14, "textMuted")
     icon:SetPoint("CENTER")
@@ -1068,7 +1072,7 @@ function UI.SearchBox(parent, onChange)
     local clear = UI.IconButton(box, "close", function()
         edit:SetText("")
         edit:ClearFocus()
-    end, 22)
+    end, 22, true)
     clear:SetPoint("RIGHT", -5, 0)
     clear:Hide()
     box.clear = clear
