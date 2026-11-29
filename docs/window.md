@@ -18,8 +18,12 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     In between, on the same day, there was briefly a header with tabs, search and icons and a page
     without a sidebar (`page.sidebar = false`); both are removed again.
   - **Header** (76 high, across the full width, dark ground like the sidebar): on the left logo, name
-    and tagline; next to them name and description of the selected page (`window.area`, during a
-    search "Search" and the number of hits); on the right only Close.
+    and tagline; next to them the selected page's name alone, centred in the head's height
+    (`window.area:Set`; during a search "Search" with the number of hits below it); on the right
+    only Close. The line below the name that said what the page is for (`area_<id>_desc`,
+    `cat_general_desc`, `cat_about_desc`) is gone since 2026-11-30 (the owner's request to look
+    less like AI slop: it repeated what the page shows); `area_<id>_desc` stays for the master
+    switch. Checked against the mock only.
   - **Sidebar:** search at the top, below it the main features as cards (`navButtons`, 64 high,
     since 2026-11-27 at the owner's request: with three entries the rows left the sidebar
     empty): the icon on a tile, the name (wraps to a second line if long), and at the right a
@@ -247,27 +251,26 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   colour code. Names stay white. The pictures of the settings show the game and keep its own
   colours (`gameClass<FILE>`). Seen in game by the owner ("Passt", 2026-11-27). The website's
   demos follow (see "Demos" in docs/website.md).
-- **Lines darker than the ground (2026-11-25, the owner's request: the lines were "too
-  bright", try a colour darker than the background so they look softer):** Rule: a line is
-  a little darker than the darker of the two grounds it parts, never lighter. Before, all
-  line tones lay above the grounds (`cardBorder` 0.185, `controlBorder` 0.230, `divider`
-  0.160). A first try put them all near black (0.045–0.072); in game the owner found it "a
-  bit too dark, it should only differ slightly". Since then, with the scheme's full
-  saturation:
+- **Lines and edges as the website's window (since 2026-11-30, the owner's request: the window
+  rebuilt in the website's aliases section looked better):** head and sidebar are one dark
+  ground without a line between them; only the content has an edge, a line along its top
+  (from the sidebar's edge to the right) and down its left side, and the line below the tabs
+  and the one above "Settings" are `divider` too. Lines are lighter than the grounds they part,
+  with 0.9 of the scheme's saturation, the values of `--card-border`, `--control-border` and
+  `--divider` in `website/styles.css`:
 
-  | Token | Lightness | Where | Ground below it |
-  |---|---|---|---|
-  | `windowBorder` (new) | 0.054 | window outline, line below the head, sidebar edge, line above "Settings" | sidebar/head 0.070 |
-  | `cardBorder` | 0.074 | card borders, menus, line below the tabs | window 0.092 |
-  | `controlBorder` | 0.105 | secondary buttons, dropdowns, pictures in the book, crests in the feed | card 0.125 |
-  | `fieldBorder` (new) | 0.045 | text fields, search, the plates in book and fellow travellers | field 0.055 |
-  | `divider` | 0.090 | lines inside a card (option rows, lists, also in the rail since then) | card 0.125, option row ~0.105 |
+  | Token | Lightness | Where |
+  |---|---|---|
+  | `cardBorder` | 0.185 | card borders, menus |
+  | `controlBorder` | 0.230 | secondary buttons, dropdowns, pictures in the book, crests in the feed |
+  | `fieldBorder` | 0.160 | text fields, search, the plates in book and fellow travellers |
+  | `divider` | 0.160 | the content's top and left edge, the line below the tabs and above "Settings", lines inside a card |
+  | `windowBorder` | 0.054 | only the bug report's outline now |
 
-  Unchanged: the light top edge (`sheen`, `sheenSoft`), the accent border of an active card
-  (`cardActive`), `track`. The values are the assistant's choice; the owner confirmed the
-  second try in game ("Passt so", 2026-11-25). The website (`--card-border`,
-  `--control-border`, `--divider` in `website/styles.css`) still has the light lines; whether it
-  follows is open.
+  The window's outline stays `accentEdge`. From 2026-11-25 to 2026-11-30 the lines were a
+  little darker than the grounds (`cardBorder` 0.074, `controlBorder` 0.105, `fieldBorder`
+  0.045, `divider` 0.090, the owner then: the light ones were "too bright"; git has them), and a
+  line ran below the whole head. Checked against the mock only, not yet seen in game.
 - **No light mode (the owner's decision, 2026-11-19):** The window is always dark.
   Removed are the light palette, the option `general.theme`, the button at the top right, the icons
   sun and moon, and the toggle control built only for it (`UI.Segmented`, row type `segment`).
@@ -293,12 +296,22 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   fades out below the tabs. The owner's decisions after looks in game: a first
   version with a cloudy layer looked blotchy; the same everywhere, the grain was too much; from five
   switchable variants the owner chose "sidebar and header", but as one continuous band at
-  header height. The selection in the window is removed again. The content gets slightly darker
+  header height. The selection in the window is removed again. **Since 2026-11-30 (the owner's
+  request: finer, as on the website, over the whole window)** the grain is one even layer over
+  the whole window, cards and the welcome page included (a frame without mouse at the window's
+  level +250, `UI.Grain(..., even)`), like the website's `body::after`; `GRAIN_BAND` and the
+  welcome page's own band are gone. Every grain texture is drawn with `"NEAREST"` (the fourth
+  argument of `SetTexture`), so a texel stays one sharp pixel; filtered, neighbours blurred into
+  coarser specks. One texel is one **screen** pixel (`UI.ScreenPixel`:
+  `PixelUtil.GetPixelToUIUnitFactor()` over the effective scale), not `UI.Pixel`, which rounds a
+  whole UI unit to pixels for lines: at 4K that made every grain 3 × 3 pixels (seen in game on
+  2026-11-30, "too coarse"). `grain:Fit()` sets it again when the window's scale changes and on
+  every opening (the game's UI scale). Checked against the mock only, not yet seen in game. The content gets slightly darker
   towards the bottom. In addition, small embers rise (`UI.Embers`): textures with the client's
   animations (`AnimationGroup`, `Alpha` and `Translation`), so without `OnUpdate` and without Lua
   per frame. They run only while the window is open and lie behind cards and entries. Can be
   switched off under Settings › Appearance (`general.embers`, default on). Confirmed in game: grain
-  and embers run. Not yet seen: the band in the sidebar and its fade-out.
+  and embers run.
 - **Settings tabs (since 2026-11-25, the owner's decision, chosen on the HTML mockup
   "Famulus-Einstellungen", claude.ai artifact `LFwDhswccJYQ5APKWMd3bA`: variant B "Feature +
   detail"):** Trigger: the owner found the settings a plain list and wanted them clearer, with
@@ -524,7 +537,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   while the window is open) gave "11 11" for `/run local c=FamulusOptionsFrame.rail.cards[1]
   print(c.spec.stats[2].value, c.cells[2].value:GetText())`: computed and set (whether
   the window also showed 11 at the time, the owner did not say explicitly). If it happens again,
-  enter this line right away: if it shows the new number but the window the old one, the client
+  enter this line right away (since 2026-11-30 the week is a sentence:
+  `/run local c=FamulusOptionsFrame.rail.cards[1] print(c.spec.text, c.text:GetText())`): if it shows the new number but the window the old one, the client
   is not redrawing the text (as above).
 - Unchanged since 2026-11-16: fixed window height, longer pages scroll; the page for the
   addon's own settings is called "Settings" (internally `general`); tagline and

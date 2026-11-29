@@ -54,7 +54,6 @@ window.FAMULUS_I18N.es = {
   w_chronicle: 'Crónica',
   w_fellows: 'Comunidad',
   w_settings: 'Ajustes',
-  w_settings_d: 'Ajustes del propio addon, no del juego.',
   w_about: 'Acerca de',
   w_tab_general: 'General',
   w_tab_appearance: 'Apariencia',
@@ -112,7 +111,7 @@ window.FAMULUS_I18N.es = {
 
   // 02 Chronicle
   ch_eyebrow: 'Crónica',
-  ch_title: 'Tus aventuras, capítulo a capítulo.',
+  ch_title: 'Ayer: Uldaman, tres muertes, un Archaedas.',
   ch_lead: 'Cada sesión tiene su propio capítulo. Repasa tus aventuras y los logros de tus amigos, desde la primera vez en una zona hasta ese jefe que por fin cayó.',
   ch_tabs: 'Vistas de la crónica',
   ch_tab_all: 'Todos',
@@ -174,10 +173,17 @@ window.FAMULUS_I18N.es = {
 
   ch_rail: 'Esta semana y tus amigos',
   c_week: 'Esta semana',
-  c_week_level: 'Nivel',
-  c_week_deaths: 'Muertes',
-  c_week_zones: 'Zonas descubiertas',
-  c_week_crafts: 'Profesiones e hitos',
+  c_week_levels: '%d niveles',
+  c_week_levels_one: '%d nivel',
+  c_week_deaths: '%d muertes',
+  c_week_deaths_one: '%d muerte',
+  c_week_zones: '%d zonas nuevas',
+  c_week_zones_one: '%d zona nueva',
+  c_week_crafts: '%d profesiones o hitos',
+  c_week_crafts_one: '%d profesión o hito',
+  c_week_quiet: 'De momento, una semana tranquila.',
+  c_week_now: 'Ahora nivel %d.',
+  c_and: '%s y %s',
   c_companions: 'Amigos',
   c_crafts: 'Profesiones',
   c_online: 'en línea',
@@ -198,7 +204,7 @@ window.FAMULUS_I18N.es = {
 
   // 03 Fellowship
   fw_eyebrow: 'Comunidad',
-  fw_title: 'Recuerda quién estuvo ahí.',
+  fw_title: 'Nueve jefes con Lena, siete con Jonas.',
   fw_lead: '¿Quién estuvo en la última mazmorra? En Comunidad puedes ver con quién has jugado en grupo y cuánto tiempo habéis pasado juntos. En «Historia compartida» verás dónde os conocisteis y qué jefes derrotasteis juntos.',
   fw_hint: 'Selecciona un jugador para abrir vuestra historia compartida. Prueba el botón con el bocadillo para ver cómo funciona el susurro.',
   fw_p1_t: 'Un vínculo que crece',
@@ -262,7 +268,7 @@ window.FAMULUS_I18N.es = {
 
   // 04 Live feed
   fd_eyebrow: 'Eventos en pantalla',
-  fd_title: 'Vívelo cuando ocurre.',
+  fd_title: 'Al otro lado del mapa, Lena acaba de aprender a montar.',
   fd_lead: 'Cuando un amigo derrota a un jefe o aprende a montar, aparece una tarjeta en el juego. Puedes reaccionar con un clic. En los ajustes eliges dónde aparecen las tarjetas, cuánto duran y qué eventos muestran, incluidos los tuyos.',
   fd_mover: 'Arrastra el recuadro al lugar donde quieras que aparezcan las tarjetas.',
   fd_mover_keys: 'Usa las flechas del teclado para mover el recuadro.',
@@ -276,7 +282,6 @@ window.FAMULUS_I18N.es = {
   fd_move: 'Mover las tarjetas',
 
   // 05 Screenshots
-  sh_eyebrow: 'Capturas',
   sh_slider: 'Capturas de pantalla',
   sh_prev: 'Captura anterior',
   sh_next: 'Captura siguiente',
@@ -296,7 +301,6 @@ window.FAMULUS_I18N.es = {
   sh_welcome_alt: 'La pantalla de bienvenida muestra las tres secciones y las funciones que puedes activar de una vez.',
   sh_aliases: 'La vista previa del chat enseña cómo se ven tus alias en el juego.',
   sh_aliases_alt: 'Las funciones de alias están a la izquierda y la vista previa del chat, a la derecha.',
-  in_eyebrow: 'Instalación',
   in_title: 'Cómo instalar Famulus',
   in_s1_t: 'Instala Famulus',
   in_s1_d: 'Instala Famulus desde la aplicación de CurseForge o la de Wago. Para instalarlo manualmente, copia la carpeta <code>Famulus</code> en <code>World of Warcraft/_forever_/Interface/AddOns/</code>.',
@@ -309,7 +313,6 @@ window.FAMULUS_I18N.es = {
   in_rel_btn: 'Descargar desde CurseForge',
   in_rel_btn_wago: 'Descargar desde Wago',
 
-  hp_eyebrow: 'Ayuda',
   hp_title: 'Preguntas junto a la hoguera.',
   hp_lead: 'Aquí encontrarás respuestas sobre cómo instalar y usar Famulus. En GitHub puedes hacer preguntas, informar de errores o proponer ideas.',
   hp_t_start: 'Primeros pasos',

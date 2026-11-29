@@ -70,6 +70,7 @@
     <symbol id="i-chevron" viewBox="0 0 32 32"><path d="M9 12.5l7 7 7-7"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 32 32"><path d="M16 6v19M8.5 17.5 16 25l7.5-7.5"/></symbol>
     <symbol id="i-out" viewBox="0 0 32 32"><path d="M10 22 22 10M12.5 10H22v9.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 32 32"><path d="M8.5 22.5v-8a7.5 7.5 0 0 1 15 0v8l2 2.5h-19zM13 25.5a3 3 0 0 0 6 0"/></symbol>
     <symbol id="i-sparkle" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M13 6.5Q13 18 24.5 18 13 18 13 29.5 13 18 1.5 18 13 18 13 6.5ZM24.5 1.5Q24.5 7.5 30.5 7.5 24.5 7.5 24.5 13.5 24.5 7.5 18.5 7.5 24.5 7.5 24.5 1.5Z"/></symbol>
     <symbol id="i-skull" viewBox="0 0 32 32"><path d="M8.2 18.5A9 9 0 1 1 23.8 18.5L21.5 21v4h-11v-4zM14 25v-2M18 25v-2"/><circle cx="12.5" cy="14.5" r="2"/><circle cx="19.5" cy="14.5" r="2"/></symbol>
     <symbol id="i-swords" viewBox="0 0 32 32"><path d="M7 7l14 14M25 7 11 21M5 21l6 6M27 21l-6 6M9 25l-3 3M23 25l3 3"/></symbol>
@@ -201,8 +202,8 @@
       <div class="glow glow--right" data-parallax="-0.14" aria-hidden="true"></div>
       <div class="wrap">
         <header class="section__head">
-          <p class="eyebrow reveal"><span class="eyebrow__num">01</span><span data-i18n="ch_eyebrow">Chronicle</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="ch_title">Your adventures, chapter by chapter.</h2>
+          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-flag"/></svg></span><span data-i18n="ch_eyebrow">Chronicle</span></p>
+          <h2 class="reveal" style="--i:1" data-i18n="ch_title">Yesterday: Uldaman, three deaths, one Archaedas.</h2>
           <p class="lead reveal" style="--i:2" data-i18n="ch_lead">Every play session gets its own chapter. Look back on your adventures and catch up on your friends’ milestones, from their first steps in a new zone to the boss they finally took down.</p>
         </header>
 
@@ -237,8 +238,8 @@
       <div class="glow glow--left" data-parallax="-0.16" aria-hidden="true"></div>
       <div class="wrap">
         <header class="section__head">
-          <p class="eyebrow reveal"><span class="eyebrow__num">02</span><span data-i18n="fw_eyebrow">Fellowship</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="fw_title">Remember who was there.</h2>
+          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-people"/></svg></span><span data-i18n="fw_eyebrow">Fellowship</span></p>
+          <h2 class="reveal" style="--i:1" data-i18n="fw_title">Nine bosses with Lena, seven with Jonas.</h2>
           <p class="lead reveal" style="--i:2" data-i18n="fw_lead">Who was in your group for that last dungeon? Fellowship shows who you played with and how much time you spent together. Open “Your story” to see where you first met and which bosses you took down together.</p>
         </header>
 
@@ -263,9 +264,9 @@
     <section class="section" id="feed">
       <div class="glow glow--right" data-parallax="-0.16" aria-hidden="true"></div>
       <div class="wrap">
-        <header class="section__head">
-          <p class="eyebrow reveal"><span class="eyebrow__num">03</span><span data-i18n="fd_eyebrow">Live feed</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="fd_title">Be there when it happens.</h2>
+        <header class="section__head section__head--split">
+          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-bell"/></svg></span><span data-i18n="fd_eyebrow">Live feed</span></p>
+          <h2 class="reveal" style="--i:1" data-i18n="fd_title">Across the map, Lena just learned to ride.</h2>
           <p class="lead reveal" style="--i:2" data-i18n="fd_lead">When a friend takes down a boss or learns to ride, a card pops up in-game. You can react with one click. In Settings, choose where the cards appear, how long they stay and whether to include your own events.</p>
         </header>
 
@@ -302,7 +303,7 @@
       <div class="glow glow--left" data-parallax="-0.18" aria-hidden="true"></div>
       <div class="wrap">
         <header class="section__head">
-          <p class="eyebrow reveal"><span class="eyebrow__num">04</span><span data-i18n="al_eyebrow">Aliases</span></p>
+          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-tag"/></svg></span><span data-i18n="al_eyebrow">Aliases</span></p>
           <!-- Names a friend by example: main.js types one alias after another
                behind the character's name. Without scripts the first one stands. -->
           <h2 class="reveal aka" style="--i:1" id="alias-title">To you, <span class="cls cls--warrior">Grimtusk</span> is just <span class="aka__alias">Tom</span>.</h2>
@@ -312,8 +313,8 @@
         <div class="duo reveal">
           <!-- The addon's window, rebuilt: it works. -->
           <div class="fwin" id="alias-demo">
-            <!-- The head across the window: logo and name, the chosen page with
-                 its line, and close (UI/Window/Options.lua). -->
+            <!-- The head across the window: logo and name, the chosen page's name
+                 and close (UI/Window/Options.lua). -->
             <div class="fwin__brand" aria-hidden="true">
               <span class="fwin__logo"><img src="assets/logo.svg" width="34" height="34" alt=""></span>
               <div><strong>Famulus</strong><span data-i18n="tagline">Together through Azeroth</span></div>
@@ -321,9 +322,7 @@
             <div class="fwin__top">
               <div class="fwin__page">
                 <strong data-page="names" data-i18n="w_aliases">Aliases</strong>
-                <span data-page="names" data-i18n="w_aliases_d">Your own names for other players. Only you see them.</span>
                 <strong data-page="display" data-i18n="w_settings" hidden>Settings</strong>
-                <span data-page="display" data-i18n="w_settings_d" hidden>Settings for the addon itself, not for the game.</span>
               </div>
               <span class="fwin__close" aria-hidden="true"><svg class="icon" width="14" height="14"><use href="#i-close"/></svg></span>
             </div>
@@ -413,7 +412,6 @@
     <section class="section" id="shots">
       <div class="wrap">
         <header class="section__head">
-          <p class="eyebrow reveal"><span class="eyebrow__num">05</span><span data-i18n="sh_eyebrow">Screenshots</span></p>
           <h2 class="reveal" style="--i:1" data-i18n="sh_title">What Famulus looks like in the game.</h2>
           <p class="lead reveal" style="--i:2" data-i18n="sh_lead">These screenshots show Famulus in WoW Forever with the addon's sample data.</p>
         </header>
@@ -466,7 +464,6 @@
     <section class="section section--tinted" id="install">
       <div class="wrap">
         <header class="section__head">
-          <p class="eyebrow reveal"><span class="eyebrow__num">06</span><span data-i18n="in_eyebrow">Installation</span></p>
           <h2 class="reveal" style="--i:1" data-i18n="in_title">How to install Famulus</h2>
         </header>
 
@@ -500,7 +497,6 @@
       <div class="glow glow--right" data-parallax="-0.14" aria-hidden="true"></div>
       <div class="wrap">
         <header class="section__head">
-          <p class="eyebrow reveal"><span class="eyebrow__num">07</span><span data-i18n="hp_eyebrow">Help</span></p>
           <h2 class="reveal" style="--i:1" data-i18n="hp_title">Questions around the campfire.</h2>
           <p class="lead reveal" style="--i:2" data-i18n="hp_lead">Find answers about setting up and playing with Famulus. On GitHub you can ask a question, report a bug or suggest an idea.</p>
         </header>

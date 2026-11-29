@@ -704,6 +704,16 @@ check(window ~= nil and window:IsShown(), "/fam opens the window")
 mock.Advance(0.3)
 check(window:GetAlpha() == 1, "fade-in finishes")
 check(mock.CountOnUpdateFrames() == 0, "no animation keeps running afterwards (got " .. mock.CountOnUpdateFrames() .. ")")
+do -- grain: one texel per screen pixel, not per UI unit rounded to pixels (3 x 3 blocks at 4K)
+    check(window.grain and window.grain.Fit and ns.UI.ScreenPixel(window) == ns.UI.Pixel(window),
+        "the window's grain can be fitted again; without the client's factor a screen pixel falls back to UI.Pixel")
+    PixelUtil.GetPixelToUIUnitFactor = function()
+        return 768 / 2160
+    end
+    check(math.abs(ns.UI.ScreenPixel(window) - 768 / 2160 / window:GetEffectiveScale()) < 1e-9,
+        "at 4K a screen pixel is 768/2160 of a UI unit, whatever UI.Pixel says")
+    PixelUtil.GetPixelToUIUnitFactor = nil
+end
 
 -- Collect the row buttons and navigation buttons that were created.
 local function visibleRows()
@@ -813,13 +823,13 @@ check(ns.areas[1].id == "chronicle" and ns.areas[2].id == "fellows" and ns.areas
     and ns.categories[1] == "chronicle" and ns.categories[3] == "aliases",
     "the main features in order: chronicle, fellow travellers, aliases last")
 check(tabButton("Everyone") and tabButton("Everyone").selected
-    and window.area.name:GetText() == "Chronicle" and window.area.desc:GetText() == ns.L.area_chronicle_desc,
-    "the first page is the chronicle: named in the sidebar, the content headed by its first tab")
+    and window.area.name:GetText() == "Chronicle" and window.area.desc:GetText() == "",
+    "the first page is the chronicle: named in the head without a line below it, the content headed by its first tab")
 check(navButton("Chronicle") and navButton("Fellowship") and navButton("Aliases") and navButton("Settings") and navButton("About"),
     "the head lists the main features and the addon's own pages")
 mock.Click(navButton("Aliases"))
 check(not tabButton("Names") and not tabButton("Settings") and window.area.name:GetText() == "Aliases"
-    and window.area.desc:GetText() == ns.L.area_aliases_desc, "the aliases page is only its list: no tabs, its settings are on the Settings page")
+    and window.area.desc:GetText() == "", "the aliases page is only its list: no tabs, its settings are on the Settings page")
 check(not navButton("Quality of Life") and not navButton("Journal"), "and nothing else")
 check(window.search:GetParent() == window.sidebar and window.search:IsShown(), "the search sits at the top of the sidebar")
 check(navButton("Aliases"):GetParent() == window.sidebar and navButton("Settings"):GetParent() == window.sidebar
@@ -4053,11 +4063,11 @@ local function railCard(kind)
         end
     end
 end
-check(window.book.width == 600 and window.railScroll:IsShown() and railCard("stats") and railCard("people"),
+check(window.book.width == 600 and window.railScroll:IsShown() and railCard("note") and railCard("people"),
     "the book leaves room for a rail with the week and the companions")
-local week = railCard("stats").spec.stats
-check(week[1].plus == "+1" and week[2].value == "1" and week[3].value == "1" and week[4].value == "0",
-    "the week in numbers: a level gained, a death, a new zone, no profession")
+local week = railCard("note").spec
+check(week.title == "This week" and week.strong and week.text:find("^1 level, 1 death and 1 new zone%. Now level %d+%.$"),
+    "the week as a sentence: a level gained, a death, a new zone, no profession left out, then the level now: " .. week.text)
 local people = railCard("people")
 check(#people.spec.people == 1 and people.spec.people[1].name == "Jaina Proudmoore" and people.spec.people[1].level == "Level 20"
     and people.spec.people[1].line:find("^%d%d:%d%d  ·  Reached level 20") ~= nil and not people.spec.people[1].online,
@@ -4303,7 +4313,7 @@ do -- my journey: the week and the professions
     mock.state.professions = { { name = "Tailoring", rank = 92, id = 197 } }
     mock.Click(tabButton("My journey"))
     local bars = railCard("bars")
-    check(railCard("stats") and bars and bars.spec.bars[1].label == "Tailoring" and bars.spec.bars[1].value == 92
+    check(railCard("note") and railCard("note").spec.title == "This week" and bars and bars.spec.bars[1].label == "Tailoring" and bars.spec.bars[1].value == 92
         and bars.spec.bars[1].max == 300 and bars.bars[1].value:GetText() == "92 / 300",
         "my journey: the week, and the character's professions with their points")
     mock.state.professions = nil
@@ -5039,7 +5049,7 @@ check(not fellows.events.FRIENDLIST_UPDATE and not fellows.events.PLAYER_GUILD_U
 SlashCmdList.FAMULUS("")
 mock.Click(navButton("Fellowship"))
 mock.Advance(0.1)
-check(window.sidebar:IsShown() and window.area.name:GetText() == "Fellowship" and window.area.desc:GetText() == ns.L.area_fellows_desc
+check(window.sidebar:IsShown() and window.area.name:GetText() == "Fellowship" and window.area.desc:GetText() == ""
     and pageTab("Overview") and pageTab("Overview").selected and not pageTab("Settings") and not pageTab("Most often"),
     "fellow travellers: the sidebar as everywhere, the name in the head, its views as tabs")
 check(window.fellows:GetHeight() > 200, "the overview has a height, so the client can place what is in it")

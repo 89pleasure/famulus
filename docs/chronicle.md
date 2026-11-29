@@ -40,9 +40,14 @@ picture-book look are built and checked against the mock only.
     taller than the window. During a search there is no rail; rows and cards then take the full
     width (`RowSetItem` is passed the width). "Settings" shows entries and the chosen one instead
     (see "Settings tabs" in `docs/window.md`).
-  - "Everyone": card "This week" (level with number of level-ups, deaths, newly discovered zones,
-    professions and milestones; only the character being played, last seven days, first name on
-    the right) and card "Friends" (alias, then time or day and the last event, so a long event is cut off
+  - "Everyone": card "This week" (only the character being played, last seven days, first name on
+    the right). Since 2026-11-30 a sentence instead of a grid of numbers (the owner's request to
+    look less like a dashboard; seen in game with the grid before): "2 levels, 4 deaths, 1 new
+    zone and 1 profession or milestone. Now level 40." (`ChronicleWeek`, a `note` card with
+    `strong`; `c_week_levels`, `_deaths`, `_zones`, `_crafts` through `ns.Plural`, joined by
+    `ns.NameList`, a part with 0 left out, `c_week_quiet` when all are 0, `c_week_now` while the
+    level can be read). Checked against the mock only. The website's demo says the same
+    (`weekCard` in `main.js`). And card "Friends" (alias, then time or day and the last event, so a long event is cut off
     rather than the time; level, online/offline).
     "My journey": "This week" and "Professions" with points and bars. "Friends": one card per
     person with their "Stats" (until 2026-11-24 "Profile"; level, online, the four shared

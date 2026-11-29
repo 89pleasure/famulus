@@ -28,6 +28,22 @@ owner.
   (`tools/make_curseforge_art.js`) were not drawn again. Checked at 1440 px in all five
   languages (title on two lines, fact chips on one row) and at 375 px; no horizontal scrolling,
   no console messages.
+- **Section heads without the landing-page template (2026-11-30, the owner's request to look
+  less like AI slop; the assistant's design, not yet seen by the owner):** no numbered eyebrow
+  ("01 —— CHRONICLE") any more. A section of one of the addon's parts names it as the window's
+  sidebar does (`.area`: its icon on a tile, then its name; the live feed takes `#i-bell`, the
+  addon's icon for it); Screenshots, Installation and Help have no label. The titles are Commissioner
+  at weight 500 (before 600, tighter) and tell a moment from the demo below them instead of a
+  slogan (the chronicle's book font for them was tried the same day; the owner did not like it): "Yesterday: Uldaman, three deaths, one Archaedas." (the book's yesterday),
+  "Nine bosses with Lena, seven with Jonas." (the tiles), "Across the map, Lena just learned to
+  ride." (before: "Your adventures, chapter by chapter.", "Remember who was there.", "Be there
+  when it happens."). Change the sample data and these titles together. The live feed's head
+  has two columns (`.section__head--split`), so not every section opens alike. The three points
+  below a demo are rows (title on the left, text on the right) instead of three
+  columns with an accent stub. `.eyebrow__num` stays in `styles.css` only for
+  `tools/make_curseforge_art.js`, whose pictures were not drawn again. Checked at 1440, 1024 and
+  375 px in all five languages: the feed's title takes three lines at 1440 px in every language
+  but English, no horizontal scrolling, no console messages.
 - **The look follows the addon:** the brightness ladder and the colour schemes from
   `UI/Theme.lua` as CSS variables (`--h`, `--s`, `--accent`, `--accent2`), accent and glow only for
   "active / here", grain, embers. All colours, including those of the landscape, hang on these
@@ -655,8 +671,9 @@ owner.
 - **Aliases window (2026-11-27, issue #50; built after the owner's screenshot of Aliases ›
   Settings, details the assistant's decisions, not yet seen by the owner):** as the window in
   the addon (see "Layout" in docs/window.md), since 2026-11-29 with the Settings page: a head
-  across the top (logo and name, then the chosen page's name and its line, close), a sidebar that
-  is the same on every page (search, the three areas as cards with a tile, the name and a muted
+  across the top (logo and name, then the chosen page's name, without a line below it since
+  2026-11-30 as in the addon, close), a sidebar that is the same on every page (search, the three
+  areas as cards with a tile, the name and a muted
   number at the right: Chronicle 18 and Fellowship 6 as the page's demos have them, Aliases the
   live count, `#alias-count`, "Off" while its main switch is off; below a line Settings and About
   as rows). The Aliases card and the Settings row are buttons (`data-tab`, the chosen one with
