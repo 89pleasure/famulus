@@ -22,7 +22,7 @@ local function BookScene(feature, entries)
         Build = function(scene, width, height)
             Shared.Ground(scene, width, height)
             scene.holder = CreateFrame("Frame", nil, scene)
-            scene.book = UI.Book(scene.holder, BOOK_W)
+            scene.book = UI.ZigzagBook(scene.holder, BOOK_W)
             scene.book:SetPoint("TOPLEFT")
         end,
         Fill = function(scene)

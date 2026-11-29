@@ -3750,18 +3750,18 @@ do -- a click on a companion narrows the book to them, a second one widens it ag
         and window.bookFilter.text:GetText() == "Only events of Jaina Proudmoore" and people.rows[1].selected,
         "a click on a companion shows only their events, and says so above the book")
     local only = window.book.events[1]
-    check(window.book.single and only.card:GetWidth() == 400
+    local cardFrames = #window.book.events
+    check(only.card:GetWidth() == 400 and only.onLeft == nil
         and only.card.mockPoint[4] == (window.book:GetWidth() - 400) / 2 and not only.dot:IsShown() and not only.tick:IsShown(),
         "one person's book is one column: every card 400 px wide, centred on the line; the first has no dot above it")
     mock.Click(window.bookFilter.clear)
-    check(#bookFrames("story") == 6 and not window.bookFilter:IsVisible() and not window.book.single
+    check(#bookFrames("story") == 6 and not window.bookFilter:IsVisible() and #window.book.events == cardFrames
         and not window.book.events[2].onLeft and window.book.events[3].onLeft
         and window.book.events[1].dot:IsShown() and window.book.events[1].tick:IsShown(),
-        "show all brings the whole book back, cards on both sides again, each dot beside its card")
+        "show all brings the whole book back, cards on both sides again, each dot beside its card, in the same card frames")
     local host = CreateFrame("Frame")
     host:Hide() -- out of sight, so bookFrames does not count it
-    local single = ns.UI.Book(host, 600)
-    single.single = true
+    local single = ns.UI.SingleRowBook(host, 600)
     local mine = {}
     for _, entry in ipairs(Chronicle.Entries()) do
         if not entry.who and #mine < 2 then
@@ -3778,12 +3778,15 @@ do -- a click on a companion narrows the book to them, a second one widens it ag
     check(trail.above:IsShown() and trail.below:IsShown() and trail.above:GetHeight() == 14
         and trail.above.mockPoint[1] == "BOTTOMLEFT" and trail.below.mockPoint[1] == "TOPLEFT",
         "the line reaches out above the first card and below the last, fading out")
-    single.single = false
-    single:SetChapters({ ns.UI.ChronicleChapter(mine) })
-    check(not trail.above:IsShown() and not trail.below:IsShown() and single.events[1].dot.mockPoint[4] == lineMiddle,
+    local zigzag = ns.UI.ZigzagBook(host, 600)
+    zigzag:SetChapters({ ns.UI.ChronicleChapter(mine) })
+    local zigzagTrail = zigzag.trails[1]
+    check(not zigzagTrail.above:IsShown() and not zigzagTrail.below:IsShown() and zigzag.events[1].dot.mockPoint[4] == lineMiddle,
         "in the zigzag the line ends at its cards, and each dot sits on its middle too")
     mock.Click(people.rows[1])
     mock.Click(tabButton("My journey"))
+    check(window.book:IsShown() and window.book.events[1].card:GetWidth() == 400 and not window.book.events[1].tick:IsShown(),
+        "my journey is one person's book as well: one column")
     mock.Click(tabButton("Everyone"))
     check(#bookFrames("story") == 6, "another tab forgets the choice")
 end
@@ -5037,6 +5040,9 @@ check(overview.card:IsShown() and overview.card.name:GetText() == "Lysa Morgenta
     "the story keeps the person's card on the left and a way back instead of the tabs")
 check(window.fellowBook:IsShown() and window.fellowBook.width == 1180 - 224 - 2 * 28 - 320 - 20,
     "the book fills the rest of the width beside the card")
+check(window.fellowBook.events[1].card:GetWidth() == 400 and not window.fellowBook.events[1].tick:IsShown()
+    and window.fellowBook.trails[1].above:IsShown(),
+    "one person's story reads in one column")
 local storyChapters = bookFrames("chapter")
 check(#storyChapters == 4 and storyChapters[1].chapter.small:match("^%d%d:%d%d – %d%d:%d%d$")
     and storyChapters[1].chapter.sub == "2 h 0 min together" and storyChapters[4].chapter.sub == nil,

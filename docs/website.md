@@ -94,7 +94,7 @@ owner.
   - **Chronicle:** chapter head on one line, repetitions bundled (for that, yesterday's sample
     data has three deaths in Uldaman and two levels for Borin), beside it the rail as in the
     addon (Everyone: week and companions; My journey: week and professions; Companions:
-    profiles). A click on a companion filters the book, in one column as in the addon (`.is-single`). Below 980 px the rail sits between the
+    profiles). A click on a companion filters the book, in one column as in the addon (`.is-single`); My journey and "Your story" read in one column too (since 2026-11-29). Below 980 px the rail sits between the
     tabs and the book. The chapter head is built as in the addon (`TitleChapter`) from the shown
     events (`chapterHead` in `main.js`): zone of the most events, levels only from your own.
 - **Review 2026-11-24** (a pass in the browser and in the code, released by the owner to be

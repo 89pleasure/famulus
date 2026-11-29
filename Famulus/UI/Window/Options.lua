@@ -757,6 +757,8 @@ function layouts.chronicle()
                 return { { items = { chronicleWho and CHRONICLE_EMPTY_WHO_ITEM or CHRONICLE_EMPTY_ITEM } } }
             end,
             book = Book,
+            -- One person's events read top to bottom: one column, no zigzag.
+            single = id == "mine",
             rail = rail,
             -- The search finds nothing in a book; asked for its cards instead,
             -- the tab would build one with every key.
@@ -3567,12 +3569,14 @@ function Render()
     end
     if chapters then
         if not window.book then
-            window.book = UI.Book(content, BOOK_W)
+            window.book = UI.ZigzagBook(content, BOOK_W)
         end
         window.book:ClearAllPoints()
         window.book:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-        -- One person's events read top to bottom: one column, no zigzag.
-        window.book.single = chronicleWho ~= nil
+        -- One person's events (My journey, a friend chosen) read top to
+        -- bottom in one column; everyone's alternate in the zigzag. One book
+        -- for both, so the cards are made once.
+        window.book:SetLayout((tab.single or chronicleWho ~= nil) and "singleRow" or "zigzag")
         y = y + window.book:SetChapters(chapters, footer, onFooter)
         window.book:Show()
     elseif window.book then
@@ -3581,7 +3585,7 @@ function Render()
 
     if storyPerson then
         if not window.fellowBook then
-            window.fellowBook = UI.Book(content, FELLOW_BOOK_W)
+            window.fellowBook = UI.SingleRowBook(content, FELLOW_BOOK_W)
         end
         if not window.fellows then
             window.fellows = UI.FellowOverview(content, window, FELLOW_CARD_W)
