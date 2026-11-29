@@ -41,7 +41,8 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   - Not counted: members who are offline (`UnitIsConnected`), names the client does not know
     yet (`UNKNOWNOBJECT`), battlegrounds and arenas (`IsInInstance` returns `pvp`/`arena`).
     Raids count too; option `raids` (on by default) switches them off.
-  - "Where" is the player's zone (`GetRealZoneText`), not the member's.
+  - "Where" is the player's zone (`ns.Zone()`, the world map's zone, see "Which name a zone
+    has" in docs/chronicle.md), not the member's.
 - **Friends and guild only, cleanup (the owner's request, 2026-11-24):** Reason: the chronicle
   only hears from friends and guild members, while the fellow travellers remembered everyone from
   a group. Requested were an option for this and a cleanup for former friends and guild members.

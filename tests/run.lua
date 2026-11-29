@@ -1757,6 +1757,23 @@ FamulusCharDB.zones["Westfall"] = nil
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 check(#Chronicle.Entries() == 2 and Chronicle.Text(Chronicle.Entries()[2]) == "Discovered Westfall", "a new zone is an arrival, once")
+do -- an inn has a name of its own for GetRealZoneText; the map names the zone around it
+    setState({ zone = "Lakeshire Inn", mapZone = "Redridge Mountains", level = 13 })
+    check(ns.Zone() == "Redridge Mountains", "the player's zone is the map's zone, not the inn: " .. tostring(ns.Zone()))
+    local known = FamulusCharDB.zones["Redridge Mountains"]
+    FamulusCharDB.zones["Redridge Mountains"] = nil
+    local westfall = Chronicle.Entries()[2]
+    westfall.t = westfall.t - 5 -- two zones in one second would count as one entry
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    check(#Chronicle.Entries() == 3 and Chronicle.Entries()[3].zone == "Redridge Mountains" and not FamulusCharDB.zones["Lakeshire Inn"],
+        "entering an inn in a new zone discovers the zone, not the inn")
+    setState({ zone = "The Deadmines", mapZone = "Westfall", instanceType = "party", level = 13 })
+    check(ns.Zone() == "The Deadmines", "inside an instance the zone is the instance's name")
+    Chronicle.Entries()[3] = nil
+    FamulusCharDB.zones["Redridge Mountains"] = known
+    westfall.t = westfall.t + 5
+    setState({ zone = "Westfall", level = 13 })
+end
 mock.Fire("PLAYER_DEAD")
 mock.Fire("PLAYER_DEAD")
 check(#Chronicle.Entries() == 3 and Chronicle.Text(Chronicle.Entries()[3]) == "Fallen in Westfall", "a death is written once, with the place")

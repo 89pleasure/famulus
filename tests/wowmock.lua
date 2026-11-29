@@ -838,7 +838,15 @@ C_Map = {
     GetBestMapForUnit = function()
         return 1
     end,
+    -- mock.state.mapZone = "Redridge Mountains": the player's map is a small
+    -- one (an inn, named mock.state.zone) inside that zone, both with a type.
     GetMapInfo = function(mapID)
+        local around = mock.state.mapZone
+        if around and mapID == 1 then
+            return { mapID = 1, name = mock.state.zone or "?", mapType = 5, parentMapID = 2 }
+        elseif around and mapID == 2 then
+            return { mapID = 2, name = around, mapType = 3, parentMapID = 900 }
+        end
         return { mapID = mapID, name = "Elwynn Forest", parentMapID = mapID == 1 and 900 or 0 }
     end,
     -- mock.state.explored = { "<zone name>", ... }: zones with an uncovered part

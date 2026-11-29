@@ -301,7 +301,16 @@ picture-book look are built and checked against the mock only.
     `C_MapExplorationInfo.GetExploredMapTextures`). If that fails (for example in an instance),
     the next zone change tries again. If the API is missing, "for the first time since the
     chronicle has been running" applies as before. Whether both functions answer like this in
-    the Forever client and whether the map names match `GetRealZoneText` is not checked in game.
+    the Forever client is not checked in game.
+  - **Which name a zone has (since 2026-11-29):** `ns.Zone()` (`Core/Init.lua`) names the zone
+    as the world map does: the first map of type Zone from the player's map upwards
+    (`C_Map.GetBestMapForUnit`, `GetMapInfo`). `GetRealZoneText` names an inn by itself (in game,
+    2026-11-29: "Lakeshire Inn" inside the inn of Redridge), so an inn was written down as a new
+    zone and stood in the route. Now the arrival is Redridge Mountains, the same name the
+    pre-marking reads from the map. Inside an instance, and where the map tells nothing, it is
+    still `GetRealZoneText` (the instance's name). Everyone who asks for the player's zone gets
+    this: the entries' places, the live feed, the fellow travellers' groups and "Nearby". Old
+    entries keep their names. Not checked in game: caves and the cities.
   - On a flight (`UnitOnTaxi`) nothing is written and nothing is marked as seen. After
     landing (`PLAYER_CONTROL_GAINED`, one second later) the landing place is checked like a zone
     change.
