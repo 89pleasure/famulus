@@ -338,7 +338,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       colours (tokens `chat*`, `tooltip*`, `menuTitle`, `bnet*`, `guildy*`, `minimap*`,
       `class<FILE>`). What a setting changes is framed in the accent (`Outline`).
     - **Chronicle:** `book` (Record my journey), `friends` (Follow my friends) and `names`
-      (character name behind the alias) are the chronicle's own book (`UI.Book` with
+      (character name behind the alias) are the chronicle's own book (`UI.ZigzagBook` with
       `UI.ChronicleChapter`, which builds the cards as the chronicle does, without click, tooltip
       and route), made smaller to fit (`Fit`). `share`: the player's crest and Mira's, news
       travelling both ways between them. `feed`: the live feed's own cards (`UI.Feed.Card`,

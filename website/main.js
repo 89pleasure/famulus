@@ -947,8 +947,8 @@
   function renderBook() {
     const book = $('#book');
     book.textContent = '';
-    // One friend's events read top to bottom: one column, as in the addon.
-    book.classList.toggle('is-single', Boolean(bookWho));
+    // One person's events (My journey, one friend) read top to bottom: one column, as in the addon.
+    book.classList.toggle('is-single', Boolean(bookWho) || bookTab === 'mine');
     for (const chapter of CHAPTERS) {
       const events = chapter.events.filter(wanted);
       if (!events.length) continue;
@@ -1532,7 +1532,7 @@
       if (again) again.focus({ preventScroll: true });
     });
 
-    const book = make('div', 'book fstory__book');
+    const book = make('div', 'book fstory__book is-single');
     book.setAttribute('aria-label', t('fw_story_with', shown.name));
     for (const chapter of storyChapters(fellow)) {
       const head = make('header', 'chapter__head');

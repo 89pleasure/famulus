@@ -1,10 +1,12 @@
 -- The picture book: how the chronicle is told. Chapters with a heading,
--- and below each a line down the middle on which its events hang, cards
--- alternating to the left and to the right, each with a small picture.
+-- and below each a line down the middle on which its events hang, each
+-- card with a small picture. Two layouts share everything but where the
+-- cards and their dots stand:
 --
---   local book = UI.Book(parent, width)
---   book.single = true -- optional: one column of cards centred on the line
+--   local book = UI.ZigzagBook(parent, width)    -- cards alternate left and right of the line
+--   local book = UI.SingleRowBook(parent, width) -- one column of cards centred on the line
 --   local height = book:SetChapters(chapters, footer, onFooter)
+--   book:SetLayout("singleRow") -- or "zigzag": a book that shows both keeps one set of cards
 --
 --   chapters = { {
 --       small = "19:58 – 23:20",        -- left of the heading, or nil
@@ -400,17 +402,10 @@ local function CreateEvent(book)
     return event
 end
 
--- onLeft: the card stands left of the line. single: the card stands centred
--- on the line, and the book places its dot (SetChapters). Sets event.cardHeight.
-local function EventSet(event, story, onLeft, width, single)
+-- Fills the card `column` wide; the layout places card, dot and stroke.
+-- Sets event.cardHeight.
+local function EventSet(event, story, column)
     event.story = story
-    event.onLeft = onLeft
-    local column = single and math.min(SINGLE_W, width)
-        or math.floor((width - AXIS) / 2 * (WIDTHS[story.weight] or 1) + 0.5)
-    local dot = DOTS[story.weight] or story.big and DOTS.high or DOTS.medium
-    UI.SetDot(event.dot, dot, true)
-    event.tick:SetSize(AXIS / 2 - dot / 2, UI.Pixel(event))
-    event.tick:SetShown(not single)
     local card = event.card
 
     -- What the card holds is the feature's: its builder fills a frame of
@@ -433,44 +428,132 @@ local function EventSet(event, story, onLeft, width, single)
 
     card:SetSize(column, cardHeight)
     card:ClearAllPoints()
-    local side = (width - AXIS) / 2
-    if single then
-        card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((width - column) / 2 + 0.5), 0)
-    elseif onLeft then
-        card:SetPoint("TOPRIGHT", event, "TOPLEFT", side, 0)
-    else
-        card:SetPoint("TOPLEFT", event, "TOPRIGHT", -side, 0)
-    end
     local big = story.big and true or false
     event.borderColor = big and "cardActive" or "cardBorder"
     event.shape.border:SetColor(event.borderColor)
     card:EnableMouse(story.onClick ~= nil)
     event.hover:Hide()
     event.bar:SetShown(big)
-
-    -- The book places the dot on its line (SetChapters); the stroke follows it.
-    event.tick:ClearAllPoints()
-    event.tick:SetPoint(onLeft and "RIGHT" or "LEFT", event.dot, onLeft and "LEFT" or "RIGHT", 0, 0)
-
     event.cardHeight = cardHeight
     event:SetHeight(cardHeight)
 end
 
+-- The book's next event frame, filled with `story` `column` wide.
+local function NextEvent(book, story, column)
+    book.used = book.used + 1
+    local event = book.events[book.used]
+    if not event then
+        event = CreateEvent(book)
+        book.events[book.used] = event
+    end
+    EventSet(event, story, column)
+    return event
+end
+
+-- Puts the event `top` below the book's top (on a whole pixel); returns that.
+local function PlaceEvent(book, event, top)
+    top = math.floor(top + 0.5)
+    event:ClearAllPoints()
+    event:SetPoint("TOPLEFT", book, "TOPLEFT", 0, -top)
+    event:Show()
+    event.top = top
+    return top
+end
+
+---------------------------------------------------------------------------
+-- Layouts: where a chapter's cards and their dots stand. Lay(book, events,
+-- top, center) lays the stories out from `top`, the line's middle at
+-- `center`, and returns where the last card ends.
 ---------------------------------------------------------------------------
 
-function UI.Book(parent, width)
+-- The cards alternate between the two sides, and each side runs on by
+-- itself: a card begins where the one above it on its side ends, so the
+-- sides reach into each other. Only the dots on the line keep their
+-- distance, in the order of time. Each dot sits at the height of its
+-- card's middle, a stroke leads to the card.
+local ZIGZAG = { gap = GAP }
+
+function ZIGZAG.Lay(book, stories, top, center)
+    local columnY, lastDot = { top, top }, nil
+    local half = (book.width - AXIS) / 2
+    for position, story in ipairs(stories) do
+        local onLeft = position % 2 == 1
+        local event = NextEvent(book, story, math.floor(half * (WIDTHS[story.weight] or 1) + 0.5))
+        event.onLeft = onLeft
+        local height = event.cardHeight
+        if onLeft then
+            event.card:SetPoint("TOPRIGHT", event, "TOPLEFT", half, 0)
+        else
+            event.card:SetPoint("TOPLEFT", event, "TOPRIGHT", -half, 0)
+        end
+        local dot = DOTS[story.weight] or story.big and DOTS.high or DOTS.medium
+        UI.SetDot(event.dot, dot, true)
+        event.dot:ClearAllPoints()
+        event.dot:SetPoint("CENTER", event, "TOPLEFT", center, -height / 2)
+        event.tick:SetSize(AXIS / 2 - dot / 2, UI.Pixel(event))
+        event.tick:ClearAllPoints()
+        event.tick:SetPoint(onLeft and "RIGHT" or "LEFT", event.dot, onLeft and "LEFT" or "RIGHT", 0, 0)
+        event.tick:Show()
+        local side = onLeft and 1 or 2
+        local y = columnY[side]
+        if lastDot then
+            y = math.max(y, lastDot + DOT_GAP - height / 2)
+        end
+        y = PlaceEvent(book, event, y)
+        lastDot = y + height / 2
+        columnY[side] = y + height + GAP
+    end
+    return math.max(columnY[1], columnY[2]) - GAP
+end
+
+-- One column: every card one width, centred on the line, which runs
+-- behind the cards and fades out above the first and below the last. The
+-- dots sit in the gaps between the cards, all of one size, no stroke.
+local SINGLE_ROW = { gap = SINGLE_GAP, fades = true }
+
+function SINGLE_ROW.Lay(book, stories, top, center)
+    local column = math.min(SINGLE_W, book.width)
+    local y = top
+    for position, story in ipairs(stories) do
+        local event = NextEvent(book, story, column)
+        event.onLeft = nil -- the frame may have stood in the zigzag before (SetLayout)
+        event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - column) / 2 + 0.5), 0)
+        event.tick:Hide()
+        -- The dot in the gap above the card; the first has none.
+        UI.SetDot(event.dot, DOTS.low, position > 1)
+        event.dot:ClearAllPoints()
+        event.dot:SetPoint("CENTER", event, "TOPLEFT", center, SINGLE_GAP / 2)
+        y = PlaceEvent(book, event, y) + event.cardHeight + SINGLE_GAP
+    end
+    return y - SINGLE_GAP
+end
+
+local LAYOUTS = { zigzag = ZIGZAG, singleRow = SINGLE_ROW }
+
+---------------------------------------------------------------------------
+
+local function NewBook(parent, width, layout)
     local book = CreateFrame("Frame", nil, parent)
     book:SetWidth(width)
     book.width = width
+    book.layout = layout
     book.heads, book.events, book.trails = {}, {}, {}
     book.footer = UI.Text(book, 12, "textMuted")
     book.footer:SetWidth(width)
     book.footer:SetJustifyH("CENTER")
 
+    -- Switches between "zigzag" and "singleRow"; the next SetChapters lays
+    -- the same card frames out anew. One book that shows both keeps one set
+    -- of cards instead of two (frames are never freed).
+    function book:SetLayout(name)
+        self.layout = assert(LAYOUTS[name], "unknown book layout")
+    end
+
     -- Lays the chapters out and returns the height they take. footer: a
     -- closing line; with onFooter it is a button that does that on a click.
     function book:SetChapters(chapters, footer, onFooter)
-        local y, eventCount = 0, 0
+        local y, layout = 0, self.layout
+        self.used = 0
         -- The line on a whole screen pixel, the dots on its middle: centred
         -- on a half pixel, the client snaps the line aside and the dots not.
         local pixel = UI.Pixel(self)
@@ -487,50 +570,12 @@ function UI.Book(parent, width)
             head:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
             head:Show()
             y = y + head.height
-            -- The cards alternate between the two sides, and each side
-            -- runs on by itself: a card begins where the one above it on
-            -- its side ends, so the sides reach into each other. Only the
-            -- dots on the line keep their distance, in the order of time.
-            -- A single column stacks the cards on the line instead.
             local start = y
-            local columnY = { y, y }
-            local gap = self.single and SINGLE_GAP or GAP
-            local lastDot
-            for position, story in ipairs(chapter.events) do
-                eventCount = eventCount + 1
-                local event = self.events[eventCount]
-                if not event then
-                    event = CreateEvent(self)
-                    self.events[eventCount] = event
-                end
-                local side = (self.single or position % 2 == 0) and 2 or 1
-                EventSet(event, story, side == 1, self.width, self.single)
-                local height = event.cardHeight
-                local top = columnY[side]
-                event.dot:ClearAllPoints()
-                if self.single then
-                    -- The dot in the gap above the card; the first has none.
-                    UI.SetDot(event.dot, DOTS.low, position > 1)
-                    event.dot:SetPoint("CENTER", event, "TOPLEFT", center, gap / 2)
-                else
-                    -- The dot at the height of the card's middle.
-                    event.dot:SetPoint("CENTER", event, "TOPLEFT", center, -height / 2)
-                    if lastDot then
-                        top = math.max(top, lastDot + DOT_GAP - height / 2)
-                    end
-                end
-                top = math.floor(top + 0.5)
-                event:ClearAllPoints()
-                event:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -top)
-                event:Show()
-                event.top = top
-                lastDot = top + height / 2
-                columnY[side] = top + height + gap
-            end
-            y = math.max(columnY[1], columnY[2])
-            -- The chapter's line, from its first card to its last. In a
-            -- single column it runs behind the cards, so it reaches out
-            -- above the first and below the last and fades out there.
+            local bottom = layout.Lay(self, chapter.events, start, center)
+            y = bottom + layout.gap
+            -- The chapter's line, from its first card to its last. Where it
+            -- runs behind the cards (layout.fades), it reaches out above the
+            -- first and below the last and fades out there.
             local trail = self.trails[index]
             if not trail then
                 trail = self:CreateTexture(nil, "BACKGROUND")
@@ -542,13 +587,12 @@ function UI.Book(parent, width)
                 self.trails[index] = trail
             end
             local shown = #chapter.events > 0
-            local bottom = y - gap
             trail:SetWidth(pixel)
             trail:ClearAllPoints()
             trail:SetPoint("TOPLEFT", self, "TOPLEFT", lineX, -start)
             trail:SetHeight(math.max(1, bottom - start))
             trail:SetShown(shown)
-            local fades = shown and self.single or false
+            local fades = shown and layout.fades or false
             for _, fade in ipairs({ trail.above, trail.below }) do
                 fade:SetSize(pixel, SINGLE_REACH)
                 fade:ClearAllPoints()
@@ -567,7 +611,7 @@ function UI.Book(parent, width)
                 trail.below:Hide()
             end
         end
-        for index = eventCount + 1, #self.events do
+        for index = self.used + 1, #self.events do
             self.events[index]:Hide()
         end
         self.footer:SetShown(footer ~= nil and not onFooter)
@@ -597,4 +641,12 @@ function UI.Book(parent, width)
     end
 
     return book
+end
+
+function UI.ZigzagBook(parent, width)
+    return NewBook(parent, width, ZIGZAG)
+end
+
+function UI.SingleRowBook(parent, width)
+    return NewBook(parent, width, SINGLE_ROW)
 end

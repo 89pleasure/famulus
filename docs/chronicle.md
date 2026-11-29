@@ -61,7 +61,7 @@ picture-book look are built and checked against the mock only.
     in game):** the filtered book reads top to bottom. Every card is 400 px wide and centred on
     the line, which stays in the middle as in the zigzag and runs behind the cards; the dots sit
     in the gaps between them (26 px, `SINGLE_GAP`), all 5 px, without the stroke to a card
-    (`book.single`, `SINGLE_W` in `UI/Book/Layout.lua`). The line reaches 14 px above the first
+    (`UI.SingleRowBook`, `SINGLE_W` in `UI/Book/Layout.lua`). The line reaches 14 px above the first
     card and below the last and fades out there (`SINGLE_REACH`). In every book the line keeps to
     whole screen pixels and the dots sit on its middle (`lineX`, `center` in `SetChapters`):
     centred on a half pixel, the client had snapped the line aside and not the dots (seen in
@@ -69,6 +69,15 @@ picture-book look are built and checked against the mock only.
     left and the cards beside it, their widths by weight (the right edge frayed) or 440 px (the
     cards stood off the centred chapter heads). The zigzag stays for the whole book. The website
     does the same (`.is-single`).
+    **Two books (since 2026-11-29, the owner's request):** the layouts are two widgets,
+    `UI.ZigzagBook` and `UI.SingleRowBook` (`UI/Book/Layout.lua`), with the same `SetChapters`;
+    they share chapter heads, cards, pictures, the line and the footer and differ only in where
+    cards and dots stand (`ZIGZAG.Lay`, `SINGLE_ROW.Lay`). One person's events read in the single
+    row: Chronicle › My journey (`tab.single`), Chronicle filtered to one friend, and "Your story"
+    with the fellow travellers; Everyone and Friends keep the zigzag. The window keeps one book for
+    the chronicle and switches it (`book:SetLayout("singleRow" | "zigzag")`): the cards are made
+    once and never freed, so two books would hold every card twice. The settings' pictures stay
+    zigzag (two cards side by side fit the low stage). Checked against the mock only.
   - **Bundle repeats:** If deaths in the same zone or level-ups of the same companion follow
     each other directly in the book, they share one card (`SameRun`, `ChronicleRun` in
     `UI/ChronicleEntries.lua`; sentence from `ChronicleService.TextRun`): "Fallen 3 times in
@@ -116,11 +125,11 @@ picture-book look are built and checked against the mock only.
     after that the chronicle ran in game ("Works").
   - Since 2026-11-25 also in "Your story" with the fellow travellers (see there). The chapter
     head is shared via `UI.BookSessions.SetHeading`. The fellow travellers' books ("Groups" and
-    "Your story") share `SessionChapters` in `UI/Window/Options.lua`. All books are drawn by `UI.Book`.
+    "Your story") share `SessionChapters` in `UI/Window/Options.lua`. All books are drawn by `UI.ZigzagBook` or `UI.SingleRowBook`.
     The website shows it too since 2026-11-27 (see "Demos" in docs/website.md).
 - **Picture book (2026-11-19):** The owner found the HTML draft "pretty cool already" and had it
   built that way. The three story tabs no longer show rows but a book
-  (`UI.Book`, `UI/Book/Layout.lua`; a tab provides it via `tab.book`, `Render` places it below the
+  (`UI.ZigzagBook`, `UI/Book/Layout.lua`; a tab provides it via `tab.book`, `Render` places it below the
   cards): per day (since 2026-11-24 per play session) a chapter with a heading, below it a
   line in the middle on which the events hang alternately left and right as cards, with a
   picture, a dot on the line and the time on the opposite side. The assistant's decisions, not
@@ -236,7 +245,7 @@ picture-book look are built and checked against the mock only.
     (the owner's request, 2026-11-25; before, both were centred on each other and had
     different distances from the top edge).
   - **Width by weight, set by the book (the owner's request, 2026-11-25):** The
-    feature only passes `story.weight`; `UI.Book` turns it into the card's width (`WIDTHS`
+    feature only passes `story.weight`; the zigzag turns it into the card's width (`WIDTHS`
     in `UI/Book/Layout.lua`: light 80 %, medium 90 %, heavy 100 % of its book page; the shares are
     the assistant's decision). A narrower card hangs on the line, so that the
     stroke from the dot reaches it. Without weight (fellow travellers) the card is as wide as
@@ -265,7 +274,7 @@ picture-book look are built and checked against the mock only.
   - **The book sets the design, each feature the content of its cards** (the owner's
     requirement, 2026-11-25, after the first version had also rebuilt the boss cards in "Your
     story": "that way each feature can decide for itself what the card's content is, but we
-    always have the same book design"). `UI.Book` only knows
+    always have the same book design"). The book only knows
     chapters, line, dots and the card's style (background, hairline, highlight edge, glow under
     the mouse, accent via `story.big`, click). The content is built by `story.content(part, story,
     width)` into a frame of its own in the card and returns its height; the card grows with it.

@@ -164,7 +164,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     right, both 34 px and outlined; "In the chronicle" (flag, only if there is one) left of the
     alias, so the row is then one-sided. Without a whisper the rest is centred. With labels they
     needed two rows. To the right of it scrolls a
-    book (`UI.Book`, 560 wide; the owner's request after the first look in game: person
+    book (`UI.SingleRowBook`, 560 wide, one column since 2026-11-29; the owner's request after the first look in game: person
     on the left, book on the right instead of a wide header above a book that was too wide) with
     one chapter per play session as in the chronicle (since 2026-11-25, before that per day with
     the zone as title), the newest first: title by time of day, on the left from–to or the date, on
