@@ -43,8 +43,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     the accent of the entry's head is square at the bottom (`fillOpen`), running into the tabs,
     and the chosen card has the accent border (`cardActive`, as the rail's chosen card; the
     owner's wishes after a look in game, 2026-11-29). Each tab by
-    name, under the entry's name (40 px in, in a card and in a plain row alike), the dot under its
-    icon; the chosen one lies on a soft accent (`accentSoft`) with that dot glowing, a hovered one
+    name, under the entry's name (40 px in, in a card and in a plain row alike); the chosen one
+    lies on a soft accent (`accentSoft`) with a glowing dot under the entry's icon, a hovered one
     on the hover tone. An area's
     settings tab (`CategoryTab`, "Settings", `ui_tab_display`) has no gear: it
     would repeat the Settings page below (the owner's decision after the first look in game,
