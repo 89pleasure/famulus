@@ -159,7 +159,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     release is newer than its own alphas and betas (`NewsService.IsNewer`); a reported alpha,
     beta or `dev` is never announced, and a player on `dev` gets no card. The card: the logo,
     "Famulus 0.5.0", "A newer version is out", the installed version and "About"; its button
-    ("View") opens About, where the row "Updates" names CurseForge (and the newer release, while
+    ("View") opens About, where the row "Updates" names CurseForge and Wago (and the newer release, while
     it is newer than what runs). No restart notice: `/reload` is enough (docs/testing.md).
   - **Until the news is seen**, a glowing dot on the minimap button (with a line in its tooltip)
     and on "About" in the sidebar (`page.dot`). Seen means: About was in front of the player
@@ -174,7 +174,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     side (look best with exactly three, cramped with long texts). The texts (`ui_news_<n>_t`,
     `ui_news_<n>`) and icons are written anew for a release that brings news (see "Course of a
     release" in docs/release.md); `RELEASE` names the version they belong to, so a release without
-    news keeps the old ones and shows nothing new. The texts tell 0.3.0's highlights.
+    news keeps the old ones and shows nothing new. The texts tell 0.4.0's highlights.
   - Saved in `FamulusDB.news = { card = release, read = release }`. A new install has seen it all
     (the welcome page tells it); a build by hand (`dev`) shows nothing by itself. `/fam news`
     shows the card anyway, to see it in game.

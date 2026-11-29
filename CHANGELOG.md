@@ -1,7 +1,36 @@
 # Changelog
 
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
-That section becomes the changelog of the file on CurseForge.
+That section becomes the changelog of the file on CurseForge and Wago.
+
+## 0.4.0
+
+Still a beta. Your group hears about your challenges and cleared dungeons, bosses count in every
+dungeon, the chronicle records milestones from the game's statistics, and Famulus tells you when a
+newer version is out. Famulus is now on Wago as well as CurseForge.
+
+### Party chat
+- New: "Tell my group in chat". In a party, your completed challenges and cleared dungeons go to
+  party chat, and after a dungeon Famulus thanks your group by first name. Everyone in the party
+  can read it, with Famulus or without. Never in a raid, a battleground or an arena. It is on from
+  the start; the first line tells you where to turn it off (Settings › Chronicle).
+
+### Chronicle
+- Bosses in Forever's dungeons count reliably. Famulus hears them from the encounter, from the
+  boss's death inside the instance or from looting it, and counts each boss once.
+- "Cleared for the first time" only for a true first clear: Famulus reads the server's count of
+  the last boss's kills. Before, every dungeon after installing counted as a first.
+- Milestones from the game's statistics: an entry when one passes a round mark, such as
+  "Deaths: 100", "Done in by Hogger: 1", "Most gold at once: 1,000" or "Hugs given: 100". They are
+  shared with friends, and the live feed has a switch for them.
+- Events have their own icons: level-ups, money, zones and flight paths, and each dungeon and raid
+  its own.
+
+### What is new in game
+- When a newer Famulus is out, a card in the live feed says so, and "About" says where to get it.
+  Friends and guild members with Famulus tell it (sharing on both sides); it takes two of them
+  telling the same version.
+- The news card comes even with the live feed switched off, and its button says "View".
 
 ## 0.3.0
 
