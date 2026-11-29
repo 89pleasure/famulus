@@ -3750,13 +3750,29 @@ do -- a click on a companion narrows the book to them, a second one widens it ag
         and window.bookFilter.text:GetText() == "Only events of Jaina Proudmoore" and people.rows[1].selected,
         "a click on a companion shows only their events, and says so above the book")
     local only = window.book.events[1]
-    check(window.book.single and not only.onLeft and only.card.mockPoint[3] == "TOPLEFT" and only.card.mockPoint[4] == 44
-        and only.dot.mockPoint[4] == 22 and only.card:GetWidth() == 440,
-        "one person's book is one column: the line at the left, every card 440 px wide beside it")
+    check(window.book.single and only.card:GetWidth() == 400
+        and only.card.mockPoint[4] == (window.book:GetWidth() - 400) / 2 and not only.dot:IsShown() and not only.tick:IsShown(),
+        "one person's book is one column: every card 400 px wide, centred on the line; the first has no dot above it")
     mock.Click(window.bookFilter.clear)
     check(#bookFrames("story") == 6 and not window.bookFilter:IsVisible() and not window.book.single
-        and not window.book.events[2].onLeft and window.book.events[3].onLeft,
-        "show all brings the whole book back, cards on both sides again")
+        and not window.book.events[2].onLeft and window.book.events[3].onLeft
+        and window.book.events[1].dot:IsShown() and window.book.events[1].tick:IsShown(),
+        "show all brings the whole book back, cards on both sides again, each dot beside its card")
+    local host = CreateFrame("Frame")
+    host:Hide() -- out of sight, so bookFrames does not count it
+    local single = ns.UI.Book(host, 600)
+    single.single = true
+    local mine = {}
+    for _, entry in ipairs(Chronicle.Entries()) do
+        if not entry.who and #mine < 2 then
+            mine[#mine + 1] = entry
+        end
+    end
+    single:SetChapters({ ns.UI.ChronicleChapter(mine) })
+    local a, b = single.events[1], single.events[2]
+    check(b.dot:IsShown() and b.dot.mockPoint[4] == 300 and b.dot.mockPoint[5] == 13 and b.dot:GetWidth() == 5
+        and b.top == a.top + a.cardHeight + 26 and single.trails[1].mockPoint[3] == "TOP",
+        "in one column the dot sits in the gap between two cards, on the line behind them")
     mock.Click(people.rows[1])
     mock.Click(tabButton("My journey"))
     mock.Click(tabButton("Everyone"))

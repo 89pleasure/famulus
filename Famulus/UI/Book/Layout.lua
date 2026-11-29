@@ -3,7 +3,7 @@
 -- alternating to the left and to the right, each with a small picture.
 --
 --   local book = UI.Book(parent, width)
---   book.single = true -- optional: the line at the left, every card right of it
+--   book.single = true -- optional: one column of cards centred on the line
 --   local height = book:SetChapters(chapters, footer, onFooter)
 --
 --   chapters = { {
@@ -47,9 +47,11 @@ local DOT_GAP = 34 -- between the dots of two events on the line
 -- How wide a card is, by its weight: a share of its side of the book. A
 -- narrower card keeps to the line.
 local WIDTHS = { low = 0.8, medium = 0.9, high = 1 }
--- In a single column every card has one width, at most this: shares there
--- would only fray the right edge, and a card across the book drifts apart.
-local SINGLE_W = 440
+-- In a single column every card has one width, at most this, centred on the
+-- line, which runs behind the cards; the dots sit in the gaps between them,
+-- all of one size. Shares by weight would only fray the edges there.
+local SINGLE_W = 400
+local SINGLE_GAP = 26 -- room for a dot and its glow between two cards
 -- The room between a card's edge and what it holds, the same on every card:
 -- UI.BookPad. Measured from the outer edge; the frame's hairline takes a
 -- pixel of it.
@@ -397,16 +399,17 @@ local function CreateEvent(book)
     return event
 end
 
--- onLeft: the card stands left of the line. single: the line runs at the
--- book's left and the card takes the width beside it. Sets event.cardHeight.
+-- onLeft: the card stands left of the line. single: the card stands centred
+-- on the line, and the book places its dot (SetChapters). Sets event.cardHeight.
 local function EventSet(event, story, onLeft, width, single)
     event.story = story
     event.onLeft = onLeft
-    local column = single and math.min(SINGLE_W, width - AXIS)
+    local column = single and math.min(SINGLE_W, width)
         or math.floor((width - AXIS) / 2 * (WIDTHS[story.weight] or 1) + 0.5)
     local dot = DOTS[story.weight] or story.big and DOTS.high or DOTS.medium
-    UI.SetDot(event.dot, dot)
+    UI.SetDot(event.dot, dot, true)
     event.tick:SetSize(AXIS / 2 - dot / 2, UI.Pixel(event))
+    event.tick:SetShown(not single)
     local card = event.card
 
     -- What the card holds is the feature's: its builder fills a frame of
@@ -431,7 +434,7 @@ local function EventSet(event, story, onLeft, width, single)
     card:ClearAllPoints()
     local side = (width - AXIS) / 2
     if single then
-        card:SetPoint("TOPLEFT", event, "TOPLEFT", AXIS, 0)
+        card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((width - column) / 2 + 0.5), 0)
     elseif onLeft then
         card:SetPoint("TOPRIGHT", event, "TOPLEFT", side, 0)
     else
@@ -446,7 +449,7 @@ local function EventSet(event, story, onLeft, width, single)
 
     -- The dot at the height of the card's middle.
     event.dot:ClearAllPoints()
-    event.dot:SetPoint("CENTER", event, "TOPLEFT", single and AXIS / 2 or width / 2, -cardHeight / 2)
+    event.dot:SetPoint("CENTER", event, "TOPLEFT", width / 2, -cardHeight / 2)
     event.tick:ClearAllPoints()
     event.tick:SetPoint(onLeft and "RIGHT" or "LEFT", event.dot, onLeft and "LEFT" or "RIGHT", 0, 0)
 
@@ -484,8 +487,10 @@ function UI.Book(parent, width)
             -- runs on by itself: a card begins where the one above it on
             -- its side ends, so the sides reach into each other. Only the
             -- dots on the line keep their distance, in the order of time.
+            -- A single column stacks the cards on the line instead.
             local start = y
             local columnY = { y, y }
+            local gap = self.single and SINGLE_GAP or GAP
             local lastDot
             for position, story in ipairs(chapter.events) do
                 eventCount = eventCount + 1
@@ -494,12 +499,16 @@ function UI.Book(parent, width)
                     event = CreateEvent(self)
                     self.events[eventCount] = event
                 end
-                -- A single column keeps every card on the right side.
                 local side = (self.single or position % 2 == 0) and 2 or 1
                 EventSet(event, story, side == 1, self.width, self.single)
                 local height = event.cardHeight
                 local top = columnY[side]
-                if lastDot then
+                if self.single then
+                    -- The dot in the gap above the card; the first has none.
+                    UI.SetDot(event.dot, DOTS.low, position > 1)
+                    event.dot:ClearAllPoints()
+                    event.dot:SetPoint("CENTER", event, "TOPLEFT", self.width / 2, gap / 2)
+                elseif lastDot then
                     top = math.max(top, lastDot + DOT_GAP - height / 2)
                 end
                 top = math.floor(top + 0.5)
@@ -508,7 +517,7 @@ function UI.Book(parent, width)
                 event:Show()
                 event.top = top
                 lastDot = top + height / 2
-                columnY[side] = top + height + GAP
+                columnY[side] = top + height + gap
             end
             y = math.max(columnY[1], columnY[2])
             -- The chapter's line, from its first card to its last.
@@ -520,8 +529,8 @@ function UI.Book(parent, width)
                 self.trails[index] = trail
             end
             trail:ClearAllPoints()
-            trail:SetPoint("TOP", self, "TOPLEFT", self.single and AXIS / 2 or self.width / 2, -start)
-            trail:SetHeight(math.max(1, y - GAP - start))
+            trail:SetPoint("TOP", self, "TOP", 0, -start)
+            trail:SetHeight(math.max(1, y - gap - start))
             trail:SetShown(#chapter.events > 0)
             y = y + CHAPTER_GAP
         end

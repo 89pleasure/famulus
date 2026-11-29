@@ -57,12 +57,14 @@ picture-book look are built and checked against the mock only.
     or closing the window forgets the choice (`chronicleWho`). If the fellow travellers know the
     person (`FellowService.Find`, name in any spelling) and are switched on, "Your story" also
     stands there and opens their story.
-    **One column (since 2026-11-29, after a UX review):** the filtered book reads top to bottom:
-    the line runs at its left and every card hangs right of it, all of one width, at most 440 px
-    (`book.single`, `SINGLE_W`, `EventSet`
-    in `UI/Book/Layout.lua`): shares by weight frayed the right edge in game, and a card across
-    the book drew picture and reaction apart. The zigzag stays for the whole book. The website does the same
-    (`.is-single`, the rules of its narrow screens).
+    **One column (since 2026-11-29, after a UX review; the layout the owner's idea after a look
+    in game):** the filtered book reads top to bottom. Every card is 400 px wide and centred on
+    the line, which stays in the middle as in the zigzag and runs behind the cards; the dots sit
+    in the gaps between them (26 px, `SINGLE_GAP`), all 5 px, without the stroke to a card
+    (`book.single`, `SINGLE_W` in `UI/Book/Layout.lua`). Tried first in game: the line at the
+    left and the cards beside it, their widths by weight (the right edge frayed) or 440 px (the
+    cards stood off the centred chapter heads). The zigzag stays for the whole book. The website
+    does the same (`.is-single`).
   - **Bundle repeats:** If deaths in the same zone or level-ups of the same companion follow
     each other directly in the book, they share one card (`SameRun`, `ChronicleRun` in
     `UI/ChronicleEntries.lua`; sentence from `ChronicleService.TextRun`): "Fallen 3 times in
