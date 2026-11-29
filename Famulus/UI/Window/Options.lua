@@ -3572,12 +3572,12 @@ function Render()
             bar.text:SetJustifyV("MIDDLE")
             bar.clear = UI.Button(bar, function()
                 SelectCompanion(chronicleWho)
-            end, "ghost")
+            end, "secondary")
             bar.clear:SetPoint("LEFT", bar.text, "RIGHT", 6, 0)
             -- What you did together is the fellow travellers' to tell.
             bar.toStory = UI.Button(bar, function()
                 ShowStoryOf(bar.guid)
-            end, "ghost")
+            end, "secondary")
             bar.toStory:SetPoint("LEFT", bar.clear, "RIGHT", 4, 0)
             window.bookFilter = bar
         end
@@ -3977,9 +3977,9 @@ local function CreateTabs()
     tabs.back = UI.Button(window, function()
         fellowStory = nil
         Render()
-    end, "ghost", "chevron")
+    end, "secondary", "chevron")
     tabs.back.icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) -- the chevron turned to point left
-    tabs.back:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD - 8, -(HEAD + 14))
+    tabs.back:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD, -(HEAD + 14))
     tabs.back:Hide()
 
     window.resetButton = UI.Button(window, ResetClicked, "ghost", "reset")
