@@ -4066,7 +4066,7 @@ local function BuildHead()
 
     local close = UI.IconButton(window, "close", function()
         window:Hide()
-    end, 28, true)
+    end, 28)
     close:SetPoint("TOPRIGHT", -12, -(HEAD - 28) / 2)
     window.close = close
 end

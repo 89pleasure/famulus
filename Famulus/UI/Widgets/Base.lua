@@ -663,7 +663,7 @@ end
 
 -- Small square button showing one of the media icons; button.tip names it in
 -- a tooltip under the mouse. Framed like the other action buttons; bare (no
--- frame) only for the window's own controls, such as close.
+-- frame) only inside a field, such as the search's clear.
 function UI.IconButton(parent, media, onClick, size, bare)
     size = size or 26
     local button = CreateFrame("Button", nil, parent)
