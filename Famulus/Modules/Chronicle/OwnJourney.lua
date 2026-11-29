@@ -27,6 +27,7 @@ local Zone = ns.Zone
 -- the map could not be read (inside an instance, say); then it is tried
 -- again at the next change of zone.
 local LANDING = 1 -- seconds after a flight until the character counts as arrived
+local KILLS_DELAY = 2 -- seconds after a last boss until its kill count is read (the server may count it late)
 local explored = false
 
 local function KnowExplored()
@@ -251,10 +252,26 @@ function journey:OnBoss(encounterID, name)
     if Chronicle.SeeBoss(encounterID) then
         entry.first = 1
     end
-    if encounterID and Chronicle.finalBosses[encounterID] then
+    local final = encounterID and Chronicle.finalBosses[encounterID]
+    if final then
         entry.instance = Zone()
     end
-    Chronicle.Add("boss", WithGroup(entry))
+    WithGroup(entry)
+    if type(final) ~= "number" then
+        Chronicle.Add("boss", entry)
+        return
+    end
+    -- `first` knows only kills since Famulus runs; the server's count knows them all, so one
+    -- kill is a true first clear (`firstEver`).
+    -- shortcut: one read KILLS_DELAY after the kill; should the server count it later still, a
+    -- second clear passes for the first. Check in game (issue #146).
+    self:After(KILLS_DELAY, function()
+        local kills = Chronicle.BossKills(final)
+        if kills and kills <= 1 then
+            entry.firstEver = 1
+        end
+        Chronicle.Add("boss", entry)
+    end)
 end
 
 -- "party" or "raid" inside a dungeon or a raid, else nil.

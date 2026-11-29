@@ -146,7 +146,8 @@ local kinds = {
                 if e.who then
                     return L.c_their_cleared:format(Label(e), e.instance)
                 end
-                return L.c_cleared:format(e.instance)
+                -- firstEver: the server's kill count says so (OwnJourney.lua), not only Famulus's memory.
+                return (e.firstEver and L.c_cleared_first or L.c_cleared):format(e.instance)
             end
             local first = e.first and "_first" or ""
             if e.who then

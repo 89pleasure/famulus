@@ -429,6 +429,23 @@ picture-book look are built and checked against the mock only.
     one row per wing) makes the entry "Uldaman cleared" instead: `instance` carries the
     instance's name (`GetRealZoneText` inside it), on every clear, not only the first. Both
     fields are shared; older versions drop them and show the plain boss.
+    **True first clears from the server (issue #146, since 2026-11-29; checked against the mock
+    only):** `first` only knows kills since Famulus runs. The server counts kills of each last
+    boss from the character's first on: statistics category 14821 "Boss Kills"
+    (`ChronicleService.BOSS_KILLS`), one statistic per dungeon's last boss. Its ID stands in
+    the boss's row of `FinalBosses.lua` in place of `true` (from the client's Achievement table,
+    build 1.60.1.71139 on wago.tools, matched by name; 26 bosses have one). Without one: the
+    Scarlet Monastery's Graveyard, Library and Armory, Dire Maul East and West, Stratholme's
+    living side, five of Forever's own dungeons and every raid but Onyxia; Hyjal Summit and
+    Barrow Deeps have statistics but no row yet. `ownJourney` reads the count two seconds after
+    the kill (`KILLS_DELAY`; the entry waits for it) by category and position, as Forever's
+    window does (`GetStatistic(category, index)` returns quantity, skip and ID;
+    `ChronicleService.BossKills`; "--" counts as none). A count of at most one sets
+    `firstEver = 1`: "Uldaman cleared for the first time" (`c_cleared_first`), in the book and in
+    the party chat. Not shared, so friends see the plain clear. Known limit (a `shortcut`
+    comment): should the server count the kill later than two seconds, a second clear passes for
+    the first. `/fam test` (group `chronicle`, "boss kill counts") says whether the client finds
+    every statistic. Not checked in game.
     **`BOSS_KILL` does not come in Forever's dungeons** (in game, 2026-11-29: the Deadmines
     cleared in a group, neither the chronicle nor the fellow travellers' group counted a boss;
     on 2026-11-23 the same character's run there had no boss either, while OneForAll's run
@@ -857,7 +874,7 @@ picture-book look are built and checked against the mock only.
   game's link (`GetAchievementLink`). Other bosses stay out, a first victory too: `first` only
   knows kills since Famulus runs (`FamulusCharDB.bosses`), so after installing every boss would
   be "defeated for the first time", false for whoever played before (the owner chose clears on
-  every run, 2026-11-29). True first clears from the server's kill statistics: issue #146. A clear was the group's work (the owner's request): its
+  every run, 2026-11-29). A true first clear says so ("Uldaman cleared for the first time. Thanks, …!"), from the server's kill count (see "True first clears from the server"). A clear was the group's work (the owner's request): its
   line thanks the group, "Uldaman cleared. Thanks, Mira, Tom and Lysa!" (`c_chat_thanks`), by
   first name from `with`, never by alias (aliases are the player's own); without names "Thanks,
   everyone!" (`c_chat_thanks_all`). A challenge gets no thanks: many are earned alone
