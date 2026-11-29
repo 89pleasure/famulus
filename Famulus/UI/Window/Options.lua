@@ -79,6 +79,7 @@ local renderedKey -- page, tab or search the rows were last laid out for
 local listKey, detailKey -- settings tab and entry the list and the detail were last laid out for
 local railKey -- page and tab the chronicle's rail was last filled for
 local chronicleWho -- the companion the chronicle's book is narrowed to, or nil
+local chroniclePages -- how many pages of 50 events its book shows; nil: one
 local fellowSort = "last" -- order of the fellow travellers' list: "last" or "time"
 local fellowStory -- the fellow traveller whose story is open, or nil
 local resetArmed, resetToken = false, 0
@@ -656,7 +657,14 @@ end
 
 -- A click on a companion narrows the book to them; a second one widens it.
 local function SelectCompanion(who)
-    chronicleWho = chronicleWho ~= who and who or nil
+    chronicleWho, chroniclePages = chronicleWho ~= who and who or nil, nil
+    Render()
+end
+
+-- The button below the chronicle's book: the next page of older events. The
+-- page stays where it is scrolled (the drawing's key does not change).
+local function ShowOlder()
+    chroniclePages = (chroniclePages or 1) + 1
     Render()
 end
 
@@ -725,10 +733,10 @@ function layouts.chronicle()
         local function Book()
             local built = window.drawn["chronicle:" .. id]
             if not built then
-                built = { UI.ChronicleBook(wanted, chronicleWho) }
+                built = { UI.ChronicleBook(wanted, chronicleWho, chroniclePages) }
                 window.drawn["chronicle:" .. id] = built
             end
-            return built[1], built[2]
+            return built[1], built[2], built[3] and ShowOlder or nil
         end
         return {
             id = id,
@@ -1126,7 +1134,7 @@ end
 local function ShowChronicleOf(who)
     SelectPage("chronicle")
     selectedTabs.chronicle = "companions"
-    chronicleWho = who
+    chronicleWho, chroniclePages = who, nil
     Render()
 end
 
@@ -3552,9 +3560,9 @@ function Render()
     end
 
     -- A tab that tells a story lays its book out below its cards.
-    local chapters, footer
+    local chapters, footer, onFooter
     if not searching and not off and tab.book then
-        chapters, footer = tab.book()
+        chapters, footer, onFooter = tab.book()
     end
     if chapters then
         if not window.book then
@@ -3562,7 +3570,7 @@ function Render()
         end
         window.book:ClearAllPoints()
         window.book:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-        y = y + window.book:SetChapters(chapters, footer)
+        y = y + window.book:SetChapters(chapters, footer, onFooter)
         window.book:Show()
     elseif window.book then
         window.book:Hide()
@@ -3656,7 +3664,7 @@ end
 function SelectPage(id)
     DisarmReset()
     tidyArmed = false
-    chronicleWho, fellowStory = nil, nil
+    chronicleWho, chroniclePages, fellowStory = nil, nil, nil
     currentPage = id
     if searchText ~= "" then
         window.search.edit:SetText("") -- triggers Render through the search callback
@@ -3669,7 +3677,7 @@ end
 local function SelectTab(id)
     DisarmReset()
     tidyArmed = false
-    chronicleWho, fellowStory = nil, nil
+    chronicleWho, chroniclePages, fellowStory = nil, nil, nil
     selectedTabs[currentPage] = id
     Render()
 end
@@ -4116,7 +4124,7 @@ local function Build()
         PlayEmbers(false)
         DisarmReset()
         tidyArmed = false
-        renderedKey, railKey, chronicleWho, fellowStory = nil, nil, nil, nil
+        renderedKey, railKey, chronicleWho, chroniclePages, fellowStory = nil, nil, nil, nil, nil
         listKey, detailKey = nil, nil
         window.search.edit:ClearFocus()
         if aliasEditor then

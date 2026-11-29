@@ -457,8 +457,9 @@ function UI.Book(parent, width)
     book.footer:SetWidth(width)
     book.footer:SetJustifyH("CENTER")
 
-    -- Lays the chapters out and returns the height they take.
-    function book:SetChapters(chapters, footer)
+    -- Lays the chapters out and returns the height they take. footer: a
+    -- closing line; with onFooter it is a button that does that on a click.
+    function book:SetChapters(chapters, footer, onFooter)
         local y, eventCount = 0, 0
         for index, chapter in ipairs(chapters) do
             local head = self.heads[index]
@@ -524,8 +525,23 @@ function UI.Book(parent, width)
         for index = eventCount + 1, #self.events do
             self.events[index]:Hide()
         end
-        self.footer:SetShown(footer ~= nil)
-        if footer then
+        self.footer:SetShown(footer ~= nil and not onFooter)
+        if self.more then
+            self.more:SetShown(footer ~= nil and onFooter ~= nil)
+        end
+        if footer and onFooter then
+            if not self.more then
+                self.more = UI.Button(self, function()
+                    self.onMore()
+                end, "secondary")
+            end
+            self.onMore = onFooter
+            self.more:SetLabel(footer)
+            self.more:ClearAllPoints()
+            self.more:SetPoint("TOP", self, "TOP", 0, -(y + 4))
+            self.more:Show()
+            y = y + 4 + self.more:GetHeight() + 10
+        elseif footer then
             self.footer:SetText(footer)
             self.footer:ClearAllPoints()
             self.footer:SetPoint("TOP", self, "TOP", 0, -(y + 4))

@@ -69,6 +69,8 @@ window.FAMULUS_I18N.en = {
   c_death_nowhere: 'Fallen',
   c_deaths_nowhere: 'Fallen %d times',
   c_zone_nowhere: 'Discovered a new zone',
+  c_zone: 'Discovered %s',
+  c_zones: 'Discovered %d new zones',
   c_react: 'Click to react',
   c_react_given: 'You reacted. Click again to take it back.',
   c_reactions_from: 'Reactions from',

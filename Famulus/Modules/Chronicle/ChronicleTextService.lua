@@ -301,7 +301,7 @@ function ChronicleTextService.Text(entry, anonymous)
 end
 
 -- Several entries told as one, the way the book bundles what repeats: deaths
--- in one place, or levels of one companion. run: the entries, newest first,
+-- in one place, zones discovered, or levels of one companion. run: the entries, newest first,
 -- all of one kind and one person. Headline and detail like Text.
 function ChronicleTextService.TextRun(run, anonymous)
     local newest, count = run[1], #run
@@ -330,6 +330,17 @@ function ChronicleTextService.TextRun(run, anonymous)
         end
         -- shortcut: the newest death's group stands for the run; fine while a wipe keeps one group
         detail = Join(detail, Party(newest))
+    elseif newest.k == "zone" then
+        -- Only the book bundles zones, and it names the person in the card's strip.
+        title = ns.Plural("c_zones", count):format(count)
+        -- The zones in the order they were found, three at most: "A, B and 6 more zones".
+        local zones = {}
+        for index = count, 1, -1 do
+            zones[#zones + 1] = Place(run[index])
+        end
+        detail = #zones > 0 and ns.NameList(zones, 3, function(more)
+            return ns.Plural("ui_near_places_more", more):format(more)
+        end) or nil
     else
         low, high = low or 0, high or 0
         title = name and L.c_their_levels:format(name, low, high) or L.c_levels:format(low, high)

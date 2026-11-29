@@ -134,6 +134,8 @@ window.FAMULUS_I18N.de = {
   c_death_nowhere: 'Gefallen',
   c_deaths_nowhere: '%d-mal gefallen',
   c_zone_nowhere: 'Neues Gebiet entdeckt',
+  c_zone: '%s entdeckt',
+  c_zones: '%d neue Gebiete entdeckt',
   c_react: 'Klicken, um zu reagieren',
   c_react_given: 'Du hast reagiert. Ein weiterer Klick nimmt es zurück.',
   c_reactions_from: 'Reaktionen von',
