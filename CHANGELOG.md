@@ -3,6 +3,27 @@
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
 That section becomes the changelog of the file on CurseForge and Wago.
 
+## 0.5.0
+
+Still a beta. Famulus has a new look, and the sidebar shows who of your friends and guild is
+playing right now.
+
+### Window
+- New: "Online now" in the sidebar, below the three areas. It lists who of your friends and guild
+  is playing and where, your own zone first; group members are left out. A click opens
+  Fellowship › Nearby. It needs "Nearby" switched on and says so while it is off.
+- Sharp corners everywhere, Commissioner for text and the game's Friz Quadrata for headings.
+- Finer lines, lighter than the grounds they part. Head and sidebar share one ground, without a
+  line below the head.
+- The window opens at 90 % instead of 100 %, so lines stay one pixel wide more often. If you
+  never changed its size, it is now a little smaller; Settings › Appearance changes it.
+- The grain lies evenly over the whole window and is finer.
+- The three areas in the sidebar show an icon of the game, grey until chosen, then in colour.
+
+### Chronicle
+- A calmer timeline: only a big event's dot glows, the others are plain or muted squares, and the
+  line from dot to card is quieter.
+
 ## 0.4.0
 
 Still a beta. Your group hears about your challenges and cleared dungeons, bosses count in every
