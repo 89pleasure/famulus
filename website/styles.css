@@ -134,7 +134,7 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 .lead { font-size: clamp(1.06rem, 1.45vw, 1.25rem); line-height: 1.55; color: var(--text-dim); max-width: 60ch; text-wrap: pretty; }
 
 .eyebrow { display: flex; align-items: center; gap: 12px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
-.eyebrow__mark { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px 2px var(--accent-glow); }
+.eyebrow__mark { width: 6px; height: 6px; border-radius: 0; background: var(--accent); box-shadow: 0 0 12px 2px var(--accent-glow); }
 .eyebrow__num { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .eyebrow__num::after { content: ""; display: inline-block; width: 28px; height: 1px; margin-left: 12px; vertical-align: middle; background: var(--text-muted); opacity: 0.6; }
 
@@ -211,7 +211,7 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 .pick__menu button:focus-visible { outline-offset: -2px; }
 .pick__menu button[aria-checked="true"] { color: var(--text); }
 /* The chosen one: a glowing dot at the end of its line. */
-.pick__menu button[aria-checked="true"]::after { content: ""; flex: none; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+.pick__menu button[aria-checked="true"]::after { content: ""; flex: none; width: 6px; height: 6px; margin-left: auto; border-radius: 0; background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
 /* "Random" stands apart from the worlds, a line below it. */
 .pick__menu [data-world="random"] { position: relative; margin-bottom: 9px; }
 .pick__menu [data-world="random"]::before { content: ""; position: absolute; left: 10px; right: 10px; bottom: -5px; height: 1px; background: var(--divider); }
@@ -802,7 +802,7 @@ button.fwin__entry:hover, button.fwin__card:hover { color: var(--text); }
 .story--medium { --pic: 48px; }
 .story--high { --dot: 9px; --pic: 56px; }
 .story--low, .story--medium, .story--high { --dot-top: calc(29px + 14px + var(--pic) / 2); }
-.story__dot { position: absolute; top: var(--dot-top); width: var(--dot); height: var(--dot); margin-top: calc(var(--dot) / -2); border-radius: 50%; background: var(--accent2); box-shadow: 0 0 0 var(--dot) color-mix(in srgb, var(--accent) 10%, transparent), 0 0 calc(var(--dot) * 2.4) var(--accent-glow); }
+.story__dot { position: absolute; top: var(--dot-top); width: var(--dot); height: var(--dot); margin-top: calc(var(--dot) / -2); border-radius: 0; background: var(--accent2); box-shadow: 0 0 0 var(--dot) color-mix(in srgb, var(--accent) 10%, transparent), 0 0 calc(var(--dot) * 2.4) var(--accent-glow); }
 .story__dot::before { content: ""; position: absolute; top: 50%; width: calc(34px - var(--dot) / 2); height: 1px; background: var(--accent-trail); }
 .story:nth-child(odd) .story__dot { right: calc(-34px - var(--dot) / 2); }
 .story:nth-child(odd) .story__dot::before { right: 100%; }
@@ -1080,7 +1080,7 @@ div.nrow:hover { background-color: transparent; }
 .toast__text span { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Whose it is, small, behind a glowing dot; none for your own events. */
 .toast__who { display: flex; align-items: center; gap: 7px; margin-bottom: 1px; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.toast__who::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--accent2); box-shadow: 0 0 6px 1px var(--accent-glow); }
+.toast__who::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 0; background: var(--accent2); box-shadow: 0 0 6px 1px var(--accent-glow); }
 /* Runs out while the card stays. */
 .toast__bar { position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 0; background: linear-gradient(90deg, var(--accent), var(--accent2)); transform-origin: left; animation: run-out linear forwards; }
 @keyframes run-out { to { transform: scaleX(0); } }
@@ -1256,7 +1256,7 @@ code { padding: 1px 6px; border-radius: 0; background: rgb(255 255 255 / 0.07); 
 .footer__version b { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .footer__version .icon { color: var(--text-muted); transition: color 0.2s, transform 0.25s var(--ease); }
 .footer__version:hover .icon { color: var(--accent2); transform: translate(2px, -2px); }
-.footer__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px 1px var(--accent-glow); }
+.footer__dot { width: 6px; height: 6px; border-radius: 0; background: var(--accent); box-shadow: 0 0 10px 1px var(--accent-glow); }
 .footer__sep { color: var(--text-muted); }
 .footer__cols { display: grid; grid-template-columns: repeat(3, auto); gap: 32px 64px; }
 .footer__head { font-size: 12px; font-weight: 600; line-height: 1.4; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }

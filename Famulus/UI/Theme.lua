@@ -539,11 +539,14 @@ end)
 ns:On("PROFILE_CHANGED", UI.ApplyTheme)
 ns:On("DATABASE_READY", UI.ApplyTheme)
 
--- Size of one physical screen pixel in the frame's coordinates, so hairlines
--- stay crisp at every UI scale.
+-- Size of one physical screen pixel in the frame's coordinates: lines,
+-- borders and the grain's texels. Until 2026-11-30 it was a whole UI unit
+-- rounded to pixels (GetNearestPixelSize(1, ...)), two pixels at 4K with a UI
+-- scale of 0.53, and lines looked heavier than on the website.
 function UI.Pixel(frame)
-    if PixelUtil and PixelUtil.GetNearestPixelSize then
-        return PixelUtil.GetNearestPixelSize(1, frame:GetEffectiveScale(), 1)
+    local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor()
+    if factor then
+        return factor / frame:GetEffectiveScale()
     end
     return 1
 end

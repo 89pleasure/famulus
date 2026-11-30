@@ -20,7 +20,9 @@ owner.
   `website-node` in the same file starts a small Node server without packages (since
   2026-11-24).
 - **Sharp corners and Commissioner (2026-11-30, with the addon):** every `border-radius` is 0
-  except circles (`50%`) and `inherit`; the text is Commissioner instead of Inter. Headings stay
+  except circles (`50%`) and `inherit`; the small glowing dots are square too since the same
+  day, as in the addon (the hero's mark, the book's line, the live feed card's head, the chosen
+  menu entry, the footer's version), while avatars, crests, sparks and snow stay round; the text is Commissioner instead of Inter. Headings stay
   Commissioner: the addon's Friz Quadrata is Blizzard's and not ours to put on a web page. The
   rebuilt window's outline is the darker accent, as in the addon
   (`color-mix(in srgb, var(--accent) 62%, #000)`). **Behind:** the screenshots in the header and

@@ -704,14 +704,14 @@ check(window ~= nil and window:IsShown(), "/fam opens the window")
 mock.Advance(0.3)
 check(window:GetAlpha() == 1, "fade-in finishes")
 check(mock.CountOnUpdateFrames() == 0, "no animation keeps running afterwards (got " .. mock.CountOnUpdateFrames() .. ")")
-do -- grain: one texel per screen pixel, not per UI unit rounded to pixels (3 x 3 blocks at 4K)
-    check(window.grain and window.grain.Fit and ns.UI.ScreenPixel(window) == ns.UI.Pixel(window),
-        "the window's grain can be fitted again; without the client's factor a screen pixel falls back to UI.Pixel")
+do -- one pixel is one screen pixel: lines, borders and the grain (before, a UI unit rounded to pixels, 2 at 4K)
+    check(window.grain and window.grain.Fit and ns.UI.Pixel(window) == 1,
+        "the window's grain can be fitted again; without the client's factor a pixel is one unit")
     PixelUtil.GetPixelToUIUnitFactor = function()
         return 768 / 2160
     end
-    check(math.abs(ns.UI.ScreenPixel(window) - 768 / 2160 / window:GetEffectiveScale()) < 1e-9,
-        "at 4K a screen pixel is 768/2160 of a UI unit, whatever UI.Pixel says")
+    check(math.abs(ns.UI.Pixel(window) - 768 / 2160 / window:GetEffectiveScale()) < 1e-9,
+        "at 4K a pixel is 768/2160 of a UI unit over the effective scale, not a unit rounded to pixels")
     PixelUtil.GetPixelToUIUnitFactor = nil
 end
 

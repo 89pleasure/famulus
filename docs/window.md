@@ -302,10 +302,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   level +250, `UI.Grain(..., even)`), like the website's `body::after`; `GRAIN_BAND` and the
   welcome page's own band are gone. Every grain texture is drawn with `"NEAREST"` (the fourth
   argument of `SetTexture`), so a texel stays one sharp pixel; filtered, neighbours blurred into
-  coarser specks. One texel is one **screen** pixel (`UI.ScreenPixel`:
-  `PixelUtil.GetPixelToUIUnitFactor()` over the effective scale), not `UI.Pixel`, which rounds a
-  whole UI unit to pixels for lines: at 4K that made every grain 3 × 3 pixels (seen in game on
-  2026-11-30, "too coarse"). `grain:Fit()` sets it again when the window's scale changes and on
+  coarser specks. One texel is one **screen** pixel (`UI.Pixel`, see "Shape"); sized
+  by a UI unit rounded to pixels, every grain was a block of pixels (seen in game on 2026-11-30,
+  "too coarse"). `grain:Fit()` sets it again when the window's scale changes and on
   every opening (the game's UI scale). Checked against the mock only, not yet seen in game. The content gets slightly darker
   towards the bottom. In addition, small embers rise (`UI.Embers`): textures with the client's
   animations (`AnimationGroup`, `Alpha` and `Translation`), so without `OnUpdate` and without Lua
@@ -453,9 +452,17 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   All checked against the mock only; open in game are above all `SetGradient` on image textures
   (switch, button, logo), horizontal gradients and the strength of the glow effects.
 - **Shape: sharp corners (since 2026-11-30, the owner's request; seen in game).** A shape is one texture (`UI.Rect`), a card two
-  (`UI.Card`: the border's colour under a fill one pixel inside). The switch's knob is a square
-  too. Dots, avatars, crests and the minimap button stay round: they are circles, not rounded
-  corners, and WoW's portraits are round as well (the owner). The window's outline is the darker
+  (`UI.Card`: the border's colour under a fill one pixel inside). **One pixel is one screen
+  pixel** (`UI.Pixel`: `PixelUtil.GetPixelToUIUnitFactor()` over the frame's effective scale),
+  so lines and borders are as fine as the website's (the owner noticed they looked heavier).
+  Until 2026-11-30 it was a UI unit rounded to whole pixels (`GetNearestPixelSize(1, ...)`): 2
+  pixels at 4K with a UI scale of 0.53. Open in game: whether a 1-pixel border stays whole on
+  frames that do not sit on the pixel grid (moving the window, the book's cards, the window
+  scale option). The switch's knob is a square
+  too, and so is the glowing dot (`UI.GlowDot`: a square of the accent, its glow soft and round;
+  the owner, 2026-11-30, the same on the website). Avatars, crests, the online dot and the
+  minimap button stay round: they are circles, not rounded corners, and WoW's portraits are
+  round as well (the owner). The window's outline is the darker
   accent (`accentEdge`). Until 2026-11-30 corners were quarter circles of `circle.tga` plus three
   rectangles (`UI.Round`, seven textures; window 12, cards 10, controls 6–8); git has them. Soft
   shadow around window and menus (`UI.Shadow(frame, spread, drop, token)`, `shadow.tga`); its

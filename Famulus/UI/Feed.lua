@@ -642,7 +642,7 @@ function Arrange(card, glide)
 
     card.height = height
     -- The grain keeps one texel per pixel whatever the size.
-    local tile = GRAIN_TEXELS * UI.ScreenPixel(card)
+    local tile = GRAIN_TEXELS * UI.Pixel(card)
     card.grain:SetTexCoord(0, (width - GROUND_INSET * 2) / tile, 0, (height - GROUND_INSET * 2) / tile)
     local fromWidth, fromHeight = card:GetWidth(), card:GetHeight()
     if glide and card:IsShown() and (fromWidth ~= width or fromHeight ~= height) then
