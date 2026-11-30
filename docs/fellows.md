@@ -369,7 +369,10 @@ without "Where your people are".
   friends can be out of reach: another mode or the other faction (`factionName ~=
   UnitFactionGroup("player")`). The mode is the middle of the game account's `richPresence`
   ("Forever - PvP - Redridge Mountains", `NearbyService.Mode`), the player's own from
-  `C_BattleNet.GetGameAccountInfoByGUID(UnitGUID("player"))`; without it only the faction counts.
+  `C_BattleNet.GetGameAccountInfoByGUID(UnitGUID("player"))` or, failing that (2026-11-30 a
+  friend on PvP showed as in reach, so the client probably does not give the player's own game
+  account; Blizzard uses this call only for friends), from a Battle.net friend who is also on the
+  friends list or in the guild, who shares the player's mode; without either only the faction counts.
   - **Why not the realm (in game, 2026-11-27):** `GetRealmID()` says 0, `GetRealmName()` is
     empty, and `realmID`, `realmName` and `realmDisplayName` are empty for every Battle.net
     friend. `C_BattleNet.IsGameAccountOnSameRealm` (which Blizzard's tooltip uses for "cannot
