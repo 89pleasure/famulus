@@ -179,8 +179,6 @@ window.FAMULUS_I18N.de = {
   c_week_crafts: 'Berufe und Meilensteine',
   c_companions: 'Freunde',
   c_crafts: 'Berufe',
-  c_online: 'online',
-  c_offline: 'offline',
   c_p_level: 'Stufe %d',
   c_rail_filter: 'Wähle einen Namen aus, um die Einträge dieser Person zu sehen. Wähle ihn erneut, um wieder alle Einträge zu sehen.',
   c_only_who: 'Nur Ereignisse von %s',

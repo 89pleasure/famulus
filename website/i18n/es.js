@@ -179,8 +179,6 @@ window.FAMULUS_I18N.es = {
   c_week_crafts: 'Profesiones e hitos',
   c_companions: 'Amigos',
   c_crafts: 'Profesiones',
-  c_online: 'en línea',
-  c_offline: 'fuera de línea',
   c_p_level: 'Nivel %d',
   c_rail_filter: 'Selecciona un nombre para ver las entradas de esa persona. Vuelve a seleccionarlo para verlas todas.',
   c_only_who: 'Entradas de %s',

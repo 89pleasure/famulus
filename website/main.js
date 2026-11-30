@@ -777,11 +777,11 @@
     },
   ];
 
-  // What the friends shared: online or not, and their stats (deaths,
-  // creatures defeated, quests, dungeons; the game's statistics).
+  // What the friends shared: their stats (deaths, creatures defeated,
+  // quests, dungeons; the game's statistics).
   const COMPANIONS = {
-    [MIRA]: { online: true, profile: [212, 4810, 388, 41] },
-    [BORIN]: { online: false, profile: [340, 3102, 251, 27] },
+    [MIRA]: { profile: [212, 4810, 388, 41] },
+    [BORIN]: { profile: [340, 3102, 251, 27] },
   };
   const CRAFTS = [
     { name: 'n_tailoring', value: 92, max: 150 },
@@ -1066,20 +1066,17 @@
 
   function personButton(who, line) {
     const name = nameOf(who);
-    const online = COMPANIONS[who].online;
     const button = make('button', 'person');
     button.type = 'button';
     button.dataset.who = who;
     button.setAttribute('aria-pressed', String(bookWho === who));
+    // The name with the level at its right; the line below has the whole width.
+    const head = make('span', 'person__head');
+    head.append(make('strong', '', name), make('span', 'person__level', t('c_p_level', PEOPLE[who].level)));
     const text = make('span', 'person__text');
-    text.append(make('strong', '', name));
+    text.append(head);
     if (line) text.append(make('span', '', line));
-    const end = make('span', 'person__end');
-    end.append(
-      make('span', '', t('c_p_level', PEOPLE[who].level)),
-      make('span', `person__state${online ? ' is-online' : ''}`, t(online ? 'c_online' : 'c_offline')),
-    );
-    button.append(make('span', 'avatar', initial(name)), text, end);
+    button.append(make('span', 'avatar', initial(name)), text);
     button.addEventListener('click', () => {
       bookWho = bookWho === who ? null : who;
       focusWho = who;

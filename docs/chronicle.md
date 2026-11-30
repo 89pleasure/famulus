@@ -44,15 +44,15 @@ picture-book look are built and checked against the mock only.
     professions and milestones; only the character being played, last seven days, first name on
     the right; numbers, not a sentence: one was tried on 2026-11-30 and taken back, the owner:
     numbers read better there) and card "Friends" (alias, then time or day and the last event, so a long event is cut off
-    rather than the time; level, online/offline).
+    rather than the time; level on the right). No online/offline since 2026-11-30 (the owner's
+    request): the sidebar's "Online now" shows who is playing, so the line below the name has
+    the row's whole width.
     "My journey": "This week" and "Professions" with points and bars. "Friends": one card per
-    person with their "Stats" (until 2026-11-24 "Profile"; level, online, the four shared
+    person with their "Stats" (until 2026-11-24 "Profile"; level, the four shared
     numbers), without shared numbers "No stats shared yet."; these cards no longer stand above
     the book.
   - Companions are everyone with an entry or a profile (`ChronicleService.Companions`), most
-    recently heard from first. Level: the higher of the last level entry and the profile. Online:
-    `ChronicleService.OnlineCheck` looks into the friends list and guild roster once per build;
-    the state applies when the window is built and is not updated when someone comes online.
+    recently heard from first. Level: the higher of the last level entry and the profile.
   - A click on a companion (list or stats) shows only their events in the book; above it stands
     "Only events of …" with "Show all", a second click lifts the filter. Another tab, another page
     or closing the window forgets the choice (`chronicleWho`). If the fellow travellers know the
@@ -999,9 +999,7 @@ picture-book look are built and checked against the mock only.
     (`ChronicleService.LearnClasses`). The guild roster names the class of every member, even
     offline, already in the form `MAGE` (eleventh value of `GetGuildRosterInfo`, passed on by
     `SocialService.EachGuildMember` as the fifth value); the friends list only for
-    friends who are online. Online/offline in the rail still comes from
-    `ChronicleService.OnlineCheck`; that is two looks into the lists per build, deliberately not
-    merged, so that `SocialService` stays at one question per function. This happens while
+    friends who are online. This happens while
     building the tab, before the rail, so the
     class is visible right away. No game event, no timer: without an open window nothing
     runs for it. Only remembered for people with an entry or stats; "My journey" does not

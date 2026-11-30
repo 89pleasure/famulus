@@ -958,16 +958,6 @@ local LINK_SPELL = {
     [186] = 2656, -- Mining
 }
 
--- Who is online now, from one look at the friends list and the guild roster
--- (SocialService.Online): a function that answers for a character name. For
--- the window, which asks for many companions at once.
-function ChronicleService.OnlineCheck()
-    local find = ns.SocialService.Online()
-    return function(name)
-        return find(name) ~= nil
-    end
-end
-
 -- Remembers the classes the friends list and the guild roster tell
 -- (SocialService.Classes) of the people the chronicle tells of, so that
 -- they stay when those people are gone from the lists. The window does

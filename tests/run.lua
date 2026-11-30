@@ -4161,13 +4161,13 @@ do -- the guild roster and the friends list tell classes; shown, the chronicle r
     check(Chronicle.Class("Jaina Proudmoore") == nil, "a tab without friends does not look at the lists")
     mock.Click(tabButton("Everyone"))
     check(Chronicle.Class("Jaina Proudmoore") == "PRIEST"
-        and railCard("people").rows[1].class:IsShown() and not railCard("people").spec.people[1].online,
+        and railCard("people").rows[1].class:IsShown(),
         "the guild roster tells the class of a member who is offline, shown at once in the rail")
     check(Chronicle.Class("Thrall Hellscream") == nil, "only of people the chronicle tells of")
     mock.state.guild = nil
     mock.state.friends = { { name = "Jaina Proudmoore", guid = "Player-1-JAINA", connected = true, level = 20, className = "Mage" } }
     mock.Click(tabButton("Friends"))
-    check(Chronicle.Class("Jaina Proudmoore") == "MAGE" and railCard("brief").spec.online,
+    check(Chronicle.Class("Jaina Proudmoore") == "MAGE",
         "the friends list tells it of a friend who is online")
     mock.state.friends = {}
     mock.Click(tabButton("Everyone"))
@@ -4325,14 +4325,14 @@ do -- my journey: the week and the professions
         "my journey: the week, and the character's professions with their points")
     mock.state.professions = nil
 end
-do -- companions: one profile each, and whether they are online
+do -- companions: one profile each; who is online stands in the sidebar only
     Chronicle.Profile("Jaina Proudmoore", { level = 21, stats = { [60] = 12, [107] = 3456 } })
     mock.state.friends = { { name = "Jaina Proudmoore", guid = "Player-1-JAINA", connected = true, level = 21 } }
     mock.Click(tabButton("Friends"))
     local brief = railCard("brief")
-    check(brief and brief.spec.level == "Level 21" and brief.spec.online and brief.spec.stats[1].value == "12"
-        and brief.spec.stats[1].label == "Deaths" and brief.spec.stats[3].value == "-" and brief.rows[1].state:GetText() == "online",
-        "companions: a profile with their numbers, online from the friends list")
+    check(brief and brief.spec.level == "Level 21" and brief.spec.online == nil and brief.spec.stats[1].value == "12"
+        and brief.spec.stats[1].label == "Deaths" and brief.spec.stats[3].value == "-",
+        "companions: a profile with their numbers, without online or offline")
     mock.Click(brief.rows[1])
     check(#bookFrames("story") == 1 and window.bookFilter:IsVisible(), "a profile narrows the book as well")
     FamulusDB.chronicle.profiles = nil
@@ -5770,7 +5770,7 @@ check(railCard("stats").spec.stats[1].wide and railCard("stats").spec.stats[1].l
 check(railCard("group").spec.names == "Mira and Borin" and railCard("group").spec.note == "4×" and railCard("group").crests[2]:IsShown()
     and railCard("group").names:GetText() == "Mira and Borin", "the group that came together most often this week, with their crests")
 check(railCard("people").spec.people[1].name == "Mira Stormfeather" and railCard("people").spec.people[1].level == "12 h 50 min"
-    and not railCard("people").rows[1].state:IsShown(), "and with whom you spent the most time, without online or offline")
+    and railCard("people").rows[1].level:IsShown(), "and with whom you spent the most time")
 mock.Click(railCard("people").rows[1])
 mock.Advance(0.1)
 check(overview.card:IsShown() and overview.card.name:GetText() == "Mira Stormfeather" and window.tabs.back:IsShown(),

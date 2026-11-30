@@ -10,12 +10,12 @@
 --       { kind = "people", title = "Companions", note = "3", hint = "Click a name ...",
 --         people = { { key = "<who>", initial = "J", class = "MAGE", name = "Jule",
 --                      line = "Reached level 22  ·  19:58", level = "Level 22",
---                      online = true, selected = false } },
+--                      selected = false } },
 --         onSelect = function(key) end },
 --       { kind = "bars", title = "Professions",
 --         bars = { { label = "Tailoring", value = 92, max = 150 } } },
 --       { kind = "brief", key = "<who>", initial = "J", class = "MAGE", name = "Jule",
---         level = "Level 21", online = true,
+--         level = "Level 21",
 --         selected = false, stats = { ... } or nil, empty = "No profile",
 --         onSelect = function(key) end },
 --       { kind = "note", title = "Profiles", text = "..." },
@@ -30,13 +30,12 @@
 --         more = "3 more zones" },
 --   }
 --
--- A number may stand alone in its row (stats: { wide = true }); a person
--- without `online` shows no state, only the words on the right (`level`).
+-- A number may stand alone in its row (stats: { wide = true }). Who is
+-- online stands in the sidebar ("Online now"), not here.
 --
 -- Frames are made as needed and used again; nothing runs per frame.
 
 local _, ns = ...
-local L = ns.L
 local UI = ns.UI
 
 local GAP = 8 -- between two cards
@@ -103,8 +102,8 @@ local function Cell(card, index)
     return cell
 end
 
--- A person: avatar, name and a line below it; level and whether they are
--- online on the right. A click narrows the book to them.
+-- A person: avatar, name and a line below it; the level on the right of
+-- the name. A click narrows the book to them.
 local function Row(card, index)
     local row = card.rows[index]
     if row then
@@ -147,11 +146,6 @@ local function Row(card, index)
     row.level = UI.Text(row, 12, "textDim")
     row.level:SetPoint("TOPRIGHT", -14, -9)
     row.level:SetJustifyH("RIGHT")
-    row.state = UI.Text(row, 11, "textMuted")
-    row.state:SetPoint("TOPRIGHT", row.level, "BOTTOMRIGHT", 0, -3)
-    row.state:SetJustifyH("RIGHT")
-    row.dot = UI.Icon(row, "circle", 6, "accent")
-    row.dot:SetPoint("RIGHT", row.state, "LEFT", -5, 0)
 
     row:SetScript("OnEnter", function(self)
         if not self.selected then
@@ -307,16 +301,11 @@ local function SetRow(row, person, width, onSelect)
     row.line:SetText(person.line or "")
     row.level:SetShown(person.level ~= nil)
     row.level:SetText(person.level or "")
-    local state = person.online ~= nil
-    row.state:SetShown(state)
-    row.dot:SetShown(state)
-    row.state:SetText(person.online and L.c_online or L.c_offline)
-    UI.Tint(row.dot, person.online and "accent" or "track")
-    -- The words on the right take what they need; name and line the rest.
-    local right = math.max(person.level and row.level:GetStringWidth() or 0, state and row.state:GetStringWidth() + 11 or 0)
-    local textWidth = width - 54 - 14 - right - 10
-    row.name:SetWidth(textWidth)
-    row.line:SetWidth(textWidth)
+    -- The level on the right takes what it needs beside the name; the line
+    -- below has the row's whole width.
+    local right = person.level and row.level:GetStringWidth() + 10 or 0
+    row.name:SetWidth(width - 54 - 14 - right)
+    row.line:SetWidth(width - 54 - 14)
     row:SetWidth(width)
 end
 
