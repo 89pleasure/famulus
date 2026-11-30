@@ -1330,10 +1330,13 @@ window.FamulusScene = (() => {
   function parallax(hero) {
     // Asked for whenever it matters: the setting can change while the page is open.
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    const collect = () => [...hero.querySelectorAll('[data-depth]')].map(element => ({
-      element,
-      depth: parseFloat(element.dataset.depth),
-    }));
+    // Where the browser can tie an animation to the scroll, styles.css moves
+    // the layers with it; then only the pointer is left for this script.
+    const timeline = CSS.supports('animation-timeline: scroll()');
+    const collect = () => [...hero.querySelectorAll('[data-depth]')].map(element => {
+      element.style.setProperty('--depth', element.dataset.depth);
+      return { element, depth: parseFloat(element.dataset.depth) };
+    });
     let layers = collect();
     const copy = hero.querySelector('.hero__copy');
     const target = { x: 0, y: 0 };
@@ -1357,20 +1360,22 @@ window.FamulusScene = (() => {
       if (!visible) return;
       now.x += (target.x - now.x) * 0.07;
       now.y += (target.y - now.y) * 0.07;
-      const scrolled = Math.max(0, Math.min(scrollY, hero.offsetHeight));
+      const height = hero.offsetHeight;
+      document.documentElement.style.setProperty('--hero-h', `${height}px`);
+      const scrolled = timeline ? 0 : Math.max(0, Math.min(scrollY, height));
       for (const { element, depth } of layers) {
         const dx = -now.x * depth * 34;
         const dy = scrolled * (1 - depth) * 0.55 - now.y * depth * 14;
         element.style.transform = `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0)`;
       }
-      if (copy) {
+      if (copy && !timeline) {
         copy.style.transform = `translate3d(0,${(scrolled * 0.2).toFixed(1)}px,0)`;
         copy.style.opacity = Math.max(0, 1 - scrolled / (hero.offsetHeight * 0.62)).toFixed(3);
       }
       if (Math.abs(target.x - now.x) > 0.0015 || Math.abs(target.y - now.y) > 0.0015) request();
     }
 
-    addEventListener('scroll', request, { passive: true });
+    if (!timeline) addEventListener('scroll', request, { passive: true });
     addEventListener('resize', request);
     if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
       hero.addEventListener('pointermove', event => {
