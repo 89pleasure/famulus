@@ -42,7 +42,8 @@ picture-book look are built and checked against the mock only.
     (see "Settings tabs" in `docs/window.md`).
   - "Everyone": card "This week" (level with number of level-ups, deaths, newly discovered zones,
     professions and milestones; only the character being played, last seven days, first name on
-    the right) and card "Friends" (alias, then time or day and the last event, so a long event is cut off
+    the right; numbers, not a sentence: one was tried on 2026-11-30 and taken back, the owner:
+    numbers read better there) and card "Friends" (alias, then time or day and the last event, so a long event is cut off
     rather than the time; level, online/offline).
     "My journey": "This week" and "Professions" with points and bars. "Friends": one card per
     person with their "Stats" (until 2026-11-24 "Profile"; level, online, the four shared

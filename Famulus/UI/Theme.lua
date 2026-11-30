@@ -170,20 +170,20 @@ local WHITE, BLACK = { 1, 1, 1, 1 }, { 0, 0, 0, 1 }
 
 -- Lightness of each ground and text level, and how much of the scheme's
 -- saturation it takes ({ lightness, share }).
--- Lines and borders are a little darker than the darker of the two grounds
--- they part, never lighter: they read like a soft groove, not a bright edge.
+-- Lines and borders are lighter than the grounds they part, as in the window
+-- the website draws (--card-border, --control-border, --divider there).
 local ladder = {
     sidebar = { 0.070, 1 },
     window = { 0.092, 1 },
-    windowBorder = { 0.054, 1 }, -- outline and the lines of head and sidebar
+    windowBorder = { 0.054, 1 }, -- the bug report's outline
     card = { 0.125, 1 },
-    cardBorder = { 0.074, 1 }, -- a card on the window; the line below the tabs
+    cardBorder = { 0.185, 0.9 }, -- a card on the window
     control = { 0.150, 1 },
-    controlBorder = { 0.105, 1 }, -- a button or picture on a card
+    controlBorder = { 0.230, 0.9 }, -- a button or picture on a card
     field = { 0.055, 1 },
-    fieldBorder = { 0.045, 1 },
+    fieldBorder = { 0.160, 0.9 },
     inset = { 0.055, 1 },
-    divider = { 0.090, 1 }, -- lines inside a card
+    divider = { 0.160, 0.9 }, -- lines inside a card; the content's top and left edge
     track = { 0.240, 0.9 },
     text = { 0.945, 0.9 },
     textDim = { 0.740, 0.5 },
@@ -200,7 +200,7 @@ local washes = {
     sheen = { 1, 1, 1, 0.10 }, -- light catching the top edge of the window
     sheenSoft = { 1, 1, 1, 0.06 }, -- the same on a card
     sunken = { 0, 0, 0, 0.16 }, -- rows that lie deeper in their card
-    grain = { 1, 1, 1, 0.03 }, -- noise over the grounds
+    grain = { 1, 1, 1, 0.02 }, -- noise over the grounds
     grainEnd = { 1, 1, 1, 0 }, -- where it fades out
     dusk = { 0, 0, 0, 0.22 }, -- the grounds grow darker towards the bottom
     clear = { 0, 0, 0, 0 },

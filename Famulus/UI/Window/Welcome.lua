@@ -254,15 +254,14 @@ function Welcome.Build(window, size, actions)
     end)
     page:Hide()
 
-    -- The window's ground, square at the top where the head joins: grain
-    -- running on from the head, darker towards the bottom, a glow behind
-    -- the logo and sparks rising through it all.
+    -- The window's ground, square at the top where the head joins: darker
+    -- towards the bottom, a glow behind the logo and sparks rising through it
+    -- all. The window's grain lies over the page.
     UI.Rect(page, "window")
     local dusk = page:CreateTexture(nil, "BACKGROUND", nil, 3)
     dusk:SetPoint("TOPLEFT", page, "TOPLEFT", 3, -math.floor(size.height * 0.45 - size.head))
     dusk:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -3, 3)
     UI.Shade(dusk, "VERTICAL", "clear", "dusk")
-    UI.Grain(page, 3, 0, 3, height - (size.grain - size.head), width, height)
     page.embers = UI.Embers(page, 16, 0, width, height, 37)
 
     -- view: "start", "done" or the number of the step shown. switched: the

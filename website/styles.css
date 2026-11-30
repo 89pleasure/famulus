@@ -513,21 +513,37 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 
 /* The addon's window below the camp: it rises into the foot of the hero and
    fades into the page further down, as if the screenshot went on. The window
-   is 1180 x 730 in the game; its corners are 12 of those. */
+   is 1180 x 730 in the game. */
 .shot { position: relative; z-index: 1; width: min(1180px, 100% - 48px); margin: calc(-1 * var(--lift)) auto 0; }
 .shot::before { content: ""; position: absolute; inset: -14% 4% 40%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 13%, transparent), transparent); pointer-events: none; }
+/* Where the hero ends (var(--lift) below the window's top), the hairline of a
+   tinted section, across the page behind the window. */
+.shot::after { content: ""; position: absolute; top: var(--lift); left: 50%; z-index: -1; width: 100vw; translate: -50% 0; border-top: 1px solid var(--hairline); pointer-events: none; }
 .shot__frame { -webkit-mask-image: linear-gradient(180deg, #000 56%, transparent 96%); mask-image: linear-gradient(180deg, #000 56%, transparent 96%); }
 .shot__window { display: block; width: 100%; height: auto; border-radius: 0; }
-/* The first section's glow drifts up into the window's fading foot instead of
-   being cut off at the section's top edge. */
-.shot + .section { overflow: visible; overflow-x: clip; }
 
 /* ---------- Sections ---------- */
 
 .section { position: relative; isolation: isolate; overflow: clip; padding: clamp(92px, 12vw, 168px) 0; }
+/* A soft half circle of the accent hanging from the top edge of a tinted section,
+   where the ground changes, as if lit from above; it takes the place of the
+   glowing circles. */
+.section--tinted::before { content: ""; position: absolute; inset: 0 0 auto; z-index: -1; height: min(560px, 70%); background: radial-gradient(ellipse 42% 100% at 50% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent); pointer-events: none; }
 .section--tinted { background: linear-gradient(180deg, hsl(var(--h) var(--s) 6.8%), var(--bg) 70%); border-top: 1px solid var(--hairline); }
 .section__head { max-width: 780px; margin-bottom: clamp(44px, 6vw, 76px); }
-.section__head h2 { margin: 20px 0 22px; }
+.section__head h2 { margin: 18px 0 22px; font-size: clamp(2rem, 4.2vw, 3.3rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
+.section__head h2:first-child { margin-top: 0; }
+/* A section of one of the addon's parts names it as the window's sidebar does:
+   its icon on a tile, then its name. The title below is a moment from the demo
+   that follows. */
+.area { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--text); }
+.area__tile { display: grid; place-items: center; width: 30px; height: 30px; background: var(--field); border: 1px solid var(--card-border); color: var(--accent); }
+/* The live feed's head in two columns: the moment on the left, what it does on
+   the right, so not every section opens the same way. */
+.section__head--split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 72px); align-items: end; max-width: none; }
+.section__head--split .area { grid-column: 1 / -1; }
+.section__head--split h2 { margin-bottom: 0; }
+.section__head--split .lead { max-width: 52ch; }
 
 /* The aliases' title (main.js): the character's name in its class colour,
    the alias in the accent behind it; both fade to the next example. One line
@@ -548,11 +564,14 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 
 .hint { margin-top: 22px; font-size: 14px; color: var(--text-muted); }
 
-.points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: clamp(56px, 8vw, 96px); }
-.points li { padding-top: 22px; border-top: 1px solid var(--hairline); position: relative; }
-.points li::before { content: ""; position: absolute; left: 0; top: -1px; width: 36px; height: 1px; background: linear-gradient(90deg, var(--accent), transparent); }
-.points h3, .steps h3 { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
-.points p, .steps p { margin-top: 8px; font-size: 15px; color: var(--text-dim); text-wrap: pretty; }
+/* What else a part does: rows like the notes at the end of a chapter, the
+   title on the left, the text beside it. */
+.points { max-width: 920px; margin-top: clamp(56px, 8vw, 96px); border-bottom: 1px solid var(--hairline); }
+.points li { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 8px 40px; padding: 20px 0; border-top: 1px solid var(--hairline); }
+.points h3 { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
+.steps h3 { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
+.points p, .steps p { font-size: 15px; color: var(--text-dim); text-wrap: pretty; }
+.steps p { margin-top: 8px; }
 
 /* ---------- The addon's window ---------- */
 
@@ -588,7 +607,6 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 .fwin__top { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 12px 0 24px; background: var(--sidebar); }
 .fwin__page { display: grid; min-width: 0; margin-right: auto; }
 .fwin__page strong { overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.fwin__page > span { overflow: hidden; font-size: 11.5px; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
 .fwin__page [hidden] { display: none; }
 .fwin__close { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 0; color: var(--text-muted); }
 .fwin__reset { flex: none; height: 30px; padding: 0 12px; border-radius: 0; border: 1px solid var(--control-border); background: none; font-size: 12.5px; font-weight: 500; color: var(--text-dim); transition: color 0.2s, border-color 0.2s, background-color 0.2s, opacity 0.2s; }
@@ -1330,7 +1348,7 @@ code { padding: 1px 6px; border-radius: 0; background: rgb(255 255 255 / 0.07); 
   .hero__inner { grid-template-columns: minmax(0, 1fr); }
   /* No column beside the copy, and the camp stands below it. */
   .hero__feed { display: none; }
-  .shot { margin-top: -40px; }
+  .shot { --lift: 40px; margin-top: -40px; }
   .hero__shade { background: linear-gradient(180deg, hsl(var(--h) calc(var(--s) * 1.6) 4% / 0.5), transparent 70%); }
   /* The camp gets room of its own below the text, so that the moon does
      not shine through the buttons; main.js pans it into view. */
@@ -1353,7 +1371,10 @@ code { padding: 1px 6px; border-radius: 0; background: rgb(255 255 255 / 0.07); 
   .wrap { width: min(var(--wrap), 100% - 36px); }
   .shot { width: calc(100% - 36px); }
   .nav { padding-inline: 18px; gap: 12px; }
-  .points, .steps { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .steps { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .points li { grid-template-columns: minmax(0, 1fr); }
+  .section__head--split { grid-template-columns: minmax(0, 1fr); }
+  .section__head--split h2 { margin-bottom: 22px; }
   .scene--mini .moon { display: none; }
   .hero .ridge { height: 520px; }
   .hero__facts { gap: 4px 18px; }

@@ -14,6 +14,7 @@ window.FAMULUS_I18N.en = {
   on: 'On',
   off: 'Off',
   w_reset: 'Reset',
+  w_aliases_d: 'Your own names for other players. Only you see them.',
   w_reset_confirm: 'Reset settings?',
   sh_goto: 'Screenshot %d of %d',
   w_entry_option: '%s  ·  %d option',

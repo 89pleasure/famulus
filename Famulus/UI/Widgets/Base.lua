@@ -180,15 +180,35 @@ end
 -- frame's edges; width, height: size of the frame.
 local GRAIN_TEXELS = 128
 
--- The grain thins out towards the bottom of its area.
-function UI.Grain(frame, left, top, right, bottom, width, height)
+-- One pixel of the screen in the frame's units. Not UI.Pixel, which rounds a
+-- whole UI unit to pixels for lines (about three at 4K): grain sized by it
+-- came out in blocks of three by three.
+function UI.ScreenPixel(frame)
+    local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor()
+    if factor then
+        return factor / frame:GetEffectiveScale()
+    end
+    return UI.Pixel(frame)
+end
+
+-- The grain thins out towards the bottom of its area, unless `even`.
+-- NEAREST keeps each texel one sharp pixel; filtered, neighbours blur into
+-- coarser specks. grain:Fit() again after a change of scale.
+function UI.Grain(frame, left, top, right, bottom, width, height, even)
     local grain = frame:CreateTexture(nil, "BACKGROUND", nil, 4)
-    grain:SetTexture(UI.media.grain, "REPEAT", "REPEAT")
+    grain:SetTexture(UI.media.grain, "REPEAT", "REPEAT", "NEAREST")
     grain:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -top)
     grain:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -right, bottom)
-    local tile = GRAIN_TEXELS * UI.Pixel(frame)
-    grain:SetTexCoord(0, (width - left - right) / tile, 0, (height - top - bottom) / tile)
-    UI.Shade(grain, "VERTICAL", "grain", "grainEnd", { textured = true })
+    function grain:Fit()
+        local tile = GRAIN_TEXELS * UI.ScreenPixel(frame)
+        self:SetTexCoord(0, (width - left - right) / tile, 0, (height - top - bottom) / tile)
+    end
+    grain:Fit()
+    if even then
+        UI.Tint(grain, "grain")
+    else
+        UI.Shade(grain, "VERTICAL", "grain", "grainEnd", { textured = true })
+    end
     return grain
 end
 

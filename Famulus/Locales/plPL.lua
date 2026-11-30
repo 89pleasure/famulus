@@ -10,10 +10,8 @@ L.area_aliases = "Przydomki"
 L.area_aliases_desc = "Twoje własne nazwy dla innych graczy. Widzisz je tylko ty."
 
 L.cat_general = "Ustawienia"
-L.cat_general_desc = "Ustawienia samego dodatku, nie gry."
 L.cat_aliases = "Przydomki"
 L.cat_about = "O dodatku"
-L.cat_about_desc = "Wersja, polecenia i to, co teraz działa."
 
 -- General options
 L.msg_book_offline = "Księga receptur postaci %s otwiera się tylko wtedy, gdy ta osoba jest online i jest na twojej liście znajomych lub w twojej gildii."

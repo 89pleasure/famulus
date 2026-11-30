@@ -54,7 +54,6 @@ window.FAMULUS_I18N.de = {
   w_chronicle: 'Chronik',
   w_fellows: 'Gemeinschaft',
   w_settings: 'Einstellungen',
-  w_settings_d: 'Einstellungen für das Addon selbst, nicht für das Spiel.',
   w_about: 'Über',
   w_tab_general: 'Allgemein',
   w_tab_appearance: 'Darstellung',
@@ -112,7 +111,7 @@ window.FAMULUS_I18N.de = {
 
   // 02 Chronicle
   ch_eyebrow: 'Chronik',
-  ch_title: 'Eure Reise als Bilderbuch.',
+  ch_title: 'Gestern: Uldaman, drei Tode, ein Archaedas.',
   ch_lead: 'In der Chronik bekommt jede Spielrunde ein eigenes Kapitel. Darin steht, was du und deine Freunde erlebt habt, vom ersten Besuch in einem neuen Gebiet bis zum Boss, den ihr endlich gelegt habt.',
   ch_tabs: 'Ansicht der Chronik',
   ch_tab_all: 'Alle',
@@ -198,7 +197,7 @@ window.FAMULUS_I18N.de = {
 
   // 03 Fellowship
   fw_eyebrow: 'Gemeinschaft',
-  fw_title: 'Wissen, wer dabei war.',
+  fw_title: 'Neun Bosse mit Lena, sieben mit Jonas.',
   fw_lead: 'Wer war beim letzten Dungeon dabei? In der Gemeinschaft siehst du, mit wem du unterwegs warst und wie viel Zeit ihr zusammen verbracht habt. Unter „Eure Geschichte“ findest du den Ort eurer ersten Begegnung und die Bosse, die ihr gemeinsam besiegt habt.',
   fw_hint: 'Wähle eine Person aus, um eure Geschichte zu öffnen. Über die Sprechblase probierst du das Anflüstern aus.',
   fw_p1_t: 'Verbundenheit, die wächst',
@@ -262,7 +261,7 @@ window.FAMULUS_I18N.de = {
 
   // 04 Live feed
   fd_eyebrow: 'Live-Einblendung',
-  fd_title: 'Dabei sein, wenn es passiert.',
+  fd_title: 'Am anderen Ende der Karte lernt Lena gerade reiten.',
   fd_lead: 'Wenn ein Freund einen Boss legt oder Reiten lernt, siehst du es direkt im Spiel. Auf der eingeblendeten Karte kannst du mit einem Klick reagieren. Position, Dauer und die angezeigten Ereignisse stellst du selbst ein. Auf Wunsch siehst du auch deine eigenen.',
   fd_mover: 'Zieh das Feld dorthin, wo die Karten erscheinen sollen.',
   fd_mover_keys: 'Verschiebe das Feld mit den Pfeiltasten.',
@@ -276,7 +275,6 @@ window.FAMULUS_I18N.de = {
   fd_move: 'Einblendung verschieben',
 
   // 05 Screenshots
-  sh_eyebrow: 'Screenshots',
   sh_slider: 'Screenshots',
   sh_prev: 'Vorheriger Screenshot',
   sh_next: 'Nächster Screenshot',
@@ -296,7 +294,6 @@ window.FAMULUS_I18N.de = {
   sh_welcome_alt: 'Die Willkommensseite zeigt die drei Bereiche und eine Liste der Funktionen, die sich gemeinsam einschalten lassen.',
   sh_aliases: 'In der Chatvorschau siehst du, wie ein Alias im Spiel angezeigt wird.',
   sh_aliases_alt: 'Links stehen die Alias-Funktionen. Rechts zeigt die Vorschau einen Alias im Chat.',
-  in_eyebrow: 'Installation',
   in_title: 'So installierst du Famulus.',
   in_s1_t: 'Installieren',
   in_s1_d: 'Installiere Famulus über die CurseForge-App oder die Wago-App. Für die manuelle Installation kopierst du den Ordner <code>Famulus</code> nach <code>World of Warcraft/_forever_/Interface/AddOns/</code>.',
@@ -309,7 +306,6 @@ window.FAMULUS_I18N.de = {
   in_rel_btn: 'Auf CurseForge herunterladen',
   in_rel_btn_wago: 'Auf Wago herunterladen',
 
-  hp_eyebrow: 'Hilfe',
   hp_title: 'Fragen am Lagerfeuer.',
   hp_lead: 'Hier findest du Antworten zur Einrichtung und zum Spielen mit Famulus. Auf GitHub kannst du Fragen stellen, Fehler melden und Ideen vorschlagen.',
   hp_t_start: 'Erste Schritte',

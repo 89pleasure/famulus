@@ -14,10 +14,8 @@ L.area_aliases = "Aliases"
 L.area_aliases_desc = "Your own names for other players. Only you see them."
 
 L.cat_general = "Settings"
-L.cat_general_desc = "Settings for the addon itself, not for the game."
 L.cat_aliases = "Aliases"
 L.cat_about = "About"
-L.cat_about_desc = "Version, commands and what is currently running."
 
 -- General options
 L.msg_book_offline = "%s's recipe book opens only while they are online and on your friends list or in your guild."

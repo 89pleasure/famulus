@@ -9,10 +9,8 @@ L.area_aliases = "Alias"
 L.area_aliases_desc = "I tuoi nomi per gli altri giocatori. Li vedi solo tu."
 
 L.cat_general = "Impostazioni"
-L.cat_general_desc = "Impostazioni dell'addon stesso, non del gioco."
 L.cat_aliases = "Alias"
 L.cat_about = "Informazioni"
-L.cat_about_desc = "Versione, comandi e cosa è attivo in questo momento."
 
 -- General options
 L.msg_book_offline = "Il libro delle ricette di %s si apre solo se quella persona è online e nella tua lista amici o nella tua gilda."

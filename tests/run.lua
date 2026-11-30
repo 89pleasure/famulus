@@ -704,6 +704,16 @@ check(window ~= nil and window:IsShown(), "/fam opens the window")
 mock.Advance(0.3)
 check(window:GetAlpha() == 1, "fade-in finishes")
 check(mock.CountOnUpdateFrames() == 0, "no animation keeps running afterwards (got " .. mock.CountOnUpdateFrames() .. ")")
+do -- grain: one texel per screen pixel, not per UI unit rounded to pixels (3 x 3 blocks at 4K)
+    check(window.grain and window.grain.Fit and ns.UI.ScreenPixel(window) == ns.UI.Pixel(window),
+        "the window's grain can be fitted again; without the client's factor a screen pixel falls back to UI.Pixel")
+    PixelUtil.GetPixelToUIUnitFactor = function()
+        return 768 / 2160
+    end
+    check(math.abs(ns.UI.ScreenPixel(window) - 768 / 2160 / window:GetEffectiveScale()) < 1e-9,
+        "at 4K a screen pixel is 768/2160 of a UI unit, whatever UI.Pixel says")
+    PixelUtil.GetPixelToUIUnitFactor = nil
+end
 
 -- Collect the row buttons and navigation buttons that were created.
 local function visibleRows()
@@ -813,13 +823,13 @@ check(ns.areas[1].id == "chronicle" and ns.areas[2].id == "fellows" and ns.areas
     and ns.categories[1] == "chronicle" and ns.categories[3] == "aliases",
     "the main features in order: chronicle, fellow travellers, aliases last")
 check(tabButton("Everyone") and tabButton("Everyone").selected
-    and window.area.name:GetText() == "Chronicle" and window.area.desc:GetText() == ns.L.area_chronicle_desc,
-    "the first page is the chronicle: named in the sidebar, the content headed by its first tab")
+    and window.area.name:GetText() == "Chronicle" and window.area.desc:GetText() == "",
+    "the first page is the chronicle: named in the head without a line below it, the content headed by its first tab")
 check(navButton("Chronicle") and navButton("Fellowship") and navButton("Aliases") and navButton("Settings") and navButton("About"),
     "the head lists the main features and the addon's own pages")
 mock.Click(navButton("Aliases"))
 check(not tabButton("Names") and not tabButton("Settings") and window.area.name:GetText() == "Aliases"
-    and window.area.desc:GetText() == ns.L.area_aliases_desc, "the aliases page is only its list: no tabs, its settings are on the Settings page")
+    and window.area.desc:GetText() == "", "the aliases page is only its list: no tabs, its settings are on the Settings page")
 check(not navButton("Quality of Life") and not navButton("Journal"), "and nothing else")
 check(window.search:GetParent() == window.sidebar and window.search:IsShown(), "the search sits at the top of the sidebar")
 check(navButton("Aliases"):GetParent() == window.sidebar and navButton("Settings"):GetParent() == window.sidebar
@@ -5039,7 +5049,7 @@ check(not fellows.events.FRIENDLIST_UPDATE and not fellows.events.PLAYER_GUILD_U
 SlashCmdList.FAMULUS("")
 mock.Click(navButton("Fellowship"))
 mock.Advance(0.1)
-check(window.sidebar:IsShown() and window.area.name:GetText() == "Fellowship" and window.area.desc:GetText() == ns.L.area_fellows_desc
+check(window.sidebar:IsShown() and window.area.name:GetText() == "Fellowship" and window.area.desc:GetText() == ""
     and pageTab("Overview") and pageTab("Overview").selected and not pageTab("Settings") and not pageTab("Most often"),
     "fellow travellers: the sidebar as everywhere, the name in the head, its views as tabs")
 check(window.fellows:GetHeight() > 200, "the overview has a height, so the client can place what is in it")

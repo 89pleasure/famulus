@@ -9,10 +9,8 @@ L.area_aliases = "Alias"
 L.area_aliases_desc = "Vos propres noms pour d'autres joueurs. Visibles par vous uniquement."
 
 L.cat_general = "Paramètres"
-L.cat_general_desc = "Paramètres de l'addon lui-même, pas du jeu."
 L.cat_aliases = "Alias"
 L.cat_about = "À propos"
-L.cat_about_desc = "Version, commandes et ce qui est actif en ce moment."
 
 -- General options
 L.msg_book_offline = "Livre de recettes indisponible : %s doit être en ligne et dans votre liste d'amis ou votre guilde."

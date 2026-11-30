@@ -91,9 +91,6 @@ local welcoming, holdWelcome, welcomePage = false, false, nil
 local Render, PlayEmbers, SelectPage, RefreshState, OpenWelcome -- forward declarations
 local RenderSplit, RefreshSplit -- the settings tabs, see there
 
--- Grain lies in a band across the top of the window, sidebar and content
--- alike, and fades out below the tabs.
-local GRAIN_BAND = 210
 
 ---------------------------------------------------------------------------
 -- Items
@@ -2223,9 +2220,6 @@ local function BuildPages()
             title = function()
                 return L["area_" .. area.id]
             end,
-            desc = function()
-                return L["area_" .. area.id .. "_desc"]
-            end,
             tabs = views,
         })
     end
@@ -2236,9 +2230,6 @@ local function BuildPages()
         bottom = true,
         title = function()
             return L.cat_general
-        end,
-        desc = function()
-            return L.cat_general_desc
         end,
         tabs = SettingsTabs(areaTabs),
     })
@@ -2318,9 +2309,6 @@ local function BuildPages()
         dot = ns.NewsService.Unread, -- until the news has been seen
         title = function()
             return L.cat_about
-        end,
-        desc = function()
-            return L.cat_about_desc
         end,
         tabs = {
             {
@@ -3309,8 +3297,7 @@ local function RefreshNav()
     window.tagline:SetText(L.ui_tagline)
     local page = pages[currentPage]
     if not searching then
-        window.area.name:SetText(page.title())
-        window.area.desc:SetText(page.desc())
+        window.area:Set(page.title())
     end
 end
 
@@ -3398,6 +3385,9 @@ end
 local function ApplyScale()
     if window then
         window:SetScale((tonumber(ns:GetOption("general", "windowScale")) or 100) / 100)
+        if window.grain then
+            window.grain:Fit() -- one texel per screen pixel at the new size
+        end
     end
 end
 
@@ -3430,7 +3420,6 @@ local function ShowWelcome()
             width = WIDTH,
             height = HEIGHT,
             head = HEAD,
-            grain = GRAIN_BAND,
         }, {
             -- Set up (step by step or all at once): then the chronicle.
             finish = function()
@@ -3476,12 +3465,8 @@ function Render()
     if searching then
         local total
         blocks, total = SearchBlocks(searchText)
-        window.area.name:SetText(L.ui_search_title)
-        if total > 0 then
-            window.area.desc:SetText(ns.Plural("ui_search_results", total):format(total))
-        else
-            window.area.desc:SetText(L.ui_search_none:format(searchText))
-        end
+        window.area:Set(L.ui_search_title, total > 0 and ns.Plural("ui_search_results", total):format(total)
+            or L.ui_search_none:format(searchText))
         key = "search:" .. searchText
     else
         blocks = off and {} or tab.blocks()
@@ -3893,7 +3878,7 @@ local function CreateContentTabs()
     bar:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD - 12, -HEAD - pixel)
     bar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -PAD, -HEAD - pixel)
     bar:SetHeight(TABS)
-    local line = UI.Line(window, "cardBorder")
+    local line = UI.Line(window, "divider")
     line:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR, -HEAD - TABS)
     line:SetPoint("TOPRIGHT", window, "TOPRIGHT", -pixel, -HEAD - TABS)
 
@@ -3978,9 +3963,9 @@ local function BuildSidebar()
     sidebar:SetWidth(SIDEBAR)
     local pixel = UI.Pixel(window)
     Ground(pixel, HEAD, SIDEBAR - pixel, HEIGHT - pixel)
-    -- Below the head a line parts the sidebar from the content; the head
-    -- itself runs on to the right on the same ground.
-    local edge = UI.VLine(sidebar, "windowBorder")
+    -- Head and sidebar are one ground without a line between them; only the
+    -- content has an edge, on top and on the left (as the website's window).
+    local edge = UI.VLine(sidebar, "divider")
     edge:SetPoint("TOPRIGHT", 0, -HEAD)
     edge:SetPoint("BOTTOMRIGHT")
 
@@ -4052,32 +4037,38 @@ local function BuildSidebar()
             top = top + navButtons[id]:GetHeight() + 8
         end
     end
-    local line = UI.Line(sidebar, "windowBorder")
+    local line = UI.Line(sidebar, "divider")
     line:SetPoint("BOTTOMLEFT", 20, bottom + 6)
     line:SetPoint("BOTTOMRIGHT", -20, bottom + 6)
     window.sidebar = sidebar
 end
 
--- The head right of the logo: the chosen page's name and what it is for, on
--- the sidebar's dark ground, and the close button. The ground is drawn on the window itself, so
+-- The head right of the logo: the chosen page's name on the sidebar's dark
+-- ground, and the close button. The ground is drawn on the window itself, so
 -- that the grain lies over it as over the content.
 local function BuildHead()
     local pixel = UI.Pixel(window)
     Ground(pixel, pixel, WIDTH - pixel, HEAD)
 
-    local line = UI.Line(window, "windowBorder")
-    line:SetPoint("TOPLEFT", pixel, -HEAD)
+    local line = UI.Line(window, "divider")
+    line:SetPoint("TOPLEFT", SIDEBAR, -HEAD)
     line:SetPoint("TOPRIGHT", -pixel, -HEAD)
 
     local area = CreateFrame("Frame", nil, window)
-    area:SetPoint("TOPLEFT", SIDEBAR + PAD, -20)
+    area:SetPoint("LEFT", window, "TOPLEFT", SIDEBAR + PAD, -HEAD / 2)
     area:SetSize(CONTENT_W - 60, 40)
     area.name = UI.Text(area, 17, "text", "heading")
-    area.name:SetPoint("TOPLEFT")
     area.desc = UI.Text(area, 12, "textMuted")
     area.desc:SetPoint("TOPLEFT", area.name, "BOTTOMLEFT", 0, -6)
     area.desc:SetWidth(CONTENT_W - 60)
     area.desc:SetWordWrap(false)
+    -- A page names itself alone; only the search adds a line below (how many hits).
+    function area:Set(name, desc)
+        self.name:SetText(name)
+        self.desc:SetText(desc or "")
+        self.name:ClearAllPoints()
+        self.name:SetPoint(desc and "TOPLEFT" or "LEFT")
+    end
     window.area = area
 
     local close = UI.IconButton(window, "close", function()
@@ -4131,13 +4122,18 @@ local function Build()
     gloss:SetHeight(pixel)
     UI.Fill(gloss, "sheen")
 
-    -- The content's ground: grain across the top, a little darker towards the bottom, and
-    -- sparks that rise behind the cards.
+    -- The content's ground: a little darker towards the bottom, and sparks
+    -- that rise behind the cards.
     local dusk = window:CreateTexture(nil, "BACKGROUND", nil, 3)
     dusk:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR, -HEIGHT * 0.45)
     dusk:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -4, 4)
     UI.Shade(dusk, "VERTICAL", "clear", "dusk")
-    UI.Grain(window, 4, 4, 4, HEIGHT - GRAIN_BAND, WIDTH, HEIGHT)
+    -- Fine grain over the whole window, cards and the welcome page (level
+    -- +100) included, as on the website. It takes no mouse.
+    local veil = CreateFrame("Frame", nil, window)
+    veil:SetAllPoints()
+    veil:SetFrameLevel(window:GetFrameLevel() + 250)
+    window.grain = UI.Grain(veil, 1, 1, 1, 1, WIDTH, HEIGHT, true)
     embers[#embers + 1] = UI.Embers(window, 12, SIDEBAR, WIDTH - SIDEBAR, HEIGHT, 23)
 
     local saved = ns.global.window
@@ -4161,6 +4157,7 @@ local function Build()
     window.scroll = UI.Scroll(window)
 
     window:SetScript("OnShow", function(self)
+        self.grain:Fit() -- the game's UI scale may have changed while it was closed
         -- Until the player has chosen, the window opens on the welcome page;
         -- closing it is no choice.
         welcoming = not holdWelcome and UI.Welcome.Wanted()
