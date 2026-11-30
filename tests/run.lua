@@ -704,14 +704,14 @@ check(window ~= nil and window:IsShown(), "/fam opens the window")
 mock.Advance(0.3)
 check(window:GetAlpha() == 1, "fade-in finishes")
 check(mock.CountOnUpdateFrames() == 0, "no animation keeps running afterwards (got " .. mock.CountOnUpdateFrames() .. ")")
-do -- one pixel is one screen pixel: lines, borders and the grain (before, a UI unit rounded to pixels, 2 at 4K)
-    check(window.grain and window.grain.Fit and ns.UI.Pixel(window) == 1,
-        "the window's grain can be fitted again; without the client's factor a pixel is one unit")
+do -- grain: one texel per screen pixel, not per UI unit rounded to pixels (3 x 3 blocks at 4K)
+    check(window.grain and window.grain.Fit and ns.UI.ScreenPixel(window) == ns.UI.Pixel(window),
+        "the window's grain can be fitted again; without the client's factor a screen pixel falls back to UI.Pixel")
     PixelUtil.GetPixelToUIUnitFactor = function()
         return 768 / 2160
     end
-    check(math.abs(ns.UI.Pixel(window) - 768 / 2160 / window:GetEffectiveScale()) < 1e-9,
-        "at 4K a pixel is 768/2160 of a UI unit over the effective scale, not a unit rounded to pixels")
+    check(math.abs(ns.UI.ScreenPixel(window) - 768 / 2160 / window:GetEffectiveScale()) < 1e-9,
+        "at 4K a screen pixel is 768/2160 of a UI unit, whatever UI.Pixel says")
     PixelUtil.GetPixelToUIUnitFactor = nil
 end
 
@@ -1475,11 +1475,11 @@ check(ns:GetOption("general", "accent") == "lemon", "reset brings the default lo
 check(ns:GetOption("general", "language") == "auto" and ns:GetOption("general", "minimapAngle") == 215, "and touches nothing else")
 
 -- Window size.
-check(looks[3].label:GetText() == "Window size" and looks[3].value:GetText() == "100%", "the appearance tab offers the window size")
+check(looks[3].label:GetText() == "Window size" and looks[3].value:GetText() == "90%", "the appearance tab offers the window size, 90 % by default")
 ns:SetOption("general", "windowScale", 120)
 check(window.scale == 1.2, "changing it rescales the window at once")
-ns:SetOption("general", "windowScale", 100)
-check(window.scale == 1 and (FamulusDB.profile.general or {}).windowScale == nil, "and the default size is not saved")
+ns:SetOption("general", "windowScale", 90)
+check(window.scale == 0.9 and (FamulusDB.profile.general or {}).windowScale == nil, "and the default size is not saved")
 
 -- Sparks in the background: animated by the client, only while the window
 -- is open and the option is on.
@@ -6374,7 +6374,7 @@ mock.Advance(0.1)
             chosen = frame.label:GetText()
         end
     end
-    check(stage.current == "scale" and chosen == "100%", "the window at a few sizes, the chosen one marked")
+    check(stage.current == "scale" and chosen == "90%", "the window at a few sizes, the chosen one marked")
     local known = true
     for _, token in ipairs({ "skyTop", "skyLow", "star", "moonRim", "moonBlue", "chatFamulus", "tooltipFill", "classWARRIOR",
         "minimapRim", "schemeWindow_mint", "schemeAccent2_amber", "bnetBlue" }) do

@@ -53,7 +53,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     say "tabs" of an area, they mean the entries of the sidebar. The tab row in the
     content (`UI.Tabs`) with a sliding marker and the heading "Features" are gone.
   - Window 1180 × 730 like the settings window of FlareUI (the owner's request,
-    2026-11-23; before that 880 × 590).
+    2026-11-23; before that 880 × 590), drawn at 90 % by default since 2026-11-30
+    (`general.windowScale`, see "Shape").
   - Seen and confirmed in game by the owner (2026-11-23, "looks great"), together with the
     assistant's decisions: "About" as a tab of its own, header and sidebar on the same
     ground. The master switch in the sidebar has moved into the settings since 2026-11-24.
@@ -302,9 +303,10 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   level +250, `UI.Grain(..., even)`), like the website's `body::after`; `GRAIN_BAND` and the
   welcome page's own band are gone. Every grain texture is drawn with `"NEAREST"` (the fourth
   argument of `SetTexture`), so a texel stays one sharp pixel; filtered, neighbours blurred into
-  coarser specks. One texel is one **screen** pixel (`UI.Pixel`, see "Shape"); sized
-  by a UI unit rounded to pixels, every grain was a block of pixels (seen in game on 2026-11-30,
-  "too coarse"). `grain:Fit()` sets it again when the window's scale changes and on
+  coarser specks. One texel is one **screen** pixel (`UI.ScreenPixel`:
+  `PixelUtil.GetPixelToUIUnitFactor()` over the effective scale), not `UI.Pixel`, which rounds a
+  whole UI unit to pixels for lines: at 4K that made every grain 3 × 3 pixels (seen in game on
+  2026-11-30, "too coarse"). `grain:Fit()` sets it again when the window's scale changes and on
   every opening (the game's UI scale). Checked against the mock only, not yet seen in game. The content gets slightly darker
   towards the bottom. In addition, small embers rise (`UI.Embers`): textures with the client's
   animations (`AnimationGroup`, `Alpha` and `Translation`), so without `OnUpdate` and without Lua
@@ -452,17 +454,21 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   All checked against the mock only; open in game are above all `SetGradient` on image textures
   (switch, button, logo), horizontal gradients and the strength of the glow effects.
 - **Shape: sharp corners (since 2026-11-30, the owner's request; seen in game).** A shape is one texture (`UI.Rect`), a card two
-  (`UI.Card`: the border's colour under a fill one pixel inside). **One pixel is one screen
-  pixel** (`UI.Pixel`: `PixelUtil.GetPixelToUIUnitFactor()` over the frame's effective scale),
-  so lines and borders are as fine as the website's (the owner noticed they looked heavier).
-  Until 2026-11-30 it was a UI unit rounded to whole pixels (`GetNearestPixelSize(1, ...)`): 2
-  pixels at 4K with a UI scale of 0.53. Open in game: whether a 1-pixel border stays whole on
-  frames that do not sit on the pixel grid (moving the window, the book's cards, the window
-  scale option). The switch's knob is a square
+  (`UI.Card`: the border's colour under a fill one pixel inside). The switch's knob is a square
   too, and so is the glowing dot (`UI.GlowDot`: a square of the accent, its glow soft and round;
   the owner, 2026-11-30, the same on the website). Avatars, crests, the online dot and the
   minimap button stay round: they are circles, not rounded corners, and WoW's portraits are
-  round as well (the owner). The window's outline is the darker
+  round as well (the owner). **Lines and borders stay `UI.Pixel`, a UI unit rounded to whole
+  pixels** (2 pixels at 4K with a UI scale of 0.53). One screen pixel was tried on 2026-11-30 and
+  taken back: the client rounds each texture's place and size on its own, so on small frames
+  that are no whole number of pixels (the news card's icon tiles) a border of one pixel lost a
+  side; four separate one-pixel lines per card did not help in game either. **Instead the window
+  is drawn at 90 % by default** (`windowScale` 90, before 100; the owner, seen in game): at 4K
+  with a UI scale of 0.53 a unit is then 1.35 pixels and rounds to one, so lines are as fine as
+  the website's and borders stay whole, because sizes are still whole pixels. Polestar does the
+  same: its `Theme.Pixel` is `GetNearestPixelSize(1, scale, 1)` too, and its settings window is
+  drawn at 0.92 of its scale (`SETTINGS_SCALE_BASE`, read in its source on 2026-11-30). On other
+  screens and scales the rounding may still give 2 pixels. The window's outline is the darker
   accent (`accentEdge`). Until 2026-11-30 corners were quarter circles of `circle.tga` plus three
   rectangles (`UI.Round`, seven textures; window 12, cards 10, controls 6–8); git has them. Soft
   shadow around window and menus (`UI.Shadow(frame, spread, drop, token)`, `shadow.tga`); its
