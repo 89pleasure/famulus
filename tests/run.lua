@@ -5967,12 +5967,24 @@ do
     mock.Advance(10)
     check(#Feed.Shown() == 0, "and it goes like the live feed's cards")
 
-    -- Someone arrives.
+    -- Someone only flies over: gone again before they stayed.
     mock.state.friends[2].area = "Tanaris"
     mock.Fire("FRIENDLIST_UPDATE")
-    mock.Advance(1.1)
-    check(#Feed.Shown() == 0, "someone who arrives comes after a moment, with whoever arrives with them")
-    mock.Advance(2)
+    mock.Advance(40)
+    check(#Feed.Shown() == 0, "someone who came is not told at once: they may only be passing over")
+    mock.state.friends[2].area = "Un'Goro Crater"
+    mock.Fire("FRIENDLIST_UPDATE")
+    mock.Advance(60)
+    check(#Feed.Shown() == 0, "a flight over the player's zone brings no card")
+
+    -- Someone arrives and stays.
+    mock.state.friends[2].area = "Tanaris"
+    mock.Fire("FRIENDLIST_UPDATE")
+    mock.Advance(3.1)
+    check(#Feed.Shown() == 0, "someone who arrives comes only once they stayed")
+    mock.Advance(88)
+    check(#Feed.Shown() == 0, "not before they stayed a while")
+    mock.Advance(1 + 1.1 + 2)
     card = Feed.Shown()[1]
     check(card and card.head:GetText() == "Lysa" and card.title:GetText() == "Now in Tanaris too"
         and card.detail:GetText() == "Level 38  ·  " .. ns.UI.Colored("classPRIEST", "Priest") .. "  ·  Friends list"
@@ -5999,7 +6011,7 @@ do
     ns:SetOption("nearbyFriends", "cities", true)
     mock.state.guild[4].zone = "Tanaris"
     mock.Fire("GUILD_ROSTER_UPDATE")
-    mock.Advance(3.5)
+    mock.Advance(93.5)
     card = Feed.Shown()[1]
     check(card and card.head:GetText() == "Hagen" and card.title:GetText() == "Now in Tanaris too"
         and card.detail:GetText() == "Level 60  ·  " .. ns.UI.Colored("classWARRIOR", "Warrior") .. "  ·  Guild",

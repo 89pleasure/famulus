@@ -8,7 +8,8 @@
 -- No card in cities and inns (unless asked for), in instances and in
 -- flight; none for people in the player's group or out of reach (another
 -- realm, the other faction: the zone's name is the same, the world is not);
--- the same person in the same zone at most once in REPEAT. Cards come on the live feed's place
+-- the same person in the same zone at most once in REPEAT; someone who came
+-- only once they stayed STAY (a flight over the zone is no arrival). Cards come on the live feed's place
 -- (UI/Feed.lua), for as long as the live feed's cards stay.
 
 local _, ns = ...
@@ -31,6 +32,9 @@ local nearby = ns:NewFeature({
 local REPEAT = 30 * 60 -- seconds; the same person in the same zone is told once in this
 local ARRIVAL = 10 -- seconds after the player arrives: whoever is found then was there already
 local SETTLE = 3 -- seconds after arriving before the card comes, so that the lists can answer
+-- seconds someone who came must still be here before they are told: the
+-- lists do not say whether a friend is on a flight that only passes over
+local STAY = 90
 local BUNDLE = 2 -- seconds; whoever turns up within this comes on the same card
 local LOOK_GAP = 1 -- seconds; list events within this lead to one look
 local POLL = 60 -- seconds between asking for fresh lists; the guild roster does not come by itself
@@ -41,6 +45,8 @@ local MAX_CRESTS = 2 -- crests on a card
 -- Kept in memory only, from switching on.
 local where = {} -- key -> zone at the last look (people online)
 local told = {} -- key -> { zone, at }
+local cameAt = {} -- key -> GetTime() when they came to the player's zone, while they wait for STAY
+local recheckPlanned = false
 local pending, pendingSet = {}, {} -- people waiting for the next card
 local arrivedAt -- GetTime() when the player arrived in a zone
 local hushUntil -- GetTime() until which nothing is told
@@ -230,18 +236,35 @@ function nearby:Look()
     flying = flying or why == "taxi"
     local quiet = why or (hushUntil and now < hushUntil)
     local arriving = arrivedAt ~= nil and now - arrivedAt <= ARRIVAL
-    local seen = {}
+    local seen, waiting, nextCheck = {}, {}, nil
     for _, person in ipairs(people) do
         seen[person.key] = person.zone
         if here and person.zone == here and not person.grouped and not person.out and not quiet then
             local last = told[person.key]
             local fresh = not (last and last.zone == here and now - last.at < REPEAT)
-            if fresh and (arriving or where[person.key] ~= here) then
-                Queue(person, arriving)
+            if fresh and arriving then
+                Queue(person, true)
+            elseif fresh and (where[person.key] ~= here or cameAt[person.key]) then
+                -- Whoever came is told only once they stayed: a flight passes over.
+                local at = cameAt[person.key] or now
+                if now - at >= STAY then
+                    Queue(person, false)
+                else
+                    waiting[person.key] = at
+                    nextCheck = math.min(nextCheck or STAY, at + STAY - now)
+                end
             end
         end
     end
-    where = seen
+    where, cameAt = seen, waiting
+    if nextCheck and not recheckPlanned then
+        recheckPlanned = true
+        self:After(nextCheck, function()
+            recheckPlanned = false
+            Nearby.Ask()
+            self:Look()
+        end)
+    end
     ns:Fire("NEARBY_CHANGED")
 end
 
@@ -287,8 +310,8 @@ function nearby:PLAYER_CONTROL_GAINED()
 end
 
 function nearby:OnEnable()
-    where, told, pending, pendingSet = {}, {}, {}, {}
-    arrivedAt, hushUntil, lookPlanned, cardPlanned, flying = nil, nil, false, false, false
+    where, told, pending, pendingSet, cameAt = {}, {}, {}, {}, {}
+    arrivedAt, hushUntil, lookPlanned, cardPlanned, flying, recheckPlanned = nil, nil, false, false, false, false
     self:RegisterEvent("FRIENDLIST_UPDATE", "Changed")
     self:RegisterEvent("GUILD_ROSTER_UPDATE", "Changed")
     -- Comes with every change of a Battle.net friend's status, where they
@@ -305,7 +328,7 @@ function nearby:OnEnable()
 end
 
 function nearby:OnDisable()
-    where, told, pending, pendingSet = {}, {}, {}, {}
+    where, told, pending, pendingSet, cameAt = {}, {}, {}, {}, {}
     ns:Fire("NEARBY_CHANGED")
 end
 
