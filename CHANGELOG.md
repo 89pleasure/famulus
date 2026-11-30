@@ -5,24 +5,26 @@ That section becomes the changelog of the file on CurseForge and Wago.
 
 ## 0.5.0
 
-Still a beta. Famulus has a new look, and the sidebar shows who of your friends and guild is
-playing right now.
+Still a beta, and a design update: Famulus looks new from corner to corner. On top of that, the
+sidebar shows who of your friends and guild is playing right now.
 
-### Window
-- New: "Online now" in the sidebar, below the three areas. It lists who of your friends and guild
-  is playing and where, your own zone first; group members are left out. A click opens
-  Fellowship › Nearby. It needs "Nearby" switched on and says so while it is off.
-- Sharp corners everywhere, Commissioner for text and the game's Friz Quadrata for headings.
-- Finer lines, lighter than the grounds they part. Head and sidebar share one ground, without a
-  line below the head.
+### A new design
+- Sharp corners on every window, card, button and switch.
+- New fonts: Commissioner for text and the game's own Friz Quadrata for headings, so the window
+  feels at home in Azeroth.
+- Finer lines, lighter than the grounds they part. Head and sidebar share one ground; only the
+  content has an edge.
+- A finer grain that lies evenly over the whole window.
+- The three areas in the sidebar show icons of the game: grey until chosen, then in colour.
+- A calmer chronicle: only a big event's dot glows, the others are plain or muted squares, and the
+  line from dot to card is quieter.
 - The window opens at 90 % instead of 100 %, so lines stay one pixel wide more often. If you
   never changed its size, it is now a little smaller; Settings › Appearance changes it.
-- The grain lies evenly over the whole window and is finer.
-- The three areas in the sidebar show an icon of the game, grey until chosen, then in colour.
 
-### Chronicle
-- A calmer timeline: only a big event's dot glows, the others are plain or muted squares, and the
-  line from dot to card is quieter.
+### Online now
+- New in the sidebar, below the three areas: who of your friends and guild is playing and where,
+  your own zone first; group members are left out. A click opens Fellowship › Nearby. It needs
+  "Nearby" switched on and says so while it is off.
 
 ## 0.4.0
 

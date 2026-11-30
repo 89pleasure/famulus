@@ -16,7 +16,7 @@ ns.NewsService = News
 
 News.RELEASE = "0.5.0"
 -- One per piece of news, its icon (a name from UI.media): ui_news_1 … ui_news_<n>.
-News.ICONS = { "people", "sparkle" }
+News.ICONS = { "sparkle", "people" }
 News.COUNT = #News.ICONS
 local DELAY = 8 -- seconds after login, so the card does not go under in the loading screen
 local SECONDS = 12 -- the card stays as long as the feed's longest
