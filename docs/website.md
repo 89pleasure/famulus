@@ -627,8 +627,9 @@ owner.
     is ("Alias (Name)", `labelOf`; your own character is "Tamsin Ashgrove", `ME`) and the time
     (a bundle its first and last), picture and text, the place in the foot with the reaction at
     its right. Weights as `WEIGHT` in `UI/Window/Options.lua` (`weightOf`): light 80 %, medium 90 %,
-    heavy 100 % of the column, a narrower card hangs on the line; picture 40/48/56 px; glowing
-    dots of 5/7/9 px instead of icons on the line (in the fellow travellers' book too). The
+    heavy 100 % of the column, a narrower card hangs on the line; picture 40/48/56 px; square
+    dots of 5/7/9 px instead of icons on the line, only a heavy one glowing, a light one muted
+    (in the fellow travellers' book too). The
     sentences have no place (`c_death_nowhere`, `c_deaths_nowhere`), except a zone discovered,
     which names itself in the book and the rail (`c_zone`, a run `c_zones`; the feed keeps
     `c_zone_nowhere`), as in the addon since 2026-11-29.

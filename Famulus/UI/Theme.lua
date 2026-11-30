@@ -39,6 +39,10 @@ UI.gameIcons = {
     joined = ICONS .. "Spell_Fire_Fire", -- a campfire to gather round
     milestone = ICONS .. "INV_Scroll_03", -- a statistic's mark; a row may name another icon here
     gold = ICONS .. "INV_Misc_Coin_02", -- no kind: the milestones of money (Data/Milestones.lua)
+    -- The three areas on their tiles in the sidebar (UI/Window/Options.lua).
+    area_chronicle = ICONS .. "INV_Misc_Book_09",
+    area_fellows = ICONS .. "Spell_Fire_Fire", -- the campfire, as joined
+    area_aliases = ICONS .. "INV_Misc_Note_01",
 }
 
 -- The game icon of a dungeon or raid by its map ID (ChronicleService.instanceIcons), or nil.
@@ -193,6 +197,7 @@ local ladder = {
 -- Washes and fixed colours, the same in every scheme.
 local washes = {
     knob = hex("ffffff"),
+    gameArt = { 1, 1, 1, 1 }, -- a picture of the game in its own colours
     hover = { 1, 1, 1, 0.045 },
     pressed = { 1, 1, 1, 0.08 },
     chip = { 1, 1, 1, 0.06 },
@@ -318,7 +323,7 @@ local function Compose(accent)
     colors.accentRim2 = mix(bright, WHITE, 0.30)
     colors.ember = alpha(bright, 1) -- rising sparks; their animation sets the opacity
     colors.accentDeep = mix(base, BLACK, 0.80) -- ground of a picture in the chronicle
-    colors.accentTrail = alpha(base, 0.28) -- the line the chronicle's events hang on
+    colors.accentTrail = alpha(base, 0.18) -- the line the chronicle's events hang on (0.28 until 2026-11-30)
     colors.accentNone = alpha(base, 0) -- where an accent line fades out
     colors.cardActive = alpha(base, 0.26) -- border of a card that stands out (a milestone, the chosen one)
     -- The night sky of the settings' pictures, as on the website (styles.css:

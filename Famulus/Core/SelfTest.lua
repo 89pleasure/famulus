@@ -218,7 +218,7 @@ local function CheckMedia()
         if loaded then
             Add("media", "icon " .. kinds[i], "ok", "loaded")
         else
-            Add("media", "icon " .. kinds[i], "warn", "the client has no " .. ns.UI.gameIcons[kinds[i]] .. "; the chronicle's picture stays empty")
+            Add("media", "icon " .. kinds[i], "warn", "the client has no " .. ns.UI.gameIcons[kinds[i]] .. "; its picture stays empty")
         end
     end
     -- The dungeons' and raids' own icons (ChronicleService.instanceIcons), one texture for all.
