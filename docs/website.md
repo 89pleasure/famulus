@@ -81,7 +81,10 @@ owner.
   soft half circle of the accent hanging from its top edge, where the ground changes
   (`.section--tinted::before`, 8 % accent, at most 560 px deep); the round glows that drifted
   behind five sections (`.glow`, `data-parallax`) are gone from the main page, only
-  `legal.html` keeps one. Tried and rejected the same day: the area's icon as a large engraved
+  `legal.html` keeps one. The change from the hero to the first section has only the hairline,
+  across the page behind the window's screenshot (`.shot::after`, at the hero's foot, `--lift`
+  below the window's top); a half circle there was tried and taken back. Tried and rejected the
+  same day: the area's icon as a large engraved
   relief and as an emblem plate beside the head, and a breathing two-light glow. The campfire of the foot (`section--last`,
   `#scene-foot`) stands behind the last section, since 2026-11-27 the help instead of the
   installation. The skip link and "What it does" lead to the chronicle (the arrow in the
@@ -275,8 +278,7 @@ owner.
 - **Window in the header (2026-11-24, the owner's request, modelled on polestar.guide):**
   Below the campfire there is a screenshot of the addon window (`figure.shot`, first element in
   `<main>`). It reaches up into the header from below (below 980 px only 40 px, because there the
-  camp sits below the text), fades out towards the bottom (mask) and has rounded corners via CSS
-  (12 of 1180 × 730).
+  camp sits below the text) and fades out towards the bottom (mask on `.shot__frame`).
   - **Pulled higher (2026-11-24, the owner's request):** The header text sits at the top,
     72 px below the navigation (`padding-top: 140px`), instead of centred (before about 65 px at
     1440 × 900; 36 px was too little for the owner). The window reaches as far into the header as
@@ -355,8 +357,7 @@ owner.
     lands on the desktop as `Bildschirmfoto <date> um <time>.png`. The window stood at the same
     place in every shot of 2026-11-27, so one frame fits them all.
   - Nothing lies over the window (the live feed cards stand above the moon, see "Campfire in the
-    header"). The glow of the first section may reach up into the window's fading foot
-    (`.shot + .section`), otherwise there was a hard edge there.
+    header").
   - Checked in the built-in browser at 1440, 1024 and 375 px, German and English; no
     horizontal scrolling. Structure in detail: the assistant's decisions, not yet seen by the
     owner.
