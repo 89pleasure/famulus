@@ -644,7 +644,7 @@ picture-book look are built and checked against the mock only.
     set so the bar stays short.
     - **The bar (`UI.ReactionPicker` in `UI/Widgets/Reactions.lua`):** holding a reaction's button
       for 0.35 s (`HOLD`) or a right-click on it fades in a bar at its left with the kind's set (buttons as
-      large as the one held, the one given lit, each naming itself in the game's tooltip). A click
+      large as the one held, the one given lit, each naming itself in the addon's tooltip). A click
       on one gives it; letting go of the held button over one does as well; the one given, picked
       again, takes it back (in the book). The click that ends a hold or the right-click does
       nothing else (`Picker.Consumed`); a plain click reacts and closes a bar still open. The bar goes once picked, once the mouse has been away from
@@ -715,8 +715,8 @@ picture-book look are built and checked against the mock only.
     (accent icon on `accentDeep`), and the card closes a second later (`CLOSE`), whether the
     mouse is still on it or not; while the last three stay, it stays with the button lit. The feed only gives: a reaction is taken back in the
     chronicle, so a lit button does nothing more. Since 2026-11-30 (the owner's request: the icons
-    alone did not say what they do) every button of a card names itself in the game's tooltip
-    under the mouse: the reaction its name (`c_reaction_<id>`, and with a set "Hold or
+    alone did not say what they do) every button of a card names itself in the addon's
+    tooltip under the mouse (see "Technique" in docs/window.md): the reaction its name (`c_reaction_<id>`, and with a set "Hold or
     right-click …"), the actions "Offer help", "Offer a group", "Invite to group" and
     "Whisper" (`tip`, a text key on the slot, read on hover; `c_action_*`, `ui_near_whisper`).
     Until then none: the click and the lit button were to say enough. Only while reactions are on

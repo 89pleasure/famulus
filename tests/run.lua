@@ -2972,7 +2972,7 @@ do
     check(mock.count("ChatFrameUtil.SendTell") == whispers + 1 and mock.calls[#mock.calls][2] == "Jaina Proudmoore"
         and not card.closing, "the whisper opens, and the card stays")
     card.actionButtons[1].scripts.OnEnter(card.actionButtons[1])
-    check(GameTooltip:GetText() == "Invite to group", "the invite names itself under the mouse")
+    check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Invite to group", "the invite names itself under the mouse")
     card.actionButtons[1].scripts.OnClick(card.actionButtons[1])
     check(mock.count("C_PartyInfo.InviteUnit") == 1 and mock.calls[#mock.calls][2] == "Jaina Proudmoore"
         and card.closing and card.actionButtons[1].ground.fill.token == "accentDeep",
@@ -3225,15 +3225,16 @@ do
         and button.ground.fill.token == "control",
         "a friend's card on screen has a button to react; only the button catches the mouse")
     check(card.title:GetWidth() <= card:GetWidth() - 76 - 16 - 32, "the text keeps clear of the button")
-    GameTooltip:Hide()
-    GameTooltip:SetText("")
     button.scripts.OnEnter(button)
-    check(GameTooltip:IsShown() and GameTooltip:GetText() == "Strong",
-        "pointed at, the button names its reaction in the game's tooltip: " .. tostring(GameTooltip:GetText()))
+    local tip = ns.UI.tip
+    check(tip:IsShown() and tip.text:GetText() == "Strong" and tip.note:IsShown()
+        and tip.note:GetText() == ns.L.c_react_more and tip.mockPoint[1] == "BOTTOM" and tip.mockPoint[2] == button
+        and tip.mockPoint[3] == "TOP" and tip.mockPoint[5] > 0,
+        "pointed at, the button names its reaction above it, and that holding it brings the others: " .. tostring(tip.text:GetText()))
     button.scripts.OnClick(button)
     check(boss.mine == "strong" and button.ground.fill.token == "accentDeep",
         "a click reacts with the kind's reaction and lights the button up")
-    check(not GameTooltip:IsShown(), "and the tooltip goes")
+    check(not tip:IsShown(), "and the tooltip goes")
     button.scripts.OnClick(button)
     check(boss.mine == "strong", "a second click takes nothing back: that is the chronicle's")
     mock.Advance(0.8)
@@ -3360,9 +3361,10 @@ do
         "a friend's death has a button to offer help, left of the reaction")
     check(card.title:GetWidth() <= card:GetWidth() - 76 - 16 - 32 - 4 - 32, "the text keeps clear of both")
     helper.scripts.OnEnter(helper)
-    check(GameTooltip:IsShown() and GameTooltip:GetText() == "Offer help", "pointed at, it says what it does")
+    check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Offer help" and not ns.UI.tip.note:IsShown(),
+        "pointed at, it says what it does")
     helper.scripts.OnLeave(helper)
-    check(not GameTooltip:IsShown(), "and the tooltip goes with the mouse")
+    check(not ns.UI.tip:IsShown(), "and the tooltip goes with the mouse")
     helper.scripts.OnEnter(helper)
     helper.scripts.OnClick(helper)
     local death = find("death", at)
@@ -3420,11 +3422,11 @@ do
     local two = Feed.Shown()[1]
     local offer, whisperButton = two.actionButtons[1], two.actionButtons[2]
     offer.scripts.OnEnter(offer)
-    local offerTip = GameTooltip:GetText()
+    local offerTip = ns.UI.tip.text:GetText()
     offer.scripts.OnLeave(offer)
     whisperButton.scripts.OnEnter(whisperButton)
-    check(offerTip == "Offer a group" and GameTooltip:GetText() == "Whisper",
-        "each action names itself under the mouse: " .. tostring(offerTip) .. " / " .. tostring(GameTooltip:GetText()))
+    check(offerTip == "Offer a group" and ns.UI.tip.text:GetText() == "Whisper",
+        "each action names itself under the mouse: " .. tostring(offerTip) .. " / " .. tostring(ns.UI.tip.text:GetText()))
     whisperButton.scripts.OnLeave(whisperButton)
     check(not two.react:IsShown() and offer:IsShown() and offer.reactionIcon == "wave" and whisperButton:IsShown()
         and whisperButton.reactionIcon == "chat" and offer.mockPoint[2] == two and whisperButton.mockPoint[2] == offer
@@ -4710,7 +4712,7 @@ do -- an item is shown with the game's icon of it, in its own colours
         and not options[1].lit and theirEntry.mine == nil and bar:GetWidth() == 4 * 2 + 26 * 2 + 4,
         "a right-click opens the bar with the profession's set, the default first, and gives nothing")
     options[2].scripts.OnEnter(options[2])
-    check(said == "Celebrate", "a choice names itself on the mouse")
+    check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Celebrate", "a choice names itself on the mouse")
     mock.Click(options[2])
     mock.Advance(0.1)
     theirs = theirSkill()
@@ -5280,9 +5282,8 @@ do -- opposite the rank, a speech bubble opens a whisper to them
     local tile = overview.tiles[1]
     local before = mock.count("ChatFrameUtil.SendTell")
     check(tile.whisper:IsShown() and tile.whisper.mockPoint[1] == "TOPRIGHT", "a tile has a whisper button opposite its rank")
-    GameTooltip:Hide()
     tile.whisper.scripts.OnEnter(tile.whisper)
-    check(GameTooltip:IsShown() and GameTooltip:GetText() == "Whisper", "under the mouse a tooltip names it")
+    check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Whisper", "under the mouse a tooltip names it, in the addon's own")
     tile.whisper.scripts.OnLeave(tile.whisper)
     mock.Click(tile.whisper)
     mock.Advance(0.1)
@@ -5326,16 +5327,10 @@ do -- the card: its buttons as icons in one row, each named by a tooltip
         "the whisper on the card's middle axis, the alias to its left, forget to its right, all on one line")
     check(card.whisper.tip == "Whisper" and card.alias.tip == "Set alias" and card.forget.tip == "Forget"
         and card.whisper.label:GetText() == "Whisper", "each named by its tooltip")
-    local IsOwned = GameTooltip.IsOwned
-    GameTooltip.IsOwned = function(_, owner)
-        return owner == card.alias
-    end
-    GameTooltip:Hide()
     card.alias.scripts.OnEnter(card.alias)
-    local named = GameTooltip:IsShown() and GameTooltip:GetText() == "Set alias"
+    local named = ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Set alias"
     card.alias.scripts.OnLeave(card.alias)
-    check(named and not GameTooltip:IsShown(), "under the mouse the tooltip names the button; it goes with the mouse")
-    GameTooltip.IsOwned = IsOwned
+    check(named and not ns.UI.tip:IsShown(), "under the mouse the tooltip names the button; it goes with the mouse")
     mock.Click(card.whisper)
     mock.Advance(0.1)
     check(lastWhisper() == "Mira Sturmfeder" and card:IsShown() and card.name:GetText() == "Mira Sturmfeder",

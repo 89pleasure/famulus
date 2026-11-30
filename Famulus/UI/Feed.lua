@@ -375,11 +375,8 @@ local function NewReactButton(card, key)
         -- read now so it follows the language); a reaction with a set says
         -- that holding it brings the others.
         self.tip = reaction and reaction.tip and ns.L[reaction.tip] or nil
-        UI.ShowTip(self)
-        if self.tip and reaction.choices and #reaction.choices > 1 and not reaction.given() then
-            GameTooltip:AddLine(ns.L.c_react_more, 0.7, 0.7, 0.7, true)
-            GameTooltip:Show()
-        end
+        local more = self.tip and reaction.choices and #reaction.choices > 1 and not reaction.given()
+        UI.ShowTip(self, more and ns.L.c_react_more or nil)
     end)
     button:SetScript("OnLeave", function(self)
         self.over = false

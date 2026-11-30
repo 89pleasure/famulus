@@ -423,17 +423,64 @@ function UI.Icon(parent, media, size, token, layer)
     return icon
 end
 
--- The game's tooltip with one line, the name of a button that shows only its
--- icon (button.tip); hidden again when the mouse leaves.
-local function ShowTip(button)
-    if button.tip then
-        GameTooltip:SetOwner(button, "ANCHOR_TOP")
-        GameTooltip:SetText(button.tip, 1, 1, 1)
-        GameTooltip:Show()
+-- The addon's own tooltip for a button that shows only its icon
+-- (button.tip): a small card in the window's look with an accent border, a
+-- little above the button; note: a second, fainter line that wraps. One
+-- frame, built on first use. Blizzard's GameTooltip is shared by the game
+-- and every addon, so it is not recoloured; tooltips of several lines (the
+-- book's cards) keep it, and HideTip hides either.
+local TIP_PAD_X, TIP_PAD_Y, TIP_LINE_GAP = 9, 6, 3
+local TIP_RISE = 6 -- between the button and the tooltip
+local TIP_NOTE_MAX = 240 -- the note wraps beyond this width
+local tip
+
+local function Tip()
+    if not tip then
+        tip = CreateFrame("Frame", nil, UIParent)
+        tip:SetFrameStrata("TOOLTIP")
+        tip:SetClampedToScreen(true)
+        UI.Shadow(tip, 10, 3)
+        UI.Card(tip, "card", "accentEdge")
+        tip.text = UI.Text(tip, 12, "text", "medium")
+        tip.text:SetPoint("TOPLEFT", TIP_PAD_X, -TIP_PAD_Y)
+        tip.note = UI.Text(tip, 11, "textMuted")
+        tip.note:SetPoint("TOPLEFT", tip.text, "BOTTOMLEFT", 0, -TIP_LINE_GAP)
+        tip:Hide()
+        UI.tip = tip -- (for the tests)
     end
+    return tip
+end
+
+local function ShowTip(button, note)
+    if not button.tip then
+        return
+    end
+    local frame = Tip()
+    frame.owner = button
+    frame.text:SetWidth(0)
+    frame.text:SetText(button.tip)
+    local width = UI.TextWidth(frame.text)
+    local height = frame.text:GetStringHeight()
+    frame.note:SetShown(note ~= nil)
+    if note then
+        frame.note:SetWidth(0)
+        frame.note:SetText(note)
+        local noteWidth = math.min(UI.TextWidth(frame.note), TIP_NOTE_MAX)
+        frame.note:SetWidth(noteWidth)
+        width = math.max(width, noteWidth)
+        height = height + TIP_LINE_GAP + frame.note:GetStringHeight()
+    end
+    frame:SetSize(math.ceil(width) + TIP_PAD_X * 2, math.ceil(height) + TIP_PAD_Y * 2)
+    frame:ClearAllPoints()
+    frame:SetPoint("BOTTOM", button, "TOP", 0, TIP_RISE)
+    frame:Show()
 end
 
 local function HideTip(button)
+    if tip and tip.owner == button then
+        tip.owner = nil
+        tip:Hide()
+    end
     if GameTooltip.IsOwned and GameTooltip:IsOwned(button) then
         GameTooltip:Hide()
     end

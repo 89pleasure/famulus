@@ -461,7 +461,12 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   (`accentDeep`, accent icon). `button:Set(icon, lit, count, second)` widens it for a count
   and draws a second icon half behind the first. The owner sets `button.over` and calls
   `button:Paint()` for the hover tint. A button that shows only its icon names
-  itself in the game's tooltip under the mouse (since 2026-11-27): `UI.Button(...,
+  itself in a tooltip under the mouse (since 2026-11-27; since 2026-11-30 the addon's own,
+  the owner's request: a small card with an accent border, `accentEdge`, 6 px above the
+  button, an optional fainter second line that wraps, `UI.ShowTip(button, note)` in
+  `UI/Widgets/Base.lua`; Blizzard's `GameTooltip` is shared by the game and every addon and is
+  not recoloured, so the book cards' tooltips of several lines keep it, and `UI.HideTip` hides
+  either): `UI.Button(...,
   variant, icon)` plus `button:SetIconOnly(size, iconSize)` before `SetLabel` (a square; the label becomes
   the tooltip, `button.tip`), or `UI.IconButton` with `button.tip` set by its owner. The tooltip
   goes when the mouse leaves or the button hides.
