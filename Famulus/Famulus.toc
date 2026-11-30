@@ -71,6 +71,7 @@ UI\Theme.lua
 UI\Widgets\Base.lua
 UI\Widgets\Reactions.lua
 UI\Widgets\People.lua
+UI\Widgets\OnlineNow.lua
 UI\Book\Sessions.lua
 UI\Book\Layout.lua
 UI\Book\ChronicleCard.lua

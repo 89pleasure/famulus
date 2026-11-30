@@ -436,6 +436,8 @@ without "Where your people are".
   that opens a whisper. A click on a fellow traveller's row opens "Your story". Beside it "Where
   your people are": the zones, the player's first, then the fullest, with the levels there.
   Switched off, the tab says how to switch it on. The search finds nothing here.
+- **"Online now" in the window's sidebar** (since 2026-11-30) reads the same lists while the
+  feature is on and opens this tab on a click; see "Layout" in docs/window.md.
 - **Open in game:** whether `FRIENDLIST_UPDATE` comes when a
   friend changes zones (otherwise the ticker catches it within a minute), whether the guild roster
   is refreshed every minute when asked, whether Battle.net's `areaName`, `characterLevel` and
