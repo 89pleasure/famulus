@@ -64,7 +64,9 @@ local feed = ns:NewFeature({
 
 feed.KINDS = KINDS
 feed.SECONDS = { short = 4, normal = 7, long = 12 }
-feed.LINGER = 30 -- seconds a row stays with "delayed" once its time is up
+-- Seconds a row stays with "delayed" once its time is up; the texts
+-- o_liveFeed_keep_desc name the number in every language.
+feed.LINGER = 30
 
 -- How many cards stay, and how long (UI.Feed.SetKeep); none with "hide".
 function feed:Keep()

@@ -148,6 +148,22 @@ local pumpAt, pumpTurn = nil, 0 -- when the next waiting card comes; its timer's
 local deck -- the stack behind the top card (Deck)
 local FadeOut, Due, Rest, Arrange -- (below)
 
+-- How tall the mark is: one card, or while cards are kept its label and the
+-- room they take (the newest large, the others rows).
+local function MarkHeight()
+    if not keep then
+        return HEIGHT
+    end
+    return MARK_HEAD + TALL + GAP + (keep - 1) * SLIM + math.max(0, keep - 2) * SLIM_GAP + GAP
+end
+
+-- The anchor is one card tall, but the screen keeps the whole mark: kept
+-- cards hang below it, and the lowest would slip off a feed placed low.
+-- Only the clamped area grows, so a saved place does not move.
+local function Clamp()
+    anchor:SetClampRectInsets(0, 0, 0, HEIGHT - MarkHeight())
+end
+
 local function Place()
     anchor:ClearAllPoints()
     local saved = ns.global and ns.global.feed
@@ -166,6 +182,7 @@ local function Anchor()
         anchor:SetClampedToScreen(true)
         anchor:SetMovable(true)
         Place()
+        Clamp()
     end
     return anchor
 end
@@ -1032,12 +1049,11 @@ function Feed.Clear()
 end
 
 -- The mark: as large as one card with its label in the middle; while the
--- last cards stay, its label at the top and below it the room they take
--- (the newest large, the others rows). It lies behind the cards.
+-- last cards stay, its label at the top and below it the room they take.
+-- It lies behind the cards.
 local function Mark()
     local mover = Feed.mover
-    local kept = keep and TALL + GAP + (keep - 1) * SLIM + math.max(0, keep - 2) * SLIM_GAP
-    mover:SetHeight(kept and MARK_HEAD + kept + GAP or HEIGHT)
+    mover:SetHeight(MarkHeight())
     mover.label:ClearAllPoints()
     if keep then
         mover.label:SetPoint("TOPLEFT", 14, 0)
@@ -1078,6 +1094,7 @@ function Feed.SetKeep(count, seconds)
         Mark()
     end
     if anchor then
+        Clamp()
         Layout()
     end
 end
