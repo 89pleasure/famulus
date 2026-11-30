@@ -173,7 +173,8 @@ local function OptionItem(feature, option)
         item.values = function()
             local list = {}
             for i, value in ipairs(option.values) do
-                list[i] = { value = value, text = L[prefix .. "_" .. value] }
+                -- A number names itself (the live feed's count).
+                list[i] = { value = value, text = type(value) == "number" and tostring(value) or L[prefix .. "_" .. value] }
             end
             return list
         end

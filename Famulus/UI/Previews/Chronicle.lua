@@ -175,10 +175,11 @@ local function IsKind(feature, key)
     return false
 end
 
--- Whether the last three stay, and the caption that says so.
+-- Whether the last cards stay, and the caption that says so.
 local function Keeping()
     local feature = ns.features.liveFeed
-    return feature.enabled and feature:Get("keep") == true
+    local keep = feature:Get("keep")
+    return feature.enabled and (keep == "delayed" or keep == "always")
 end
 
 local function KeepText()

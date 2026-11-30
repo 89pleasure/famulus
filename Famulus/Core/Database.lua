@@ -169,6 +169,13 @@ local function LowerKeys(map)
     end
 end
 
+local function KeepAlways(db)
+    local feed = type(db.profile) == "table" and db.profile.liveFeed
+    if type(feed) == "table" and feed.keep == true then
+        feed.keep = "always"
+    end
+end
+
 local MIGRATIONS = {
     -- 1: the journal left with the quality-of-life features (2026-11-23).
     { account = function(db) db.journal = nil end },
@@ -184,6 +191,8 @@ local MIGRATIONS = {
         end
         LowerKeys(type(db.chronicle) == "table" and db.chronicle.links or nil)
     end },
+    -- 3: the live feed's "keep" was a switch and is a choice of three (2026-11-30): on is "always".
+    { account = KeepAlways, character = KeepAlways },
 }
 ns.MIGRATIONS = MIGRATIONS
 ns.DATA_VERSION = #MIGRATIONS

@@ -10,7 +10,8 @@
 --                                     count (a bundle's number, in the crest's corner)
 --   UI.Feed.Chime()                -- the cards' sound, once for cards that come together
 --   UI.Feed.SetMoving(true)        -- shows where the cards appear; drag to move
---   UI.Feed.SetKeep(true)          -- the last three stay instead of fading out
+--   UI.Feed.SetKeep(count, linger) -- the last `count` stay as rows instead of fading out,
+--                                     for `linger` seconds more (nil: until pushed out)
 --
 --   story.reaction = {             -- optional: a button at the band's right
 --       icon = "cheer",            -- end that reacts to a friend's event
@@ -39,8 +40,9 @@
 -- a moment (STEP) before the next one comes, so that none goes unseen when
 -- many come at once; those that wait lie as a stack behind the top card, with
 -- their number. The longer the stack, the shorter the moment. While the last
--- three stay, the newest too becomes a row once its time is up, and the rows
--- rest: their content fainter, their band as it is.
+-- cards stay, the newest too becomes a row once its time is up, and the rows
+-- rest: their content fainter, their band as it is; with a linger they fade
+-- out that much later.
 --
 -- Only the button to react catches the mouse; the rest of a card lets clicks
 -- through to the world. While the mouse is on it the card stays, and goes a
@@ -120,8 +122,7 @@ local SEP_GAP = 5 -- around the dot between whose it is and what happened
 -- fainter and its line gone. The band stays opaque, so nothing behind it
 -- shows through.
 local REST = 0.6
-local KEEP_HEIGHT = TALL + GAP + 2 * SLIM + SLIM_GAP
-local MARK_HEAD = 34 -- the mark's label above the room for three cards
+local MARK_HEAD = 34 -- the mark's label above the room for the kept cards
 -- What waits: the edges of cards stacked behind the top one, and their number.
 local DECK = 2
 local DECK_INSET, DECK_STEP, DECK_EDGE = 8, 5, 24
@@ -139,7 +140,9 @@ local CLOSE = 1 -- seconds a card stays after a reaction, to see it lit
 local anchor
 local pool, shown = {}, {} -- shown: the newest first
 local waiting = {} -- stories that wait for their turn, the oldest first
-local moving, keep = false, false
+local moving = false
+local keep, linger = false, nil -- keep: how many cards stay (false: none); linger: seconds they rest
+local lingerTurn = 0 -- a change of the option voids the timers of resting rows
 local lastEntry -- GetTime() when the newest card came
 local pumpAt, pumpTurn = nil, 0 -- when the next waiting card comes; its timer's turn
 local deck -- the stack behind the top card (Deck)
@@ -167,8 +170,13 @@ local function Anchor()
     return anchor
 end
 
+-- How many cards the feed shows at once: those kept, else three.
+local function MaxCards()
+    return keep or MAX_CARDS
+end
+
 -- Where the first card hangs: at the anchor; while the place is shown, below
--- its mark, or below the mark's label when the mark holds room for three.
+-- its mark, or below the mark's label when the mark holds room for the kept.
 local function Top()
     if not moving then
         return 0
@@ -296,8 +304,8 @@ end
 -- goes (or rests) LINGER later. A click reacts with the kind's default;
 -- holding the button or a right-click opens the bar with the kind's set
 -- (UI.ReactionPicker), and the card stays while it is open. Once reacted,
--- the card goes CLOSE later whatever the mouse does, unless the last three
--- stay; a reaction given is changed or taken back in the chronicle only.
+-- the card goes CLOSE later whatever the mouse does, unless cards are kept;
+-- a reaction given is changed or taken back in the chronicle only.
 -- key: the card's field it acts on, "reaction" or "action1", "action2" (offer
 -- help, a group, a whisper); help and the reaction stop once either is given.
 local function NewReactButton(card, key)
@@ -322,12 +330,12 @@ local function NewReactButton(card, key)
     local function Release()
         card.held = false
         card.leaves = card.leaves + 1
-        if card.resting and not card.fading then
+        if card.resting and not card.fading and keep and not card.expired then
             Rest(card)
-        elseif card.due and not card.closing then
+        elseif (card.due or card.expired) and not card.closing then
             local turn, leave = card.turn, card.leaves
             C_Timer.After(LINGER, function()
-                if card.turn == turn and card.leaves == leave and card.due and not card.held then
+                if card.turn == turn and card.leaves == leave and (card.due or card.expired) and not card.held then
                     Due(card)
                 end
             end)
@@ -773,7 +781,7 @@ local function Release(card, inTween)
     UI.CancelTween(card.body)
     card.body:SetAlpha(1)
     card.y, card.slideTo, card.news = nil, nil, nil
-    card.held, card.due, card.fading, card.closing, card.resting = false, false, false, false, false
+    card.held, card.due, card.fading, card.closing, card.resting, card.expired = false, false, false, false, false, false
     card.reaction, card.action1, card.action2 = nil, nil, nil
     for _, button in ipairs({ card.react, card.actionButtons[1], card.actionButtons[2] }) do
         button.over = false
@@ -807,15 +815,34 @@ function Rest(card, to)
     end)
 end
 
--- Its time is up: kept, it rests as a row; else it goes.
+-- With a linger, a resting row goes that many seconds later; one the mouse is
+-- on goes once it leaves.
+local function Linger(card)
+    if not linger then
+        return
+    end
+    local turn, gen = card.turn, lingerTurn
+    C_Timer.After(linger, function()
+        if card.turn ~= turn or gen ~= lingerTurn or not card.resting or card.fading then
+            return
+        end
+        card.expired = true
+        if not card.held then
+            FadeOut(card)
+        end
+    end)
+end
+
+-- Its time is up: kept, it rests as a row (until its linger is over); else it goes.
 function Due(card)
     card.due = false
-    if keep then
+    if keep and not card.expired then
         card.resting = true
         card.barGroup:Stop()
         card.bar:Hide()
         Rest(card)
         Layout()
+        Linger(card)
     else
         FadeOut(card)
     end
@@ -831,7 +858,7 @@ local function Drop(card)
         end
     end
     card.turn = card.turn + 1
-    card.held, card.due, card.resting = false, false, false
+    card.held, card.due, card.resting, card.expired = false, false, false, false
     card.fading, card.closing = true, true
     card.barGroup:Stop()
     card.bar:Hide()
@@ -854,7 +881,7 @@ end
 local function Run(card)
     card.turn = card.turn + 1
     local turn = card.turn
-    card.due, card.fading, card.closing, card.resting = false, false, false, false
+    card.due, card.fading, card.closing, card.resting, card.expired = false, false, false, false, false
     local from = card:GetAlpha()
     UI.Tween(card, FADE_IN, function(progress)
         card:SetAlpha(from + (1 - from) * progress)
@@ -887,7 +914,7 @@ local function Enter(story)
     Fill(card, story, false)
     table.insert(shown, 1, card)
     lastEntry = GetTime()
-    while #shown > MAX_CARDS do
+    while #shown > MaxCards() do
         Drop(shown[#shown])
     end
     card.slideTo = nil
@@ -1005,11 +1032,12 @@ function Feed.Clear()
 end
 
 -- The mark: as large as one card with its label in the middle; while the
--- last three stay, its label at the top and below it the room they take.
--- It lies behind the cards.
+-- last cards stay, its label at the top and below it the room they take
+-- (the newest large, the others rows). It lies behind the cards.
 local function Mark()
     local mover = Feed.mover
-    mover:SetHeight(keep and MARK_HEAD + KEEP_HEIGHT + GAP or HEIGHT)
+    local kept = keep and TALL + GAP + (keep - 1) * SLIM + math.max(0, keep - 2) * SLIM_GAP
+    mover:SetHeight(kept and MARK_HEAD + kept + GAP or HEIGHT)
     mover.label:ClearAllPoints()
     if keep then
         mover.label:SetPoint("TOPLEFT", 14, 0)
@@ -1020,22 +1048,31 @@ local function Mark()
     end
 end
 
--- The last three stay (the live feed's option): past its time a card rests
--- instead of fading out. Switched off, the resting ones go now, the others
--- when their time is up.
-function Feed.SetKeep(on)
-    on = on and true or false
-    if on == keep then
+-- The last `count` cards stay (the live feed's option): past its time a card
+-- rests as a row instead of fading out, for `seconds` more or (nil) until
+-- newer ones push it out. Switched off, the resting ones go now, the others
+-- when their time is up; a change of the linger starts it anew for them.
+function Feed.SetKeep(count, seconds)
+    count = tonumber(count) and math.max(1, math.floor(count)) or false
+    seconds = count and tonumber(seconds) or nil
+    if count == keep and seconds == linger then
         return
     end
-    keep = on
-    if not keep then
-        for index = #shown, 1, -1 do
-            local card = shown[index]
-            if card.resting and not card.fading then
+    keep, linger = count, seconds
+    lingerTurn = lingerTurn + 1
+    for index = #shown, 1, -1 do
+        local card = shown[index]
+        if card.resting and not card.fading then
+            if keep then
+                card.expired = false
+                Linger(card)
+            else
                 FadeOut(card)
             end
         end
+    end
+    while #shown > MaxCards() do
+        Drop(shown[#shown])
     end
     if Feed.mover then
         Mark()
