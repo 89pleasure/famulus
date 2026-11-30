@@ -205,3 +205,14 @@ ns:On("DATABASE_READY", function()
     end
 end)
 ns:On("LOGIN", News.Check)
+
+-- At every login and /reload one line: the version, a newer release friends
+-- told of in an earlier session, and where to give feedback.
+ns:On("LOGIN", function()
+    local L, newer = ns.L, News.Available()
+    local text = L.msg_login:format(ns.version)
+    if newer then
+        text = text .. " " .. L.msg_login_newer:format(newer)
+    end
+    ns:Notify(text)
+end)

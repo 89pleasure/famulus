@@ -420,7 +420,9 @@ for _ in pairs(ns.features.ownJourney.events) do
 end
 check(ns.features.ownJourney.events.ZONE_CHANGED_NEW_AREA and ns:CountRegisteredEvents() == journeyEvents,
     "after login only the journey and its boss service listen to the game (got " .. ns:CountRegisteredEvents() .. ")")
-check(lastChat():find("/fam", 1, true) ~= nil, "first login prints the hint")
+check((mock.chat[#mock.chat - 1] or ""):find("/fam", 1, true) ~= nil, "first login prints the hint")
+check(lastChat():find(ns.version, 1, true) and lastChat():find("famulus.camp", 1, true),
+    "every login prints the version and the website")
 check(next(FamulusDB.profile) == nil, "nothing is saved while everything is on default")
 check(mock.CountOnUpdateFrames() == 0, "no OnUpdate handler runs while idle (got " .. mock.CountOnUpdateFrames() .. ")")
 check(mock.ActiveTimers() == 0, "no timer runs while idle")
