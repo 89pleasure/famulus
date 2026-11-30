@@ -75,8 +75,14 @@ owner.
   02 Fellow travellers → 03 Live feed (can be triggered, position can be moved) → 04 Aliases (the
   window rebuilt and usable, below it chat and tooltip "in game") → 05 Screenshots ("What Famulus
   looks like in the game", since 2026-11-27, see "Gallery") → 06 Installation → 07 Help (see
-  "Help") → footer (see "Footer and legal page"). Tinted background (`section--tinted`) and
-  glow still alternate from section to section; the campfire of the foot (`section--last`,
+  "Help") → footer (see "Footer and legal page"). A tinted background (`section--tinted`:
+  Fellowship, Aliases, Installation) alternates with the plain ground. Since 2026-11-30 (the
+  owner's idea, seen by the owner: "sieht richtig gut aus") only a tinted section has light: a
+  soft half circle of the accent hanging from its top edge, where the ground changes
+  (`.section--tinted::before`, 8 % accent, at most 560 px deep); the round glows that drifted
+  behind five sections (`.glow`, `data-parallax`) are gone from the main page, only
+  `legal.html` keeps one. Tried and rejected the same day: the area's icon as a large engraved
+  relief and as an emblem plate beside the head, and a breathing two-light glow. The campfire of the foot (`section--last`,
   `#scene-foot`) stands behind the last section, since 2026-11-27 the help instead of the
   installation. The skip link and "What it does" lead to the chronicle (the arrow in the
   header has been gone since the window in the header).

@@ -525,6 +525,10 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 /* ---------- Sections ---------- */
 
 .section { position: relative; isolation: isolate; overflow: clip; padding: clamp(92px, 12vw, 168px) 0; }
+/* A soft half circle of the accent hanging from the top edge of a tinted section,
+   where the ground changes, as if lit from above; it takes the place of the
+   glowing circles. */
+.section--tinted::before { content: ""; position: absolute; inset: 0 0 auto; z-index: -1; height: min(560px, 70%); background: radial-gradient(ellipse 42% 100% at 50% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent); pointer-events: none; }
 .section--tinted { background: linear-gradient(180deg, hsl(var(--h) var(--s) 6.8%), var(--bg) 70%); border-top: 1px solid var(--hairline); }
 .section__head { max-width: 780px; margin-bottom: clamp(44px, 6vw, 76px); }
 .section__head h2 { margin: 18px 0 22px; font-size: clamp(2rem, 4.2vw, 3.3rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
