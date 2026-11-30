@@ -264,8 +264,11 @@ function Shared.FeedCards(scene, width, height)
     scene.cards = {}
     for index = 1, 2 do
         local card = UI.Feed.Card(scene)
-        -- A picture: its button to react catches no mouse.
+        -- A picture: its buttons catch no mouse.
         card.react:EnableMouse(false)
+        for _, button in ipairs(card.actionButtons) do
+            button:EnableMouse(false)
+        end
         -- The line along its foot that shows how long it stays runs out
         -- here again and again.
         card.barGroup:SetLooping("REPEAT")

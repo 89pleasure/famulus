@@ -493,6 +493,21 @@ phosphor("strong.tga", "hand-fist-bold")  # a boss
 phosphor("clap.tga", "hands-clapping-bold")  # a profession
 phosphor("heart.tga", "heart-bold")  # comfort after a death
 phosphor("fire.tga", "fire-bold")  # that was hot: a boss, a special event
+phosphor("wave.tga", "hand-waving-bold")  # up for a group: an offer to a friend nearby
+phosphor("invite.tga", "user-plus-bold")  # invite into the group: an answer to an offer
+
+# The first-aid cross: help offered after a death (ChronicleService.HELP), on
+# a button beside the reactions. The outline of a cross, as Phosphor draws
+# its first-aid, as a line picture as heavy as the Bold icons (pen 5 at 64 px)
+# and as large.
+ARM, REACH = 4.5, 11.5  # half an arm's width, and how far it reaches
+picture("help.tga", [[
+    (16 + x, 16 + y) for x, y in (
+        (-ARM, -REACH), (ARM, -REACH), (ARM, -ARM), (REACH, -ARM), (REACH, ARM), (ARM, ARM),
+        (ARM, REACH), (-ARM, REACH), (-ARM, ARM), (-REACH, ARM), (-REACH, -ARM), (-ARM, -ARM),
+        (-ARM, -REACH),
+    )
+]], pen=5)
 
 
 # Soft drop shadow, used in nine pieces around a window or menu. The centre

@@ -298,6 +298,10 @@ function journey:PLAYER_DEAD()
     lastDeath = now
     self:MilestonesSoon()
     local entry = WithGroup({ zone = Zone(), level = UnitLevel("player") })
+    -- Inside a dungeon, raid, battleground or arena friends offer no help
+    -- (ChronicleService.CanHelp): the group or the match is there.
+    local inside = IsInInstance and IsInInstance()
+    entry.inside = not ns.IsSecret(inside) and inside and 1 or nil
     Chronicle.Add("death", entry)
     if entry.with then
         -- Who died just before is dead now; who follows is dead a moment later.

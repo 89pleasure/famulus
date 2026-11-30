@@ -644,7 +644,7 @@ picture-book look are built and checked against the mock only.
     set so the bar stays short.
     - **The bar (`UI.ReactionPicker` in `UI/Widgets/Reactions.lua`):** holding a reaction's button
       for 0.35 s (`HOLD`) or a right-click on it fades in a bar at its left with the kind's set (buttons as
-      large as the one held, the one given lit, each naming itself in the game's tooltip). A click
+      large as the one held, the one given lit, each naming itself in the addon's tooltip). A click
       on one gives it; letting go of the held button over one does as well; the one given, picked
       again, takes it back (in the book). The click that ends a hold or the right-click does
       nothing else (`Picker.Consumed`); a plain click reacts and closes a bar still open. The bar goes once picked, once the mouse has been away from
@@ -714,12 +714,47 @@ picture-book look are built and checked against the mock only.
     `Sharing.lua` as before): the button lights up
     (accent icon on `accentDeep`), and the card closes a second later (`CLOSE`), whether the
     mouse is still on it or not; while the last three stay, it stays with the button lit. The feed only gives: a reaction is taken back in the
-    chronicle, so a lit button does nothing more. No tooltip: the click and the lit button say
-    enough (an earlier version had one; it was too much text). Only while reactions are on
+    chronicle, so a lit button does nothing more. Since 2026-11-30 (the owner's request: the icons
+    alone did not say what they do) every button of a card names itself in the addon's
+    tooltip under the mouse (see "Technique" in docs/window.md): the reaction its name (`c_reaction_<id>`, and with a set "Hold or
+    right-click …"), the actions "Offer help", "Offer a group", "Invite to group" and
+    "Whisper" (`tip`, a text key on the slot, read on hover; `c_action_*`, `ui_near_whisper`).
+    Until then none: the click and the lit button were to say enough. Only while reactions are on
     (`ChronicleService.ReactionsOn`, shared with the book); no button on the player's own
     cards, on reaction cards or on `friendLevel`. `/fam feed test` shows the button on its
     sample cards too; there it only lights up and closes the card and sends nothing, so the look
     can be checked with one account.
+  - **Two slots on a card (since 2026-11-30, the owner's naming):** `reaction` at the band's
+    right end (a reaction, the news card's "View") and `action` left of it, or at the end
+    without a reaction: up to two buttons, right to left, of help (offer help), assist (offer a
+    group, who is nearby), invite (answer an offer) and whisper (`story.reaction`, `story.actions` in `UI/Feed.lua`;
+    buttons `card.react`, `card.actionButtons`, all 24 px on a slim row).
+  - **Offer help (since 2026-11-30, the owner's request: the reaction replaces the "gz", a
+    death asks rather "do you need help?"):** a friend's death in the live feed carries a second
+    button left of the reaction (an action, `story.actions` in `UI/Feed.lua`), the
+    first-aid cross (`help.tga`, drawn in `tools/make_media.py` like Phosphor's `first-aid`;
+    the owner chose it over a lifebuoy). It gives the reaction
+    `help` (`ChronicleService.HELP`, kinds `death` only; never in the bar), so it goes as `X` like
+    any reaction. One or the other (the owner's requirement): the entry keeps one reaction, so
+    once either button is given both stop, and only the one given is lit (`lit` in `Buttons`,
+    `LiveFeed.lua`). A slim row keeps both, at 24 px like its reaction (the owner, after
+    `/fam feed test`: the next card comes too fast to click the large one). None on a bundle
+    (a wipe: to whom?), and none
+    for a death inside an instance (the owner's request: dungeon, raid, battleground, arena;
+    the group or the match is there): `ownJourney` marks such a death `inside = 1` when
+    `IsInInstance` says so, shared with friends (`FIELDS` in `SharingCodecService.lua`); a
+    death from an older version does not say and gets the offer (`ChronicleService.CanHelp`). The book
+    offers no help: it is for the moment; a `help` given shows on the book's button and the bar
+    can replace it. The friend's card: "Offers help" (`c_reacted_help`), its actions
+    (`Answers` in `LiveFeed.lua`) an invite into the group (`invite.tga`, Phosphor's `user-plus` Bold,
+    `GroupService.Invite`, `C_PartyInfo.InviteUnit`; only while the player may invite, out of a
+    group or leading it, `GroupService.CanInvite`; given once, then the card goes) and a speech
+    bubble that opens a whisper (`ChatService.Whisper`, never "given", as "Nearby"). Only for a death of the last five minutes (`HELP_FRESH` in `LiveFeed.lua`): an
+    offer that waited for the friend's next login is kept in the book but brings no card. The
+    settings' picture shows the button on a death card too. Older versions take `help` as the
+    death's `sad`. Seen in game with one account
+    (`/fam feed test`, 2026-11-30, the owner: looks good); open with two accounts: the offer
+    arriving, the whisper to the name sharing gives, and no offer for a death inside.
   - **Data:** on a friend's entry `mine` (the player's reaction) and `told` (what the friend was
     last told); on an own entry `r = { [<name>] = <reaction> }` and `heard = { [<name>] = true }`
     (whose reaction the live feed showed). Never sent with the entry
@@ -855,7 +890,12 @@ picture-book look are built and checked against the mock only.
       rows and bundles can be seen with one account, the command shows a burst instead of one
       card: first the player's own level with all three rows (the player's name and zone), then
       at the same moment four of the chronicle's samples (`ChronicleService.Sample`): Borin's
-      boss and the same boss of Mira (one card for both), Borin's death and Mira's item. They
+      boss and the same boss of Mira (one card for both), Borin's death (with the button to
+      offer help) and Mira's item; last Mira's offer of help after a death of the player's,
+      the card the dead player sees, its speech bubble opening a whisper to her; then Mira
+      arriving nearby with the offer of a group and the whisper beside it, and Borin's offer of
+      a group to the player (since 2026-11-30, so both sides of "Offer help" and "Up for a group"
+      in docs/fellows.md show with one account). They
       wait as a stack, come in one after another and shrink to rows; with "keep" they stay.
       The cards are built as real ones are (`Story` in `LiveFeed.lua`, shared with
       `OnChronicleChanged`), only their buttons light up and send nothing (`SampleReaction`).

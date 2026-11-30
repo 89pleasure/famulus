@@ -202,7 +202,7 @@ These points are design decisions; `tests/run.lua` checks most of them.
   name and surname as one name and a class in the game's code (`SocialService.FullName`,
   `ClassFile`), a person's alias or else first name (`AliasService.Short`), the width of a text
   (`UI.TextWidth`). Services for all categories live under `Core/`
-  (`ChatService`: check plain text, check the chat lockdown, open a whisper; `GroupService`: who is in the group;
+  (`ChatService`: check plain text, check the chat lockdown, open a whisper; `GroupService`: who is in the group, inviting someone;
   `BossService`: which boss the group defeated, told once to every feature with `OnBoss`;
   `SocialService`: who is a friend, a Battle.net friend or in the guild, who of them is online,
   which class the lists name, and names from lists in one spelling. Whoever reads the friends

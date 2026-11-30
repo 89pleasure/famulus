@@ -2022,6 +2022,25 @@ do -- who was there when the player died
     time = realTime
     mock.state.group = nil
     table.remove(Chronicle.Entries(), count + 1)
+    -- A death inside an instance says so: friends offer no help there.
+    for _, kind in ipairs({ "party", "pvp", "arena" }) do
+        mock.state.instanceType = kind
+        mock.Advance(10)
+        time = function()
+            return realTime() + 90
+        end
+        mock.Fire("PLAYER_DEAD")
+        death = Chronicle.Entries()[count + 1]
+        check(death and death.k == "death" and death.inside == 1, "a death inside (" .. kind .. ") is marked")
+        table.remove(Chronicle.Entries(), count + 1)
+    end
+    mock.state.instanceType = nil
+    mock.Advance(10)
+    mock.Fire("PLAYER_DEAD")
+    death = Chronicle.Entries()[count + 1]
+    check(death and death.inside == nil, "a death in the open world is not")
+    table.remove(Chronicle.Entries(), count + 1)
+    time = realTime
 end
 do -- the first time in a dungeon or a raid
     local count, zone = #Chronicle.Entries(), mock.state.zone
@@ -2448,10 +2467,12 @@ do -- the live feed: what was just written down appears on screen for a while
         "/fam feed test shows a sample card, with its sound")
     local mira, borin = ns.ChronicleService.SamplePeople()
     local waiting = Feed.Waiting()
-    check(#waiting == 3 and waiting[1].count == 2 and waiting[1].chip.text == borin:match("^%S+") .. " and " .. mira:match("^%S+")
-        and Feed.deck.count.text:GetText() == "+3",
-        "and at once the samples' friends: a boss two of them share, a death, an item, waiting behind it: "
-        .. tostring(waiting[1] and waiting[1].chip.text))
+    check(#waiting == 6 and waiting[1].count == 2 and waiting[1].chip.text == borin:match("^%S+") .. " and " .. mira:match("^%S+")
+        and waiting[4].title == "Offers help" and waiting[4].actions[1].icon == "invite" and waiting[4].actions[2].icon == "chat"
+        and waiting[5].actions[1].icon == "wave" and waiting[5].actions[2].icon == "chat" and waiting[5].reaction == nil
+        and waiting[6].title == "Up for a group" and Feed.deck.count.text:GetText() == "+6",
+        "and at once the samples' friends: a boss two of them share, a death, an item, help offered "
+        .. "to the player, a friend nearby with the offer of a group, and an offer, waiting behind it: " .. tostring(waiting[1] and waiting[1].chip.text))
     local sample = Feed.Shown()[1]
     check(sample.head:IsShown() and sample.head:GetText() == (ns.ChronicleService.Character() or "Ilsa")
         and sample.detail:GetText() == GetRealZoneText() and sample:GetHeight() == 76,
@@ -2904,6 +2925,8 @@ do
     check(ownLevel.r["Jaina Proudmoore"] == "clap", "another of the kind's set is kept as it is")
     react("1~X~" .. at .. "~level~sad~")
     check(ownLevel.r["Jaina Proudmoore"] == "cheer", "one not of the kind's set counts as the kind's own")
+    react("1~X~" .. at .. "~level~help~")
+    check(ownLevel.r["Jaina Proudmoore"] == "cheer", "help offered to a level-up counts as the kind's own: help is for a death")
     check(#ns.UI.Feed.Shown() == 1 and ownLevel.heard and ownLevel.heard["Jaina Proudmoore"],
         "a reaction changed to another is not news again: one card on screen for her")
     react("1~X~" .. at .. "~level~~")
@@ -2927,6 +2950,47 @@ do
     Chronicle.Add("skill", mining)
     react("1~X~" .. (at - 2) .. "~skill~clap~rank=75;skill=186")
     check(mining.r and mining.r["Jaina Proudmoore"] == "clap" and tailoring.r == nil, "of two entries in one second, the one named")
+    mock.Advance(10)
+    -- Help offered after an own death: its card has a button that opens a
+    -- whisper to answer, and stays after the click.
+    ns.UI.Feed.Clear()
+    local stale = { zone = "Westfall", level = 14, t = time() - 3600 }
+    Chronicle.Add("death", stale)
+    react("1~X~" .. stale.t .. "~death~help~")
+    check(stale.r and stale.r["Jaina Proudmoore"] == "help" and #ns.UI.Feed.Shown() == 0,
+        "help offered to a death an hour ago is kept, but brings no card: it is no offer any more")
+    local death = { zone = "Duskwood", level = 14, t = time() - 5 }
+    Chronicle.Add("death", death)
+    react("1~X~" .. death.t .. "~death~help~")
+    card = ns.UI.Feed.Shown()[1]
+    check(death.r and death.r["Jaina Proudmoore"] == "help" and card and card.title:GetText() == "Offers help"
+        and card.actionButtons[1].reactionIcon == "invite" and card.actionButtons[2].reactionIcon == "chat"
+        and card.actionButtons[2]:IsShown() and not card.react:IsShown(),
+        "help offered after an own death is kept and shown, with two answers: invite her, or whisper")
+    local whispers = mock.count("ChatFrameUtil.SendTell")
+    card.actionButtons[2].scripts.OnClick(card.actionButtons[2])
+    check(mock.count("ChatFrameUtil.SendTell") == whispers + 1 and mock.calls[#mock.calls][2] == "Jaina Proudmoore"
+        and not card.closing, "the whisper opens, and the card stays")
+    card.actionButtons[1].scripts.OnEnter(card.actionButtons[1])
+    check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Invite to group", "the invite names itself under the mouse")
+    card.actionButtons[1].scripts.OnClick(card.actionButtons[1])
+    check(mock.count("C_PartyInfo.InviteUnit") == 1 and mock.calls[#mock.calls][2] == "Jaina Proudmoore"
+        and card.closing and card.actionButtons[1].ground.fill.token == "accentDeep",
+        "an invite goes to her, the button lights up and the card goes")
+    ns.UI.Feed.Clear()
+    mock.state.group = { members = {} }
+    local again = { zone = "Duskwood", level = 14, t = time() - 6 }
+    Chronicle.Add("death", again)
+    react("1~X~" .. again.t .. "~death~help~")
+    card = ns.UI.Feed.Shown()[1]
+    check(card and card.actionButtons[1].reactionIcon == "chat" and not card.actionButtons[2]:IsShown(),
+        "in a group the player does not lead, no invite: only the whisper")
+    mock.state.group.leader = true
+    check(ns.GroupService.CanInvite(), "leading it, the player may invite")
+    mock.state.group = nil
+    local groups = Chronicle.ReactionGroups({ death })
+    check(#groups == 1 and groups[1].reaction == "help", "the death's card in the book shows the help offered")
+    ns.UI.Feed.Clear()
     mock.Advance(10)
     mock.sent = {}
 end
@@ -3161,13 +3225,16 @@ do
         and button.ground.fill.token == "control",
         "a friend's card on screen has a button to react; only the button catches the mouse")
     check(card.title:GetWidth() <= card:GetWidth() - 76 - 16 - 32, "the text keeps clear of the button")
-    GameTooltip:Hide()
-    GameTooltip:SetText("")
     button.scripts.OnEnter(button)
+    local tip = ns.UI.tip
+    check(tip:IsShown() and tip.text:GetText() == "Strong" and tip.note:IsShown()
+        and tip.note:GetText() == ns.L.c_react_more and tip.mockPoint[1] == "BOTTOM" and tip.mockPoint[2] == button
+        and tip.mockPoint[3] == "TOP" and tip.mockPoint[5] > 0,
+        "pointed at, the button names its reaction above it, and that holding it brings the others: " .. tostring(tip.text:GetText()))
     button.scripts.OnClick(button)
     check(boss.mine == "strong" and button.ground.fill.token == "accentDeep",
         "a click reacts with the kind's reaction and lights the button up")
-    check(not GameTooltip:IsShown() and GameTooltip:GetText() == "", "the button has no tooltip: the click and its light say enough")
+    check(not tip:IsShown(), "and the tooltip goes")
     button.scripts.OnClick(button)
     check(boss.mine == "strong", "a second click takes nothing back: that is the chronicle's")
     mock.Advance(0.8)
@@ -3274,9 +3341,127 @@ do
     ns:SetOption("sharing", "reactions", false)
     at = sharedNow - 1
     mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~death~level=21;zone=Duskwood", "WHISPER", "Jaina Proudmoore")
-    check(#Feed.Shown() == 1 and not Feed.Shown()[1].react:IsShown(), "with reactions switched off, a friend's card has no button")
+    check(#Feed.Shown() == 1 and not Feed.Shown()[1].react:IsShown() and not Feed.Shown()[1].actionButtons[1]:IsShown(),
+        "with reactions switched off, a friend's card has no button")
     ns:SetOption("sharing", "reactions", true)
     Feed.Clear()
+
+    -- A friend's death: beside the reaction a button to offer help. One or
+    -- the other, not both.
+    mock.Advance(61) -- (only so many fresh entries from one sender a minute)
+    mock.sent = {}
+    at = time() - 20
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~death~level=21;zone=Duskwood", "WHISPER", "Jaina Proudmoore")
+    card = Feed.Shown()[1]
+    local helper = card.actionButtons[1]
+    button = card.react
+    check(helper:IsShown() and helper.mouseEnabled and button:IsShown() and helper.reactionIcon == "help"
+        and button.reactionIcon == "sad" and helper.mockPoint[1] == "RIGHT" and helper.mockPoint[2] == button
+        and helper.mockPoint[3] == "LEFT",
+        "a friend's death has a button to offer help, left of the reaction")
+    check(card.title:GetWidth() <= card:GetWidth() - 76 - 16 - 32 - 4 - 32, "the text keeps clear of both")
+    helper.scripts.OnEnter(helper)
+    check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Offer help" and not ns.UI.tip.note:IsShown(),
+        "pointed at, it says what it does")
+    helper.scripts.OnLeave(helper)
+    check(not ns.UI.tip:IsShown(), "and the tooltip goes with the mouse")
+    helper.scripts.OnEnter(helper)
+    helper.scripts.OnClick(helper)
+    local death = find("death", at)
+    check(death.mine == "help" and helper.ground.fill.token == "accentDeep" and button.ground.fill.token == "control"
+        and button.reactionIcon == "sad", "a click offers help: that button lit, the reaction's not")
+    button.scripts.OnClick(button)
+    check(death.mine == "help", "then the reaction gives nothing: one or the other")
+    mock.Advance(2)
+    check(not card:IsShown(), "and the card closes as after a reaction")
+    mock.Advance(1)
+    check(#mock.sent == 1 and mock.sent[1].text == "1~X~" .. at .. "~death~help~", "the offer goes to her as a reaction: " .. sent())
+    mock.sent = {}
+    at = time() - 21
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~death~level=21;zone=Westfall", "WHISPER", "Jaina Proudmoore")
+    card = Feed.Shown()[1]
+    card.react.scripts.OnClick(card.react)
+    card.actionButtons[1].scripts.OnClick(card.actionButtons[1])
+    check(find("death", at).mine == "sad" and card.actionButtons[1].ground.fill.token == "control",
+        "reacted first, help cannot be offered as well")
+    Feed.Clear()
+    at = time() - 22
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~death~level=21;zone=Redridge Mountains", "WHISPER", "Jaina Proudmoore")
+    card = Feed.Shown()[1]
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~level~level=40;zone=Redridge Mountains", "WHISPER", "Jaina Proudmoore")
+    mock.Advance(1.5)
+    check(Feed.Shown()[2] == card and card.slim and card.react:IsShown() and card.actionButtons[1]:IsShown()
+        and card.actionButtons[1]:GetWidth() == 24 and card.react:GetWidth() == 24,
+        "a slim row keeps both buttons, smaller: a card shrinks before one could click")
+    check(card.title:GetWidth() <= card:GetWidth() - 24 - 24 - 4, "and its line keeps clear of them")
+    card.actionButtons[1].scripts.OnClick(card.actionButtons[1])
+    check(find("death", at).mine == "help", "help is offered from the slim row too")
+    Feed.Clear()
+    at = time() - 23
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~death~level=21;zone=The Deadmines;inside=1", "WHISPER", "Jaina Proudmoore")
+    card = Feed.Shown()[1]
+    check(find("death", at).inside == 1 and card.react:IsShown() and not card.actionButtons[1]:IsShown(),
+        "a death inside an instance, battleground or arena gets no offer of help, only the reaction")
+    Feed.Clear()
+    mock.Advance(3)
+    mock.sent = {}
+
+    -- Up for a group: a card of who is nearby offers it to a friend whose
+    -- Famulus answered, the whisper beside it; she sees it in her feed.
+    local sharing = ns.features.sharing
+    local jainaHere = { name = "Jaina Proudmoore", level = 30, class = "MAGE", from = "friends" }
+    local stranger = { name = "Kael Dornhain", full = "Kael Dornhain-Realm", level = 30, class = "MAGE", from = "guild" }
+    check(sharing.CanOffer("Jaina Proudmoore") and not sharing.CanOffer("Kael Dornhain-Realm"),
+        "a group can be offered to whose Famulus answered, to nobody else")
+    local nearbyStory = ns.features.nearbyFriends.Story({ jainaHere }, "Elwynn Forest", true)
+    check(nearbyStory.reaction == nil and nearbyStory.actions[1].icon == "wave" and nearbyStory.actions[2].icon == "chat",
+        "her card nearby has two actions: the offer of a group, the whisper beside it")
+    local alone = ns.features.nearbyFriends.Story({ stranger }, "Elwynn Forest", true)
+    check(alone.actions[1].icon == "chat" and alone.actions[2] == nil, "without Famulus on the other side, only the whisper")
+    Feed.Show(ns.features.nearbyFriends.Story({ jainaHere }, "Elwynn Forest", true), 7)
+    local two = Feed.Shown()[1]
+    local offer, whisperButton = two.actionButtons[1], two.actionButtons[2]
+    offer.scripts.OnEnter(offer)
+    local offerTip = ns.UI.tip.text:GetText()
+    offer.scripts.OnLeave(offer)
+    whisperButton.scripts.OnEnter(whisperButton)
+    check(offerTip == "Offer a group" and ns.UI.tip.text:GetText() == "Whisper",
+        "each action names itself under the mouse: " .. tostring(offerTip) .. " / " .. tostring(ns.UI.tip.text:GetText()))
+    whisperButton.scripts.OnLeave(whisperButton)
+    check(not two.react:IsShown() and offer:IsShown() and offer.reactionIcon == "wave" and whisperButton:IsShown()
+        and whisperButton.reactionIcon == "chat" and offer.mockPoint[2] == two and whisperButton.mockPoint[2] == offer
+        and two.title:GetWidth() <= two:GetWidth() - 76 - 16 - 32 - 4 - 32,
+        "on the card the offer stands at the end, the whisper left of it, the text clear of both")
+    Feed.Clear()
+    nearbyStory.actions[1].give()
+    mock.Advance(1)
+    check(nearbyStory.actions[1].given() and #mock.sent == 1 and mock.sent[1].text == "1~G"
+        and mock.sent[1].target == "Jaina Proudmoore", "a click offers her a group at once: " .. sent())
+    mock.sent = {}
+    ns:SetOption("sharing", "reactions", false)
+    check(not sharing.CanOffer("Jaina Proudmoore") and not sharing.OfferGroup("Jaina Proudmoore"),
+        "with reactions switched off, no offer")
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~G", "WHISPER", "Jaina Proudmoore")
+    check(#Feed.Shown() == 0, "nor is one taken")
+    ns:SetOption("sharing", "reactions", true)
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~G", "WHISPER", "Jaina Proudmoore")
+    card = Feed.Shown()[1]
+    check(card and card.title:GetText() == "Up for a group" and card.head:GetText() == "Jaina Proudmoore"
+        and card.actionButtons[1].reactionIcon == "invite" and card.actionButtons[2].reactionIcon == "chat"
+        and not card.react:IsShown(), "hers comes as a card: who, the offer, and the answers: invite her, or whisper")
+    local whispers = mock.count("ChatFrameUtil.SendTell")
+    card.actionButtons[2].scripts.OnClick(card.actionButtons[2])
+    check(mock.count("ChatFrameUtil.SendTell") == whispers + 1 and mock.calls[#mock.calls][2] == "Jaina Proudmoore"
+        and not card.closing, "it opens a whisper to her, and the card stays")
+    Feed.Clear()
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~G", "WHISPER", "Jaina Proudmoore")
+    check(#Feed.Shown() == 0, "another within a minute brings no second card")
+    mock.Advance(61)
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~G", "WHISPER", "Jaina Proudmoore")
+    check(#Feed.Shown() == 1, "a minute later it does")
+    Feed.Clear()
+    mock.Advance(3)
+    mock.sent = {}
 
     -- The sample cards show the button too; it lights up and sends nothing.
     SlashCmdList.FAMULUS("feed test")
@@ -3292,6 +3477,7 @@ do
     mock.Advance(0.6)
     local friend = Feed.Shown()[1]
     check(friend.react:IsShown() and not Feed.Shown()[2].react:IsShown(), "a sample friend's card has the button as well")
+    check(friend.actionButtons[1]:IsShown(), "the sample death has the button to offer help beside it")
     friend.react.scripts.OnClick(friend.react)
     check(friend.react.ground.fill.token == "accentDeep", "it lights up")
     mock.Advance(3)
@@ -4526,7 +4712,7 @@ do -- an item is shown with the game's icon of it, in its own colours
         and not options[1].lit and theirEntry.mine == nil and bar:GetWidth() == 4 * 2 + 26 * 2 + 4,
         "a right-click opens the bar with the profession's set, the default first, and gives nothing")
     options[2].scripts.OnEnter(options[2])
-    check(said == "Celebrate", "a choice names itself on the mouse")
+    check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Celebrate", "a choice names itself on the mouse")
     mock.Click(options[2])
     mock.Advance(0.1)
     theirs = theirSkill()
@@ -5096,9 +5282,8 @@ do -- opposite the rank, a speech bubble opens a whisper to them
     local tile = overview.tiles[1]
     local before = mock.count("ChatFrameUtil.SendTell")
     check(tile.whisper:IsShown() and tile.whisper.mockPoint[1] == "TOPRIGHT", "a tile has a whisper button opposite its rank")
-    GameTooltip:Hide()
     tile.whisper.scripts.OnEnter(tile.whisper)
-    check(GameTooltip:IsShown() and GameTooltip:GetText() == "Whisper", "under the mouse a tooltip names it")
+    check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Whisper", "under the mouse a tooltip names it, in the addon's own")
     tile.whisper.scripts.OnLeave(tile.whisper)
     mock.Click(tile.whisper)
     mock.Advance(0.1)
@@ -5142,16 +5327,10 @@ do -- the card: its buttons as icons in one row, each named by a tooltip
         "the whisper on the card's middle axis, the alias to its left, forget to its right, all on one line")
     check(card.whisper.tip == "Whisper" and card.alias.tip == "Set alias" and card.forget.tip == "Forget"
         and card.whisper.label:GetText() == "Whisper", "each named by its tooltip")
-    local IsOwned = GameTooltip.IsOwned
-    GameTooltip.IsOwned = function(_, owner)
-        return owner == card.alias
-    end
-    GameTooltip:Hide()
     card.alias.scripts.OnEnter(card.alias)
-    local named = GameTooltip:IsShown() and GameTooltip:GetText() == "Set alias"
+    local named = ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Set alias"
     card.alias.scripts.OnLeave(card.alias)
-    check(named and not GameTooltip:IsShown(), "under the mouse the tooltip names the button; it goes with the mouse")
-    GameTooltip.IsOwned = IsOwned
+    check(named and not ns.UI.tip:IsShown(), "under the mouse the tooltip names the button; it goes with the mouse")
     mock.Click(card.whisper)
     mock.Advance(0.1)
     check(lastWhisper() == "Mira Sturmfeder" and card:IsShown() and card.name:GetText() == "Mira Sturmfeder",
@@ -5950,7 +6129,7 @@ do
         "whoever is here already comes on one card, not who is out of reach: " .. tostring(card and card.title:GetText()))
     check(card.pair and card.pair[1]:IsShown() and card.pair[2]:IsShown() and not card.crest:IsShown() and not (card.solo and card.solo:IsShown()),
         "two people, two crests instead of a picture")
-    do -- The button of a reaction opens a whisper; for two, a menu of their names.
+    do -- The card's action opens a whisper; for two, a menu of their names.
         local menu
         MenuUtil = { CreateContextMenu = function(owner, generate)
             menu = { owner = owner, titles = {}, names = {}, picks = {} }
@@ -5962,8 +6141,10 @@ do
                 end,
             })
         end }
-        check(card.react:IsShown() and card.react.reactionIcon == "chat" and not card.react.lit, "a whisper button where a reaction's would be")
-        card.react.scripts.OnClick(card.react, "LeftButton")
+        local whisper = card.actionButtons[1]
+        check(whisper:IsShown() and whisper.reactionIcon == "chat" and not whisper.lit and not card.react:IsShown(),
+            "a whisper as the card's action, at the end: neither has Famulus, so no offer of a group")
+        whisper.scripts.OnClick(whisper, "LeftButton")
         check(menu and menu.owner == UIParent and menu.titles[1] == "Whisper" and table.concat(menu.names, ",") == "Kael Dornhain,Mira Sturmfeder"
             and mock.count("ChatFrameUtil.SendTell") == 0, "two on the card: a menu of their names, nothing opened yet")
         menu.picks[1]()
@@ -5998,8 +6179,8 @@ do
         and card.detail:GetText() == "Level 38  ·  " .. ns.UI.Colored("classPRIEST", "Priest") .. "  ·  Friends list"
         and card.solo:IsShown() and not card.pair[1]:IsShown() and not card.crest:IsShown(),
         "someone arrives: a card of their own with one crest: " .. tostring(card and card.title:GetText()))
-    card.react.scripts.OnClick(card.react, "LeftButton")
-    check(mock.count("ChatFrameUtil.SendTell") == 2 and mock.calls[#mock.calls][2] == "Lysa Morgentau", "one on the card: the button whispers them")
+    card.actionButtons[1].scripts.OnClick(card.actionButtons[1], "LeftButton")
+    check(mock.count("ChatFrameUtil.SendTell") == 2 and mock.calls[#mock.calls][2] == "Lysa Morgentau", "one on the card: the action whispers them")
     mock.reset() -- (the tab's whisper below is counted from here)
     Feed.Clear()
     mock.state.friends[2].area = "Feralas"
@@ -6273,6 +6454,10 @@ mock.Advance(0.1)
     local feed = choose("cat_general", "area_chronicle", ns.L.f_liveFeed)
     check(stage.current == "feed" and feed.cards[1].react:IsShown() and not feed.cards[1].react.mouseEnabled,
         "with reactions on, a friend's card shows its button, which catches no mouse here")
+    ns.UI.Previews.Focus(stage, "death")
+    check(feed.cards[1].actionButtons[1]:IsShown() and not feed.cards[1].actionButtons[1].mouseEnabled
+        and feed.cards[1].actionButtons[1].reactionIcon == "help", "pointed at deaths, the card shows the button to offer help too")
+    ns.UI.Previews.Focus(stage, nil)
     set("sharing", "enabled", false)
     check(not feed.cards[1].react:IsShown(), "without them, none")
 

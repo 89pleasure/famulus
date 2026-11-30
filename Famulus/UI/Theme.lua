@@ -79,6 +79,9 @@ UI.media = {
     clap = MEDIA .. "clap.tga",
     heart = MEDIA .. "heart.tga",
     fire = MEDIA .. "fire.tga",
+    help = MEDIA .. "help.tga", -- offering help instead (ChronicleService.HELP)
+    wave = MEDIA .. "wave.tga", -- up for a group (who is nearby, Sharing.lua)
+    invite = MEDIA .. "invite.tga", -- invite into the group: an answer to an offer
     -- Icons of the entries in the settings tabs (feature.icon and others).
     share = MEDIA .. "share.tga",
     bell = MEDIA .. "bell.tga",

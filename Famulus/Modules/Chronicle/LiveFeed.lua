@@ -93,29 +93,63 @@ local function Show(kind, story)
     feed:Chime()
 end
 
--- The button to react to a friend's event: a click gives the default of its
--- kind, the bar that holding it opens one of the kind's set
--- (ChronicleService.React), and Sharing.lua tells the friend, as for a click
--- in the chronicle. Taking it back is the chronicle's.
-local function Reaction(entry)
+-- The buttons of a friend's card: one to react (a click gives the default of
+-- its kind, the bar that holding it opens one of the kind's set) and, where
+-- help can be offered (ChronicleService.HELP: a death), one for that, left of
+-- it. One or the other: the entry keeps one reaction, so once either is
+-- given both are done, and only the one given is lit. get and set read and
+-- give the player's choice.
+local function Buttons(entry, get, set)
     local Chronicle = ns.ChronicleService
     local reaction = Chronicle.Reaction(entry)
-    if not reaction or entry.demo or not Chronicle.ReactionsOn() then
+    if not reaction or not Chronicle.ReactionsOn() then
         return nil
     end
-    return {
+    local react = {
         icon = reaction,
+        tip = "c_reaction_" .. reaction,
         choices = Chronicle.ReactionChoices(entry),
-        given = function()
-            return entry.mine
+        given = get,
+        lit = function()
+            local mine = get()
+            return mine ~= "help" and mine or nil
         end,
         give = function(choice)
-            -- Reactions may have been switched off since the card came.
-            if Chronicle.ReactionsOn() then
-                Chronicle.React(entry, choice or true)
-            end
+            set(choice or reaction)
         end,
     }
+    if not Chronicle.CanHelp(entry) then
+        return react
+    end
+    return react, {
+        icon = "help",
+        tip = "c_action_help",
+        given = get,
+        lit = function()
+            return get() == "help" and "help" or nil
+        end,
+        give = function()
+            set("help")
+        end,
+    }
+end
+
+-- A friend's real event: given as a click in the chronicle gives it
+-- (ChronicleService.React), and Sharing.lua tells the friend. Taking it back
+-- is the chronicle's.
+local function Reaction(entry)
+    if entry.demo then
+        return nil
+    end
+    local Chronicle = ns.ChronicleService
+    return Buttons(entry, function()
+        return entry.mine
+    end, function(choice)
+        -- Reactions may have been switched off since the card came.
+        if Chronicle.ReactionsOn() then
+            Chronicle.React(entry, choice)
+        end
+    end)
 end
 
 -- The same event of several friends at about the same time shares a card
@@ -151,44 +185,40 @@ end
 
 -- One more friend with the same event joins a card: all of them in its head
 -- and their number in the crest's corner, the place alone below it (who was
--- with whom belongs to one of them), and no button to react, as it would not
--- say to whom.
+-- with whom belongs to one of them), and no button to react or offer help, as
+-- it would not say to whom.
 local function Join(story, other)
     local names = story.names
     names[#names + 1] = other.names[1]
     story.count = #names
     story.chip = { text = Names(names) }
     story.detail = story.place
-    story.reaction = nil
+    story.reaction, story.actions = nil, nil
 end
 
--- A made-up friend's card (/fam feed test) has the button too; it only
--- lights up and sends nothing.
+-- A made-up friend's card (/fam feed test) has the buttons too; they only
+-- light up and send nothing.
 local function SampleReaction(entry)
-    local Chronicle = ns.ChronicleService
-    local icon = entry.who and Chronicle.ReactionsOn() and Chronicle.Reaction(entry)
-    if not icon then
-        return nil
-    end
     local given = nil
-    return {
-        icon = icon,
-        choices = Chronicle.ReactionChoices(entry),
-        given = function()
-            return given
-        end,
-        give = function(choice)
-            given = choice or icon
-        end,
-    }
+    return Buttons(entry, function()
+        return given
+    end, function(choice)
+        given = choice
+    end)
 end
 
--- The card of an entry, as the book tells it, with the button to react and,
--- for a friend's event others may share, what lets theirs join it.
--- sample: a made-up entry, whose button sends nothing.
+-- The card of an entry, as the book tells it, with the buttons to react or
+-- offer help and, for a friend's event others may share, what lets theirs
+-- join it. sample: a made-up entry, whose buttons send nothing.
 local function Story(entry, kind, sample)
     local story = ns.UI.FeedStory(entry)
-    story.reaction = sample and SampleReaction(entry) or Reaction(entry)
+    local help
+    if sample then
+        story.reaction, help = SampleReaction(entry)
+    else
+        story.reaction, help = Reaction(entry)
+    end
+    story.actions = help and { help } or nil
     local bundle = BundleKey(entry, kind)
     if bundle then
         story.bundle, story.join = bundle, Join
@@ -250,22 +280,66 @@ local function OnChronicleChanged(entry)
     end)
 end
 
+-- The answers to a friend's offer (help, a group), right to left: invite
+-- them into the group, once (the card then goes, as after a reaction), and
+-- a whisper (never "given", so the card stays after a click).
+local function Answers(who)
+    local actions, invited = {}, false
+    if ns.GroupService.CanInvite() then
+        actions[1] = {
+            icon = "invite",
+            tip = "c_action_invite",
+            given = function()
+                return invited
+            end,
+            give = function()
+                invited = ns.GroupService.Invite(who)
+            end,
+        }
+    end
+    if ns.ChatService.CanWhisper() then
+        actions[#actions + 1] = {
+            icon = "chat",
+            tip = "ui_near_whisper",
+            given = function()
+                return false
+            end,
+            give = function()
+                ns.ChatService.Whisper(who)
+            end,
+        }
+    end
+    return actions
+end
+
 -- The card of a friend's reaction to one of the player's events: who in its
 -- head, the reaction, and below it the event. Also the picture of the feed in
--- its settings (UI/Previews/Chronicle.lua).
+-- its settings (UI/Previews/Chronicle.lua). An offer of help needs an
+-- answer: its actions invite them into the group, or open a whisper.
 function feed.ReactionStory(entry, who, reaction)
     local Chronicle, L = ns.ChronicleService, ns.L
-    return {
+    local story = {
         kind = "reaction",
         icon = reaction,
         chip = { text = Chronicle.Label({ who = who }) },
         title = L["c_reacted_" .. reaction],
         detail = (Chronicle.Text(entry)),
     }
+    if reaction == "help" then
+        story.actions = Answers(who)
+    end
+    return story
 end
+
+-- How old a death may be for help offered to it to come as a card: one that
+-- waited for the friend's next login is no offer any more (the book keeps it).
+local HELP_FRESH = 300
 
 local function OnReaction(entry, who, reaction)
     if not feed.enabled or type(entry) ~= "table" or feed:Get("reaction") ~= true then
+        return
+    end
+    if reaction == "help" and time() - (tonumber(entry.t) or 0) > HELP_FRESH then
         return
     end
     Show("reaction", function()
@@ -273,11 +347,38 @@ local function OnReaction(entry, who, reaction)
     end)
 end
 
+-- The card of a friend nearby who is up for a group (Sharing.lua, from a card
+-- of who is nearby): who in its head, the player's zone below, and the
+-- actions to answer: invite them, or a whisper.
+function feed.GroupOfferStory(who)
+    local story = {
+        kind = "reaction",
+        icon = "wave",
+        chip = { text = ns.ChronicleService.Label({ who = who }) },
+        title = ns.L.c_group_offer,
+        detail = ns.Zone(),
+    }
+    story.actions = Answers(who)
+    return story
+end
+
+local function OnGroupOffer(who)
+    if not feed.enabled or feed:Get("reaction") ~= true or not ns.ChatService.IsPlainText(who) then
+        return
+    end
+    Show("reaction", function()
+        return feed.GroupOfferStory(who)
+    end)
+end
+
 -- /fam feed test: a burst of sample cards, to see place, look, timing and
 -- sound with one account. First the player's own level with all three rows
 -- (the player's name and zone; its button lights up and sends nothing), then
 -- at the same moment the samples' friends: a boss two of them defeated (one
--- card for both), a death and an item. They wait as a stack behind the first,
+-- card for both), a death (with the button to offer help) and an item,
+-- Mira's offer of help after a death of the player's, Mira arriving nearby
+-- (with the offer of a group) and Borin's offer of a group to the player.
+-- They wait as a stack behind the first,
 -- come in one after another, and the older ones shrink to rows; with "keep"
 -- they stay. Nothing is stored or sent, and the switches of the kinds do not
 -- apply. One sound, as for news that comes together.
@@ -307,6 +408,29 @@ function feed.Test()
     for _, entry in ipairs({ boss, alsoBoss, Chronicle.Sample("death"), Chronicle.Sample("item") }) do
         Feed.Show(Story(entry, entry.k, true), seconds)
     end
+    -- Help offered after a death of the player's: the card the dead player
+    -- sees, its button opening a whisper to the made-up friend (nothing sent).
+    Feed.Show(feed.ReactionStory(Chronicle.Sample("death", true), mira, "help"), seconds)
+    -- Mira arriving in the player's zone, as who is nearby shows her, with the
+    -- offer of a group (it only lights up) and the whisper beside it; and
+    -- Borin's offer to the player.
+    local offered = false
+    Feed.Show({
+        kind = "nearby",
+        people = { { name = mira, class = Chronicle.SampleClass(mira), progress = 0.4 } },
+        chip = { text = mira },
+        title = L.ui_near_came:format(ns.Zone()),
+        actions = { { icon = "wave", tip = "c_action_assist", given = function()
+            return offered
+        end, give = function()
+            offered = true
+        end }, ns.ChatService.CanWhisper() and { icon = "chat", tip = "ui_near_whisper", given = function()
+            return false
+        end, give = function()
+            ns.ChatService.Whisper(mira)
+        end } or nil },
+    }, seconds)
+    Feed.Show(feed.GroupOfferStory(borin), seconds)
     feed:Chime()
 end
 
@@ -315,6 +439,7 @@ function feed:OnEnable()
         listening = true
         ns:On("CHRONICLE_CHANGED", OnChronicleChanged)
         ns:On("CHRONICLE_REACTION", OnReaction)
+        ns:On("FRIEND_GROUP_OFFER", OnGroupOffer)
     end
     local Feed = ns.UI and ns.UI.Feed
     if Feed then

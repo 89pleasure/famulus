@@ -421,13 +421,27 @@ without "Where your people are".
   (`story.people` in `UI/Feed.lua`). Place, duration and "Keep the last three" are the live
   feed's (its cards wait their turn and stay like the live feed's); the sound is the same file
   (`UI.Feed.Chime`), with an option of its own.
-- **Whisper from the card (2026-11-28, the owner's request):** a card has the button of a
-  reaction (`story.reaction` in `UI/Feed.lua`, icon `chat`, never "given", so the card stays
-  after a click). One person: it opens the whisper (`NearbyService.Whisper`). Several: Blizzard's
+- **Whisper from the card (2026-11-28, the owner's request):** a card's last action opens a whisper
+  (`story.actions` in `UI/Feed.lua`, icon `chat`, never "given", so the card stays after a
+  click; until 2026-11-30 it sat in the slot of the reaction). One person: it opens the whisper (`NearbyService.Whisper`). Several: Blizzard's
   context menu (`MenuUtil.CreateContextMenu`, owned by `UIParent` so it stays when the card fades)
   with "Whisper" and everyone on the card by alias or full name (two of the same first name
   must tell apart there). The settings' picture shows the button too. Checked
   against the mock only; open in game: the menu at the cursor, and opening it in combat.
+- **Up for a group (since 2026-11-30, the owner's request: "explicitly an offer", not a
+  hello):** if anyone on the card has Famulus that answered this session (`sharing.CanOffer`,
+  so `sharing` and its `reactions` on), the card has two actions (the owner's choice): a waving hand at the end
+  (`wave.tga`, Phosphor's `hand-waving` Bold) and the whisper left of it (`story.actions`;
+  the slot of the reaction stays empty). A click on the hand offers
+  everyone on the card who can take it a group (`sharing.OfferGroup`, `1~G`), lights the hand,
+  and the card goes as after a reaction. Without anyone to take it, the whisper stays alone as
+  before (Battle.net friends and friends without Famulus). The friend sees a card in the live
+  feed: their name, "Up for a group" (`c_group_offer`), the zone below, and two answers: invite
+  them into the group (as for help offered, see "Offer help" in docs/chronicle.md) and a speech
+  bubble that opens a whisper (`feed.GroupOfferStory` in `LiveFeed.lua`, under the live feed's
+  switch "reaction"). `/fam feed test` shows both sides with one account. Not sent:
+  the zone (the friend reads their own). Checked against the mock only; open with two accounts:
+  the offer arriving, and the whisper to the name sharing gives.
 - **Fresh lists:** friends list and Battle.net report changes themselves (`FRIENDLIST_UPDATE`,
   `BN_FRIEND_INFO_CHANGED`); the guild roster only comes when asked. While the feature is on, a
   ticker asks for both every 60 seconds (`POLL`; `NearbyService.Ask`, at most every ten seconds),

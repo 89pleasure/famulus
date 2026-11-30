@@ -98,7 +98,14 @@ guild channel), only known fields; `|` and control characters are removed.
   <time>"), `1~E~<time>~<kind>~k=v;k=v` (an entry), `1~S~<level>~id=n;id=n~<class>`
   (statistics and, since 2026-11-24, the class, e.g. `MAGE`; older versions do not send it
   and skip the field on receipt), `1~X~<time>~<kind>~<reaction>~k=v` (a reaction, see
-  "Reactions" below).
+  "Reactions" below), `1~G` (up for a group, see "Up for a group" in docs/fellows.md; since
+  2026-11-30, older versions skip the letter).
+- **Up for a group (since 2026-11-30; checked against the mock only):** `sharing.CanOffer(name)`
+  (linked this session, `reactions` on) and `sharing.OfferGroup(name)` (sent at once, never kept
+  for a later hello: an offer is for now) are what "Nearby" calls; the transport stays with
+  `sharing`, which still sends every message. Received (`handlers.G`): only while `reactions`
+  is on, one per friend within `OFFER_SPAN` (60 s), signal `FRIEND_GROUP_OFFER` for the live
+  feed.
 - **The sender's release in the greetings (issue #151, since 2026-11-29; checked against the
   mock only):** the guild greeting `1~P~<release>` and the hello `1~H~<time>~<release>` end in
   the installed Famulus, only a plain release (`0.4.0`; nothing for an alpha, a beta or `dev`,
@@ -110,7 +117,7 @@ guild channel), only known fields; `|` and control characters are removed.
 - **Reactions (the owner's request, 2026-11-25; checked against the mock only, not yet in
   game):** A click on a friend's card in the chronicle, or on the button of their card in the
   live feed, reacts to it (see "Reactions" under "Chronicle"). The message `1~X~<time>~<kind>~<reaction>~k=v` goes by whisper to the person
-  whose entry it is; `<reaction>` is one of the kind's set (`cheer`, `strong`, `sad`, `clap`, since 2026-11-27 also `heart` and `fire`; see "A set per kind" under "Chronicle"), empty when taken back.
+  whose entry it is; `<reaction>` is one of the kind's set (`cheer`, `strong`, `sad`, `clap`, since 2026-11-27 also `heart` and `fire`; see "A set per kind" under "Chronicle"), since 2026-11-30 `help` for a death (see "Offer help" under "Chronicle"; a death carries `inside=1` inside an instance, where none is offered), empty when taken back.
   The entry is found by time and kind; `k=v` carries `skill`, `rank`, `ability` and `item`
   where the entry has them (`ChronicleService.MARKS`), the same fields that tell two entries
   of one second apart in `Add`. No new version: older versions ignore the unknown letter.

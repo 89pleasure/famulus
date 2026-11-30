@@ -112,9 +112,8 @@ local PICK_PAD, PICK_GAP = 4, 4
 local bar
 
 local function PickerTip(option)
-    GameTooltip:SetOwner(option, "ANCHOR_TOP")
-    GameTooltip:SetText(ns.L["c_reaction_" .. option.reaction] or option.reaction, 1, 1, 1)
-    GameTooltip:Show()
+    option.tip = ns.L["c_reaction_" .. option.reaction] or option.reaction
+    UI.ShowTip(option)
 end
 
 function Picker.Close()
