@@ -19,6 +19,14 @@ owner.
   (as `website` in `.claude/launch.json`). The Windows machine has no `python3`; there
   `website-node` in the same file starts a small Node server without packages (since
   2026-11-24).
+- **Fade-in only for heads (2026-11-30, the owner picked it from the list of what still looked
+  generic, then chose "only the sections' heads" of three ways):** the hero's words, buttons and
+  facts and the window below them fade in on loading, and each section's head (area line,
+  title, lead) when scrolled to (`.reveal`, one after another by `--i`). Demos, the book's
+  chapters and cards, points, steps and help stand there at once; before, they faded in too
+  (the cards sliding in from the side), and a fast scroll showed half-empty sections. Checked
+  at 1440 px: a section jumped to shows its demo at once while its head fades in, no console
+  messages.
 - **Sharp corners and Commissioner (2026-11-30, with the addon):** every `border-radius` is 0
   except circles (`50%`) and `inherit`; the small glowing dots are square too since the same
   day, as in the addon (the hero's mark, the book's line, the live feed card's head, the chosen
