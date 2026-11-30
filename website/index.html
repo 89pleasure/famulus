@@ -201,16 +201,16 @@
     <section class="section" id="chronicle">
       <div class="wrap">
         <header class="section__head">
-          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-flag"/></svg></span><span data-i18n="ch_eyebrow">Chronicle</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="ch_title">Yesterday: Uldaman, three deaths, one Archaedas.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="ch_lead">Every play session gets its own chapter. Look back on your adventures and catch up on your friends’ milestones, from their first steps in a new zone to the boss they finally took down.</p>
+          <p class="area"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-flag"/></svg></span><span data-i18n="ch_eyebrow">Chronicle</span></p>
+          <h2 data-i18n="ch_title">Yesterday: Uldaman, three deaths, one Archaedas.</h2>
+          <p class="lead" data-i18n="ch_lead">Every play session gets its own chapter. Look back on your adventures and catch up on your friends’ milestones, from their first steps in a new zone to the boss they finally took down.</p>
         </header>
 
         <!-- As in the addon: the book, and beside it a rail with the week in
              numbers and the companions. A click on one shows only their events. -->
         <div class="journal">
           <div class="journal__book">
-            <div class="booktabs reveal" role="tablist" id="book-tabs" aria-label="Chronicle views" data-i18n-attr="aria-label:ch_tabs">
+            <div class="booktabs" role="tablist" id="book-tabs" aria-label="Chronicle views" data-i18n-attr="aria-label:ch_tabs">
               <button type="button" role="tab" id="book-tab-all" aria-controls="book" aria-selected="true" data-book="all" data-i18n="ch_tab_all">Everyone</button>
               <button type="button" role="tab" id="book-tab-mine" aria-controls="book" aria-selected="false" tabindex="-1" data-book="mine" data-i18n="ch_tab_mine">My journey</button>
               <button type="button" role="tab" id="book-tab-theirs" aria-controls="book" aria-selected="false" tabindex="-1" data-book="theirs" data-i18n="ch_tab_theirs">Friends</button>
@@ -221,13 +221,13 @@
             </div>
             <div class="book" id="book" role="tabpanel" aria-labelledby="book-tab-all"></div>
           </div>
-          <aside class="rail reveal" id="rail" aria-label="This week and your friends" data-i18n-attr="aria-label:ch_rail"></aside>
+          <aside class="rail" id="rail" aria-label="This week and your friends" data-i18n-attr="aria-label:ch_rail"></aside>
         </div>
 
         <ul class="points">
-          <li class="reveal" style="--i:0"><h3 data-i18n="ch_p1_t">See your friends’ milestones</h3><p data-i18n="ch_p1_d">When friends and guildmates share their milestones, you can see them in your chronicle and react right there. Turn on “Follow my friends” to see level-ups from friends who don’t use Famulus.</p></li>
-          <li class="reveal" style="--i:1"><h3 data-i18n="ch_p2_t">Catch up after you log in</h3><p data-i18n="ch_p2_d">If a friend is offline by the time you log in, a mutual friend’s Famulus can pass along the entries you missed.</p></li>
-          <li class="reveal" style="--i:2"><h3 data-i18n="ch_p3_t">You choose when to share</h3><p data-i18n="ch_p3_d">Famulus records your own journey from the start. Turn on “Share with friends” to send your entries to friends and guildmates who also use Famulus.</p></li>
+          <li><h3 data-i18n="ch_p1_t">See your friends’ milestones</h3><p data-i18n="ch_p1_d">When friends and guildmates share their milestones, you can see them in your chronicle and react right there. Turn on “Follow my friends” to see level-ups from friends who don’t use Famulus.</p></li>
+          <li><h3 data-i18n="ch_p2_t">Catch up after you log in</h3><p data-i18n="ch_p2_d">If a friend is offline by the time you log in, a mutual friend’s Famulus can pass along the entries you missed.</p></li>
+          <li><h3 data-i18n="ch_p3_t">You choose when to share</h3><p data-i18n="ch_p3_d">Famulus records your own journey from the start. Turn on “Share with friends” to send your entries to friends and guildmates who also use Famulus.</p></li>
         </ul>
       </div>
     </section>
@@ -236,24 +236,24 @@
     <section class="section section--tinted" id="fellows">
       <div class="wrap">
         <header class="section__head">
-          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-people"/></svg></span><span data-i18n="fw_eyebrow">Fellowship</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="fw_title">Nine bosses with Lena, seven with Jonas.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="fw_lead">Who was in your group for that last dungeon? Fellowship shows who you played with and how much time you spent together. Open “Your story” to see where you first met and which bosses you took down together.</p>
+          <p class="area"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-people"/></svg></span><span data-i18n="fw_eyebrow">Fellowship</span></p>
+          <h2 data-i18n="fw_title">Nine bosses with Lena, seven with Jonas.</h2>
+          <p class="lead" data-i18n="fw_lead">Who was in your group for that last dungeon? Fellowship shows who you played with and how much time you spent together. Open “Your story” to see where you first met and which bosses you took down together.</p>
         </header>
 
         <!-- As in the addon: the three closest as tiles, everyone else in a
              list; a click opens your story with that person. -->
-        <div class="booktabs fellows__tabs reveal" role="tablist" id="fellows-tabs" aria-label="Fellowship" data-i18n-attr="aria-label:fw_tabs">
+        <div class="booktabs fellows__tabs" role="tablist" id="fellows-tabs" aria-label="Fellowship" data-i18n-attr="aria-label:fw_tabs">
           <button type="button" role="tab" id="fellows-tab-overview" aria-controls="fellows-demo" aria-selected="true" data-view="overview" data-i18n="fw_tab_overview">Overview</button>
           <button type="button" role="tab" id="fellows-tab-nearby" aria-controls="fellows-demo" aria-selected="false" tabindex="-1" data-view="nearby" data-i18n="fw_tab_nearby">Nearby</button>
         </div>
-        <div class="fellows reveal" id="fellows-demo" role="tabpanel" aria-labelledby="fellows-tab-overview"></div>
-        <p class="hint reveal" id="fw-said" aria-live="polite" data-i18n="fw_hint">Pick a player to open your story with them. Try the speech bubble to see how whispering works.</p>
+        <div class="fellows" id="fellows-demo" role="tabpanel" aria-labelledby="fellows-tab-overview"></div>
+        <p class="hint" id="fw-said" aria-live="polite" data-i18n="fw_hint">Pick a player to open your story with them. Try the speech bubble to see how whispering works.</p>
 
         <ul class="points">
-          <li class="reveal" style="--i:0"><h3 data-i18n="fw_p1_t">A bond that grows</h3><p data-i18n="fw_p1_d">Your bond grows as you spend time together. The ring around the crest shows your progress towards the next tier.</p></li>
-          <li class="reveal" style="--i:1"><h3 data-i18n="fw_p2_t">Nearby</h3><p data-i18n="fw_p2_d">See which friends and guildmates are in your zone and whisper them directly. They can receive your whisper even if they don’t use Famulus.</p></li>
-          <li class="reveal" style="--i:2"><h3 data-i18n="fw_p3_t">Your group history stays on your computer</h3><p data-i18n="fw_p3_d">Famulus starts recording group activity when you turn it on. Battlegrounds and arenas don’t count.</p></li>
+          <li><h3 data-i18n="fw_p1_t">A bond that grows</h3><p data-i18n="fw_p1_d">Your bond grows as you spend time together. The ring around the crest shows your progress towards the next tier.</p></li>
+          <li><h3 data-i18n="fw_p2_t">Nearby</h3><p data-i18n="fw_p2_d">See which friends and guildmates are in your zone and whisper them directly. They can receive your whisper even if they don’t use Famulus.</p></li>
+          <li><h3 data-i18n="fw_p3_t">Your group history stays on your computer</h3><p data-i18n="fw_p3_d">Famulus starts recording group activity when you turn it on. Battlegrounds and arenas don’t count.</p></li>
         </ul>
       </div>
     </section>
@@ -262,12 +262,12 @@
     <section class="section" id="feed">
       <div class="wrap">
         <header class="section__head section__head--split">
-          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-bell"/></svg></span><span data-i18n="fd_eyebrow">Live feed</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="fd_title">Across the map, Lena just learned to ride.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="fd_lead">When a friend takes down a boss or learns to ride, a card pops up in-game. You can react with one click. In Settings, choose where the cards appear, how long they stay and whether to include your own events.</p>
+          <p class="area"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-bell"/></svg></span><span data-i18n="fd_eyebrow">Live feed</span></p>
+          <h2 data-i18n="fd_title">Across the map, Lena just learned to ride.</h2>
+          <p class="lead" data-i18n="fd_lead">When a friend takes down a boss or learns to ride, a card pops up in-game. You can react with one click. In Settings, choose where the cards appear, how long they stay and whether to include your own events.</p>
         </header>
 
-        <div class="view view--wide reveal" id="feed-view">
+        <div class="view view--wide" id="feed-view">
           <div class="view__scene" data-parallax="0.08" aria-hidden="true"><div class="scene scene--mini scene--dusk" id="scene-feed"></div></div>
           <span class="view__label" data-i18n="view_label">In the game</span>
           <!-- A screen without anyone's interface: plain shapes where bars and map would be. -->
@@ -281,7 +281,7 @@
           </div>
         </div>
 
-        <div class="chips reveal" id="feed-chips">
+        <div class="chips" id="feed-chips">
           <span class="chips__label" data-i18n="fd_try">Try an event</span>
           <button type="button" class="chip" data-feed="level" data-i18n="fd_c_level">Level-up</button>
           <button type="button" class="chip" data-feed="boss" data-i18n="fd_c_boss">Boss</button>
@@ -299,14 +299,14 @@
     <section class="section section--tinted" id="aliases">
       <div class="wrap">
         <header class="section__head">
-          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-tag"/></svg></span><span data-i18n="al_eyebrow">Aliases</span></p>
+          <p class="area"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-tag"/></svg></span><span data-i18n="al_eyebrow">Aliases</span></p>
           <!-- Names a friend by example: main.js types one alias after another
                behind the character's name. Without scripts the first one stands. -->
-          <h2 class="reveal aka" style="--i:1" id="alias-title">To you, <span class="cls cls--warrior">Grimtusk</span> is just <span class="aka__alias">Tom</span>.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="al_lead">Your tank goes by “Grimtusk” in-game. You know him as Tom. Give him an alias and you’ll see that name in chat and in his tooltip. The alias is visible only to you.</p>
+          <h2 class="aka" id="alias-title">To you, <span class="cls cls--warrior">Grimtusk</span> is just <span class="aka__alias">Tom</span>.</h2>
+          <p class="lead" data-i18n="al_lead">Your tank goes by “Grimtusk” in-game. You know him as Tom. Give him an alias and you’ll see that name in chat and in his tooltip. The alias is visible only to you.</p>
         </header>
 
-        <div class="duo reveal">
+        <div class="duo">
           <!-- The addon's window, rebuilt: it works. -->
           <div class="fwin" id="alias-demo">
             <!-- The head across the window: logo and name, the chosen page's name
@@ -392,12 +392,12 @@
             </div>
           </div>
         </div>
-        <p class="hint reveal" data-i18n="al_hint">Give Yorick Talwind an alias and see how it looks in chat. You can change how aliases appear in Settings.</p>
+        <p class="hint" data-i18n="al_hint">Give Yorick Talwind an alias and see how it looks in chat. You can change how aliases appear in Settings.</p>
 
         <ul class="points">
-          <li class="reveal" style="--i:0"><h3 data-i18n="al_p1_t">One alias for the whole account</h3><p data-i18n="al_p1_d">Enter a friend’s BattleTag to set one alias for their whole account. Famulus picks up each character when your friend logs in on it.</p></li>
-          <li class="reveal" style="--i:1"><h3 data-i18n="al_p2_t">A right-click is enough</h3><p data-i18n="al_p2_d">Right-click a player or Battle.net friend to set an alias from their context menu.</p></li>
-          <li class="reveal" style="--i:2"><h3 data-i18n="al_p3_t">Whisper and invite as usual</h3><p data-i18n="al_p3_d">Whispers and invites still go to the right character. Character links keep the original name.</p></li>
+          <li><h3 data-i18n="al_p1_t">One alias for the whole account</h3><p data-i18n="al_p1_d">Enter a friend’s BattleTag to set one alias for their whole account. Famulus picks up each character when your friend logs in on it.</p></li>
+          <li><h3 data-i18n="al_p2_t">A right-click is enough</h3><p data-i18n="al_p2_d">Right-click a player or Battle.net friend to set an alias from their context menu.</p></li>
+          <li><h3 data-i18n="al_p3_t">Whisper and invite as usual</h3><p data-i18n="al_p3_d">Whispers and invites still go to the right character. Character links keep the original name.</p></li>
         </ul>
       </div>
     </section>
@@ -408,14 +408,14 @@
     <section class="section" id="shots">
       <div class="wrap">
         <header class="section__head">
-          <h2 class="reveal" style="--i:1" data-i18n="sh_title">What Famulus looks like in the game.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="sh_lead">These screenshots show Famulus in WoW Forever with the addon's sample data.</p>
+          <h2 data-i18n="sh_title">What Famulus looks like in the game.</h2>
+          <p class="lead" data-i18n="sh_lead">These screenshots show Famulus in WoW Forever with the addon's sample data.</p>
         </header>
         <!-- One screenshot at a time, large: it moves on by itself every few
              seconds (not with reduced motion, not while the mouse or the focus
              is on it, not off screen), by the arrows, the dots or a swipe.
              main.js drives it (the slider of 05). -->
-        <div class="slider reveal" id="shots-slider" role="region" aria-roledescription="carousel" aria-label="Screenshots" data-i18n-attr="aria-label:sh_slider">
+        <div class="slider" id="shots-slider" role="region" aria-roledescription="carousel" aria-label="Screenshots" data-i18n-attr="aria-label:sh_slider">
           <div class="slider__view">
             <div class="slider__track" id="shots-track" aria-live="off">
             <figure class="slide" aria-roledescription="slide">
@@ -460,16 +460,16 @@
     <section class="section section--tinted" id="install">
       <div class="wrap">
         <header class="section__head">
-          <h2 class="reveal" style="--i:1" data-i18n="in_title">How to install Famulus</h2>
+          <h2 data-i18n="in_title">How to install Famulus</h2>
         </header>
 
         <ol class="steps">
-          <li class="reveal" style="--i:0"><span class="steps__num">1</span><h3 data-i18n="in_s1_t">Install Famulus</h3><p data-i18n="in_s1_d">Install Famulus through the CurseForge app or the Wago app. To install it by hand, copy the <code>Famulus</code> folder into <code>World of Warcraft/_forever_/Interface/AddOns/</code>.</p></li>
-          <li class="reveal" style="--i:1"><span class="steps__num">2</span><h3 data-i18n="in_s2_t">Start the game</h3><p data-i18n="in_s2_d">Launch WoW Forever. If the game is already running, close it and start it again so it can load the addon.</p></li>
-          <li class="reveal" style="--i:2"><span class="steps__num">3</span><h3 data-i18n="in_s3_t">Open the window</h3><p data-i18n="in_s3_d">Type <code>/fam</code> in chat or click the flame on the minimap. On the welcome page, try the main features one at a time or turn them all on with a single click.</p></li>
+          <li><span class="steps__num">1</span><h3 data-i18n="in_s1_t">Install Famulus</h3><p data-i18n="in_s1_d">Install Famulus through the CurseForge app or the Wago app. To install it by hand, copy the <code>Famulus</code> folder into <code>World of Warcraft/_forever_/Interface/AddOns/</code>.</p></li>
+          <li><span class="steps__num">2</span><h3 data-i18n="in_s2_t">Start the game</h3><p data-i18n="in_s2_d">Launch WoW Forever. If the game is already running, close it and start it again so it can load the addon.</p></li>
+          <li><span class="steps__num">3</span><h3 data-i18n="in_s3_t">Open the window</h3><p data-i18n="in_s3_d">Type <code>/fam</code> in chat or click the flame on the minimap. On the welcome page, try the main features one at a time or turn them all on with a single click.</p></li>
         </ol>
 
-        <div class="release reveal">
+        <div class="release">
           <img src="assets/logo.svg" width="56" height="56" alt="">
           <div>
             <h3 data-i18n="in_rel_t">Famulus is still in development.</h3>
@@ -492,15 +492,15 @@
       </div>
       <div class="wrap">
         <header class="section__head">
-          <h2 class="reveal" style="--i:1" data-i18n="hp_title">Questions around the campfire.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="hp_lead">Find answers about setting up and playing with Famulus. On GitHub you can ask a question, report a bug or suggest an idea.</p>
+          <h2 data-i18n="hp_title">Questions around the campfire.</h2>
+          <p class="lead" data-i18n="hp_lead">Find answers about setting up and playing with Famulus. On GitHub you can ask a question, report a bug or suggest an idea.</p>
         </header>
 
         <!-- The FAQ by topic on the left; beside it a panel that stays in
              view with the way to a bug report on GitHub. -->
         <div class="help">
           <div class="help__faq">
-            <div class="help__group reveal">
+            <div class="help__group">
               <h3 class="faq__topic" data-i18n="hp_t_start">Getting started</h3>
               <div class="faq">
                 <details class="faq__item">
@@ -521,7 +521,7 @@
                 </details>
               </div>
             </div>
-            <div class="help__group reveal">
+            <div class="help__group">
               <h3 class="faq__topic" data-i18n="hp_t_friends">Friends &amp; privacy</h3>
               <div class="faq">
                 <details class="faq__item">
@@ -538,7 +538,7 @@
                 </details>
               </div>
             </div>
-            <div class="help__group reveal">
+            <div class="help__group">
               <h3 class="faq__topic" data-i18n="hp_t_game">In the game</h3>
               <div class="faq">
                 <details class="faq__item">
@@ -557,7 +557,7 @@
             </div>
           </div>
 
-          <aside class="helppanel reveal" aria-labelledby="helppanel-title">
+          <aside class="helppanel" aria-labelledby="helppanel-title">
             <h3 id="helppanel-title" data-i18n="hp_panel_t">Something not working?</h3>
             <ol class="helppanel__steps">
               <li><span class="helppanel__num" aria-hidden="true">1</span><span data-i18n="hp_panel_s1">Open the bug report with <code>/fam report</code>.</span></li>

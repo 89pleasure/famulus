@@ -955,7 +955,7 @@
       // The head in one line: from when to when, the session in the book's
       // type, levels and the number of events; a line on each side running
       // out. Below it the route.
-      const head = make('header', 'chapter__head reveal');
+      const head = make('header', 'chapter__head');
       const told = chapterHead(chapter, events);
       const before = make('div', 'chapter__side');
       before.append(make('i'), make('p', 'chapter__day', told.span));
@@ -965,7 +965,7 @@
       const section = make('section', 'chapter');
       section.append(head);
       if (told.route.length) {
-        const route = make('ol', 'chapter__route reveal');
+        const route = make('ol', 'chapter__route');
         told.route.forEach((zone, index) => {
           const stop = make('li');
           if (index) stop.append(icon('chevron', 10));
@@ -981,7 +981,7 @@
         const many = run.length > 1;
         const weight = weightOf(event);
         const told = many ? tellRun(run) : tell(event, true);
-        const story = make('article', `story story--${PICTURES[event.kind].tone} story--${weight} reveal${weight === 'high' ? ' is-big' : ''}`);
+        const story = make('article', `story story--${PICTURES[event.kind].tone} story--${weight}${weight === 'high' ? ' is-big' : ''}`);
 
         // The sunken strip: whose event it is (your own character's too), and
         // when; a bundle names its first and its last time.

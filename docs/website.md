@@ -19,6 +19,12 @@ owner.
   (as `website` in `.claude/launch.json`). The Windows machine has no `python3`; there
   `website-node` in the same file starts a small Node server without packages (since
   2026-11-24).
+- **No fade-in on scroll (2026-11-30, the owner picked it from the list of what still looked
+  generic):** only the hero's words, buttons and facts and the window below them fade in on
+  loading (`.reveal`, one after another by `--i`). Everything further down stands there at
+  once; before, 44 elements of the sections and the book's chapters and cards (sliding in from
+  the side) faded in when scrolled to, and a fast scroll showed half-empty sections. Checked at
+  1440 px: a section jumped to is whole at once, no console messages.
 - **Sharp corners and Commissioner (2026-11-30, with the addon):** every `border-radius` is 0
   except circles (`50%`) and `inherit`; the small glowing dots are square too since the same
   day, as in the addon (the hero's mark, the book's line, the live feed card's head, the chosen

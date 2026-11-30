@@ -790,9 +790,6 @@ button.fwin__entry:hover, button.fwin__card:hover { color: var(--text); }
 .story:nth-child(odd) { float: left; clear: left; }
 .story:nth-child(even) { float: right; clear: right; }
 .story:nth-child(2) { margin-top: 48px; }
-.js .story.reveal:nth-child(odd) { transform: translate3d(-26px, 0, 0); }
-.js .story.reveal:nth-child(even) { transform: translate3d(26px, 0, 0); }
-.js .story.reveal.is-in { transform: none; }
 
 /* The dot on the line glows in the accent, its size by the event's weight
    (DOTS in Famulus/UI/Book/Layout.lua); a short stroke leads to its card. It sits
@@ -837,8 +834,6 @@ button.fwin__entry:hover, button.fwin__card:hover { color: var(--text); }
 .is-single .story:nth-child(n) .story__card { width: 100%; margin-left: 0; }
 .is-single .story:nth-child(n) .story__dot { left: 50%; right: auto; top: -13px; margin-left: calc(var(--dot) / -2); }
 .is-single .story:nth-child(n) .story__dot::before, .is-single .story:first-child .story__dot { display: none; }
-.js .is-single .story.reveal:nth-child(n) { transform: translate3d(0, 18px, 0); }
-.js .is-single .story.reveal.is-in:nth-child(n) { transform: none; }
 .story__strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 29px; padding: 0 14px; border-bottom: 1px solid var(--divider); background: rgb(0 0 0 / 0.16); font-size: 11.5px; }
 .story__strip span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-dim); }
 .story__strip time { flex: none; color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -1417,8 +1412,6 @@ code { padding: 1px 6px; border-radius: 0; background: rgb(255 255 255 / 0.07); 
   .story:nth-child(odd) .story__dot, .story:nth-child(even) .story__dot { left: calc(-31px - var(--dot) / 2); right: auto; }
   .story:nth-child(odd) .story__dot::before, .story:nth-child(even) .story__dot::before { left: 100%; right: auto; width: calc(31px - var(--dot) / 2); }
   .story:nth-child(odd) .story__card { margin-left: 0; }
-  .js .story.reveal:nth-child(odd), .js .story.reveal:nth-child(even) { transform: translate3d(0, 18px, 0); }
-  .js .story.reveal.is-in:nth-child(n) { transform: none; }
 }
 
 @media (max-width: 420px) {
@@ -1429,6 +1422,6 @@ code { padding: 1px 6px; border-radius: 0; background: rgb(255 255 255 / 0.07); 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .js .reveal, .js .story.reveal:nth-child(n) { opacity: 1; transform: none; }
+  .js .reveal { opacity: 1; transform: none; }
   .scene__embers, .scene__snow { display: none; }
 }
