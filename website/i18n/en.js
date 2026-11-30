@@ -63,6 +63,7 @@ window.FAMULUS_I18N.en = {
   c_boss: '%s defeated',
   c_achievement: 'Challenge completed: %s',
   c_ability_riding: 'Learned to ride',
+  fd_elwynn: 'Elwynn Forest',
   c_item: 'Received: %s',
   c_skill: '%s raised to %d',
   c_in: 'in %s',

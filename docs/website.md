@@ -325,9 +325,9 @@ owner.
     no longer repeats the lead; it names the three areas.
   - **Copy pass (2026-11-29, the owner's request, with the skills `copy-editing` and
     `ux-writing`):** all five languages, `legal.html` included; shorter sentences, buttons and hints
-    say what happens. The fact chip `fact_libs` names the setting ("Share with friends"); Italian
-    shortens it to "Condividi con amici" and French writes "Partager entre amis" so the chips stay on
-    one row at 1024 px (Spanish breaks onto two rows there, as before). Feature names stay the
+    say what happens. The last fact chip (`fact_free`, before 2026-11-30 `fact_libs`, "Share with
+    friends") says "Free download"; longer wordings such as "Free on CurseForge and Wago" break the
+    chips onto two rows at 1024 px in every language. Feature names stay the
     addon's; the demo's descriptions of the alias features are the page's own shorter texts.
   - **Screenshot instead of a rebuild** (the assistant's recommendation, chosen by the owner): It
     is the real addon, and an image is quickly swapped while the window is still changing;
@@ -570,7 +570,7 @@ owner.
   publishes `main`. Until 2026-11-25 it ran on the tag itself; that would have failed, because the
   environment `github-pages` lets only the branch `main` deploy (read from the repo settings).
   In the repo the texts carry the last release by hand
-  (`0.1.0` since 2026-11-27), only so that the local preview is right. A new text with the version must
+  (`0.4.0` since 2026-11-30), only so that the local preview is right. A new text with the version must
   keep the form "Version <x>" (or the Spanish and Italian word above); a new language whose word
   differs needs it in the workflow's pattern. The assistant's decision; the replacement ran on GitHub on
   2026-11-25 ("Version 0.1.0-alpha.2") and after the release of `v0.1.0` on 2026-11-27 (the page

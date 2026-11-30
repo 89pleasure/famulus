@@ -1683,12 +1683,13 @@
   const MAX_CARDS = 3;
 
   // Things that happen now, so they fit what the book and the rail say:
-  // Mira was 40 already yesterday, Borin is 31.
+  // Mira was 40 already yesterday, Borin is 31. Yorick learns to ride in
+  // Elwynn, as the section's title says; the zone has a name per language.
   const FEED = {
     level: { kind: 'level', number: 39, who: KAELRIC, zone: 'Desolace' },
     boss: { kind: 'boss', who: BORIN, zone: 'Uldaman' },
     death: { kind: 'death', who: BORIN, zone: 'Feralas', level: 31 },
-    ability: { kind: 'ability', level: 40, big: true },
+    ability: { kind: 'ability', who: YORICK, zoneKey: 'fd_elwynn', level: 40, big: true },
     skill: { kind: 'skill', number: 150, who: MIRA, zone: 'Tanaris' },
     item: { kind: 'item', who: KAELRIC, zone: 'Desolace' },
   };
@@ -1704,7 +1705,7 @@
   }
 
   // The last row of a card: the place first, then what else there is to say.
-  const feedLine = event => [event.zone, tell(event).detail].filter(Boolean).join('  ·  ');
+  const feedLine = event => [event.zoneKey ? t(event.zoneKey) : event.zone, tell(event).detail].filter(Boolean).join('  ·  ');
 
   // As Famulus/UI/Feed.lua since #75: only the newest card is large, the
   // ones before it are slim rows below it (a small crest, whose it is and
@@ -2318,6 +2319,6 @@
 
   renderers.push(
     play($('#hero-toasts'), $('.hero__feed'), ['level', 'boss', 'ability', 'item', 'death', 'skill'], 4400, 9.5),
-    play(feedCards, feedView, ['boss', 'level', 'item', 'ability', 'skill', 'death'], 5200, 8),
+    play(feedCards, feedView, ['ability', 'boss', 'level', 'item', 'skill', 'death'], 5200, 8),
   );
 })();

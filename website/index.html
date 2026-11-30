@@ -157,10 +157,10 @@
           <a class="btn btn--ghost" href="#install" data-i18n="hero_cta2">Download</a>
         </div>
         <ul class="hero__facts reveal" style="--i:4">
-          <li data-i18n="fact_version">Version 0.1.0</li>
+          <li data-i18n="fact_version">Version 0.4.0</li>
           <li data-i18n="fact_game">WoW Forever 1.60</li>
           <li data-i18n="fact_lang">Addon in five languages</li>
-          <li data-i18n="fact_libs">Share with friends</li>
+          <li data-i18n="fact_free">Free download</li>
         </ul>
       </div>
       <!-- The live feed's cards beside the title, above the moon. -->
@@ -202,7 +202,7 @@
       <div class="wrap">
         <header class="section__head">
           <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-flag"/></svg></span><span data-i18n="ch_eyebrow">Chronicle</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="ch_title">Yesterday: Uldaman, three deaths, one Archaedas.</h2>
+          <h2 class="reveal" style="--i:1" data-i18n="ch_title">Yesterday in Uldaman: died three times, defeated Archaedas.</h2>
           <p class="lead reveal" style="--i:2" data-i18n="ch_lead">Every play session gets its own chapter. Look back on your adventures and catch up on your friends’ milestones, from their first steps in a new zone to the boss they finally took down.</p>
         </header>
 
@@ -226,8 +226,8 @@
 
         <ul class="points">
           <li><h3 data-i18n="ch_p1_t">See your friends’ milestones</h3><p data-i18n="ch_p1_d">When friends and guildmates share their milestones, you can see them in your chronicle and react right there. Turn on “Follow my friends” to see level-ups from friends who don’t use Famulus.</p></li>
-          <li><h3 data-i18n="ch_p2_t">Catch up after you log in</h3><p data-i18n="ch_p2_d">If a friend is offline by the time you log in, a mutual friend’s Famulus can pass along the entries you missed.</p></li>
-          <li><h3 data-i18n="ch_p3_t">You choose when to share</h3><p data-i18n="ch_p3_d">Famulus records your own journey from the start. Turn on “Share with friends” to send your entries to friends and guildmates who also use Famulus.</p></li>
+          <li><h3 data-i18n="ch_p2_t">Catch up after you log in</h3><p data-i18n="ch_p2_d">Even if a friend has logged off, a mutual friend’s Famulus can pass along the entries you missed.</p></li>
+          <li><h3 data-i18n="ch_p3_t">You choose when to share</h3><p data-i18n="ch_p3_d">Famulus records your own journey from the start. Turn on “Share with friends” to share your milestones with friends and guildmates who also use Famulus.</p></li>
         </ul>
       </div>
     </section>
@@ -251,9 +251,9 @@
         <p class="hint" id="fw-said" aria-live="polite" data-i18n="fw_hint">Pick a player to open your story with them. Try the speech bubble to see how whispering works.</p>
 
         <ul class="points">
-          <li><h3 data-i18n="fw_p1_t">A bond that grows</h3><p data-i18n="fw_p1_d">Your bond grows as you spend time together. The ring around the crest shows your progress towards the next tier.</p></li>
-          <li><h3 data-i18n="fw_p2_t">Nearby</h3><p data-i18n="fw_p2_d">See which friends and guildmates are in your zone and whisper them directly. They can receive your whisper even if they don’t use Famulus.</p></li>
-          <li><h3 data-i18n="fw_p3_t">Your group history stays on your computer</h3><p data-i18n="fw_p3_d">Famulus starts recording group activity when you turn it on. Battlegrounds and arenas don’t count.</p></li>
+          <li><h3 data-i18n="fw_p1_t">A bond that grows</h3><p data-i18n="fw_p1_d">Your bond grows as you spend time together. The bond ring around the crest shows your progress towards the next tier.</p></li>
+          <li><h3 data-i18n="fw_p2_t">Nearby</h3><p data-i18n="fw_p2_d">See which friends and guildmates are in your zone and whisper them directly. Whispers work even if they don’t use Famulus.</p></li>
+          <li><h3 data-i18n="fw_p3_t">Your group history stays on your computer</h3><p data-i18n="fw_p3_d">Nothing is sent to anyone. Famulus starts recording groups once you turn Fellowship on. Battlegrounds and arenas don’t count.</p></li>
         </ul>
       </div>
     </section>
@@ -263,7 +263,7 @@
       <div class="wrap">
         <header class="section__head section__head--split">
           <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-bell"/></svg></span><span data-i18n="fd_eyebrow">Live feed</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="fd_title">Across the map, Lena just learned to ride.</h2>
+          <h2 class="reveal" style="--i:1" data-i18n="fd_title">A friend just learned to ride in Elwynn Forest.</h2>
           <p class="lead reveal" style="--i:2" data-i18n="fd_lead">When a friend takes down a boss or learns to ride, a card pops up in-game. You can react with one click. In Settings, choose where the cards appear, how long they stay and whether to include your own events.</p>
         </header>
 
@@ -283,7 +283,7 @@
           <button type="button" class="chip" data-feed="death" data-i18n="fd_c_death">Death</button>
           <button type="button" class="chip" data-feed="ability" data-i18n="fd_c_ability">Riding</button>
           <button type="button" class="chip" data-feed="skill" data-i18n="fd_c_skill">Profession</button>
-          <button type="button" class="chip" data-feed="item" data-i18n="fd_c_item">Find</button>
+          <button type="button" class="chip" data-feed="item" data-i18n="fd_c_item">Item</button>
           <button type="button" class="chip chip--ghost" id="feed-move" aria-pressed="false" data-i18n="fd_move">Move the live feed</button>
           <p class="sr-only" id="feed-said" aria-live="polite"></p>
         </div>
@@ -404,7 +404,7 @@
       <div class="wrap">
         <header class="section__head">
           <h2 class="reveal" style="--i:1" data-i18n="sh_title">What Famulus looks like in the game.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="sh_lead">These screenshots show Famulus in WoW Forever with the addon's sample data.</p>
+          <p class="lead reveal" style="--i:2" data-i18n="sh_lead">These screenshots show Famulus in WoW Forever with the addon’s sample data.</p>
         </header>
         <!-- One screenshot at a time, large: it moves on by itself every few
              seconds (not with reduced motion, not while the mouse or the focus
@@ -468,7 +468,7 @@
           <img src="assets/logo.svg" width="56" height="56" alt="">
           <div>
             <h3 data-i18n="in_rel_t">Famulus is still in development.</h3>
-            <p data-i18n="in_rel_d">Version 0.1.0 is available on CurseForge and Wago. If something goes wrong, open the report with <code>/fam report</code> and include it in your <a href="https://github.com/89pleasure/famulus/issues" target="_blank" rel="noopener">GitHub issue</a>.</p>
+            <p data-i18n="in_rel_d">Version 0.4.0 is available on CurseForge and Wago. If something goes wrong, open the report with <code>/fam report</code> and include it in your <a href="https://github.com/89pleasure/famulus/issues" target="_blank" rel="noopener">GitHub issue</a>.</p>
           </div>
           <div class="release__btns">
             <a class="btn btn--primary" href="https://www.curseforge.com/wow/addons/famulus" target="_blank" rel="noopener"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-curseforge"/></svg><span data-i18n="in_rel_btn">Download from CurseForge</span></a>
@@ -500,7 +500,7 @@
               <div class="faq">
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_game">Does Famulus work in Retail or Classic?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_game">Famulus supports only World of Warcraft: Forever (version 1.60).</p></div>
+                  <div class="faq__a"><p data-i18n="hp_a_game">No. Famulus runs only on World of Warcraft: Forever (version 1.60).</p></div>
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_open">How do I open Famulus?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
@@ -508,7 +508,7 @@
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_empty">Why is my chronicle empty?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_empty">Check that “Record my journey” is on in the Chronicle settings. Famulus starts recording when you turn it on. The next event it tracks, such as a level-up, will appear in the chronicle.</p></div>
+                  <div class="faq__a"><p data-i18n="hp_a_empty">Famulus records your journey from the start, so your first entry appears with the next level-up or new zone. If it stays empty, check that “Record my journey” is on in the Chronicle settings.</p></div>
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_lang">Which languages does Famulus support?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
@@ -521,11 +521,15 @@
               <div class="faq">
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_friends">Do my friends need Famulus too?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_friends">You can record your own journey and use Fellowship, Nearby and aliases on your own. When you and your friends turn on sharing, their milestones can appear in your chronicle and you can react to them in the live feed.</p></div>
+                  <div class="faq__a"><p data-i18n="hp_a_friends">No. You can record your own journey and use Fellowship, Nearby and aliases on your own. When you and your friends turn on sharing, their milestones can appear in your chronicle and you can react to them in the live feed.</p></div>
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_send">What does Famulus send and to whom?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_send">If you turn on “Share with friends”, Famulus sends milestones, selected character stats and your reactions to friends on your friends list and guildmates who also use Famulus. Fellowship and aliases keep their data on your computer. In a party, “Tell my group in chat” posts your challenges and cleared dungeons to party chat and thanks the group by name after a dungeon. It is on from the start. You can turn it off in the Chronicle settings.</p></div>
+                  <div class="faq__a"><p data-i18n="hp_a_send">If you turn on “Share with friends”, Famulus sends milestones, selected character stats and your reactions to friends on your friends list and guildmates who also use Famulus. Fellowship and aliases keep their data on your computer.</p></div>
+                </details>
+                <details class="faq__item">
+                  <summary><span data-i18n="hp_q_chat">Does Famulus post in party chat?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
+                  <div class="faq__a"><p data-i18n="hp_a_chat">Yes, in a party. “Tell my group in chat” posts your challenges and cleared dungeons and thanks the group by name after a dungeon. It is on from the start. You can turn it off in the Chronicle settings.</p></div>
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_alias">Can other players see the aliases I set?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
@@ -542,11 +546,11 @@
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_perf">Will Famulus slow down my game?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_perf">Famulus builds its window when you first open it. It runs no per-frame code while idle. If you notice stuttering, you can <a href="https://github.com/89pleasure/famulus/issues/new?template=bug_report.yml" target="_blank" rel="noopener">report it on GitHub</a>.</p></div>
+                  <div class="faq__a"><p data-i18n="hp_a_perf">Famulus builds its window only when you first open it and otherwise wakes up only for the events it records. If you notice stuttering, you can <a href="https://github.com/89pleasure/famulus/issues/new?template=bug_report.yml" target="_blank" rel="noopener">report it on GitHub</a>.</p></div>
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_addons">Does Famulus work alongside other addons?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_addons">Famulus adds its own windows and alerts to the WoW interface. If it clashes with another addon, include the other addon’s name when you report the issue on GitHub.</p></div>
+                  <div class="faq__a"><p data-i18n="hp_a_addons">Yes. Famulus adds its own windows and replaces nothing in Blizzard’s interface or in other addons. If it clashes with another addon, include the other addon’s name when you report the issue on GitHub.</p></div>
                 </details>
               </div>
             </div>
@@ -584,7 +588,7 @@
           <p class="footer__blurb" data-i18n="ft_blurb">An addon for your adventures with friends and guildmates in WoW Forever.</p>
           <a class="footer__version" href="https://github.com/89pleasure/famulus/blob/main/CHANGELOG.md" target="_blank" rel="noopener">
             <span class="footer__dot" aria-hidden="true"></span>
-            <b>Version 0.1.0</b>
+            <b>Version 0.4.0</b>
             <span class="footer__sep" aria-hidden="true">·</span>
             <span data-i18n="ft_changes">What’s new</span>
             <svg class="icon" width="14" height="14"><use href="#i-out"/></svg>
