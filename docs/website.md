@@ -336,7 +336,7 @@ owner.
   - **One English image for both languages** (the owner's decision, 2026-11-24:
     "English is enough"), in two widths and, since 2026-11-27, one per colour scheme (the
     owner's request, "only the header"; the gallery stays Lemon):
-    `assets/shots/window-<lemon|lilac|rose|mint|amber>-<1180|1770>.webp`. The scheme comes from
+    `assets/shots/window-<lemon|lilac|rose|mint|amber>-<1180|1593>.webp`. The scheme comes from
     `--shot` of the world (`:root[data-world]` in `styles.css`). A small script right behind
     the `<img>` in `index.html` sets its `srcset`, so that only the shown world's picture is
     loaded (a `src` in the HTML would be fetched by the browser's preload scanner first);
@@ -353,9 +353,29 @@ owner.
   - **For the capture:** client and Famulus in English (otherwise item and class names stay
     German, see "Sample entries"), then `/fam chronicle demo` and
     `/fam fellows demo`.
-  - **Behind since 2026-11-29:** the screenshots here and in the gallery still show an area's
-    settings as a gear tab at the right end of its tabs; they are on the Settings page now, one
-    tab per area. New captures needed.
+  - **New captures (2026-11-30, the current look, sample data only):** the owner's saved data
+    was backed up (`_forever_/WTF/Famulus-Sicherung-2026-11-30/`) and removed, so the window
+    held only `/fam chronicle demo` and `/fam fellows demo` (the rail's friends and "Online now"
+    still read the real friends list). Screenshots `WoWScrnShot_113026_1042xx`–`1043xx`, 3840 ×
+    2160, English, Lemon, the window at 90 %: 1593 × 986 at x 1131, y 356 in all of them
+    (hairline measured with `System.Drawing`). **Every picture is now 1593 and 1180 wide, never
+    scaled up** (`<name>-1593.webp`, `1593w`; before `-1770`): `104251` → `window-lemon`,
+    `104228` → `welcome`, `104259` → `fellows`, `104311` → `story`, `104323` → `groups`;
+    `104745` (`/fam feed test` over the park in Stormwind: Mira's card above two rows, the
+    player's own character below) → `feed`, 2068 × 1280 at x 894, y 120, chat, quests, minimap
+    and player frame outside (its alt text `sh_feed_alt` rewritten in all five languages). The
+    old ones not yet taken again were scaled down from 1770 to 1593. **The window below the
+    hero is shown at 1062 px** (`.shot`, its `sizes`; before 1180), so at a screen scale of
+    150 % it stands at its own 1593 pixels, not enlarged (the owner: it looked zoomed and soft).
+    `make_curseforge_art.js` reads the 1593 pictures (`SHOT_WIDTH`; the feed's crop anew);
+    `make_shot.js` reads WebP too. `105653` (Settings › Aliases, "Aliases in chat" with its
+    picture, two aliases set by hand for the sidebar's count) → `aliases`. The header in all five
+    schemes, Chronicle › Friends without the sparks (`general.embers` off): `105746` Lemon,
+    `105755` Mint, `105800` Rose, `105805` Lilac, `105810` Amber → `window-<scheme>` (they
+    replace `104251`). Real friends' entries in it (Stray Blackthorn, Deethra Leuchtmoos, "via
+    Rhodea Glimmerhut") name their zones in German, as the friends' clients wrote them.
+    The pictures for CurseForge and Wago are drawn anew from them; their own frames and heads
+    (rounded corners, numbered eyebrows, glowing circle) are still the tool's older look.
   - **State (since 2026-11-27, evening):** Chronicle › Everyone in the five schemes, from the
     owner's screenshots on Windows (`_forever_/Screenshots/WoWScrnShot_112726_1845xx.jpg`,
     3840 × 2160: `184543` Lemon, `184615` Mint, `184622` Rose, `184629` Lilac, `184641` Amber;

@@ -2274,7 +2274,7 @@
   function showShot() {
     const img = $('#shot-window');
     const shot = getComputedStyle(root).getPropertyValue('--shot').trim() || 'lemon';
-    const srcset = `assets/shots/window-${shot}-1180.webp 1180w, assets/shots/window-${shot}-1770.webp 1770w`;
+    const srcset = `assets/shots/window-${shot}-1180.webp 1180w, assets/shots/window-${shot}-1593.webp 1593w`;
     if (img.getAttribute('srcset') === srcset) return;
     const next = new Image();
     next.sizes = img.sizes;

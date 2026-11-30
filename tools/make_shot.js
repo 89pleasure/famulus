@@ -37,7 +37,7 @@ if (!chrome) {
 
 // The screenshot travels inside the page as a data URL, so the canvas stays
 // readable (a file:// image would taint it).
-const type = /\.png$/i.test(source) ? 'image/png' : 'image/jpeg';
+const type = /\.png$/i.test(source) ? 'image/png' : /\.webp$/i.test(source) ? 'image/webp' : 'image/jpeg';
 const image = `data:${type};base64,${fs.readFileSync(source).toString('base64')}`;
 const page = `<!doctype html><meta charset="utf-8"><body><script>
 const crop = ${JSON.stringify(crop)}, widths = ${JSON.stringify(widths)};
