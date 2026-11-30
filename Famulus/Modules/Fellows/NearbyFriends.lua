@@ -163,7 +163,7 @@ function nearby.Story(list, zone, came)
     else
         story.detail = Levels(list)
     end
-    local whisper = ns.ChatService.CanWhisper() and { icon = "chat", given = NotGiven, give = function()
+    local whisper = ns.ChatService.CanWhisper() and { icon = "chat", tip = "ui_near_whisper", given = NotGiven, give = function()
         WhisperOne(list)
     end } or nil
     -- The card's actions, right to left: up for a group, an offer to everyone
@@ -178,7 +178,7 @@ function nearby.Story(list, zone, came)
     end
     story.actions = {}
     if #takers > 0 then
-        story.actions[1] = { icon = "wave", given = function()
+        story.actions[1] = { icon = "wave", tip = "c_action_assist", given = function()
             return offered
         end, give = function()
             for _, name in ipairs(takers) do

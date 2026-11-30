@@ -499,8 +499,12 @@ UIParent = CreateFrame("Frame", "UIParent")
 Minimap = CreateFrame("Frame", "Minimap")
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip")
 ItemRefTooltip = CreateFrame("GameTooltip", "ItemRefTooltip")
-function GameTooltip:IsOwned()
-    return false
+-- The tooltip knows its owner, as in the client, so a button can hide only its own.
+function GameTooltip:SetOwner(owner)
+    self.mockOwner = owner
+end
+function GameTooltip:IsOwned(frame)
+    return frame ~= nil and self.mockOwner == frame
 end
 EditModeManagerFrame = CreateFrame("Frame", "EditModeManagerFrame")
 

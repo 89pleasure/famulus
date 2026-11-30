@@ -436,7 +436,7 @@ without "Where your people are".
   everyone on the card who can take it a group (`sharing.OfferGroup`, `1~G`), lights the hand,
   and the card goes as after a reaction. Without anyone to take it, the whisper stays alone as
   before (Battle.net friends and friends without Famulus). The friend sees a card in the live
-  feed: their name, "Up for a group with you" (`c_group_offer`), the zone below, and two answers: invite
+  feed: their name, "Up for a group" (`c_group_offer`), the zone below, and two answers: invite
   them into the group (as for help offered, see "Offer help" in docs/chronicle.md) and a speech
   bubble that opens a whisper (`feed.GroupOfferStory` in `LiveFeed.lua`, under the live feed's
   switch "reaction"). `/fam feed test` shows both sides with one account. Not sent:

@@ -14,6 +14,7 @@
 --
 --   story.reaction = {             -- optional: a button at the band's right
 --       icon = "cheer",            -- end that reacts to a friend's event
+--       tip = "c_reaction_cheer",  -- optional: a text key, its tooltip
 --       label = "View",            -- optional: a text beside the icon (news)
 --       given = function() return true end, -- whether the player has reacted
 --       give = function() end,     -- reacts
@@ -343,6 +344,7 @@ local function NewReactButton(card, key)
             return -- (reactions were switched off since the card came)
         end
         button.hover:Fade(false)
+        UI.HideTip(button)
         PaintReaction(card.react)
         for _, each in ipairs(card.actionButtons) do
             PaintReaction(each)
@@ -369,9 +371,19 @@ local function NewReactButton(card, key)
             self.hover:Fade(true)
         end
         PaintReaction(self)
+        -- What it does, in the game's tooltip (the slot's `tip`, a text key,
+        -- read now so it follows the language); a reaction with a set says
+        -- that holding it brings the others.
+        self.tip = reaction and reaction.tip and ns.L[reaction.tip] or nil
+        UI.ShowTip(self)
+        if self.tip and reaction.choices and #reaction.choices > 1 and not reaction.given() then
+            GameTooltip:AddLine(ns.L.c_react_more, 0.7, 0.7, 0.7, true)
+            GameTooltip:Show()
+        end
     end)
     button:SetScript("OnLeave", function(self)
         self.over = false
+        UI.HideTip(self)
         self.hover:Fade(false)
         PaintReaction(self)
         -- While its bar is open the card stays; the bar lets go of it.
@@ -401,6 +413,7 @@ local function NewReactButton(card, key)
         end
         Give(nil)
     end)
+    button:HookScript("OnHide", UI.HideTip)
     button:Hide()
     return button
 end

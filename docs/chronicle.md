@@ -714,8 +714,12 @@ picture-book look are built and checked against the mock only.
     `Sharing.lua` as before): the button lights up
     (accent icon on `accentDeep`), and the card closes a second later (`CLOSE`), whether the
     mouse is still on it or not; while the last three stay, it stays with the button lit. The feed only gives: a reaction is taken back in the
-    chronicle, so a lit button does nothing more. No tooltip: the click and the lit button say
-    enough (an earlier version had one; it was too much text). Only while reactions are on
+    chronicle, so a lit button does nothing more. Since 2026-11-30 (the owner's request: the icons
+    alone did not say what they do) every button of a card names itself in the game's tooltip
+    under the mouse: the reaction its name (`c_reaction_<id>`, and with a set "Hold or
+    right-click …"), the actions "Offer help", "Offer a group", "Invite to group" and
+    "Whisper" (`tip`, a text key on the slot, read on hover; `c_action_*`, `ui_near_whisper`).
+    Until then none: the click and the lit button were to say enough. Only while reactions are on
     (`ChronicleService.ReactionsOn`, shared with the book); no button on the player's own
     cards, on reaction cards or on `friendLevel`. `/fam feed test` shows the button on its
     sample cards too; there it only lights up and closes the card and sends nothing, so the look
@@ -741,7 +745,7 @@ picture-book look are built and checked against the mock only.
     `IsInInstance` says so, shared with friends (`FIELDS` in `SharingCodecService.lua`); a
     death from an older version does not say and gets the offer (`ChronicleService.CanHelp`). The book
     offers no help: it is for the moment; a `help` given shows on the book's button and the bar
-    can replace it. The friend's card: "Offers you help" (`c_reacted_help`), its actions
+    can replace it. The friend's card: "Offers help" (`c_reacted_help`), its actions
     (`Answers` in `LiveFeed.lua`) an invite into the group (`invite.tga`, Phosphor's `user-plus` Bold,
     `GroupService.Invite`, `C_PartyInfo.InviteUnit`; only while the player may invite, out of a
     group or leading it, `GroupService.CanInvite`; given once, then the card goes) and a speech

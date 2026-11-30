@@ -107,6 +107,7 @@ local function Buttons(entry, get, set)
     end
     local react = {
         icon = reaction,
+        tip = "c_reaction_" .. reaction,
         choices = Chronicle.ReactionChoices(entry),
         given = get,
         lit = function()
@@ -122,6 +123,7 @@ local function Buttons(entry, get, set)
     end
     return react, {
         icon = "help",
+        tip = "c_action_help",
         given = get,
         lit = function()
             return get() == "help" and "help" or nil
@@ -286,6 +288,7 @@ local function Answers(who)
     if ns.GroupService.CanInvite() then
         actions[1] = {
             icon = "invite",
+            tip = "c_action_invite",
             given = function()
                 return invited
             end,
@@ -297,6 +300,7 @@ local function Answers(who)
     if ns.ChatService.CanWhisper() then
         actions[#actions + 1] = {
             icon = "chat",
+            tip = "ui_near_whisper",
             given = function()
                 return false
             end,
@@ -416,11 +420,11 @@ function feed.Test()
         people = { { name = mira, class = Chronicle.SampleClass(mira), progress = 0.4 } },
         chip = { text = mira },
         title = L.ui_near_came:format(ns.Zone()),
-        actions = { { icon = "wave", given = function()
+        actions = { { icon = "wave", tip = "c_action_assist", given = function()
             return offered
         end, give = function()
             offered = true
-        end }, ns.ChatService.CanWhisper() and { icon = "chat", given = function()
+        end }, ns.ChatService.CanWhisper() and { icon = "chat", tip = "ui_near_whisper", given = function()
             return false
         end, give = function()
             ns.ChatService.Whisper(mira)

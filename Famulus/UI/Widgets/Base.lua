@@ -440,7 +440,7 @@ local function HideTip(button)
 end
 
 -- Shared by buttons that manage their own tooltips.
-UI.HideTip = HideTip
+UI.ShowTip, UI.HideTip = ShowTip, HideTip
 
 ---------------------------------------------------------------------------
 -- Button. variant: "primary" (accent), "secondary" (outlined) or "ghost"
