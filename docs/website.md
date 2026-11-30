@@ -77,7 +77,14 @@ owner.
   visit. Reasons: Blizzard's artwork is protected by
   copyright, and a landscape of our own follows the colour scheme. Parallax: layers with
   `data-depth` follow scrolling and the mouse pointer (drawing happens only on change and only
-  while the header is visible), elements with `data-parallax` drift while scrolling. The embers
+  while the header is visible), elements with `data-parallax` drift while scrolling. Since
+  2026-11-30 the scroll part (layers and the hero's text) is a CSS scroll-driven animation
+  (`hero-depth`, `hero-copy` on `translate`, `--depth` and `--hero-h` set by `scene.js`) where the
+  browser has `animation-timeline: scroll()`; the pointer stays in `transform`, scroll events only
+  in browsers without it (Firefox). Driven from scroll events it stuttered on the owner's iPhone
+  while the header was in view: iOS scrolls outside the page's thread, so the layers lagged
+  behind (Safari runs scroll-driven animations with the scroll since 26.3/26.4). Checked in
+  Chromium: the same offsets as before at 375 and 1024 px; not yet seen on an iPhone. The embers
   are CSS animations. `prefers-reduced-motion` switches off all motion.
 - **Structure (since 2026-11-24, aliases last, see "Requirements"):** header (landscape, live
   feed cards beside the title) → the addon's window as a screenshot (see "Window in the header") →

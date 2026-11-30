@@ -473,6 +473,24 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 .hero__shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, hsl(var(--h) calc(var(--s) * 1.6) 4% / 0.66), transparent 58%); pointer-events: none; }
 .hero__inner { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); align-items: center; gap: 48px; padding: 140px 0 calc(var(--lift) + 40px); }
 .hero__copy { will-change: transform, opacity; }
+/* The scroll part of the hero's depth, run by the browser with the scroll
+   itself: driven from scroll events (scene.js, the fallback) it lagged behind
+   the page on iPhones. The pointer part stays in `transform`; `translate`
+   adds to it. --depth per layer and --hero-h come from scene.js. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero [data-depth], .hero__copy { animation-timeline: scroll(root); animation-range: 0 var(--hero-h, 100svh); animation-fill-mode: both; animation-timing-function: linear; }
+    .hero [data-depth] { animation-name: hero-depth; }
+    .hero__copy { animation-name: hero-copy; }
+  }
+}
+/* `0 0`, not `none`: Safari 27 draws a `none` keyframe wrongly when threaded. */
+@keyframes hero-depth { from { translate: 0 0; } to { translate: 0 calc(var(--hero-h, 100svh) * (1 - var(--depth, 0)) * 0.55); } }
+@keyframes hero-copy {
+  from { translate: 0 0; opacity: 1; }
+  62% { opacity: 0; }
+  to { translate: 0 calc(var(--hero-h, 100svh) * 0.2); opacity: 0; }
+}
 .hero h1 { margin: 22px 0 26px; }
 /* Two lines in every language: the break stands in the text, and the font
    shrinks until the longer line fits the column (it is that many em wide:
