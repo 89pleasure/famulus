@@ -109,7 +109,7 @@ local function Levels(list)
     return L.ui_near_levels:format(low, high)
 end
 
--- The card's button (the slot of a reaction, UI/Feed.lua) opens a whisper:
+-- The card's last action (UI/Feed.lua) opens a whisper:
 -- to the one person, or to whoever the player picks from a menu of names.
 -- It is never "given", so the card stays after a click.
 local function NotGiven()
@@ -163,11 +163,30 @@ function nearby.Story(list, zone, came)
     else
         story.detail = Levels(list)
     end
-    if ns.ChatService.CanWhisper() then
-        story.reaction = { icon = "chat", given = NotGiven, give = function()
-            WhisperOne(list)
+    local whisper = ns.ChatService.CanWhisper() and { icon = "chat", given = NotGiven, give = function()
+        WhisperOne(list)
+    end } or nil
+    -- The card's actions, right to left: up for a group, an offer to everyone
+    -- on the card whose Famulus answered (Sharing.lua; once given the card
+    -- goes, as after a reaction), and the whisper.
+    local sharing, offered = ns.features.sharing, false
+    local takers = {}
+    for _, person in ipairs(list) do
+        if sharing and sharing.CanOffer(person.full or person.name) then
+            takers[#takers + 1] = person.full or person.name
+        end
+    end
+    story.actions = {}
+    if #takers > 0 then
+        story.actions[1] = { icon = "wave", given = function()
+            return offered
+        end, give = function()
+            for _, name in ipairs(takers) do
+                offered = sharing.OfferGroup(name) or offered
+            end
         end }
     end
+    story.actions[#story.actions + 1] = whisper
     return story
 end
 

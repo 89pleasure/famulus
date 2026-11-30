@@ -6,6 +6,8 @@
 -- arenas do not count: their groups are strangers thrown together.
 --
 --   GroupService.Members(withRaid) -> { { guid, name, level, class, unit }, ... }
+--   GroupService.CanInvite() -> whether the player may invite someone now
+--   GroupService.Invite(name) -> invites them; whether it went out
 --
 -- name is "First Last", class the game's file name of the class ("MAGE"),
 -- unit the unit token ("party2") at the moment of asking.
@@ -90,4 +92,32 @@ end
 function GroupService.InRaid()
     local raid = IsInRaid and IsInRaid()
     return not ns.IsSecret(raid) and raid and true or false
+end
+
+-- Whether the player can invite someone now: the client has the call, and
+-- the player is in no group or leads it (or assists in a raid). Asked when a
+-- card is made, not again on the click; the game says why if it fails.
+function GroupService.CanInvite()
+    if not (C_PartyInfo and C_PartyInfo.InviteUnit) then
+        return false
+    end
+    local grouped = IsInGroup and IsInGroup()
+    if ns.IsSecret(grouped) then
+        return false
+    elseif not grouped then
+        return true
+    end
+    local lead = UnitIsGroupLeader and UnitIsGroupLeader("player")
+    local assist = UnitIsGroupAssistant and UnitIsGroupAssistant("player")
+    return (not ns.IsSecret(lead) and lead == true) or (not ns.IsSecret(assist) and assist == true and GroupService.InRaid())
+end
+
+-- Invites someone into the player's group (C_PartyInfo.InviteUnit), by name
+-- as the lists or a message wrote it. Returns whether the invite went out.
+function GroupService.Invite(name)
+    if GroupService.CanInvite() and IsPlainText(name) then
+        C_PartyInfo.InviteUnit(name)
+        return true
+    end
+    return false
 end

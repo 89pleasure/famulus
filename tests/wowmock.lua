@@ -960,6 +960,18 @@ end
 function IsInGroup()
     return mock.state.group ~= nil
 end
+-- Inviting is recorded; mock.state.group.leader makes the player lead the group.
+C_PartyInfo = {
+    InviteUnit = function(name)
+        record("C_PartyInfo.InviteUnit", name)
+    end,
+}
+function UnitIsGroupLeader(unit)
+    return unit == "player" and mock.state.group ~= nil and mock.state.group.leader == true
+end
+function UnitIsGroupAssistant()
+    return false
+end
 function IsInInstance()
     local kind = mock.state.instanceType
     return kind ~= nil, kind or "none"

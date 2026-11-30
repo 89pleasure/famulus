@@ -17,7 +17,13 @@
 --       label = "View",            -- optional: a text beside the icon (news)
 --       given = function() return true end, -- whether the player has reacted
 --       give = function() end,     -- reacts
---   }                              -- (who is nearby puts a whisper here, never given)
+--   }
+--   story.actions = { { ... }, ... } -- optional, up to two, each as reaction: the
+--                                     actions, right to left, left of the reaction or
+--                                     at the end without one: offer help after a
+--                                     death, a group (who is nearby), a whisper
+--                                     (never given); lit(), on help and the
+--                                     reaction, says which of the two was given
 --   story.bundle = "boss:123"      -- optional: the same event of someone else
 --   story.join = function(story, other) end -- within BUNDLE seconds is joined
 --                                     into this story instead of a card of its own
@@ -124,6 +130,8 @@ local REACT = 32
 local REACT_ICON = 18
 local REACT_RIGHT = 16 -- from the band's right end
 local REACT_GAP = 12 -- between the text and the button
+local ACTION_GAP = 4 -- between the buttons of a card
+local ACTIONS = 2 -- buttons of the action slot
 local LINGER = 1.5 -- seconds a card stays once the mouse has left its button
 local CLOSE = 1 -- seconds a card stays after a reaction, to see it lit
 
@@ -269,11 +277,15 @@ end
 
 -- The button's look (UI.ReactionButton): muted until the player has reacted,
 -- then in the accent on the ground of an accent, as a lit chip in the window.
+-- Of a reaction and help offered only the one given is lit (`lit`).
 local function PaintReaction(button)
-    local reaction = button.card.reaction
+    local reaction = button.card[button.key]
     if reaction then
-        local given = reaction.given()
-        button:Set(type(given) == "string" and given or reaction.icon, given, reaction.label)
+        local lit = reaction.given()
+        if reaction.lit then
+            lit = reaction.lit()
+        end
+        button:Set(type(lit) == "string" and lit or reaction.icon, lit, reaction.label)
     end
 end
 
@@ -285,9 +297,11 @@ end
 -- (UI.ReactionPicker), and the card stays while it is open. Once reacted,
 -- the card goes CLOSE later whatever the mouse does, unless the last three
 -- stay; a reaction given is changed or taken back in the chronicle only.
-local function NewReactButton(card)
+-- key: the card's field it acts on, "reaction" or "action1", "action2" (offer
+-- help, a group, a whisper); help and the reaction stop once either is given.
+local function NewReactButton(card, key)
     local button = UI.ReactionButton(card.body, REACT, REACT_ICON)
-    button.card = card
+    button.card, button.key = card, key
     button:SetPoint("RIGHT", card, "RIGHT", -REACT_RIGHT, 0)
     button:SetFrameLevel(card:GetFrameLevel() + 3)
     button:EnableMouse(true)
@@ -320,7 +334,7 @@ local function NewReactButton(card)
     end
     -- Gives the reaction (nil: the kind's default); the card goes a moment later.
     local function Give(choice)
-        local reaction = card.reaction
+        local reaction = card[key]
         if not reaction or card.closing or reaction.given() then
             return
         end
@@ -329,7 +343,10 @@ local function NewReactButton(card)
             return -- (reactions were switched off since the card came)
         end
         button.hover:Fade(false)
-        PaintReaction(button)
+        PaintReaction(card.react)
+        for _, each in ipairs(card.actionButtons) do
+            PaintReaction(each)
+        end
         -- Kept, the card stays with its button lit.
         if keep then
             return
@@ -347,7 +364,7 @@ local function NewReactButton(card)
         self.over = true
         Hold()
         -- Once given there is nothing more to click.
-        local reaction = card.reaction
+        local reaction = card[key]
         if reaction and not reaction.given() then
             self.hover:Fade(true)
         end
@@ -363,7 +380,7 @@ local function NewReactButton(card)
         end
     end)
     UI.ReactionPicker.Attach(button, function()
-        local reaction = card.reaction
+        local reaction = card[key]
         if not reaction or card.closing or reaction.given() or not reaction.choices then
             return nil
         end
@@ -472,7 +489,11 @@ local function NewCard(parent)
     card.detail:SetWordWrap(false)
     card.detail:SetHeight(DETAIL_ROW)
     card.detail:SetJustifyV("MIDDLE")
-    card.react = NewReactButton(card)
+    card.react = NewReactButton(card, "reaction")
+    card.actionButtons = {}
+    for index = 1, ACTIONS do
+        card.actionButtons[index] = NewReactButton(card, "action" .. index)
+    end
 
     -- How long it stays: a line along its foot that runs out by the time the
     -- card has faded. The client's animation shrinks it, no Lua per frame.
@@ -569,24 +590,32 @@ function Arrange(card, glide)
     end
     local textLeft = slim and SLIM_TEXT or pair and CREST_LEFT + PAIR * 2 + PAIR_GAP + 14 or TEXT_LEFT
 
-    -- The button to react, at the right end.
-    local button, reaction = card.react, card.reaction
+    -- The two slots, right to left: the reaction, then the actions (offer help,
+    -- a group, a whisper), which take the end without a reaction; on a slim
+    -- row all smaller (a card shrinks before one could click).
     local buttonSize = slim and SLIM_REACT or REACT
-    if button.size ~= buttonSize then
-        button.size, button.iconSize = buttonSize, slim and SLIM_REACT_ICON or REACT_ICON
-        button:SetSize(buttonSize, buttonSize)
-        button.icon:SetSize(button.iconSize, button.iconSize)
+    local slots = { card.react, card.actionButtons[1], card.actionButtons[2] }
+    local last, right -- the button placed before, and the room they take
+    for _, button in ipairs(slots) do
+        if button.size ~= buttonSize then
+            button.size, button.iconSize = buttonSize, slim and SLIM_REACT_ICON or REACT_ICON
+            button:SetSize(buttonSize, buttonSize)
+            button.icon:SetSize(button.iconSize, button.iconSize)
+        end
+        local shown = card[button.key] ~= nil
+        button:SetShown(shown)
+        PaintReaction(button)
+        button:ClearAllPoints()
+        if shown and last then
+            button:SetPoint("RIGHT", last, "LEFT", -ACTION_GAP, 0)
+            right = right + ACTION_GAP + button:GetWidth()
+        elseif shown then
+            button:SetPoint("RIGHT", card, "RIGHT", -(slim and SLIM_REACT_RIGHT or REACT_RIGHT), 0)
+            right = button:GetWidth() + (slim and SLIM_REACT_RIGHT + 8 or REACT_RIGHT + REACT_GAP)
+        end
+        last = shown and button or last
     end
-    button:ClearAllPoints()
-    button:SetPoint("RIGHT", card, "RIGHT", -(slim and SLIM_REACT_RIGHT or REACT_RIGHT), 0)
-    button:SetShown(reaction ~= nil)
-    PaintReaction(button)
-    local right
-    if reaction then
-        right = button:GetWidth() + (slim and SLIM_REACT_RIGHT + 8 or REACT_RIGHT + REACT_GAP)
-    else
-        right = slim and SLIM_RIGHT or TEXT_RIGHT
-    end
+    right = right or (slim and SLIM_RIGHT or TEXT_RIGHT)
 
     card.head:SetWidth(0)
     card.title:SetWidth(0)
@@ -710,8 +739,9 @@ local function Fill(card, story, slim)
     UI.Ink(card.title, look.title or "text")
     card.detail:SetText(detail or "")
 
-    -- A friend's event may bring the button to react.
-    card.reaction = story.reaction
+    -- A friend's event may bring the button to react, and an action.
+    local actions = story.actions or {}
+    card.reaction, card.action1, card.action2 = story.reaction, actions[1], actions[2]
     Arrange(card)
 end
 
@@ -734,9 +764,11 @@ local function Release(card, inTween)
     card.body:SetAlpha(1)
     card.y, card.slideTo, card.news = nil, nil, nil
     card.held, card.due, card.fading, card.closing, card.resting = false, false, false, false, false
-    card.reaction = nil
-    card.react.over = false
-    card.react.hover:Hide()
+    card.reaction, card.action1, card.action2 = nil, nil, nil
+    for _, button in ipairs({ card.react, card.actionButtons[1], card.actionButtons[2] }) do
+        button.over = false
+        button.hover:Hide()
+    end
     card.barGroup:Stop()
     card:Hide()
     pool[#pool + 1] = card

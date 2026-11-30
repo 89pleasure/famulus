@@ -158,6 +158,10 @@ local function FeedStory(kind, own)
             end,
             give = function() end,
         }
+        -- A death brings the button to offer help beside it.
+        if Chronicle.CanHelp(entry) then
+            story.actions = { { icon = "help", given = story.reaction.given, give = story.reaction.give } }
+        end
     end
     return story
 end

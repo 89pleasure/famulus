@@ -394,6 +394,12 @@ for kind, set in pairs(ChronicleService.REACTION_SETS) do
     ChronicleService.REACTIONS[kind] = set[1]
 end
 
+-- Kinds where the player can offer help instead of reacting: the reaction
+-- "help", given by a button of its own on the live feed's card, never from
+-- the bar. One or the other, as the entry keeps one reaction. Older versions
+-- take it as the kind's default.
+ChronicleService.HELP = { death = true }
+
 -- What tells two entries of one kind in one second apart, as for the same
 -- event twice in Add: field -> "n" (number) or "s" (text).
 ChronicleService.MARKS = { skill = "n", rank = "n", ability = "s", item = "n", milestone = "s" }
@@ -408,6 +414,9 @@ end
 -- Whether a reaction is one this version knows; with `kind`, one of that
 -- kind's set.
 function ChronicleService.IsReaction(reaction, kind)
+    if reaction == "help" then
+        return ChronicleService.HELP[kind] == true
+    end
     local sets = ChronicleService.REACTION_SETS
     if kind ~= nil then
         sets = { sets[kind] or {} }
@@ -439,6 +448,14 @@ function ChronicleService.Reaction(entry)
         return nil
     end
     return ChronicleService.REACTIONS[entry.k]
+end
+
+-- Whether the player can offer help to a companion's entry (see HELP): not
+-- to a death inside an instance (`inside`: dungeon, raid, battleground,
+-- arena), where the group or the match is there. An older version's death
+-- does not say, and gets the offer.
+function ChronicleService.CanHelp(entry)
+    return ChronicleService.Reaction(entry) ~= nil and ChronicleService.HELP[entry.k] == true and not entry.inside
 end
 
 -- Gives or takes back the player's reaction to a companion's entry: `on`

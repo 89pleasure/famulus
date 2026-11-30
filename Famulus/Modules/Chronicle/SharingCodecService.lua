@@ -30,7 +30,7 @@ ns.SharingCodecService = Codec
 -- What may travel, per kind: field -> "n" (number) or "s" (text).
 local FIELDS = {
     level = { level = "n", zone = "s" },
-    death = { level = "n", zone = "s" },
+    death = { level = "n", zone = "s", inside = "n" },
     boss = { id = "n", name = "s", zone = "s", first = "n", instance = "s", map = "n" },
     achievement = { id = "n", name = "s", icon = "n" },
     zone = { level = "n", zone = "s" },

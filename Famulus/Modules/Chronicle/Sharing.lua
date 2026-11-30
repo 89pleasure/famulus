@@ -116,6 +116,9 @@ local FRESH_SPAN = 60
 -- Seconds after which a gap that stayed is asked about a second and last time:
 -- the first hello may have reached the sender during a boss fight.
 local GAP_AGAIN = 60
+-- Seconds in which a friend's offers of a group bring one card: each is a
+-- click, but a changed addon could send any number.
+local OFFER_SPAN = 60
 
 local friends = {} -- key -> name: friends who are online
 local guild = {} -- key -> name: guild members, online or not
@@ -133,6 +136,7 @@ local reactionsDue = {} -- entry -> true: clicked on, to be told after REACT_DEL
 local reactionsPending = false -- that telling is on its way
 local reactionWaiting = {} -- entry -> true: a reaction to it waits in the queue
 local gapAsked = {} -- key -> { mark, at, twice }: when their news was asked for again (handlers.E)
+local offerHeard = {} -- key -> GetTime() of their last offer of a group shown (handlers.G)
 local freshFrom = {} -- key -> { at = GetTime() the span began, n = fresh entries taken in it }
 local tracedRoster, tracedFriends, tracedLockdown = nil, nil, false -- what the trace last said
 
@@ -693,6 +697,19 @@ function handlers.X(key, when, kind, reaction, marks)
         entry and "to an own entry" or "no such own entry, not taken")
 end
 
+-- A friend nearby is up for a group ("1~G"), from a card of who is nearby
+-- (Modules/Fellows/NearbyFriends.lua): the live feed shows it. Only while
+-- reactions are on, and one card per friend within OFFER_SPAN.
+function handlers.G(key)
+    local now = GetTime()
+    if not sharing:Get("reactions") or (offerHeard[key] and now - offerHeard[key] < OFFER_SPAN) then
+        Trace("group offer from %s not taken: %s", Tag(key), sharing:Get("reactions") and "one came just now" or "reactions are off")
+        return
+    end
+    offerHeard[key] = now
+    ns:Fire("FRIEND_GROUP_OFFER", online[key])
+end
+
 -- An own entry names the time of the sender's entry before it ("p"). If that
 -- is newer than anything we have of them, something got lost on the way: the
 -- client drops what arrives during a boss fight, and a queue ends with a
@@ -1014,8 +1031,23 @@ function sharing:OnDisable()
     greetedGuild, statsPending = false, false -- a pending After lapses with the feature
     statsText = nil
     reactionsDue, reactionsPending, reactionWaiting = {}, false, {} -- what is untold waits for a hello
-    gapAsked, freshFrom = {}, {}
+    gapAsked, freshFrom, offerHeard = {}, {}, {}
     nowLane, laterLane = NewLane(MAX_NOW), NewLane(MAX_LATER)
+end
+
+-- Whether a friend can be offered a group (who is nearby): their addon
+-- answered this session, and reactions are on. Any spelling of the name.
+function sharing.CanOffer(name)
+    return sharing.enabled and sharing:Get("reactions") == true and linked[Key(name)] ~= nil
+end
+
+-- Offers a friend a group ("1~G"), at once: an offer is for now, so one
+-- that cannot go is not kept for later. Returns whether it is on its way.
+function sharing.OfferGroup(name)
+    if not sharing.CanOffer(name) then
+        return false
+    end
+    return Send(Key(name), Codec.VERSION .. "~G", true) ~= nil
 end
 
 -- For the bug report (Core/SelfTest.lua): counts only, never names. How many
