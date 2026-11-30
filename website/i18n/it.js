@@ -179,8 +179,6 @@ window.FAMULUS_I18N.it = {
   c_week_crafts: 'Professioni e traguardi',
   c_companions: 'Amici',
   c_crafts: 'Professioni',
-  c_online: 'online',
-  c_offline: 'offline',
   c_p_level: 'Livello %d',
   c_rail_filter: 'Seleziona un nome per vedere gli eventi di quella persona. Selezionalo di nuovo per vederli tutti.',
   c_only_who: 'Eventi di %s',

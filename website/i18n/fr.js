@@ -179,8 +179,6 @@ window.FAMULUS_I18N.fr = {
   c_week_crafts: 'Métiers et paliers',
   c_companions: 'Amis',
   c_crafts: 'Métiers',
-  c_online: 'en ligne',
-  c_offline: 'hors ligne',
   c_p_level: 'Niveau %d',
   c_rail_filter: 'Sélectionnez un nom pour afficher les entrées de cette personne. Sélectionnez-le de nouveau pour toutes les afficher.',
   c_only_who: 'Entrées de %s',

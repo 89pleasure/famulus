@@ -114,8 +114,6 @@ window.FAMULUS_I18N.en = {
   c_week_crafts: 'Professions and milestones',
   c_companions: 'Friends',
   c_crafts: 'Professions',
-  c_online: 'online',
-  c_offline: 'offline',
   c_p_level: 'Level %d',
   c_rail_filter: "Select a name to see that person’s entries. Select it again to see all entries.",
   c_only_who: 'Entries from %s',
