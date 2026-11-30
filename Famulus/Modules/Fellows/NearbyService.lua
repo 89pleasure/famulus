@@ -45,9 +45,10 @@
 -- Battle.net friend may play in another of Forever's modes (Normal, PvP, RP,
 -- RP-PvP; realms of their own) or the other faction; they are out of reach.
 -- The mode is the middle of the game's rich presence ("Forever - PvP -
--- Redridge Mountains"), the player's own from their own game account. The
--- client's realm answers do not tell it: GetRealmID says 0, realmID and the
--- realm's name are empty, and IsGameAccountOnSameRealm and the GUID's server
+-- Redridge Mountains"), the player's own from their own game account or, if
+-- the client does not give it, from a Battle.net friend who is also on the
+-- friends list or in the guild. The client's realm answers do not tell it:
+-- GetRealmID says 0, realmID and the realm's name are empty, and IsGameAccountOnSameRealm and the GUID's server
 -- differ even for a guild member in the same mode, whom a whisper by name
 -- reaches (in game, 2026-11-27).
 
@@ -223,15 +224,29 @@ function NearbyService.People(withGuild)
         end)
     end
     local ownMode = OwnMode()
+    local playing = {}
     Social.EachBattleNetFriend(function(_, games, account)
         for _, game in ipairs(games) do
             if PlaysThisGame(game) then
-                local out, mode, faction = OutOfReach(game, ownMode)
-                Note(game.characterName, Plain(game.playerGuid), Level(game.characterLevel), Social.ClassFromName(game.className),
-                    Plain(game.areaName), "battlenet", false, out, mode, faction, Plain(account))
+                playing[#playing + 1] = { game = game, account = account }
+                -- The client seems not to give the player's own game account (a
+                -- friend on PvP showed as in reach, 2026-11-30); a Battle.net friend
+                -- also on the friends list or in the guild shares the player's mode.
+                -- The same name may be taken in another mode, so a GUID must match too.
+                local key = not ownMode and IsPlainText(game.characterName) and Social.Key(Social.Plain(game.characterName))
+                local known = key and byKey[key]
+                if known and (not known.guid or known.guid == Plain(game.playerGuid)) then
+                    ownMode = Mode(game.richPresence)
+                end
             end
         end
     end)
+    for _, each in ipairs(playing) do
+        local game = each.game
+        local out, mode, faction = OutOfReach(game, ownMode)
+        Note(game.characterName, Plain(game.playerGuid), Level(game.characterLevel), Social.ClassFromName(game.className),
+            Plain(game.areaName), "battlenet", false, out, mode, faction, Plain(each.account))
+    end
 
     local grouped = {}
     for _, member in ipairs(ns.GroupService.Members(true)) do

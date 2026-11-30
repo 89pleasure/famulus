@@ -5918,8 +5918,16 @@ do
     check(find(Nearby.People(true), "Grosh Steinhauer").out == "Realm PvP  ·  Horde", "another mode and the other faction: both")
     mock.state.bnFriends[5].games[1].mode = nil
     mock.state.noOwnGame = true
+    check(find(Nearby.People(true), "Rhea Dunkelhain").out == "Realm PvP",
+        "without the player's own game account the mode comes from a Battle.net friend also on the friends list")
+    mock.state.bnFriends[2].games[1].mode = "PvP"
+    check(find(Nearby.People(true), "Borin Eisenbart").out == "Realm Normal" and not find(Nearby.People(true), "Rhea Dunkelhain").out,
+        "that friend's mode is the player's")
+    mock.state.bnFriends[2].games[1].mode = nil
+    mock.state.bnFriends[2].games[1].playerGuid = "Player-2-MIRA"
     check(not find(Nearby.People(true), "Rhea Dunkelhain").out and find(Nearby.People(true), "Grosh Steinhauer").out == "Horde",
-        "without the player's own mode only the faction counts")
+        "the same name with another GUID is someone else; without the player's own mode only the faction counts")
+    mock.state.bnFriends[2].games[1].playerGuid = "Player-1-MIRA"
     mock.state.noOwnGame = nil
     mock.state.instanceType = "party"
     check(Nearby.Quiet(true) == "instance", "in a dungeon nobody is told about")
