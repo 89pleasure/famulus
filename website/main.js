@@ -2061,6 +2061,18 @@
     { seed: seed + 4, base: 850, amp: 110, scale: 400, octaves: 3, tone: 4, trees: { gap: [10, 24], height: [26, 60] } },
   ];
 
+  // The live feed's demo: somewhere else in the world a hunter kneels on a
+  // hill with her wolf and looks out to a keep on a far ridge, while a
+  // friend's card comes in over it (no camp: the camp is the hero's).
+  const FEED_SCENE = [
+    { seed: 201, base: 580, amp: 300, scale: 460, sharp: true, tone: 1, haze: 50 },
+    { seed: 202, base: 680, amp: 250, scale: 380, sharp: true, tone: 2, haze: 50, cast: [{ figure: 'keep', x: 420, scale: 0.42, sink: 24 }] },
+    { seed: 203, base: 760, amp: 130, scale: 420, octaves: 3, tone: 3, trees: { gap: [10, 24], height: [14, 34], clump: 150 } },
+    { seed: 204, base: 850, amp: 110, scale: 400, octaves: 3, tone: 4, plateau: { from: 1000, to: 1300, y: 705, edge: 170 },
+      grass: { gap: [6, 16], height: [4, 10] }, trees: { gap: [10, 24], height: [26, 60], clear: [960, 1320] },
+      cast: [{ figure: 'hunter', x: 1170, scale: 1.3, facing: -1 }, { figure: 'wolf', x: 1095, scale: 1.15, facing: -1 }] },
+  ];
+
   const FOOT = [
     { seed: 71, base: 640, amp: 330, scale: 480, sharp: true, tone: 2, haze: 60 },
     { seed: 73, base: 760, amp: 170, scale: 460, octaves: 3, tone: 3, trees: { gap: [10, 24], height: [14, 36], clump: 150 } },
@@ -2183,7 +2195,7 @@
   drawHero(world);
   Scene.stars($('.scene__stars', heroScene), 170, 5);
   Scene.build($('#scene-alias'), glimpse(100));
-  Scene.build($('#scene-feed'), glimpse(200));
+  Scene.build($('#scene-feed'), FEED_SCENE);
   const footScene = $('#scene-foot');
   const footLayers = Scene.build(footScene, FOOT);
 
