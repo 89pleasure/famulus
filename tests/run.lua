@@ -1475,11 +1475,11 @@ check(ns:GetOption("general", "accent") == "lemon", "reset brings the default lo
 check(ns:GetOption("general", "language") == "auto" and ns:GetOption("general", "minimapAngle") == 215, "and touches nothing else")
 
 -- Window size.
-check(looks[3].label:GetText() == "Window size" and looks[3].value:GetText() == "100%", "the appearance tab offers the window size")
+check(looks[3].label:GetText() == "Window size" and looks[3].value:GetText() == "90%", "the appearance tab offers the window size, 90 % by default")
 ns:SetOption("general", "windowScale", 120)
 check(window.scale == 1.2, "changing it rescales the window at once")
-ns:SetOption("general", "windowScale", 100)
-check(window.scale == 1 and (FamulusDB.profile.general or {}).windowScale == nil, "and the default size is not saved")
+ns:SetOption("general", "windowScale", 90)
+check(window.scale == 0.9 and (FamulusDB.profile.general or {}).windowScale == nil, "and the default size is not saved")
 
 -- Sparks in the background: animated by the client, only while the window
 -- is open and the option is on.
@@ -6374,7 +6374,7 @@ mock.Advance(0.1)
             chosen = frame.label:GetText()
         end
     end
-    check(stage.current == "scale" and chosen == "100%", "the window at a few sizes, the chosen one marked")
+    check(stage.current == "scale" and chosen == "90%", "the window at a few sizes, the chosen one marked")
     local known = true
     for _, token in ipairs({ "skyTop", "skyLow", "star", "moonRim", "moonBlue", "chatFamulus", "tooltipFill", "classWARRIOR",
         "minimapRim", "schemeWindow_mint", "schemeAccent2_amber", "bnetBlue" }) do

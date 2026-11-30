@@ -157,7 +157,10 @@ local DOT_LAYERS = { BACKGROUND = "BACKGROUND", BORDER = "BACKGROUND", ARTWORK =
 
 function UI.GlowDot(parent, size, layer)
     layer = layer or "ARTWORK"
-    local dot = UI.Icon(parent, "circle", size, "accent", layer)
+    -- Square like every shape since the sharp corners; only its glow is soft.
+    local dot = parent:CreateTexture(nil, layer)
+    dot:SetSize(size, size)
+    UI.Paint(dot, "accent")
     dot.glow = UI.Halo(parent, dot, size * DOT_GLOW, "accentGlow", DOT_LAYERS[layer] or "BORDER")
     return dot
 end
