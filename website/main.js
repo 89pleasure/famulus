@@ -1090,16 +1090,15 @@
 
   function weekCard() {
     const own = ownEvents();
-    const counted = (...kinds) => own.filter(event => kinds.includes(event.kind)).length;
+    const counted = (...kinds) => String(own.filter(event => kinds.includes(event.kind)).length);
     const levels = own.filter(event => event.kind === 'level').map(event => event.number);
-    // A sentence, as in the addon (ChronicleWeek): what happened, then the level now.
-    const parts = [
-      ['c_week_levels', levels.length], ['c_week_deaths', counted('death')],
-      ['c_week_zones', counted('zone')], ['c_week_crafts', counted('skill', 'profession')],
-    ].filter(([, n]) => n > 0).map(([key, n]) => t(n === 1 ? `${key}_one` : key, n));
-    const list = parts.length > 1 ? t('c_and', parts.slice(0, -1).join(', '), parts.at(-1)) : parts[0];
     const card = railCard(t('c_week'));
-    card.append(make('p', 'rcard__week', `${list ? `${list}.` : t('c_week_quiet')} ${t('c_week_now', Math.max(...levels))}`));
+    card.append(statGrid([
+      [t('c_week_level'), String(Math.max(...levels)), `+${levels.length}`],
+      [t('c_week_deaths'), counted('death')],
+      [t('c_week_zones'), counted('zone')],
+      [t('c_week_crafts'), counted('skill', 'profession')],
+    ]));
     return card;
   }
 

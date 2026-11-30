@@ -4063,11 +4063,11 @@ local function railCard(kind)
         end
     end
 end
-check(window.book.width == 600 and window.railScroll:IsShown() and railCard("note") and railCard("people"),
+check(window.book.width == 600 and window.railScroll:IsShown() and railCard("stats") and railCard("people"),
     "the book leaves room for a rail with the week and the companions")
-local week = railCard("note").spec
-check(week.title == "This week" and week.strong and week.text:find("^1 level, 1 death and 1 new zone%. Now level %d+%.$"),
-    "the week as a sentence: a level gained, a death, a new zone, no profession left out, then the level now: " .. week.text)
+local week = railCard("stats").spec.stats
+check(week[1].plus == "+1" and week[2].value == "1" and week[3].value == "1" and week[4].value == "0",
+    "the week in numbers: a level gained, a death, a new zone, no profession")
 local people = railCard("people")
 check(#people.spec.people == 1 and people.spec.people[1].name == "Jaina Proudmoore" and people.spec.people[1].level == "Level 20"
     and people.spec.people[1].line:find("^%d%d:%d%d  ·  Reached level 20") ~= nil and not people.spec.people[1].online,
@@ -4313,7 +4313,7 @@ do -- my journey: the week and the professions
     mock.state.professions = { { name = "Tailoring", rank = 92, id = 197 } }
     mock.Click(tabButton("My journey"))
     local bars = railCard("bars")
-    check(railCard("note") and railCard("note").spec.title == "This week" and bars and bars.spec.bars[1].label == "Tailoring" and bars.spec.bars[1].value == 92
+    check(railCard("stats") and bars and bars.spec.bars[1].label == "Tailoring" and bars.spec.bars[1].value == 92
         and bars.spec.bars[1].max == 300 and bars.bars[1].value:GetText() == "92 / 300",
         "my journey: the week, and the character's professions with their points")
     mock.state.professions = nil

@@ -537,8 +537,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   while the window is open) gave "11 11" for `/run local c=FamulusOptionsFrame.rail.cards[1]
   print(c.spec.stats[2].value, c.cells[2].value:GetText())`: computed and set (whether
   the window also showed 11 at the time, the owner did not say explicitly). If it happens again,
-  enter this line right away (since 2026-11-30 the week is a sentence:
-  `/run local c=FamulusOptionsFrame.rail.cards[1] print(c.spec.text, c.text:GetText())`): if it shows the new number but the window the old one, the client
+  enter this line right away: if it shows the new number but the window the old one, the client
   is not redrawing the text (as above).
 - Unchanged since 2026-11-16: fixed window height, longer pages scroll; the page for the
   addon's own settings is called "Settings" (internally `general`); tagline and

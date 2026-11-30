@@ -616,28 +616,16 @@ local function ChronicleWeek()
     end
     local level = UnitLevel and UnitLevel("player")
     level = not ns.IsSecret(level) and tonumber(level) or nil
-    -- A sentence, not a grid of numbers: what happened, then the level now.
-    local parts = {}
-    local function Count(text, n)
-        if n > 0 then
-            parts[#parts + 1] = text:format(n)
-        end
-    end
-    local crafts = counts.profession + counts.skill
-    Count(ns.Plural("c_week_levels", counts.level), counts.level)
-    Count(ns.Plural("c_week_deaths", counts.death), counts.death)
-    Count(ns.Plural("c_week_zones", counts.zone), counts.zone)
-    Count(ns.Plural("c_week_crafts", crafts), crafts)
-    local text = #parts > 0 and (ns.NameList(parts) .. ".") or L.c_week_quiet
-    if level then
-        text = text .. " " .. L.c_week_now:format(level)
-    end
     return {
-        kind = "note",
-        strong = true,
+        kind = "stats",
         title = L.c_week,
         note = character and string.match(character, "^%S+") or nil,
-        text = text,
+        stats = {
+            { value = level and tostring(level) or "?", plus = counts.level > 0 and ("+" .. counts.level) or nil, label = L.c_week_level },
+            { value = tostring(counts.death), label = L.c_week_deaths },
+            { value = tostring(counts.zone), label = L.c_week_zones },
+            { value = tostring(counts.profession + counts.skill), label = L.c_week_crafts },
+        },
     }
 end
 

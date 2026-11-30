@@ -18,7 +18,7 @@
 --         level = "Level 21", online = true,
 --         selected = false, stats = { ... } or nil, empty = "No profile",
 --         onSelect = function(key) end },
---       { kind = "note", title = "Profiles", text = "...", strong = nil or true },
+--       { kind = "note", title = "Profiles", text = "..." },
 --       { kind = "select", title = "Character", text = "Kip Hollow",
 --         values = { { value = "Kip Hollow", text = "Kip Hollow" } }, current = "Kip Hollow",
 --         onSelect = function(value) end },
@@ -488,9 +488,6 @@ end
 
 function layouts.note(card, spec)
     Title(card, spec)
-    -- `strong`: the text is the card's content (the week), not a hint.
-    UI.SetFont(card.text, spec.strong and 13 or 12)
-    UI.Ink(card.text, spec.strong and "text" or "textMuted")
     card.text:SetText(spec.text or "")
     card.text:ClearAllPoints()
     card.text:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -BODY_TOP + 4)
