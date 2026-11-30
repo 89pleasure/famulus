@@ -97,7 +97,7 @@ the index there says which file it is in.
   `SetSize` on every frame for 0.4 s), how the stack's edges and its badge look above the top
   card, whether a resting row (content at 0.6) is still readable. With one account, `/fam feed
   test` shows a burst of five sample cards: the waiting, the stack, the rows and a bundle of
-  two; with "Keep the last three" on, the cards stay and rest. A first version (three large cards, the whole card faded
+  two; with "Keep cards" on Delayed or Always, the cards stay and rest. A first version (three large cards, the whole card faded
   to 0.72 at rest) was seen in game: the translucent cards took on too much of the accent.
 - **Settings tabs (2026-11-25, checked against the mock only, not yet in game):** see "Settings
   tabs" in `docs/window.md`. Open in game: whether the list and the detail scroll by the mouse

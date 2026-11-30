@@ -396,6 +396,15 @@ do
         and named.chronicle.links["émile-dupont"].t == 1 and named.chronicle.links["Émile-dupont"] == nil,
         "and those of BattleTags, their characters and the chronicle's links")
     ns.MigrateSaved({ dataVersion = 1, aliases = "broken", accountAliases = { x = 1 }, chronicle = 5 }, "account")
+
+    -- Step 3: the live feed's "keep" switch on is the choice "always".
+    local kept = { dataVersion = 2, profile = { liveFeed = { keep = true, sound = false } } }
+    local charKept = { dataVersion = 2, useCharacter = true, profile = { liveFeed = { keep = true } } }
+    ns.MigrateSaved(kept, "account")
+    ns.MigrateSaved(charKept, "character")
+    ns.MigrateSaved({ dataVersion = 2, profile = "broken" }, "account")
+    check(kept.profile.liveFeed.keep == "always" and kept.profile.liveFeed.sound == false
+        and charKept.profile.liveFeed.keep == "always", "step 3 turns the live feed's kept cards into \"always\"")
 end
 mock.Fire("PLAYER_LOGIN")
 check(FamulusDB.newcomer == true, "Famulus new on the account is remembered at the first login")
@@ -2563,9 +2572,9 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     end
     Feed.Clear()
     mock.Advance(3)
-    check(ns:GetOption("liveFeed", "keep") == false and not Feed.IsKeeping(), "from the start the cards fade out after their time")
-    ns:SetOption("liveFeed", "keep", true)
-    check(Feed.IsKeeping(), "asked for, the last three stay")
+    check(ns:GetOption("liveFeed", "keep") == "hide" and not Feed.IsKeeping(), "from the start the cards fade out after their time")
+    ns:SetOption("liveFeed", "keep", "always")
+    check(Feed.IsKeeping() == 3, "asked for, the last three stay")
     Chronicle.Add("level", { level = 30, who = "Jaina Proudmoore", t = time() - 40, probe = true })
     local first = Feed.Shown()[1]
     mock.Advance(7.6)
@@ -2604,8 +2613,24 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     check(rests(reacted) and #Feed.Shown() == 3, "and it rests again once the mouse has left")
     SlashCmdList.FAMULUS("feed")
     check(Feed.IsMoving() and Feed.mover:GetHeight() >= 76 + 2 * 34, "the mark to move the feed shows the room three cards take")
+    local three = Feed.mover:GetHeight()
+    ns:SetOption("liveFeed", "count", 2)
+    check(Feed.IsKeeping() == 2 and Feed.mover:GetHeight() == three - 34 - 6,
+        "with two to keep, the mark shrinks to the room two cards take")
+    mock.Advance(0.6)
+    check(#Feed.Shown() == 2 and Feed.Shown()[1] == reacted, "and the oldest kept card goes")
     SlashCmdList.FAMULUS("feed")
-    ns:SetOption("liveFeed", "keep", false)
+    ns:SetOption("liveFeed", "keep", "delayed")
+    mock.Advance(29)
+    check(#Feed.Shown() == 2 and rests(Feed.Shown()[1]), "delayed, the resting rows stay a while longer")
+    Feed.Shown()[1].react.scripts.OnEnter(Feed.Shown()[1].react)
+    mock.Advance(1.6)
+    check(#Feed.Shown() == 1 and Feed.Shown()[1] == reacted, "then they fade, but not while the mouse is on one")
+    reacted.react.scripts.OnLeave(reacted.react)
+    mock.Advance(2.2)
+    check(#Feed.Shown() == 0, "which goes once the mouse has left")
+    ns:SetOption("liveFeed", "count", 3)
+    ns:SetOption("liveFeed", "keep", "hide")
     mock.Advance(0.6)
     check(#Feed.Shown() == 0 and not Feed.IsKeeping() and Feed.mover:GetHeight() == 64, "switched off, the resting cards go")
 
@@ -4835,12 +4860,12 @@ do
     local kinds = chips()
     -- Every kind is a chip; all are on but the zones, the last two are the zones and the reactions.
     local n = #ns.features.liveFeed.KINDS
-    check(recording[4].sub:GetText() == "On  ·  6 options" and #visibleRows() == 5 and #kinds == n
+    check(recording[4].sub:GetText() == "On  ·  7 options" and #visibleRows() == 6 and #kinds == n
         and detail.chipsTitle:GetText() == "Kinds of events" and detail.chipsCount:GetText() == (n - 1) .. " of " .. n .. " on",
-        "the live feed: duration, keeping the last three, sound, own events and group members as rows, every kind as a chip, all but one on; the chips count as one option")
+        "the live feed: duration, keeping cards, how many, sound, own events and group members as rows, every kind as a chip, all but one on; the chips count as one option")
     local boxes = detail.boxes
     check(boxes[1].title:GetText() == "Display" and boxes[2].title:GetText() == "Whose events"
-        and boxes[1].frame:IsShown() and boxes[2].frame:IsShown() and #boxes[1].rows == 3 and #boxes[2].rows == 2,
+        and boxes[1].frame:IsShown() and boxes[2].frame:IsShown() and #boxes[1].rows == 4 and #boxes[2].rows == 2,
         "its options stand under two headings: display, and whose events")
     check(kinds[2].label:GetText() == "Deaths" and kinds[2].on and kinds[2].option.icon == "skull" and ns.UI.media.skull
         and kinds[n - 1].label:GetText() == "New zones" and not kinds[n - 1].on and not kinds[n - 1].lit.parts[1]:IsShown() and kinds[n].label:GetText() == "Reactions" and kinds[n].option.icon == "cheer",
@@ -6924,14 +6949,14 @@ do
     News.Check()
     mock.Advance(10)
     check(#Feed.Shown() == 0 and News.Unread(), "the card comes once; the news stays unread")
-    ns:SetOption("liveFeed", "keep", true)
+    ns:SetOption("liveFeed", "keep", "always")
     check(Feed.IsKeeping(), "(keep is on while the live feed runs)")
     enable("liveFeed", false)
     Feed.Clear()
     check(News.ShowCard() and #Feed.Shown() == 1 and not Feed.IsKeeping(),
         "with the live feed off the card comes all the same, without keeping the last three")
     Feed.Clear()
-    ns:SetOption("liveFeed", "keep", false)
+    ns:SetOption("liveFeed", "keep", "hide")
     enable("liveFeed")
     local window = FamulusOptionsFrame
     window:Show()

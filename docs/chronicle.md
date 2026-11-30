@@ -713,7 +713,7 @@ picture-book look are built and checked against the mock only.
     gives the reaction as the button in the book does (`ChronicleService.React`, sent by
     `Sharing.lua` as before): the button lights up
     (accent icon on `accentDeep`), and the card closes a second later (`CLOSE`), whether the
-    mouse is still on it or not; while the last three stay, it stays with the button lit. The feed only gives: a reaction is taken back in the
+    mouse is still on it or not; while cards are kept, it stays with the button lit. The feed only gives: a reaction is taken back in the
     chronicle, so a lit button does nothing more. Since 2026-11-30 (the owner's request: the icons
     alone did not say what they do) every button of a card names itself in the addon's
     tooltip under the mouse (see "Technique" in docs/window.md): the reaction its name (`c_reaction_<id>`, and with a set "Hold or
@@ -800,7 +800,7 @@ picture-book look are built and checked against the mock only.
     `ability`, `mount`, `item`, `profession`, `skill`, `milestone`, `joined`, `zone`; `joined`: see "A newcomer
     is welcomed" in [sharing.md](sharing.md)); only `zone` is off by default (the
     owner's requirement: zones rather not, level-ups yes). Plus `own` (own events too, default off),
-    `sound` (see below), `duration` (4, 7 or 12 seconds) and `keep` (the last three stay, see
+    `sound` (see below), `duration` (4, 7 or 12 seconds), `keep` and `count` (whether and how many cards stay, see
     "Sliding in, waiting its turn, keeping the last three"). A kind without a switch (newer
     version at the companion's end) stays invisible. A new kind needs an entry in `KINDS` and its
     two texts.
@@ -836,7 +836,7 @@ picture-book look are built and checked against the mock only.
     "Reacting from the live feed"). While the mouse is on it the card stays past its time, a
     card already fading (or resting, see below) comes back, and once the mouse has left it goes
     1.5 seconds later (`LINGER`). After a reaction the card goes anyway (see there), unless the
-    last three stay.
+    cards are kept.
   - **Sliding in, waiting its turn, keeping the last three (since 2026-11-27, variant B
     "Groß, dann Zeile" on the page "Live-Feed: die letzten drei", claude.ai artifact
     `NG2VrKDsUdstcMhxs4orDQ`):** checked against the mock only, not yet seen in game.
@@ -858,9 +858,13 @@ picture-book look are built and checked against the mock only.
       while something waits (`Pump`; a sooner one takes over when more join, the older one
       then does nothing). This applies with the option off as well. The sound still comes
       when the news arrives, once for a burst, not when a waiting card comes in.
-    - **Option `keep`** ("Keep the last three", off from the start): past its time a card
-      rests instead of fading out, until newer cards push it out; the newest too becomes a row
-      then, so at rest three rows stand there (about 115 px). `duration` says how long a card
+    - **Option `keep`** ("Keep cards": `hide` from the start, `delayed`, `always`; the owner's
+      request, 2026-11-30; until then a switch, migration step 3 turns it on into `always`) with
+      `count` (2 to 8, default 3; only for `delayed` and `always`, `Feed.SetKeep(count, linger)`):
+      past its time a card rests instead of fading out, with `always` until newer cards push it
+      out, with `delayed` for 30 seconds more (`liveFeed.LINGER`; a row the mouse is on goes once
+      it leaves). The newest too becomes a row then, so at rest `count` rows stand there (about
+      115 px for three). Without keeping the feed shows three at most (`MAX_CARDS`). `duration` says how long a card
       counts as new. **Resting fades only the content** (`card.body`, alpha `REST` 0.6; its
       line gone), never the card: a translucent band takes on the colour of what lies behind
       it. The first version faded the whole card to 0.72, and the owner found it took on too
@@ -881,7 +885,7 @@ picture-book look are built and checked against the mock only.
       three at most, `c_feed_others`), the crest's corner counts them like a bundle in the book
       (`card.badge`), the line below names only the place (who was with whom belongs to one of
       them), and a bundle has no reaction button. The player's own events never join.
-    - **Edit Mode:** while the last three stay, the mark is as tall as one card and two rows
+    - **Edit Mode:** while cards are kept, the mark is as tall as one card and the other kept ones as rows
       with its label at the top (`Mark`, `MARK_HEAD`), and the cards lie in it instead of below
       it. The anchor itself (and so the clamping to the screen) keeps the size of one card.
     - Rejected: A (three large cards, about 250 px for good; built first, then the owner

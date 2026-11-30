@@ -418,7 +418,7 @@ without "Where your people are".
   The detail line of one person: level, class, then the bond's tier for a fellow traveller, else
   where the player knows them from ("Friends list", "Guild", "Battle.net"); of several, their
   levels. Crests: the closest bond first; one crest of 48 px or two of 40 side by side
-  (`story.people` in `UI/Feed.lua`). Place, duration and "Keep the last three" are the live
+  (`story.people` in `UI/Feed.lua`). Place, duration and "Keep cards" are the live
   feed's (its cards wait their turn and stay like the live feed's); the sound is the same file
   (`UI.Feed.Chime`), with an option of its own.
 - **Whisper from the card (2026-11-28, the owner's request):** a card's last action opens a whisper

@@ -5,8 +5,9 @@
 -- a click on their card in the chronicle does, while reactions are on
 -- (option "reactions" of Sharing.lua); the card then closes.
 --
--- With "keep" (off from the start) the last three cards stay on screen
--- instead of fading out. The same event of several friends at about the same
+-- With "keep" the last cards ("count", 2 to 8) stay on screen as rows:
+-- "delayed" for LINGER seconds more, "always" until newer ones push them out;
+-- "hide" (from the start) lets them fade out. The same event of several friends at about the same
 -- time (a boss defeated together, a wipe, the same challenge) shares a card.
 --
 -- It listens to the chronicle, not to the game: no event, no timer of its
@@ -42,7 +43,8 @@ local ICONS = {
 
 local options = {
     { key = "duration", type = "select", default = "normal", values = { "short", "normal", "long" }, heading = "look" },
-    { key = "keep", type = "toggle", default = false, heading = "look" },
+    { key = "keep", type = "select", default = "hide", values = { "hide", "delayed", "always" }, heading = "look" },
+    { key = "count", type = "select", default = 3, values = { 2, 3, 4, 5, 6, 7, 8 }, heading = "look" },
     { key = "sound", type = "toggle", default = true, heading = "look" },
     { key = "own", type = "toggle", default = false, heading = "whose" },
     { key = "group", type = "select", default = "away", values = { "show", "away", "hide" }, heading = "whose" },
@@ -62,6 +64,21 @@ local feed = ns:NewFeature({
 
 feed.KINDS = KINDS
 feed.SECONDS = { short = 4, normal = 7, long = 12 }
+feed.LINGER = 30 -- seconds a row stays with "delayed" once its time is up
+
+-- How many cards stay, and how long (UI.Feed.SetKeep); none with "hide".
+function feed:Keep()
+    local Feed = ns.UI and ns.UI.Feed
+    if not Feed then
+        return
+    end
+    local keep = self.enabled and self:Get("keep")
+    if keep == "delayed" or keep == "always" then
+        Feed.SetKeep(tonumber(self:Get("count")) or 3, keep == "delayed" and self.LINGER or nil)
+    else
+        Feed.SetKeep(nil)
+    end
+end
 
 local listening = false
 
@@ -441,10 +458,7 @@ function feed:OnEnable()
         ns:On("CHRONICLE_REACTION", OnReaction)
         ns:On("FRIEND_GROUP_OFFER", OnGroupOffer)
     end
-    local Feed = ns.UI and ns.UI.Feed
-    if Feed then
-        Feed.SetKeep(self:Get("keep") == true)
-    end
+    self:Keep()
     -- In the game's Edit Mode the feed shows where it appears and can be
     -- dragged, like the game's own elements.
     self:HookScript(EditModeManagerFrame, "OnShow", function()
@@ -456,9 +470,8 @@ function feed:OnEnable()
 end
 
 function feed:OnOptionChanged(key, value)
-    local Feed = ns.UI and ns.UI.Feed
-    if key == "keep" and Feed then
-        Feed.SetKeep(value == true)
+    if key == "keep" or key == "count" then
+        self:Keep()
     end
 end
 
@@ -466,7 +479,7 @@ function feed:OnDisable()
     local Feed = ns.UI and ns.UI.Feed
     if Feed then
         Feed.SetMoving(false)
-        Feed.SetKeep(false)
+        Feed.SetKeep(nil)
         Feed.Clear()
     end
 end
