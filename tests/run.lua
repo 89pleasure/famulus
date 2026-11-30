@@ -2614,9 +2614,14 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     SlashCmdList.FAMULUS("feed")
     check(Feed.IsMoving() and Feed.mover:GetHeight() >= 76 + 2 * 34, "the mark to move the feed shows the room three cards take")
     local three = Feed.mover:GetHeight()
+    local anchor = Feed.mover:GetParent()
+    local function clampedBelow()
+        return anchor.mockClamp and anchor:GetHeight() - anchor.mockClamp[4]
+    end
+    check(clampedBelow() == three, "the screen keeps the room the kept cards take, not just the anchor")
     ns:SetOption("liveFeed", "count", 2)
-    check(Feed.IsKeeping() == 2 and Feed.mover:GetHeight() == three - 34 - 6,
-        "with two to keep, the mark shrinks to the room two cards take")
+    check(Feed.IsKeeping() == 2 and Feed.mover:GetHeight() == three - 34 - 6 and clampedBelow() == three - 34 - 6,
+        "with two to keep, the mark and the room kept on screen shrink to what two cards take")
     mock.Advance(0.6)
     check(#Feed.Shown() == 2 and Feed.Shown()[1] == reacted, "and the oldest kept card goes")
     SlashCmdList.FAMULUS("feed")
@@ -2632,7 +2637,8 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     ns:SetOption("liveFeed", "count", 3)
     ns:SetOption("liveFeed", "keep", "hide")
     mock.Advance(0.6)
-    check(#Feed.Shown() == 0 and not Feed.IsKeeping() and Feed.mover:GetHeight() == 64, "switched off, the resting cards go")
+    check(#Feed.Shown() == 0 and not Feed.IsKeeping() and Feed.mover:GetHeight() == 64
+        and Feed.mover:GetParent().mockClamp[4] == 0, "switched off, the resting cards go and the anchor alone stays on screen")
 
     -- The same event of several friends at once shares a card.
     local friends = { "Jaina Proudmoore", "Thrall Doomhammer", "Varian Wrynn", "Tyrande Whisperwind", "Malfurion Stormrage" }

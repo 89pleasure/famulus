@@ -887,7 +887,11 @@ picture-book look are built and checked against the mock only.
       them), and a bundle has no reaction button. The player's own events never join.
     - **Edit Mode:** while cards are kept, the mark is as tall as one card and the other kept ones as rows
       with its label at the top (`Mark`, `MARK_HEAD`), and the cards lie in it instead of below
-      it. The anchor itself (and so the clamping to the screen) keeps the size of one card.
+      it. The anchor itself keeps the size of one card, so a saved place does not move; the area the
+      screen keeps grows with the kept cards to the whole mark (`Clamp`, `SetClampRectInsets` with
+      a negative bottom, as Blizzard's PTR reporter does), so a feed placed low keeps its lowest rows
+      on screen. Checked against the mock only: whether the client clamps again when only the
+      insets change.
     - Rejected: A (three large cards, about 250 px for good; built first, then the owner
       preferred B) and C (no waiting; the feed grows to seven for a burst and shrinks back).
     - **Sample burst (`/fam feed test`, `feed.Test` in `LiveFeed.lua`):** so that waiting,

@@ -48,7 +48,7 @@ for name in
     SetJustifyH SetJustifyV SetWordWrap SetSpacing SetAutoFocus SetMaxLetters
     EnableMouseWheel SetScrollChild AddMessage AddLine
     AddDoubleLine SetOwner
-    SetGradient SetClampRectInsets SetHorizTile SetVertTile
+    SetGradient SetHorizTile SetVertTile
     SetLooping SetOffset SetDuration SetFromAlpha SetToAlpha SetOrder
     SetScaleFrom SetScaleTo SetOrigin SetClipsChildren SetSmoothing SetStartDelay
     ]],
@@ -174,6 +174,10 @@ function Widget:SetSize(width, height)
 end
 function Widget:GetWidth()
     return self.mockWidth or 100
+end
+-- How far the area kept on screen reaches past the frame's edges (the client has no getter).
+function Widget:SetClampRectInsets(left, right, top, bottom)
+    self.mockClamp = { left, right, top, bottom }
 end
 function Widget:GetHeight()
     return self.mockHeight or 100
