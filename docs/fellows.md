@@ -407,7 +407,10 @@ without "Where your people are".
   Tanaris"; three names at most, then "and 2 more"), three seconds later so the lists can answer; one when
   someone arrives in the player's zone or comes online there (head "Lysa", title "Now in Tanaris
   too"; the card's rows since 2026-11-27, see "Three rows" in docs/chronicle.md). Whoever
-  turns up within two seconds shares a card. None in cities and inns (`IsResting`, unless
+  turns up within two seconds shares a card. Someone who arrives is told only once they are still
+  there 90 seconds later (`STAY`; a look then asks for fresh lists): the lists do not say whether a
+  friend is on a flight that only passes over the zone, and such a card came before (2026-11-30,
+  the owner's report). Whoever is there when the player arrives is told at once. None in cities and inns (`IsResting`, unless
   `cities`), in instances, in flight; landing (`PLAYER_CONTROL_GAINED` after a look found the player
   on a taxi) is arriving, control back after a stun is not. The same person in the same zone at most
   once in 30 minutes (`REPEAT`). After a `/reload` the first ten seconds are only taken note of
