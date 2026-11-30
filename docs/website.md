@@ -265,7 +265,14 @@ owner.
     the languages' own names (Deutsch, English; since the same day also Español, Français,
     Italiano, see "Languages"); its name says "Language: <name>".
   - The foot (`#scene-foot`) and the small scenes of the demos take the world's colours but
-    keep their own drawing (no tower, castle or northern lights there). The foot's fire shows
+    keep their own drawing (no tower or northern lights there). Since 2026-11-30 the live
+    feed's demo (`#scene-feed`, `FEED_SCENE` in `main.js`) is a scene of its own instead of
+    plain ridges with grey placeholder boxes where a unit frame, the minimap and the action bar
+    would be (`.hud`, gone; the owner picked it from the list of what still looked generic):
+    a keep with lit windows on a far ridge at the left, and on a hill at the right a hunter
+    kneeling with her wolf, looking towards it, while a friend's card comes in over the scene.
+    No camp, which stays the hero's. On a phone the drawing is cut to its middle, so only the
+    ridges show there. Checked at 1440 px (night, dusk) and 375 px, no console messages. The foot's fire shows
     no flame, only its light behind the hill and its sparks, so there `--fire` and `--fire2`
     are the accent (`.scene--foot` in `styles.css`; until then a yellow glow stood in every
     world, the owner noticed).
