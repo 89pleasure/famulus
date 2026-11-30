@@ -33,9 +33,9 @@ owner.
   menu entry, the footer's version), while avatars, crests, sparks and snow stay round; the text is Commissioner instead of Inter. Headings stay
   Commissioner: the addon's Friz Quadrata is Blizzard's and not ours to put on a web page. The
   rebuilt window's outline is the darker accent, as in the addon
-  (`color-mix(in srgb, var(--accent) 62%, #000)`). **Behind:** the screenshots in the header and
-  the gallery still show round corners and Inter, and the pictures for CurseForge and Wago
-  (`tools/make_curseforge_art.js`) were not drawn again. Checked at 1440 px in all five
+  (`color-mix(in srgb, var(--accent) 62%, #000)`). The pictures for CurseForge and Wago
+  (`tools/make_curseforge_art.js`) have square frames, heads and icon tiles too; the tool sets
+  its own `border-radius` and does not take it from the page. Checked at 1440 px in all five
   languages (title on two lines, fact chips on one row) and at 375 px; no horizontal scrolling,
   no console messages.
 - **Section heads without the landing-page template (2026-11-30, the owner's request to look
@@ -51,7 +51,7 @@ owner.
   has two columns (`.section__head--split`), so not every section opens alike. The three points
   below a demo are rows (title on the left, text on the right) instead of three
   columns with an accent stub. `.eyebrow__num` stays in `styles.css` only for
-  `tools/make_curseforge_art.js`, whose pictures were not drawn again. Checked at 1440, 1024 and
+  `tools/make_curseforge_art.js`, whose heads still carry the numbered eyebrow. Checked at 1440, 1024 and
   375 px in all five languages: the feed's title takes three lines at 1440 px in every language
   but English, no horizontal scrolling, no console messages.
 - **The look follows the addon:** the brightness ladder and the colour schemes from
@@ -374,8 +374,8 @@ owner.
     `105755` Mint, `105800` Rose, `105805` Lilac, `105810` Amber → `window-<scheme>` (they
     replace `104251`). Real friends' entries in it (Stray Blackthorn, Deethra Leuchtmoos, "via
     Rhodea Glimmerhut") name their zones in German, as the friends' clients wrote them.
-    The pictures for CurseForge and Wago are drawn anew from them; their own frames and heads
-    (rounded corners, numbered eyebrows, glowing circle) are still the tool's older look.
+    The pictures for CurseForge and Wago are drawn anew from them, with square frames and heads;
+    the heads keep the numbered eyebrow.
   - **State (since 2026-11-27, evening):** Chronicle › Everyone in the five schemes, from the
     owner's screenshots on Windows (`_forever_/Screenshots/WoWScrnShot_112726_1845xx.jpg`,
     3840 × 2160: `184543` Lemon, `184615` Mint, `184622` Rose, `184629` Lilac, `184641` Amber;

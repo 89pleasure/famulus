@@ -66,7 +66,7 @@ const head = (name, num, eyebrow, title, icon) => ({
   `,
 });
 
-// One of the website's screenshots in a frame with rounded corners; with a crop
+// One of the website's screenshots in a square frame; with a crop
 // ([x, y, width, height] in pixels of the 1593 px picture) only that part.
 const SHOT_WIDTH = 1593;
 const shot = (name, file, crop) => {
@@ -132,7 +132,7 @@ const PREPARE = `
       body > *:not(#cf-target):not(.sprite) { display: none !important; }
       body > .hero#cf-target { display: flex !important; }
 
-      .hero { min-height: 0 !important; border-radius: 22px; }
+      .hero { min-height: 0 !important; border-radius: 0; }
       .hero__cta { display: none !important; }
       .hero__inner { padding: 120px 0 120px !important; }
       .cf-name { display: flex; align-items: center; gap: 0.22em; margin: 26px 0 18px !important;
@@ -146,18 +146,18 @@ const PREPARE = `
 
       .cf-head { position: relative; overflow: hidden; width: 1000px; margin: 40px; box-sizing: border-box;
         display: flex; align-items: center; justify-content: space-between; gap: 40px; padding: 46px 52px;
-        border-radius: 24px; border: 1px solid var(--hairline); box-shadow: var(--sheen);
+        border-radius: 0; border: 1px solid var(--hairline); box-shadow: var(--sheen);
         background: radial-gradient(420px 260px at 88% 50%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
           linear-gradient(180deg, hsl(var(--h) var(--s) 8%), hsl(var(--h) var(--s) 5.5%)); }
       .cf-head .eyebrow { font-size: 16px; }
       .cf-head h2 { margin: 18px 0 0; font-size: 50px; line-height: 1.06; }
-      .cf-head__icon { flex: none; display: grid; place-items: center; width: 118px; height: 118px; border-radius: 50%;
+      .cf-head__icon { flex: none; display: grid; place-items: center; width: 118px; height: 118px; border-radius: 0;
         color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-line);
         box-shadow: 0 0 46px -6px var(--accent-glow), inset 0 0 22px -8px var(--accent-glow); }
       .cf-head__icon .icon { stroke-width: 2.2; filter: drop-shadow(0 0 8px var(--accent-glow)); }
 
       .cf-shot { width: 1000px; margin: 0; padding: 2px; box-sizing: border-box; }
-      .cf-shot__frame { overflow: hidden; border-radius: 16px; box-shadow: 0 0 0 1px var(--hairline); }
+      .cf-shot__frame { overflow: hidden; border-radius: 0; box-shadow: 0 0 0 1px var(--hairline); }
       .cf-shot img { display: block; width: 100%; height: auto; }
     \`;
     document.head.append(style);
