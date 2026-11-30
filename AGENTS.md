@@ -4,7 +4,7 @@ Famulus is an addon for **World of Warcraft: Forever** that improves, eases and 
 together among friends and in the community. This file records what the owner wants, which rules
 hold for all work and what you need to know about the Forever client. The knowledge about the
 individual areas is in `docs/` (see "Knowledge in `docs/`").
-As of: 2026-11-26, version 0.1.0.
+As of: 2026-11-30, version 0.4.0.
 
 ## Requirements from the owner
 
