@@ -217,6 +217,12 @@ end
 function Widget:SetAlpha(alpha)
     self.alpha = alpha
 end
+function Widget:SetDesaturated(desaturated)
+    self.desaturated = desaturated and true or false
+end
+function Widget:IsDesaturated()
+    return self.desaturated == true
+end
 function Widget:GetAlpha()
     return self.alpha or 1
 end

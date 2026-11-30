@@ -241,7 +241,16 @@ picture-book look are built and checked against the mock only.
     "x of y active" display (`UI.GlowDot`, glow three times the size of the dot), in
     all books, so also with the fellow travellers (book design). The book sets the size by
     weight (`DOTS`: light 5, medium 7, heavy 9 px; without weight medium, with `big`
-    heavy; the owner's request, the assistant chose the sizes).
+    heavy; the owner's request, the assistant chose the sizes). **Since 2026-11-30 only a heavy
+    event's dot glows** (`DotLook` in `UI/Book/Layout.lua`; the owner chose it from the
+    assistant's proposal to calm the timeline): a medium dot is a plain accent square, a light
+    one `textMuted`; the stroke from dot to card is `divider` instead of `accentLine`, and the
+    line itself `accentTrail` at 0.18 instead of 0.28. The website's demo does the same
+    (`.story--high .story__dot`, `--accent-trail`); its heavy dots have the soft glow only,
+    without the square ring they had. A milestone's accent mark at the card's left edge is short
+    and at the top, beside the name (`event.bar`: 22 px, 6 px below the edge; before, the whole
+    card but for 14 px at each end; the website's `.story.is-big .story__card::before` the
+    same). The owner's choices, seen in game for the dots.
     The foot names only the place (`story.place`, "Darkshore"); a card without a place and
     without a reaction button has no foot.
   - **Height by content, equal edges (the owner's request after the first screenshot,

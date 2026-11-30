@@ -827,6 +827,9 @@ check(tabButton("Everyone") and tabButton("Everyone").selected
     "the first page is the chronicle: named in the head without a line below it, the content headed by its first tab")
 check(navButton("Chronicle") and navButton("Fellowship") and navButton("Aliases") and navButton("Settings") and navButton("About"),
     "the head lists the main features and the addon's own pages")
+check(not navButton("Chronicle").icon:IsDesaturated() and navButton("Fellowship").icon:IsDesaturated()
+    and navButton("Aliases").icon:IsDesaturated() and ns.UI.gameIcons.area_fellows ~= nil,
+    "each area has an icon of the game on its tile, in colour while chosen, grey otherwise")
 mock.Click(navButton("Aliases"))
 check(not tabButton("Names") and not tabButton("Settings") and window.area.name:GetText() == "Aliases"
     and window.area.desc:GetText() == "", "the aliases page is only its list: no tabs, its settings are on the Settings page")
@@ -3912,8 +3915,9 @@ check(events[1].story.chip and events[1].story.chip.text == "Jaina Proudmoore" a
     "every card names whose event it is in its strip, not in the headline; the player's own name their character")
 check(not events[1].number:IsShown() and not events[1].icon:IsShown()
     and events[1].photo:IsShown() and not events[1].dim:IsShown() and events[1].story.texture == ns.UI.gameIcons.level20
-    and events[1].story.weight == "high" and events[1].bar:IsShown(),
-    "level 20 shows its own icon of the game, the number in it; a companion's weighs high too")
+    and events[1].story.weight == "high" and events[1].bar:IsShown()
+    and events[1].bar:GetHeight() == 22 and events[1].bar.mockPoint[1] == "TOPLEFT" and events[1].bar.mockPoint[3] == -6,
+    "level 20 shows its own icon of the game, the number in it; a companion's weighs high too, its mark short at the top")
 check(events[6].story.weight == "high" and events[6].bar:IsShown() and events[6].number:GetText() == "13"
     and events[3].story.kind == "boss" and events[3].story.weight == "high" and events[3].bar:IsShown()
     and events[2].story.weight == "medium" and not events[2].bar:IsShown()
@@ -3942,8 +3946,9 @@ check(events[1].strip:IsShown() and events[2].strip:IsShown() and events[1].pict
     and events[1].kindIcon == nil and events[1].chipText.mockPoint[1] == "LEFT"
     and events[1].dot:IsShown() and events[1].dot.glow:IsShown()
     and events[4].dot:GetWidth() < events[2].dot:GetWidth() and events[2].dot:GetWidth() < events[1].dot:GetWidth()
-    and events[1].dot.glow:GetWidth() == events[1].dot:GetWidth() * 3,
-    "the name stands in a sunken strip above the picture, the time at its right; on the line a glowing dot, larger with the weight")
+    and events[1].dot.glow:GetWidth() == events[1].dot:GetWidth() * 3
+    and events[2].dot:IsShown() and not events[2].dot.glow:IsShown() and events[4].dot:IsShown() and not events[4].dot.glow:IsShown(),
+    "the name stands in a sunken strip above the picture, the time at its right; on the line a dot, larger with the weight, glowing only for a heavy event")
 do
     local level = true
     for index = 1, 6 do

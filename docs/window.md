@@ -26,7 +26,14 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     switch. Checked against the mock only.
   - **Sidebar:** search at the top, below it the main features as cards (`navButtons`, 64 high,
     since 2026-11-27 at the owner's request: with three entries the rows left the sidebar
-    empty): the icon on a tile, the name (wraps to a second line if long), and at the right a
+    empty): the icon on a tile (since 2026-11-30 an icon of the game instead of a line icon, the
+    owner's choice from the list of what still looked generic: `UI.gameIcons.area_<id>`, a book
+    for the chronicle, the campfire for the fellowship, a note for the aliases; cut out of its
+    frame, filling the tile inside a light frame (`UI.Card`, `controlBorder`; the owner: without
+    it the edge was lost), grey (`SetDesaturated`, `textDim`) until the area is chosen, then in
+    its own colours, `gameArt`; checked by `/fam test`, group `media`; the settings' entries,
+    the welcome page and the website keep the line icons, the website because Blizzard's art is
+    not ours to show there), the name (wraps to a second line if long), and at the right a
     small live number without a label (12 px, semibold, `textMuted`) (`page.count`: the chronicle's entries, the fellow
     travellers, the aliases), redrawn with the window's refresh on `CHRONICLE_CHANGED`,
     `FELLOWS_CHANGED` and `ALIASES_CHANGED`. The owner first chose a live count as a subtitle

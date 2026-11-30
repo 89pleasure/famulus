@@ -3280,7 +3280,12 @@ local function RefreshNav()
         button.bar:SetShown(selected)
         button.label:SetText(page.title())
         UI.Ink(button.label, selected and "text" or "textDim")
-        UI.Tint(button.icon, selected and "accent" or "textMuted")
+        if page.area then
+            button.icon:SetDesaturated(not selected)
+            UI.Tint(button.icon, selected and "gameArt" or "textDim")
+        else
+            UI.Tint(button.icon, selected and "accent" or "textMuted")
+        end
         if page.area then
             local on = AreaOn(page.area)
             button.label:SetAlpha(on and 1 or 0.45)
@@ -3830,9 +3835,15 @@ local function CreateNavButton(parent, page)
         local tile = CreateFrame("Frame", nil, button)
         tile:SetSize(34, 34)
         tile:SetPoint("LEFT", 10, 0)
-        UI.Rect(tile, "control")
-        button.icon = UI.Icon(tile, page.icon, 20, "textMuted")
-        button.icon:SetPoint("CENTER")
+        UI.Card(tile, "control", "controlBorder") -- a light frame, or the icon's edge is lost
+        -- The area's icon of the game, cut out of its frame, filling the tile
+        -- inside its frame: grey until the area is chosen (RefreshNav).
+        local inset = UI.Pixel(tile)
+        button.icon = tile:CreateTexture(nil, "ARTWORK")
+        button.icon:SetTexture(UI.gameIcons["area_" .. page.id])
+        button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        button.icon:SetPoint("TOPLEFT", inset, -inset)
+        button.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
         button.count = UI.Text(button, 12, "textMuted", "semibold")
         button.count:SetPoint("RIGHT", -14, 0)
         button.count:SetJustifyH("RIGHT")

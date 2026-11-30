@@ -41,9 +41,17 @@ local UI = ns.UI
 
 local AXIS = 44 -- width of the column the line runs through
 local GAP = 14 -- between two events
--- The glowing dot on the line, by the card's weight (without one: medium,
--- a milestone high); its halo is three times as large.
+-- The dot on the line, by the card's weight (without one: medium, a
+-- milestone high). Only what is big glows (since 2026-11-30, as the window
+-- keeps its accent for what matters): a heavy event's dot in the accent with
+-- its halo, three times as large; a medium one in the accent without it; a
+-- light one muted.
 local DOTS = { low = 5, medium = 7, high = 9 }
+local function DotLook(dot, story)
+    local weight = story.weight or (story.big and "high") or "medium"
+    dot.glow:SetShown(weight == "high" and dot:IsShown())
+    UI.Paint(dot, weight == "low" and "textMuted" or "accent")
+end
 local PHOTO_INSET = 2 -- an icon of the game fills its frame but for a fine line
 local DOT_GAP = 34 -- between the dots of two events on the line
 -- How wide a card is, by its weight: a share of its side of the book. A
@@ -361,7 +369,7 @@ local function CreateEvent(book)
     -- A short line from the dot to its card, so that with cards on both
     -- sides it is plain which dot belongs to which.
     event.tick = event:CreateTexture(nil, "BACKGROUND")
-    UI.Paint(event.tick, "accentLine")
+    UI.Paint(event.tick, "divider") -- neutral: the dot marks, the line only joins
     local card = CreateFrame("Frame", nil, event)
     event.card = card
     -- A story with onClick can be clicked; its card lights up under the
@@ -392,10 +400,12 @@ local function CreateEvent(book)
     local sheen = UI.Line(card, "sheenSoft")
     sheen:SetPoint("TOPLEFT", 10, -pixel)
     sheen:SetPoint("TOPRIGHT", -10, -pixel)
+    -- A short mark at the top, beside the name, a little off the edge (as on
+    -- the website, the owner's choice on 2026-11-30; before, it ran down the
+    -- whole card but for 14 px at each end).
     event.bar = card:CreateTexture(nil, "BORDER")
-    event.bar:SetPoint("TOPLEFT", 0, -14)
-    event.bar:SetPoint("BOTTOMLEFT", 0, 14)
-    event.bar:SetWidth(2)
+    event.bar:SetPoint("TOPLEFT", 0, -6)
+    event.bar:SetSize(2, 22)
     UI.Paint(event.bar, "accent")
     event.parts = {} -- per content builder, the frame it fills
     return event
@@ -487,6 +497,7 @@ function ZIGZAG.Lay(book, stories, top, center)
         end
         local dot = DOTS[story.weight] or story.big and DOTS.high or DOTS.medium
         UI.SetDot(event.dot, dot, true)
+        DotLook(event.dot, story)
         event.dot:ClearAllPoints()
         event.dot:SetPoint("CENTER", event, "TOPLEFT", center, -height / 2)
         event.tick:SetSize(AXIS / 2 - dot / 2, UI.Pixel(event))
@@ -520,6 +531,7 @@ function SINGLE_ROW.Lay(book, stories, top, center)
         event.tick:Hide()
         -- The dot in the gap above the card; the first has none.
         UI.SetDot(event.dot, DOTS.low, position > 1)
+        DotLook(event.dot, story)
         event.dot:ClearAllPoints()
         event.dot:SetPoint("CENTER", event, "TOPLEFT", center, SINGLE_GAP / 2)
         y = PlaceEvent(book, event, y) + event.cardHeight + SINGLE_GAP
