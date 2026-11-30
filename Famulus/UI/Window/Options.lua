@@ -630,7 +630,7 @@ local function ChronicleWeek()
 end
 
 -- A companion as the rail shows them; line: what stands below the name.
-local function Person(companion, online, line)
+local function Person(companion, line)
     local Chronicle = ns.ChronicleService
     local person = { who = companion.who }
     return {
@@ -640,7 +640,6 @@ local function Person(companion, online, line)
         name = Chronicle.Label(person),
         line = line,
         level = companion.level and L.c_p_level:format(companion.level) or nil,
-        online = online(companion.who),
         selected = chronicleWho == companion.who,
     }
 end
@@ -701,12 +700,12 @@ end
 
 -- The companions, the one heard of last first, each with their latest event.
 -- The time comes first: a long event is cut off at the row's end, the time never.
-local function ChronicleCompanions(companions, online)
+local function ChronicleCompanions(companions)
     local people = {}
     for _, companion in ipairs(companions) do
         local last = companion.last
         local line = last and (TimeOrDay(last.t) .. "  ·  " .. ns.ChronicleService.Text(last, true)) or nil
-        people[#people + 1] = Person(companion, online, line)
+        people[#people + 1] = Person(companion, line)
     end
     return {
         kind = "people",
@@ -733,10 +732,10 @@ local function ChronicleCrafts()
 end
 
 -- One card per companion: who they are, and what they told about themselves.
-local function ChronicleBriefs(companions, online)
+local function ChronicleBriefs(companions)
     local cards = {}
     for _, companion in ipairs(companions) do
-        local card = Person(companion, online)
+        local card = Person(companion)
         card.kind, card.onSelect, card.empty = "brief", SelectCompanion, L.c_no_profile
         local profile = companion.profile
         if profile and type(profile.stats) == "table" then
@@ -821,7 +820,7 @@ function layouts.chronicle()
             local companions = Chronicle.Companions()
             local cards = { ChronicleWeek() }
             if #companions > 0 then
-                cards[2] = ChronicleCompanions(companions, Chronicle.OnlineCheck())
+                cards[2] = ChronicleCompanions(companions)
             end
             return cards
         end, true),
@@ -842,7 +841,7 @@ function layouts.chronicle()
         Tab("companions", function(entry)
             return not Chronicle.IsOwn(entry)
         end, function()
-            return ChronicleBriefs(Chronicle.Companions(), Chronicle.OnlineCheck())
+            return ChronicleBriefs(Chronicle.Companions())
         end, true),
     }, record
 end
