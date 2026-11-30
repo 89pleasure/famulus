@@ -111,7 +111,7 @@ window.FAMULUS_I18N.it = {
 
   // 02 Chronicle
   ch_eyebrow: 'Cronaca',
-  ch_title: 'Ieri: Uldaman, tre morti, un Archaedas.',
+  ch_title: 'Ieri a Uldaman: tre morti e Archaedas sconfitto.',
   ch_lead: 'Ogni sessione di gioco ha un capitolo nella cronaca. Ripercorri le tue avventure e scopri i traguardi dei tuoi amici, dalla prima volta in una zona nuova al boss che finalmente è andato giù.',
   ch_tabs: 'Viste della cronaca',
   ch_tab_all: 'Tutti',
@@ -261,7 +261,7 @@ window.FAMULUS_I18N.it = {
 
   // 04 Live feed
   fd_eyebrow: 'Eventi sullo schermo',
-  fd_title: 'Dall’altra parte della mappa, Lena impara a cavalcare.',
+  fd_title: 'Un amico ha appena imparato a cavalcare nella Foresta di Elwynn.',
   fd_lead: 'Quando un amico abbatte un boss o impara a cavalcare, nel gioco compare un riquadro a cui puoi reagire con un clic. Nelle impostazioni scegli dove compare, quanto dura e quali eventi mostrare, compresi i tuoi.',
   fd_mover: 'Trascina il riquadro dove vuoi che compaiano gli eventi.',
   fd_mover_keys: 'Usa i tasti freccia per spostare il riquadro.',
@@ -270,6 +270,7 @@ window.FAMULUS_I18N.it = {
   fd_c_boss: 'Boss',
   fd_c_death: 'Morte',
   fd_c_ability: 'Equitazione',
+  fd_elwynn: 'Foresta di Elwynn',
   fd_c_skill: 'Professione',
   fd_c_item: 'Oggetto',
   fd_move: 'Sposta i riquadri',

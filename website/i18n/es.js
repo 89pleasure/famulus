@@ -111,7 +111,7 @@ window.FAMULUS_I18N.es = {
 
   // 02 Chronicle
   ch_eyebrow: 'Crónica',
-  ch_title: 'Ayer: Uldaman, tres muertes, un Archaedas.',
+  ch_title: 'Ayer en Uldaman: tres muertes y Archaedas derrotado.',
   ch_lead: 'Cada sesión tiene su propio capítulo. Repasa tus aventuras y los logros de tus amigos, desde la primera vez en una zona hasta ese jefe que por fin cayó.',
   ch_tabs: 'Vistas de la crónica',
   ch_tab_all: 'Todos',
@@ -261,7 +261,7 @@ window.FAMULUS_I18N.es = {
 
   // 04 Live feed
   fd_eyebrow: 'Eventos en pantalla',
-  fd_title: 'Al otro lado del mapa, Lena acaba de aprender a montar.',
+  fd_title: 'Un amigo acaba de aprender a montar en el Bosque de Elwynn.',
   fd_lead: 'Cuando un amigo derrota a un jefe o aprende a montar, aparece una tarjeta en el juego. Puedes reaccionar con un clic. En los ajustes eliges dónde aparecen las tarjetas, cuánto duran y qué eventos muestran, incluidos los tuyos.',
   fd_mover: 'Arrastra el recuadro al lugar donde quieras que aparezcan las tarjetas.',
   fd_mover_keys: 'Usa las flechas del teclado para mover el recuadro.',
@@ -270,6 +270,7 @@ window.FAMULUS_I18N.es = {
   fd_c_boss: 'Jefe',
   fd_c_death: 'Muerte',
   fd_c_ability: 'Montar',
+  fd_elwynn: 'Bosque de Elwynn',
   fd_c_skill: 'Profesión',
   fd_c_item: 'Objeto',
   fd_move: 'Mover las tarjetas',

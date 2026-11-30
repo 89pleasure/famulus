@@ -111,7 +111,7 @@ window.FAMULUS_I18N.de = {
 
   // 02 Chronicle
   ch_eyebrow: 'Chronik',
-  ch_title: 'Gestern: Uldaman, drei Tode, ein Archaedas.',
+  ch_title: 'Gestern in Uldaman: dreimal gestorben, Archaedas besiegt.',
   ch_lead: 'In der Chronik bekommt jede Spielrunde ein eigenes Kapitel. Darin steht, was du und deine Freunde erlebt habt, vom ersten Besuch in einem neuen Gebiet bis zum Boss, den ihr endlich gelegt habt.',
   ch_tabs: 'Ansicht der Chronik',
   ch_tab_all: 'Alle',
@@ -261,7 +261,7 @@ window.FAMULUS_I18N.de = {
 
   // 04 Live feed
   fd_eyebrow: 'Live-Einblendung',
-  fd_title: 'Am anderen Ende der Karte lernt Lena gerade reiten.',
+  fd_title: 'Ein Freund lernt im Wald von Elwynn gerade reiten.',
   fd_lead: 'Wenn ein Freund einen Boss legt oder Reiten lernt, siehst du es direkt im Spiel. Auf der eingeblendeten Karte kannst du mit einem Klick reagieren. Position, Dauer und die angezeigten Ereignisse stellst du selbst ein. Auf Wunsch siehst du auch deine eigenen.',
   fd_mover: 'Zieh das Feld dorthin, wo die Karten erscheinen sollen.',
   fd_mover_keys: 'Verschiebe das Feld mit den Pfeiltasten.',
@@ -270,6 +270,7 @@ window.FAMULUS_I18N.de = {
   fd_c_boss: 'Boss',
   fd_c_death: 'Tod',
   fd_c_ability: 'Reiten',
+  fd_elwynn: 'Wald von Elwynn',
   fd_c_skill: 'Beruf',
   fd_c_item: 'Gegenstand',
   fd_move: 'Einblendung verschieben',
