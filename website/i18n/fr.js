@@ -289,7 +289,7 @@ window.FAMULUS_I18N.fr = {
   sh_groups: 'L’onglet « Groupes » indique avec qui vous avez joué récemment et avec qui vous jouez le plus souvent.',
   sh_groups_alt: "Les sessions et leurs participants sont à gauche. Votre groupe le plus fréquent est à droite.",
   sh_feed: "Une carte présente l’événement le plus récent. Les précédents restent visibles sous forme de lignes.",
-  sh_feed_alt: "La carte d’un ami tombé au combat surplombe deux entrées plus courtes pour un boss vaincu et un passage de niveau.",
+  sh_feed_alt: "La carte du sac de couchage reçu par Mira surplombe deux lignes plus courtes\u00a0: Borin est tombé, et Borin et Mira ont vaincu Archaedas.",
   sh_welcome: "La page d’accueil permet d’activer les fonctions principales en un clic.",
   sh_welcome_alt: "La page d’accueil réunit les trois sections et la liste des fonctions que vous pouvez activer en une fois.",
   sh_aliases: 'L’aperçu du chat montre comment vos alias s’affichent en jeu.',

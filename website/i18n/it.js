@@ -289,7 +289,7 @@ window.FAMULUS_I18N.it = {
   sh_groups: 'Nella scheda «Gruppi» vedi con chi hai giocato di recente e con chi fai gruppo più spesso.',
   sh_groups_alt: 'A sinistra, le sessioni con i partecipanti. A destra, il gruppo più frequente.',
   sh_feed: 'L’ultimo evento ha un riquadro tutto suo. Quelli precedenti restano visibili in righe più brevi.',
-  sh_feed_alt: 'Un riquadro mostra che un amico è caduto. Sotto, un boss sconfitto e un passaggio di livello.',
+  sh_feed_alt: 'Un riquadro mostra il sacco a pelo ricevuto da Mira. Sotto, due righe: Borin è caduto, e Borin e Mira hanno sconfitto Archaedas.',
   sh_welcome: 'Dalla schermata di benvenuto puoi attivare le funzioni principali con un clic.',
   sh_welcome_alt: "La schermata di benvenuto mostra le tre sezioni e l’elenco delle funzioni che puoi attivare insieme.",
   sh_aliases: "L’anteprima della chat mostra come appaiono gli alias in gioco.",

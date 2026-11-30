@@ -67,8 +67,8 @@ const head = (name, num, eyebrow, title, icon) => ({
 });
 
 // One of the website's screenshots in a frame with rounded corners; with a crop
-// ([x, y, width, height] in pixels of the 1770 px picture) only that part.
-const SHOT_WIDTH = 1770;
+// ([x, y, width, height] in pixels of the 1593 px picture) only that part.
+const SHOT_WIDTH = 1593;
 const shot = (name, file, crop) => {
   const [x, y, w, h] = crop || [0, 0, SHOT_WIDTH, 0];
   const pct = v => `${(v / w * 100).toFixed(4)}%`;
@@ -113,7 +113,7 @@ const PICTURES = [
     'To you, <span class="cls--warrior">Grimtusk</span> is just <em>Tom.</em>', 'i-tag'),
   shot('shot-chronicle', 'window-lemon'),
   // Only the cards and a little of the tavern around them; the whole picture leaves them small.
-  shot('shot-feed', 'feed', [384, 150, 1000, 520]),
+  shot('shot-feed', 'feed', [510, 30, 580, 302]),
   shot('shot-fellows', 'fellows'),
   shot('shot-story', 'story'),
   shot('shot-welcome', 'welcome'),

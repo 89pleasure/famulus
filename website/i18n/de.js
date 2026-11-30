@@ -289,7 +289,7 @@ window.FAMULUS_I18N.de = {
   sh_groups: 'Im Reiter „Gruppen“ siehst du, mit wem du zuletzt und mit wem du am häufigsten gespielt hast.',
   sh_groups_alt: 'Links stehen die Spielrunden mit den jeweiligen Gruppenmitgliedern. Rechts steht die häufigste Gruppe.',
   sh_feed: 'Die Live-Einblendung zeigt das neueste Ereignis als Karte und ältere als kurze Zeilen.',
-  sh_feed_alt: 'Über der Spielwelt erscheint eine Karte für einen gefallenen Freund. Zwei kürzere Einträge zeigen einen besiegten Boss und einen Stufenaufstieg.',
+  sh_feed_alt: 'Über der Spielwelt erscheint eine Karte für Miras neuen Schlafsack. Zwei kürzere Zeilen zeigen, dass Borin gefallen ist und Borin und Mira Archaedas besiegt haben.',
   sh_welcome: 'Auf der Willkommensseite kannst du die wichtigsten Funktionen mit einem Klick einschalten.',
   sh_welcome_alt: 'Die Willkommensseite zeigt die drei Bereiche und eine Liste der Funktionen, die sich gemeinsam einschalten lassen.',
   sh_aliases: 'In der Chatvorschau siehst du, wie ein Alias im Spiel angezeigt wird.',
