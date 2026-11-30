@@ -36,6 +36,18 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     "About" as plain rows. Seen in game and confirmed by the owner (2026-11-27: "good like this");
     the former line "x of y active" and the line "Active"
     under "About" are removed (the owner's decision, 2026-11-24).
+    **"Online now" (since 2026-11-30, the owner's choice of three on a sketch: "Online now", "Your
+    evening", both):** the room between the area cards and "Settings" was empty. It now lists
+    who of friends and guild is playing (`UI.OnlineNow` in `UI/Widgets/OnlineNow.lua`, filled in
+    `BuildSidebar`): the title with the number, up to five rows (`UI.ONLINE_MOST`) with the class
+    icon (else the initial), alias or first name (`AliasService.Short`) and the zone, the player's
+    own in the accent; the rest as "+2 more". Order: the player's zone first, then the nearest
+    level, then by name; whoever is in the group or out of reach is left out (as in
+    "Nearby"). It reads `NearbyService.People` (at most once per moment, refreshed with the
+    sidebar and on `NEARBY_CHANGED`) and only while `nearbyFriends` is on; else it says
+    `ui_online_off` ("Switch on "Nearby" …"), with nobody online `ui_online_none`. Hidden while
+    the fellowship's area is off. A click anywhere opens Fellowship › Nearby. Checked against
+    the mock only, not yet seen in game.
   - **Content:** at the very top the page's sub-areas as tabs (`window.tabs`, 48 high, stroke with
     gradient under the selected one), "Reset" at their right end. An area's tabs are its views
     only; its settings are a tab on the Settings page (see "Settings page"). No tab has an icon.

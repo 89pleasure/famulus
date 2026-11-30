@@ -3295,6 +3295,7 @@ local function RefreshNav()
         end
     end
     window.tagline:SetText(L.ui_tagline)
+    window.online:Refresh()
     local page = pages[currentPage]
     if not searching then
         window.area:Set(page.title())
@@ -4040,6 +4041,66 @@ local function BuildSidebar()
     local line = UI.Line(sidebar, "divider")
     line:SetPoint("BOTTOMLEFT", 20, bottom + 6)
     line:SetPoint("BOTTOMRIGHT", -20, bottom + 6)
+
+    -- Who of friends and guild is playing right now, in the room the areas
+    -- leave; a click opens Fellowship › Nearby. Only while the fellowship's
+    -- area is on; the lists are read only while "Nearby" is.
+    local online = UI.OnlineNow(sidebar, SIDEBAR - 24, function()
+        selectedTabs.fellows = "nearby"
+        SelectPage("fellows")
+    end)
+    online:SetPoint("TOPLEFT", 12, -(top + 8))
+    local look -- one reading of the lists per moment, however often the sidebar is drawn
+    function online:Refresh()
+        self:SetShown(ns:IsCategoryEnabled("fellows"))
+        local feature = ns.features.nearbyFriends
+        if not self:IsShown() or not (feature and feature.enabled) then
+            look = nil
+            self:Set({ title = L.ui_online_title, note = L.ui_online_off:format(L.f_nearbyFriends) })
+            return
+        end
+        local at = GetTime()
+        if not (look and look.at == at) then
+            ns.NearbyService.Ask() -- a fresh guild roster, at most every ten seconds
+            local people, here, level = ns.NearbyService.People(feature:Get("guild"))
+            local list = {}
+            for _, person in ipairs(people) do
+                -- Whoever is in the group or out of reach is no one to ask now.
+                if not person.grouped and not person.out then
+                    list[#list + 1] = {
+                        label = ns.AliasService.Short(person.name),
+                        class = person.class,
+                        place = person.zone or L.ui_near_nowhere,
+                        here = here ~= nil and person.zone == here,
+                        apart = (person.level and level) and math.abs(person.level - level) or 1000,
+                    }
+                end
+            end
+            -- Here first, then the nearest level, then by name.
+            table.sort(list, function(a, b)
+                if a.here ~= b.here then
+                    return a.here
+                elseif a.apart ~= b.apart then
+                    return a.apart < b.apart
+                end
+                return a.label < b.label
+            end)
+            look = { at = at, list = list }
+        end
+        local list, shown = look.list, {}
+        for index = 1, math.min(#list, UI.ONLINE_MOST) do
+            shown[index] = list[index]
+        end
+        local rest = #list - #shown
+        self:Set({
+            title = L.ui_online_title,
+            count = #list > 0 and tostring(#list) or nil,
+            people = shown,
+            note = #list == 0 and L.ui_online_none or nil,
+            more = rest > 0 and ns.Plural("ui_online_more", rest):format(rest) or nil,
+        })
+    end
+    window.online = online
     window.sidebar = sidebar
 end
 
@@ -4310,10 +4371,13 @@ for _, message in ipairs({ "CHRONICLE_CHANGED", "ALIASES_CHANGED", "FELLOWS_CHAN
         RequestRefresh((searchText ~= "" or shows) and "layout" or "state")
     end)
 end
--- Who is where changed: only the tab that shows it is drawn again.
+-- Who is where changed: only the tab that shows it is drawn again, and the
+-- sidebar's "Online now".
 ns:On("NEARBY_CHANGED", function()
     if window and window:IsShown() and searchText == "" and currentPage == "fellows" and CurrentTab().id == "nearby" then
         RequestRefresh("layout")
+    elseif window and window:IsShown() then
+        RequestRefresh("state")
     end
 end)
 ns:On("PROFILE_CHANGED", function()

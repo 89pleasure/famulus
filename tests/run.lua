@@ -6094,6 +6094,23 @@ do
     local places = window.rail.cards[1].places
     check(window.rail.cards[1].note:GetText() == "5 online" and places[1].name:GetText() == "Tanaris" and places[1].count:GetText() == "2"
         and places[1].line:GetText() == "Level 41–42" and places[2].count:GetText() == "1", "where your people are: the player's zone first")
+    do -- the sidebar's "Online now"
+        local online = window.online
+        check(online:IsShown() and online.head:GetText() == "Online now" and online.count:GetText() == "5"
+            and online.rows[1].label:GetText() == "Mira" and online.rows[1].place:GetText() == "Tanaris"
+            and online.rows[2].label:GetText() == "Kiki" and online.rows[3].label:GetText() == "Borin"
+            and online.rows[4].label:GetText() == "Lysa" and online.rows[5].label:GetText() == "Hagen" and not online.more:IsShown(),
+            "the sidebar: who is online, here first, then the nearest level, by alias or first name, not who is out of reach")
+        ns.UI.ONLINE_MOST = 3
+        online:Refresh()
+        check(not online.rows[4]:IsShown() and online.more:IsShown() and online.more:GetText() == "+2 more", "more than fit: the rest counted")
+        ns.UI.ONLINE_MOST = 5
+        mock.Click(navButton("Chronicle"))
+        mock.Click(online)
+        mock.Advance(0.1)
+        check(navButton("Fellowship").selected and pageTab("Nearby").selected and window.nearby:IsShown(),
+            "a click on it opens Fellowship › Nearby")
+    end
     mock.Click(rows[2].whisper)
     check(mock.count("ChatFrameUtil.SendTell") == 1 and mock.calls[#mock.calls][2] == "Kael Dornhain-Realm"
         and rows[2].whisper.tip == "Whisper", "the button opens a whisper, with the realm; its tooltip names it")
@@ -6112,6 +6129,13 @@ do
     mock.Advance(0.1)
     check(not window.nearby:IsShown() and not window.railScroll:IsShown() and visibleRows()[1] and visibleRows()[1].item.kind == "info",
         "switched off, the tab says how to switch it on")
+    check(window.online:IsShown() and window.online.line:IsShown() and window.online.line:GetText() == 'Switch on "Nearby" to see who is playing right now.'
+        and not window.online.rows[1]:IsShown() and window.online.count:GetText() == "",
+        "and the sidebar's \"Online now\" says so instead of reading the lists")
+    ns:SetOption("categories", "fellows", false)
+    mock.Advance(0.1)
+    check(not window.online:IsShown(), "with the fellowship's area off it is gone")
+    ns:SetOption("categories", "fellows", true)
     check(ns:CountRegisteredEvents() == eventsBefore and mock.ActiveTimers() <= timersBefore + 1,
         "switched off, it listens to nothing and its ticker stops")
 
