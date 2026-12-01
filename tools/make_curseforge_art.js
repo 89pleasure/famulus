@@ -117,6 +117,7 @@ const PICTURES = [
   shot('shot-fellows', 'fellows'),
   shot('shot-story', 'story'),
   shot('shot-welcome', 'welcome'),
+  shot('shot-bronze', 'bronze'),
   shot('shot-aliases', 'aliases'),
 ];
 
