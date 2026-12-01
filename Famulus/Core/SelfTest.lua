@@ -249,31 +249,35 @@ local function CheckMedia()
     end
 end
 
--- The bronze look (UI/Skins/Bronze.lua) draws with the client's own atlases
--- and nine-slice layouts; what the client lacks stays empty in that look.
-local function CheckSkin()
-    local bronze = ns.UI and ns.UI.skins and ns.UI.skins.bronze
-    if not bronze then
-        return
-    end
-    if not bronze.Available() then
-        Add("skin", "bronze", "warn", "no NineSliceUtil or C_Texture.GetAtlasInfo; only the window's own look is offered")
-        return
-    end
-    local missing = {}
-    for _, name in ipairs(bronze.atlases) do
-        if not C_Texture.GetAtlasInfo(name) then
-            missing[#missing + 1] = name
+-- A skin drawn in the client's art (UI/Skins/) names the atlases and
+-- nine-slice layouts it uses; what the client lacks stays empty in that look.
+local function CheckSkins()
+    local UI = ns.UI
+    for _, id in ipairs(UI and UI.SKINS or {}) do
+        local skin = UI.skins[id]
+        if skin.atlases or skin.layouts then
+            if not UI.SkinAvailable(id) then
+                Add("skin", id, "warn", "the client cannot draw it (NineSliceUtil, C_Texture.GetAtlasInfo); it is not offered")
+            else
+                local missing, total = {}, 0
+                for _, name in ipairs(skin.atlases or {}) do
+                    total = total + 1
+                    if not C_Texture.GetAtlasInfo(name) then
+                        missing[#missing + 1] = name
+                    end
+                end
+                for _, name in ipairs(skin.layouts or {}) do
+                    total = total + 1
+                    if not NineSliceUtil.GetLayout(name) then
+                        missing[#missing + 1] = "layout " .. name
+                    end
+                end
+                Add("skin", id, #missing == 0 and "ok" or "warn", #missing == 0
+                    and ("all " .. total .. " atlases and layouts known")
+                    or ("the client lacks " .. table.concat(missing, ", ")))
+            end
         end
     end
-    for _, name in ipairs(bronze.layouts) do
-        if not NineSliceUtil.GetLayout(name) then
-            missing[#missing + 1] = "layout " .. name
-        end
-    end
-    Add("skin", "bronze", #missing == 0 and "ok" or "warn", #missing == 0
-        and ("all " .. (#bronze.atlases + #bronze.layouts) .. " atlases and layouts known")
-        or ("the client lacks " .. table.concat(missing, ", ")))
 end
 
 -- The window uses its own font files. SetFont returns false when the
@@ -549,7 +553,7 @@ local CHECKS = {
     CheckKnownApi,
     CheckFeatures,
     CheckMedia,
-    CheckSkin,
+    CheckSkins,
     CheckFonts,
     CheckNames,
     CheckChronicleIds,

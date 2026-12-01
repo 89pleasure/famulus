@@ -46,6 +46,7 @@ local control = {
     end,
 }
 
+UI.SKINS[#UI.SKINS + 1] = "modern"
 UI.skins.modern = {
     -- opts.border: the outline's colour, the darker accent unless given.
     window = {

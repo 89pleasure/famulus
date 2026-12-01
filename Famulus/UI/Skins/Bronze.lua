@@ -1,8 +1,8 @@
 -- Forever's bronze: the window in the game client's own art, as the client
 -- draws its big windows and its Settings panel. Only art the client ships
 -- is used, by atlas name or file path; nothing is bundled. Its colours are a
--- scheme of their own ("bronze" in UI/Theme.lua: black, gold, no effects),
--- and every text takes the game's font (gameFont).
+-- scheme of their own (below: black, gold, no effects), and every text takes
+-- the game's font (gameFont).
 -- Frames, boxes and cards are laid out by the client's own NineSliceUtil
 -- with its layouts (Blizzard_SharedXML/NineSlice.lua, NineSliceLayouts.lua;
 -- Forever moves the metal's corners in Camelot/NineSliceLayoutOverrides.lua).
@@ -102,8 +102,30 @@ local function TintEdges(container, token)
     end
 end
 
+-- Its colours: near black, the game's gold, white text, headings and the main
+-- button's label in gold, and no effects (grain, sheen, glow, sparks).
+local GOLD = { 1, 0.82, 0, 1 }
+UI.schemes.bronze = {
+    hue = 35,
+    saturation = 0.08,
+    tones = { "ffd100", "ffe680", "2a1f00" },
+    fixed = {
+        title = GOLD,
+        primaryInk = GOLD, -- on the red panel button, as the game writes it
+        grain = { 1, 1, 1, 0 },
+        grainEnd = { 1, 1, 1, 0 },
+        dusk = { 0, 0, 0, 0 },
+        sheen = { 1, 1, 1, 0 },
+        sheenSoft = { 1, 1, 1, 0 },
+        ember = { 1, 1, 1, 0 },
+        accentGlow = { 1, 0.82, 0, 0 },
+        accentHaze = { 1, 0.82, 0, 0 },
+    },
+}
+
+UI.SKINS[#UI.SKINS + 1] = "bronze"
 UI.skins.bronze = {
-    scheme = "bronze", -- its colours (UI/Theme.lua)
+    scheme = "bronze", -- its colours (UI.schemes.bronze above)
     gameFont = true, -- every text in the game's font
     still = true, -- no sparks
 

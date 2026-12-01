@@ -325,6 +325,33 @@ for _, file in ipairs(files) do
     end
 end
 check(#secretTestedFirst == 0, "ns.IsSecret comes before any test of the value (" .. table.concat(secretTestedFirst, ", ") .. ")")
+-- Skins (UI/Skins/) must not need a change when the window does: the window's
+-- parts are surfaces of a kind, never cards or borders in colours of their
+-- own (a card that keeps its colours on purpose says so: "colours only"), and
+-- no file outside UI/Skins/ knows a skin by name but the window's own.
+do
+local bypass, named = {}, {}
+for _, file in ipairs(onDisk) do
+    local source = readFile("Famulus/" .. file)
+    local number = 0
+    for line in (source .. "\n"):gmatch("(.-)\r?\n") do
+        number = number + 1
+        if file:match("^UI/Window/") and ((line:find("UI.Card(", 1, true) and not line:find("colours only", 1, true))
+            or line:find("%.border:SetColor%(")) then
+            bypass[#bypass + 1] = file .. ":" .. number
+        end
+    end
+    if not file:match("^UI/Skins/") and not file:match("^Locales/") then
+        for _, id in ipairs(ns.UI.SKINS) do
+            if id ~= "modern" and source:find("%f[%w]" .. id .. "%f[%W]") then
+                named[#named + 1] = file .. " (" .. id .. ")"
+            end
+        end
+    end
+end
+check(#bypass == 0, "the window draws its parts as surfaces, so a skin needs no change for them (" .. table.concat(bypass, ", ") .. ")")
+check(#named == 0, "no file outside UI/Skins/ names a skin (" .. table.concat(named, ", ") .. ")")
+end
 
 ---------------------------------------------------------------------------
 section("Login")
@@ -1590,6 +1617,7 @@ do -- The bronze look: the game's art, its colours and font, no effects; back wi
     check(looks[2].sub:GetText() == ns.L.g_skin_own and looks[3].sub:GetText() == ns.L.g_skin_own,
         "colour scheme and sparks say they have no effect in this look")
     check(sparkGroups() == 0, "no sparks rise")
+
     ns:SetOption("general", "skin", "modern")
     mock.Advance(0.1)
     check(UI.skin == "modern" and label.font == UI.fonts.medium and UI.colors.title == UI.colors.text
@@ -7226,6 +7254,71 @@ do
     check(not News.Unread(), "a build by hand shows no news by itself")
     ns.version = version
     News.MarkRead()
+end
+
+---------------------------------------------------------------------------
+section("Skins")
+---------------------------------------------------------------------------
+-- Last, since it walks every page: a skin needs nothing for any of them.
+do
+    local UI = ns.UI
+    SlashCmdList.FAMULUS("")
+    ns:SetOption("general", "skin", "bronze")
+    mock.Advance(0.1)
+    -- Every page and tab drawn in this look for the first time (their parts
+    -- are made now, in it), the search, the bug report: nothing for it to add.
+    local walked = 0
+    for _, frame in ipairs(mock.frames) do
+        if frame.navId and frame:IsShown() then
+            mock.Click(frame)
+            for _, button in ipairs(window.tabs.buttons) do
+                if button:IsShown() then
+                    mock.Click(button)
+                    mock.Advance(0.3)
+                    walked = walked + 1
+                end
+            end
+        end
+    end
+    window.search.edit:SetText("a")
+    window.search.edit.scripts.OnTextChanged(window.search.edit)
+    window.search.edit:SetText("")
+    window.search.edit.scripts.OnTextChanged(window.search.edit)
+    SlashCmdList.FAMULUS("report")
+    check(walked > 10, "every page and tab draws in this look (" .. walked .. " tabs)")
+    -- Whatever skin is in use, each surface shows its look of it and no other.
+    local function shown(part)
+        if part.parts then
+            for _, each in ipairs(part.parts) do
+                if each:IsShown() then
+                    return true
+                end
+            end
+            return false
+        end
+        return part:IsShown()
+    end
+    local function rightLooks()
+        local wrong = 0
+        for _, surface in ipairs(UI.surfaces) do
+            if not surface.looks[UI.skin] then
+                wrong = wrong + 1
+            end
+            for skin, look in pairs(surface.looks) do
+                for _, part in ipairs(look.parts) do
+                    if skin ~= UI.skin and shown(part) then
+                        wrong = wrong + 1
+                    end
+                end
+            end
+        end
+        return wrong
+    end
+    check(rightLooks() == 0, "each of the " .. #UI.surfaces .. " surfaces shows its bronze look and no other")
+    ns:SetOption("general", "skin", "modern")
+    mock.Advance(0.1)
+    check(UI.skin == "modern" and rightLooks() == 0,
+        "back in the window's own look, each surface shows it, those first made in bronze too")
 end
 
 ---------------------------------------------------------------------------

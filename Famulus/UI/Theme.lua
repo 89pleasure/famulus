@@ -287,27 +287,11 @@ local accents = {
     rose = { hue = 330, saturation = 0.13, tones = { "f0567c", "ff9d8c", "2b0711" } },
     lilac = { hue = 240, saturation = 0.19, tones = { "8f7cff", "e08cff", "120b33" } },
     amber = { hue = 257, saturation = 0.13, tones = { "f2a93b", "ffd670", "1a1206" } },
-    -- The colours of the bronze skin (UI/Skins/Bronze.lua), not offered as a
-    -- scheme: near black, the game's gold, white text, headings in gold, and
-    -- no effects (grain, sparks, glow, sheen).
-    bronze = {
-        hue = 35,
-        saturation = 0.08,
-        tones = { "ffd100", "ffe680", "2a1f00" },
-        fixed = {
-            title = hex("ffd100"),
-            primaryInk = hex("ffd100"), -- on the red panel button, as the game writes it
-            grain = { 1, 1, 1, 0 },
-            grainEnd = { 1, 1, 1, 0 },
-            dusk = { 0, 0, 0, 0 },
-            sheen = { 1, 1, 1, 0 },
-            sheenSoft = { 1, 1, 1, 0 },
-            ember = { 1, 1, 1, 0 },
-            accentGlow = { 1, 0.82, 0, 0 },
-            accentHaze = { 1, 0.82, 0, 0 },
-        },
-    },
 }
+-- A skin with colours of its own adds its scheme here (UI/Skins/); it is not
+-- offered as a scheme. fixed: tokens it sets outright ({ r, g, b, a }), after
+-- the rest is composed, so every token a scheme has, it has too.
+UI.schemes = accents
 
 UI.accents = { "lemon", "mint", "rose", "lilac", "amber" }
 local DEFAULT_ACCENT = "lemon"

@@ -288,9 +288,11 @@ local function SettingsTabs(areaTabs)
     -- client can draw it. A skin with colours of its own leaves the scheme
     -- and the sparks without effect; they keep their value.
     local skinItem = GeneralItem("skin", "select", function()
-        local list = { { value = "modern", text = L.g_skin_modern } }
-        if UI.skins.bronze.Available() then
-            list[2] = { value = "bronze", text = L.g_skin_bronze }
+        local list = {}
+        for _, id in ipairs(UI.SKINS) do
+            if UI.SkinAvailable(id) then
+                list[#list + 1] = { value = id, text = L["g_skin_" .. id] }
+            end
         end
         return list
     end)

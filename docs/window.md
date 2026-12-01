@@ -536,9 +536,20 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   entries, detail and options box, the rail's cards, the news card, the bug report, and the
   widgets in `Base.lua`); the chronicle's cards, the live feed, the welcome page's own cards,
   the fellow travellers and the pictures of the settings keep `UI.Card` and follow only the
-  colours. Head and sidebar are a colour, no surface. The test checks that every skin draws
-  every kind and that switching shows the new look at once and the old one again as it was. No
-  skins from other addons (no API, no global).
+  colours. Head and sidebar are a colour, no surface. No skins from other addons (no API, no
+  global).
+  **Changing the window needs no change to a skin** (the owner's aim, 2026-12-01): a skin
+  draws kinds, not places, so a new card, button or switch anywhere in the window is drawn by
+  every skin at once. A skin lives entirely in its file: its drawers, its scheme
+  (`UI.schemes.<id>`, composed like the others, so a new colour token reaches it without a
+  change; only its `fixed` tokens are its own), its place in `UI.SKINS` (the option's choices,
+  the picture and `/fam test` read that list) and its name `g_skin_<id>`. What does need every
+  skin: a new kind of surface, or a new state a part must show. The test holds this: every skin
+  draws every kind; in `UI/Window/` no `UI.Card` (unless the line says `colours only`) and no
+  `border:SetColor`; no file outside `UI/Skins/` and `Locales/` names a skin but `modern`; and,
+  last of all tests, every page and tab, the search and the bug report are drawn first in bronze,
+  then every one of the ~300 surfaces must show the look in use and no other, in bronze and back
+  in modern.
   **Forever bronze (`UI/Skins/Bronze.lua`, the owner's choice of the mockup "Famulus
   Klassisch-Skin", claude.ai artifact `W3KQtp5n1LUqWBgQx1kxS7`, over the vanilla files; also
   chosen there: colours of its own, check boxes):** the window in the client's own art, nothing
@@ -550,7 +561,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `Options_Tab_*`, a little taller while chosen, at the foot of the tab; switches
   `checkbox-minimal`; close `RedButton-Exit` over the icon; the scroll thumb
   `minimal-scrollbar-small-thumb-*`; fields keep the colours. A skin may bring a scheme of its own
-  (`scheme`: "bronze" in `UI/Theme.lua`, not offered as a scheme: near black, the game's gold,
+  (`scheme`, here `UI.schemes.bronze`, not offered as a scheme: near black, the game's gold,
   `fixed` tokens with no alpha for grain, sheen, glow and sparks), the game's font for every
   text (`gameFont`; `UI.SetFont` keeps one shared record per size and weight, so
   `UI.RefreshFonts` sets them again) and no sparks (`still`). Headings in the text's colour take

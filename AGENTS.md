@@ -251,7 +251,13 @@ These points are design decisions; `tests/run.lua` checks most of them.
   is an entry with the icon it names (`icon`, a name from `UI.media`). New widgets belong in
   `UI/Widgets/`. Never set colours directly; use colour names with `UI.Paint` (surfaces),
   `UI.Tint` (images) or `UI.Ink` (text): only then does the open window follow a change of colour
-  scheme. Texts via `UI.Text` (font and fallback).
+  scheme. Texts via `UI.Text` (font and fallback). **Skins never need a change when the
+  window does:** a part of the window is a surface of a kind (`UI.Surface(frame, kind)`, states
+  via `surface:Set`), never `UI.Card` or a border coloured by hand; a card in `UI/Window/` that
+  keeps its colours on purpose says `-- colours only: <why>`. No file outside `UI/Skins/` names
+  a skin but the window's own (`modern`); lists of skins come from `UI.SKINS`. A new kind of
+  surface is the one change every skin gets (see "Skins" in docs/window.md). The test checks all
+  of this.
 
 ## Left out on purpose
 

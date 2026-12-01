@@ -142,7 +142,7 @@ local AREAS = {
 local function CreateTile(parent)
     local tile = CreateFrame("Frame", nil, parent)
     tile:SetWidth(math.floor((COLUMN - TILE_GAP * 3) / 4))
-    UI.Card(tile, "card", "cardBorder")
+    UI.Card(tile, "card", "cardBorder") -- colours only: the welcome page keeps its own look
     local pixel = UI.Pixel(tile)
     local sheen = UI.Line(tile, "sheenSoft")
     sheen:SetPoint("TOPLEFT", 10, -pixel)
@@ -460,7 +460,7 @@ function Welcome.Build(window, size, actions)
     -- it shows it in the picture.
     local option = CreateFrame("Button", nil, step)
     option:SetWidth(TEXT_W)
-    UI.Card(option, "sunken", "divider")
+    UI.Card(option, "sunken", "divider") -- colours only: the welcome page keeps its own look
     option.name = UI.Text(option, 13, "text", "heading")
     option.name:SetPoint("TOPLEFT", 14, -12)
     option.name:SetWidth(TEXT_W - 28 - 54)
@@ -610,7 +610,7 @@ function Welcome.Build(window, size, actions)
     -- What runs now: the journey, the steps, and the aliases, on already.
     local list = CreateFrame("Frame", nil, done)
     list:SetWidth(DONE_W)
-    UI.Card(list, "sunken", "divider")
+    UI.Card(list, "sunken", "divider") -- colours only: the welcome page keeps its own look
     local rows = {}
     for index = 1, 8 do
         local row = CreateFrame("Frame", nil, list)

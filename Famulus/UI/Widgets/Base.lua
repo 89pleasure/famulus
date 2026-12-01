@@ -108,8 +108,15 @@ UI.SURFACE_KINDS = { "window", "card", "inset", "control", "field", "tab", "clos
 -- skin -> kind -> { Draw = function(frame, opts) -> look, Set = function(look, state, animate) }
 -- A look is a table with the regions and shapes it drew in `parts`.
 UI.skins = {}
+-- The skins in the order they are offered; each file in UI/Skins/ adds its
+-- own. A skin's table may also say: Available() (whether the client can draw
+-- it), scheme (colours of its own, UI/Theme.lua), gameFont (the game's font
+-- for every text), still (no sparks), atlases and layouts (asked of the
+-- client by /fam test). Its name is the text g_skin_<id>.
+UI.SKINS = {}
 UI.skin = "modern"
 local surfaces = {} -- every surface, to draw them again on a change of skin
+UI.surfaces = surfaces -- (read by the tests)
 
 local Surface = {}
 Surface.__index = Surface
@@ -174,14 +181,16 @@ function UI.SetSkin(skin)
     UI.ApplyTheme()
 end
 
+-- Whether the client can draw a skin.
+function UI.SkinAvailable(skin)
+    local drawers = UI.skins[skin]
+    return drawers ~= nil and (drawers.Available == nil or drawers.Available())
+end
+
 -- The skin the player chose (general.skin), if the client can draw it.
 function UI.ApplySkin()
     local skin = ns:GetOption("general", "skin")
-    local drawers = UI.skins[skin]
-    if not drawers or (drawers.Available and not drawers.Available()) then
-        skin = "modern"
-    end
-    UI.SetSkin(skin)
+    UI.SetSkin(UI.SkinAvailable(skin) and skin or "modern")
 end
 
 ns:On("OPTION_CHANGED", function(section, key)
@@ -570,7 +579,7 @@ local function Tip()
         tip:SetFrameStrata("TOOLTIP")
         tip:SetClampedToScreen(true)
         UI.Shadow(tip, 10, 3)
-        UI.Card(tip, "card", "accentEdge")
+        UI.Surface(tip, "card", { border = "accentEdge" })
         tip.text = UI.Text(tip, 12, "text", "medium")
         tip.text:SetPoint("TOPLEFT", TIP_PAD_X, -TIP_PAD_Y)
         tip.note = UI.Text(tip, 11, "textMuted")
