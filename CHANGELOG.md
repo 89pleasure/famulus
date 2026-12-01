@@ -3,6 +3,39 @@
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
 That section becomes the changelog of the file on CurseForge and Wago.
 
+## 0.6.0
+
+Still a beta. Famulus introduces itself right after installing, the live feed lets you offer help
+or a group, and it can keep its cards on screen.
+
+### First start
+- The window opens by itself on the welcome page a moment after your first login with Famulus,
+  once per account. Before, nothing happened until you typed `/fam`, so sharing often stayed off.
+- At every login one chat line names the installed version and where to give feedback. "Chat
+  feedback" under Settings › General switches it off.
+
+### Live feed
+- Offer help: a friend's death has a second button beside the reaction. Your friend gets a card
+  and can invite you or whisper back. Not for deaths inside a dungeon, raid, battleground or
+  arena.
+- Offer a group: a card of who is nearby lets you tell a friend with Famulus that you are up for
+  a group. They can invite you or whisper back.
+- Every button on a card names itself under the mouse.
+- "Keep cards" has three choices: hide, keep for 30 seconds more, or keep always. You choose how
+  many stay, two to eight.
+- Kept cards stay on screen when the feed is placed low.
+
+### Nearby
+- A friend who only flies over your zone no longer brings a card: someone who arrives is told
+  only if they are still there 90 seconds later.
+- A Battle.net friend in another mode than yours (PvP or not) no longer shows as in reach.
+
+### Chronicle
+- A city, dungeon or raid you already know is no longer told as "for the first time" after lost
+  data or a change of the game's language.
+- Moonglade and Alterac Mountains no longer count as discovered without a visit.
+- The rail's list of friends no longer says who is online; "Online now" in the sidebar does.
+
 ## 0.5.0
 
 Still a beta, and a design update: Famulus looks new from corner to corner. On top of that, the
