@@ -277,6 +277,9 @@ end
 function Widget:GetParent()
     return self.parent
 end
+function Widget:SetBlendMode(mode)
+    self.blendMode = mode
+end
 function Widget:GetEditBox()
     return self.editBoxWidget
 end

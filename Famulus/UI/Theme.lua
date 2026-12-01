@@ -192,6 +192,7 @@ local ladder = {
     fieldBorder = { 0.160, 0.9 },
     inset = { 0.055, 1 },
     divider = { 0.160, 0.9 }, -- lines inside a card; the content's top and left edge
+    gameEdge = { 0.420, 0.5 }, -- the game's own border art round a card, darkened (UI/Skins/)
     track = { 0.240, 0.9 },
     text = { 0.945, 0.9 },
     textDim = { 0.740, 0.5 },

@@ -784,9 +784,23 @@ function UI.IconButton(parent, media, onClick, size, bare, kind)
     return button
 end
 
--- The close button at a window's top right.
-function UI.CloseButton(parent, onClick, size)
-    return UI.IconButton(parent, "close", onClick, size, false, "close")
+-- The close button at a window's top right: `size` square, x and y from the
+-- parent's top right corner. The skin places it (UI.PlaceClose), so a skin
+-- may set it in its own frame's corner.
+function UI.CloseButton(parent, onClick, size, x, y)
+    local button = UI.IconButton(parent, "close", onClick, size, true)
+    button.ground = UI.Surface(button, "close", { size = size, x = x, y = y })
+    return button
+end
+
+-- A close button `size` square, x and y from its parent's top right corner,
+-- `above` levels over the parent.
+function UI.PlaceClose(button, size, x, y, above)
+    local parent = button:GetParent()
+    button:SetSize(size, size)
+    button:ClearAllPoints()
+    button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", x, y)
+    button:SetFrameLevel(parent:GetFrameLevel() + above)
 end
 
 ---------------------------------------------------------------------------

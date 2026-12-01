@@ -558,8 +558,12 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   window with its title bar above it, Polestar's offsets; `TooltipDefaultLayout`, gold while
   chosen; `InsetFrameTemplate`); buttons are `UIPanelButtonTemplate`'s pieces of
   `UI-Panel-Button-Up`; other controls the Settings panel's `common-dropdown-c-button`; tabs
-  `Options_Tab_*`, a little taller while chosen, at the foot of the tab; switches
-  `checkbox-minimal`; close `RedButton-Exit` over the icon; the scroll thumb
+  `Options_Tab_*`, a little taller while chosen, at the foot of the tab, the label on the art (a
+  tab's skin places its label, `opts.label`); switches
+  `checkbox-minimal`; close `RedButton-Exit` over the icon, `RedButton-Highlight` under the mouse,
+  24 square in the metal's top right corner as in the client's windows (a close button's skin
+  places it, `UI.PlaceClose`; the window gives its own place to `UI.CloseButton`);
+  cards the tooltip border darkened by `gameEdge`; the scroll thumb
   `minimal-scrollbar-small-thumb-*`; fields keep the colours. A skin may bring a scheme of its own
   (`scheme`, here `UI.schemes.bronze`, not offered as a scheme: near black, the game's gold,
   `fixed` tokens with no alpha for grain, sheen, glow and sparks), the game's font for every
@@ -567,7 +571,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `UI.RefreshFonts` sets them again) and no sparks (`still`). Headings in the text's colour take
   `title` (gold in bronze). Option `general.skin` (`"modern"`, `"bronze"`), Settings › Appearance
   › "Look", offered only where the client has `NineSliceUtil` and `C_Texture.GetAtlasInfo`;
-  colour scheme and sparks are greyed out there with `g_skin_own`, and keep their value. Its
+  colour scheme and sparks are hidden there (`item.hidden`), and keep their value. Its
   picture (`skin`) shows both looks, each drawn by its own skin. `/fam test`, group `skin`,
   names any atlas or layout the client lacks. Checked against the mock only, not yet in game.
   Open in game: whether the metal sits right around the window and its empty title bar looks

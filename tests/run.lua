@@ -1605,6 +1605,15 @@ do -- The bronze look: the game's art, its colours and font, no effects; back wi
     local label, accent = looks[1].label, ns:GetOption("general", "accent")
     check(label.font == UI.fonts.medium and UI.colors.title == UI.colors.text and UI.skin == "modern",
         "by default the window's own look: Commissioner, headings white")
+    local closeButton
+    for _, surface in ipairs(UI.surfaces) do
+        if surface.kind == "close" and surface.frame:GetParent() == window then
+            closeButton = surface.frame
+        end
+    end
+    function closeButton:SetFrameLevel(level) -- the mock keeps no levels
+        self.level = level
+    end
     ns:SetOption("general", "skin", "bronze")
     mock.Advance(0.1)
     check(UI.skin == "bronze" and label.font == STANDARD_TEXT_FONT and window.area.name.font == STANDARD_TEXT_FONT,
@@ -1614,15 +1623,29 @@ do -- The bronze look: the game's art, its colours and font, no effects; back wi
     check(mock.atlases["Options_Tab_Active_Left"] and mock.atlases["checkbox-minimal"] and mock.atlases["RedButton-Exit"]
         and mock.atlases["ButtonFrameTemplateNoPortrait-TopLeftCorner"] and mock.atlases["TooltipDefaultLayout-Center"],
         "it draws the client's tabs, check boxes, close button, metal frame and tooltip border")
-    check(looks[2].sub:GetText() == ns.L.g_skin_own and looks[3].sub:GetText() == ns.L.g_skin_own,
-        "colour scheme and sparks say they have no effect in this look")
+    local shownLooks = visibleEntries()
+    check(#shownLooks == 2 and shownLooks[1] == looks[1] and shownLooks[2].label:GetText() == looks[4].label:GetText(),
+        "colour scheme and sparks are hidden in this look (" .. #shownLooks .. " entries)")
+    local tab = tabButton("Appearance")
+    local point = tab.label.mockPoint
+    check(point[1] == "CENTER" and point[2] == tab and point[3] == "BOTTOM" and point[5] == 16,
+        "a tab's label sits in the middle of the client's tab art")
+    check(mock.atlases["RedButton-Highlight"], "the close button lights up under the mouse")
+    local function closeAt(x, y, size)
+        local at = closeButton.mockPoint
+        return at[1] == "TOPRIGHT" and at[2] == window and at[4] == x and at[5] == y and closeButton:GetWidth() == size
+    end
+    check(closeAt(3, 21, 24) and closeButton.level > window:GetFrameLevel() + 300,
+        "the close button sits in the metal's top right corner, over the metal, as in the client's windows")
     check(sparkGroups() == 0, "no sparks rise")
 
     ns:SetOption("general", "skin", "modern")
     mock.Advance(0.1)
     check(UI.skin == "modern" and label.font == UI.fonts.medium and UI.colors.title == UI.colors.text
-        and UI.colors.grain[4] > 0 and looks[2].sub:GetText() ~= ns.L.g_skin_own,
-        "back to the window's own look: its fonts, its colours, the scheme in effect again")
+        and UI.colors.grain[4] > 0 and #visibleEntries() == 4 and tabButton("Appearance").label.mockPoint[1] == "CENTER"
+        and tabButton("Appearance").label.mockPoint[2] == nil,
+        "back to the window's own look: its fonts, its colours, the scheme and sparks offered, labels in the middle")
+    check(closeAt(-12, -(ns.UI.Options.HEAD - 28) / 2, 28), "and the close button where the window puts it")
 end
 
 -- The welcome page again: all at once, step by step and in every language

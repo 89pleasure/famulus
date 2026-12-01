@@ -82,7 +82,18 @@ UI.skins.modern = {
     },
 
     control = control,
-    close = control,
+    -- The close button: a control where its window puts it.
+    close = {
+        Draw = function(frame, opts)
+            local look = control.Draw(frame, opts)
+            look.frame, look.opts = frame, opts
+            return look
+        end,
+        Set = function(look, state)
+            control.Set(look, state)
+            UI.PlaceClose(look.frame, look.opts.size or 26, look.opts.x or 0, look.opts.y or 0, 1)
+        end,
+    },
 
     -- "focus": the border in the accent and a soft ring around it.
     field = {
@@ -107,7 +118,7 @@ UI.skins.modern = {
     -- "chosen": a stroke with the accent's gradient on the line below the
     -- tab, glowing a little.
     tab = {
-        Draw = function(frame)
+        Draw = function(frame, opts)
             local bar = CreateFrame("Frame", nil, frame)
             bar:SetHeight(2)
             bar:SetPoint("BOTTOMLEFT", 10, 0)
@@ -116,10 +127,14 @@ UI.skins.modern = {
             stroke:SetAllPoints(bar)
             UI.Shade(stroke, "HORIZONTAL", "accent", "accent2")
             UI.Shadow(bar, 7, 0, "accentGlow")
-            return { parts = { bar }, bar = bar }
+            return { parts = { bar }, bar = bar, label = opts.label }
         end,
         Set = function(look, state)
             look.bar:SetShown(state == "chosen")
+            if look.label then
+                look.label:ClearAllPoints()
+                look.label:SetPoint("CENTER")
+            end
         end,
     },
 

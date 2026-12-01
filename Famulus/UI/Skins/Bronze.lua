@@ -90,9 +90,14 @@ end
 
 local TAB = { "Options_Tab_Left", "Options_Tab_Middle", "Options_Tab_Right" }
 local TAB_ACTIVE = { "Options_Tab_Active_Left", "Options_Tab_Active_Middle", "Options_Tab_Active_Right" }
--- The tabs' art stands at the foot of the tab, tall enough that the label,
--- which keeps its place in the middle, lies on it.
+-- The tabs' art stands at the foot of the tab; the label sits in the middle
+-- of the art, one unit low, as the client sets it (Polestar: 4 and 6 above
+-- the foot on art 23 and 26 high).
 local TAB_H, TAB_ACTIVE_H = 31, 34
+
+-- Where the metal reaches past the window's top right corner, and how far
+-- above the window it lies.
+local METAL_TOP, METAL_RIGHT, METAL_LEVEL = 21, 2, 300
 
 local function TintEdges(container, token)
     for _, piece in ipairs(EDGES) do
@@ -139,16 +144,16 @@ UI.skins.bronze = {
             local ground = UI.Rect(frame, "window")
             local metal = CreateFrame("Frame", nil, frame)
             metal:EnableMouse(false)
-            metal:SetFrameLevel(frame:GetFrameLevel() + 300)
-            metal:SetPoint("TOPLEFT", -7, 21)
-            metal:SetPoint("BOTTOMRIGHT", 2, -2)
+            metal:SetFrameLevel(frame:GetFrameLevel() + METAL_LEVEL)
+            metal:SetPoint("TOPLEFT", -7, METAL_TOP)
+            metal:SetPoint("BOTTOMRIGHT", METAL_RIGHT, -2)
             NineSlice(metal, "ButtonFrameTemplateNoPortrait")
             return { parts = { shadow, ground, metal } }
         end,
     },
 
-    -- The game's tooltip: its border round the card's ground. "chosen": the
-    -- border in gold; "none": not drawn.
+    -- The game's tooltip: its border round the card's ground, darkened
+    -- (gameEdge). "chosen": the border in gold; "none": not drawn.
     card = {
         Draw = function(frame)
             local look = { frame = frame, parts = NineSlice(frame, "TooltipDefaultLayout") }
@@ -161,7 +166,7 @@ UI.skins.bronze = {
             for _, part in ipairs(look.parts) do
                 part:SetShown(state ~= "none")
             end
-            TintEdges(look.frame, state == "chosen" and "accent" or "gameArt")
+            TintEdges(look.frame, state == "chosen" and "accent" or "gameEdge")
         end,
     },
 
@@ -192,10 +197,18 @@ UI.skins.bronze = {
         end,
     },
 
-    -- The red close button of the client's windows, over the icon.
+    -- The red close button of the client's windows, over the icon, lit while
+    -- the mouse is on it (the HIGHLIGHT layer shows only then). It sits where
+    -- the client puts it (UIPanelCloseButtonDefaultAnchors: 24 square, at the
+    -- metal's top right corner, 1 to the right), over the metal.
     close = {
         Draw = function(frame)
-            return { parts = { Atlas(frame, "RedButton-Exit", "OVERLAY", 1) } }
+            local lit = Atlas(frame, "RedButton-Highlight", "HIGHLIGHT")
+            lit:SetBlendMode("ADD")
+            return { frame = frame, parts = { Atlas(frame, "RedButton-Exit", "OVERLAY", 1), lit } }
+        end,
+        Set = function(look)
+            UI.PlaceClose(look.frame, 24, METAL_RIGHT + 1, METAL_TOP, METAL_LEVEL + 10)
         end,
     },
 
@@ -204,18 +217,22 @@ UI.skins.bronze = {
 
     -- The Settings panel's tabs; "chosen" the active one, a little taller.
     tab = {
-        Draw = function(frame)
+        Draw = function(frame, opts)
             local host = CreateFrame("Frame", nil, frame)
             host:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
             host:SetPoint("BOTTOMLEFT")
             host:SetPoint("BOTTOMRIGHT")
             host:SetHeight(TAB_H)
-            return { parts = { host }, host = host, art = Three(host, TAB, 7) }
+            return { parts = { host }, host = host, art = Three(host, TAB, 7), frame = frame, label = opts.label }
         end,
         Set = function(look, state)
-            local chosen = state == "chosen"
-            look.art.Set(chosen and TAB_ACTIVE or TAB)
-            look.host:SetHeight(chosen and TAB_ACTIVE_H or TAB_H)
+            local height = state == "chosen" and TAB_ACTIVE_H or TAB_H
+            look.art.Set(state == "chosen" and TAB_ACTIVE or TAB)
+            look.host:SetHeight(height)
+            if look.label then
+                look.label:ClearAllPoints()
+                look.label:SetPoint("CENTER", look.frame, "BOTTOM", 0, math.floor(height / 2) - 1)
+            end
         end,
     },
 
@@ -259,7 +276,7 @@ UI.skins.bronze = {
 }
 
 -- What the self-test asks the client for: every atlas and layout used above.
-UI.skins.bronze.atlases = { "common-dropdown-c-button", "RedButton-Exit", "checkbox-minimal", "checkmark-minimal",
+UI.skins.bronze.atlases = { "common-dropdown-c-button", "RedButton-Exit", "RedButton-Highlight", "checkbox-minimal", "checkmark-minimal",
     "minimal-scrollbar-small-thumb-top", "minimal-scrollbar-small-thumb-middle", "minimal-scrollbar-small-thumb-bottom",
     TAB[1], TAB[2], TAB[3], TAB_ACTIVE[1], TAB_ACTIVE[2], TAB_ACTIVE[3] }
 UI.skins.bronze.layouts = { "ButtonFrameTemplateNoPortrait", "TooltipDefaultLayout", "InsetFrameTemplate" }

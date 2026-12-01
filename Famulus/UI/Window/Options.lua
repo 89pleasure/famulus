@@ -654,9 +654,8 @@ local function CreateContentTabs()
         local button = CreateFrame("Button", nil, bar)
         button:SetHeight(TABS)
         button.label = UI.Text(button, 13, "textDim", "medium")
-        button.label:SetPoint("CENTER")
         button.label:SetJustifyV("MIDDLE")
-        button.bar = UI.Surface(button, "tab")
+        button.bar = UI.Surface(button, "tab", { label = button.label }) -- the skin places the label on its art
         function button:Paint(over)
             UI.Ink(self.label, (over or self.selected) and "text" or "textDim")
         end
@@ -734,10 +733,9 @@ local function BuildHead()
     end
     window.area = area
 
-    local close = UI.CloseButton(window, function()
+    UI.CloseButton(window, function()
         window:Hide()
-    end, 28)
-    close:SetPoint("TOPRIGHT", -12, -(HEAD - 28) / 2)
+    end, 28, -12, -(HEAD - 28) / 2)
 end
 
 -- Shown instead of the content while the page's main feature is off; the
