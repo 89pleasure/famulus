@@ -696,6 +696,16 @@ owner.
     (`SetKeep`), and the faster pace with three waiting. The feed's room is 170 px (a tall card
     and two rows). Checked at 1056 px: four chips in a row count +3, +2, +1 and stack
     the rows; the header's cards play on their own.
+    **Actions (2026-12-01, after the addon's #173):** left of the reaction up to two buttons as
+    `story.actions` (`ACTIONS` and `ACTION` in `main.js`; icons `i-help`, `i-wave`, `i-invite`
+    in the sprite, as `help/wave/invite.tga`): a friend's death offers help beside the reaction
+    (one or the other); three more chips and cards as `/fam feed test`: Mira offers help
+    ("Offers help", invite and whisper), Mira arrives in Tanaris (offer a group and whisper),
+    Borin is up for a group (invite and whisper). Each button names itself (`title`); a click
+    on one says in the hint below the chips (`#feed-hint`) what the game would do, and every
+    one but the whisper lights up and lets the card go. The section's autoplay shows the new cards too;
+    the hero keeps its six events (its death gets the help button). Checked at 800 and 375 px, English and German, no
+    horizontal scrolling, no console messages.
   - **Fellow travellers:** tabs "Overview" and "Nearby" above the demo (`#fellows-tabs`). Nearby
     as `UI.NearbyList`: "Here in Tanaris", "Similar level" (up to 5 apart) and "Also online",
     rows with crest, name and below it name, class and where from, level with the difference to
@@ -708,7 +718,7 @@ owner.
     in the preview): title by time of day, on the left from–to or the date, on the right the
     time together; the stretch card is "On the road in <zone>" with "18:50 to 21:15" (no
     duration, as in the addon). A day of the log is one session, as in the addon. Not built:
-    "Forget", the card of Nearby, "Where your people are", the tab "Groups".
+    "Forget", the card of Nearby (only in the live feed's demo since 2026-12-01), "Where your people are", the tab "Groups".
   - **Class colours (2026-11-27, the owner's request after the addon's #83):** a class named in
     the fellow travellers' tiles, list, the person's card and the rows of Nearby stands in the
     addon's muted colour (`.cls--<class>` in `styles.css`, the values of `class<FILE>` in

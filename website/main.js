@@ -727,6 +727,10 @@
     // The story of a fellow traveller: time together, and the bond's milestones.
     fellow: { icon: 'people', tone: 'plain' },
     bond: { icon: 'people', tone: 'accent' },
+    // The live feed's cards of friends: help offered, nearby, up for a group.
+    helped: { icon: 'help', tone: 'accent' },
+    nearby: { icon: 'people', tone: 'plain' },
+    offer: { icon: 'wave', tone: 'accent' },
   };
 
   // How much an event weighs, as WEIGHT in Famulus/UI/ChronicleEntries.lua: light
@@ -802,6 +806,11 @@
       case 'ability': return { title: t('c_ability_riding'), detail: level };
       case 'item': return { title: t('c_item', t('n_bag')) };
       case 'skill': return { title: t('c_skill', t('n_tailoring'), event.number) };
+      // Help offered after your death in Feralas (18:40 today), and who is
+      // nearby or up for a group in your zone.
+      case 'helped': return { title: t('c_reacted_help'), detail: `${t('c_death_nowhere')}  ·  Feralas` };
+      case 'nearby': return { title: t('fd_near_came', 'Tanaris') };
+      case 'offer': return { title: t('c_group_offer') };
       default: return { title: t('c_achievement', t('n_challenge')) };
     }
   }
@@ -1689,6 +1698,28 @@
     ability: { kind: 'ability', who: YORICK, zoneKey: 'fd_elwynn', level: 40, big: true },
     skill: { kind: 'skill', number: 150, who: MIRA, zone: 'Tanaris' },
     item: { kind: 'item', who: KAELRIC, zone: 'Desolace' },
+    // As /fam feed test: Mira offers help after your death and arrives in
+    // your zone, Borin is up for a group.
+    helped: { kind: 'helped', who: MIRA },
+    nearby: { kind: 'nearby', who: MIRA },
+    offer: { kind: 'offer', who: BORIN, zone: 'Tanaris' },
+  };
+
+  // The actions left of the reaction, left to right, as story.actions in
+  // Famulus/UI/Feed.lua: help after a death, a group to a friend nearby, and
+  // the answers to an offer, an invite and a whisper.
+  const ACTIONS = {
+    death: ['help'],
+    helped: ['chat', 'invite'],
+    nearby: ['chat', 'wave'],
+    offer: ['chat', 'invite'],
+  };
+  // Per action its tooltip and what the hint below the demo says it does.
+  const ACTION = {
+    help: { tip: 'c_action_help', said: 'fd_help_said' },
+    wave: { tip: 'c_action_assist', said: 'fd_offer_said' },
+    invite: { tip: 'c_action_invite', said: 'fd_invite_said' },
+    chat: { tip: 'fw_whisper_to', said: 'fw_whisper_said' },
   };
 
   function leave(card) {
@@ -1768,21 +1799,32 @@
     const row = make('p', 'toast__line');
     row.append(make('b', '', labelOf(event.who || ME)), `  ·  ${tell(event).title}`);
     card.append(picture(event), text, row);
-    const kind = REACTIONS[event.kind];
-    if (event.who && kind) {
+    // A button gives once and the card goes a second later; help and the
+    // reaction are one or the other. A whisper is never given.
+    const addButton = (name, tip, said, gives) => {
       const button = make('button', 'react react--feed');
       button.type = 'button';
-      button.title = t('c_react');
-      button.setAttribute('aria-label', button.title);
-      button.append(icon(kind, 18));
+      button.title = tip;
+      button.setAttribute('aria-label', tip);
+      button.append(icon(name, 18));
       button.addEventListener('click', () => {
-        if (button.classList.contains('is-lit')) return; // the feed only gives
+        if (card.given) return; // the feed only gives
+        if (said) feedHint.textContent = said;
+        if (!gives) return;
         button.classList.add('is-lit');
         clearTimeout(card.timer);
         card.timer = setTimeout(() => leave(card), 1000);
         card.given = true;
       });
       card.append(button);
+    };
+    if (event.who) {
+      for (const name of ACTIONS[event.kind] || []) {
+        const { tip, said } = ACTION[name];
+        addButton(name, t(tip, nameOf(event.who)), t(said, nameOf(event.who)), name !== 'chat');
+      }
+      const kind = REACTIONS[event.kind];
+      if (kind) addButton(kind, t('c_react'), null, true);
     }
     if (Number.isFinite(seconds)) {
       const bar = make('i', 'toast__bar');
@@ -1847,6 +1889,7 @@
   // picture of the game and stay out of their way.
   const feedCards = $('#feed-toasts');
   const feedSaid = $('#feed-said');
+  const feedHint = $('#feed-hint');
   for (const chip of $$('[data-feed]')) {
     chip.addEventListener('click', () => {
       const event = FEED[chip.dataset.feed];
@@ -2316,6 +2359,6 @@
 
   renderers.push(
     play($('#hero-toasts'), $('.hero__feed'), ['level', 'boss', 'ability', 'item', 'death', 'skill'], 4400, 9.5),
-    play(feedCards, feedView, ['ability', 'boss', 'level', 'item', 'skill', 'death'], 5200, 8),
+    play(feedCards, feedView, ['ability', 'boss', 'nearby', 'level', 'helped', 'item', 'skill', 'death', 'offer'], 5200, 8),
   );
 })();
