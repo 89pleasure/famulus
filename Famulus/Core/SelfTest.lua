@@ -249,6 +249,33 @@ local function CheckMedia()
     end
 end
 
+-- The bronze look (UI/Skins/Bronze.lua) draws with the client's own atlases
+-- and nine-slice layouts; what the client lacks stays empty in that look.
+local function CheckSkin()
+    local bronze = ns.UI and ns.UI.skins and ns.UI.skins.bronze
+    if not bronze then
+        return
+    end
+    if not bronze.Available() then
+        Add("skin", "bronze", "warn", "no NineSliceUtil or C_Texture.GetAtlasInfo; only the window's own look is offered")
+        return
+    end
+    local missing = {}
+    for _, name in ipairs(bronze.atlases) do
+        if not C_Texture.GetAtlasInfo(name) then
+            missing[#missing + 1] = name
+        end
+    end
+    for _, name in ipairs(bronze.layouts) do
+        if not NineSliceUtil.GetLayout(name) then
+            missing[#missing + 1] = "layout " .. name
+        end
+    end
+    Add("skin", "bronze", #missing == 0 and "ok" or "warn", #missing == 0
+        and ("all " .. (#bronze.atlases + #bronze.layouts) .. " atlases and layouts known")
+        or ("the client lacks " .. table.concat(missing, ", ")))
+end
+
 -- The window uses its own font files. SetFont returns false when the
 -- client cannot load one; the window then falls back to the game's font.
 local function CheckFonts()
@@ -522,6 +549,7 @@ local CHECKS = {
     CheckKnownApi,
     CheckFeatures,
     CheckMedia,
+    CheckSkin,
     CheckFonts,
     CheckNames,
     CheckChronicleIds,

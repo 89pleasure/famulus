@@ -1474,9 +1474,10 @@ end
 -- Settings: appearance tab.
 mock.Click(tabButton("Appearance"))
 local looks = visibleEntries()
-check(#looks == 3 and looks[1].dot:IsShown() and looks[2].toggle:IsShown() and looks[3].value:IsShown(),
-    "colour scheme, sparks and window size")
-check(looks[1].chosen and detail.swatches:IsShown() and not detail.pills[1]:IsShown(), "the colour scheme shows its swatches in the detail")
+check(#looks == 4 and looks[1].value:IsShown() and looks[2].dot:IsShown() and looks[3].toggle:IsShown() and looks[4].value:IsShown(),
+    "look, colour scheme, sparks and window size")
+mock.Click(looks[2])
+check(looks[2].chosen and detail.swatches:IsShown() and not detail.pills[1]:IsShown(), "the colour scheme shows its swatches in the detail")
 check(window.themeButton == nil and ns.UI.colors.card[1] < 0.3, "the window is dark and has no light version")
 
 -- Fonts load lazily: a string waits on the game's font, then switches and is redrawn.
@@ -1530,7 +1531,7 @@ check(schemesComplete, "every scheme has all its colours")
 ns:SetOption("general", "accent", "lilac")
 mock.Advance(0.1)
 check(lilac.selected and lilac.ring:IsShown(), "the chosen swatch wears a ring")
-mock.Click(looks[1])
+mock.Click(looks[2])
 check(ns:GetOption("general", "accent") == "lilac", "a click on its entry changes nothing")
 check(not window.resetButton.disabled, "a changed look makes the tab resettable")
 mock.Click(window.resetButton)
@@ -1540,7 +1541,7 @@ check(ns:GetOption("general", "accent") == "lemon", "reset brings the default lo
 check(ns:GetOption("general", "language") == "auto" and ns:GetOption("general", "minimapAngle") == 215, "and touches nothing else")
 
 -- Window size.
-check(looks[3].label:GetText() == "Window size" and looks[3].value:GetText() == "90%", "the appearance tab offers the window size, 90 % by default")
+check(looks[4].label:GetText() == "Window size" and looks[4].value:GetText() == "90%", "the appearance tab offers the window size, 90 % by default")
 ns:SetOption("general", "windowScale", 120)
 check(window.scale == 1.2, "changing it rescales the window at once")
 ns:SetOption("general", "windowScale", 90)
@@ -1564,13 +1565,37 @@ local function sparkGroups()
 end
 local sparksPlaying, sparksTotal = sparkGroups()
 check(sparksTotal > 10 and sparksPlaying == sparksTotal, "the sparks rise while the window is open (" .. sparksPlaying .. " of " .. sparksTotal .. ")")
-check(looks[2].label:GetText() == "Sparks in the background" and looks[2].toggle.on, "and have a switch on the appearance tab")
-mock.Click(looks[2].switch)
+check(looks[3].label:GetText() == "Sparks in the background" and looks[3].toggle.on, "and have a switch on the appearance tab")
+mock.Click(looks[3].switch)
 mock.Advance(0.1)
 check(ns:GetOption("general", "embers") == false and sparkGroups() == 0, "switching them off stops every one")
-mock.Click(looks[2].switch)
+mock.Click(looks[3].switch)
 mock.Advance(0.1)
 check(sparkGroups() == sparksTotal, "switching them on starts them again")
+
+do -- The bronze look: the game's art, its colours and font, no effects; back without /reload.
+    local UI = ns.UI
+    local label, accent = looks[1].label, ns:GetOption("general", "accent")
+    check(label.font == UI.fonts.medium and UI.colors.title == UI.colors.text and UI.skin == "modern",
+        "by default the window's own look: Commissioner, headings white")
+    ns:SetOption("general", "skin", "bronze")
+    mock.Advance(0.1)
+    check(UI.skin == "bronze" and label.font == STANDARD_TEXT_FONT and window.area.name.font == STANDARD_TEXT_FONT,
+        "Forever bronze sets every text in the game's font at once")
+    check(UI.colors.title[1] == 1 and UI.colors.title[3] == 0 and UI.colors.grain[4] == 0 and UI.colors.accentGlow[4] == 0
+        and ns:GetOption("general", "accent") == accent, "its own colours: headings in gold, no grain or glow; the scheme stays saved")
+    check(mock.atlases["Options_Tab_Active_Left"] and mock.atlases["checkbox-minimal"] and mock.atlases["RedButton-Exit"]
+        and mock.atlases["ButtonFrameTemplateNoPortrait-TopLeftCorner"] and mock.atlases["TooltipDefaultLayout-Center"],
+        "it draws the client's tabs, check boxes, close button, metal frame and tooltip border")
+    check(looks[2].sub:GetText() == ns.L.g_skin_own and looks[3].sub:GetText() == ns.L.g_skin_own,
+        "colour scheme and sparks say they have no effect in this look")
+    check(sparkGroups() == 0, "no sparks rise")
+    ns:SetOption("general", "skin", "modern")
+    mock.Advance(0.1)
+    check(UI.skin == "modern" and label.font == UI.fonts.medium and UI.colors.title == UI.colors.text
+        and UI.colors.grain[4] > 0 and looks[2].sub:GetText() ~= ns.L.g_skin_own,
+        "back to the window's own look: its fonts, its colours, the scheme in effect again")
+end
 
 -- The welcome page again: all at once, step by step and in every language
 -- (UI/Window/Welcome.lua). The opening above chose "Later"; here nothing is chosen yet.
@@ -6813,6 +6838,7 @@ for _, feature in ipairs(ns.featureList) do
     check(findCheck(result, "feature", feature.id) ~= nil, "report covers feature " .. feature.id)
 end
 check(findCheck(result, "api", "C_Timer.After").status == "ok", "present API is reported ok")
+check(findCheck(result, "skin", "bronze").status == "ok", "the bronze look's atlases and layouts are asked of the client")
 check(findCheck(result, "api", "MenuUtil").status == "warn", "API missing from the client is a warning")
 check(findCheck(result, "api", "GetItemInfo").status == "ok", "removed API is confirmed as removed")
 check(findCheck(result, "api", "UnitIsInMyGuild").status == "ok" and findCheck(result, "names", "guild roster").detail == "not in a guild"

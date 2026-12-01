@@ -1,0 +1,249 @@
+-- Forever's bronze: the window in the game client's own art, as the client
+-- draws its big windows and its Settings panel. Only art the client ships
+-- is used, by atlas name or file path; nothing is bundled. Its colours are a
+-- scheme of their own ("bronze" in UI/Theme.lua: black, gold, no effects),
+-- and every text takes the game's font (gameFont).
+-- Frames, boxes and cards are laid out by the client's own NineSliceUtil
+-- with its layouts (Blizzard_SharedXML/NineSlice.lua, NineSliceLayouts.lua;
+-- Forever moves the metal's corners in Camelot/NineSliceLayoutOverrides.lua).
+-- The atlas names follow Polestar's "forever" kit (Theme/Looks/GameSkins.lua)
+-- and Forever's SharedUIPanelTemplates; /fam test (group "skin") names any the
+-- client does not know.
+
+local _, ns = ...
+local UI = ns.UI
+
+local PIECES = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge",
+    "LeftEdge", "RightEdge", "Center" }
+local EDGES = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge",
+    "LeftEdge", "RightEdge" }
+
+-- The client's layout `name` on `container`; -> its pieces.
+local function NineSlice(container, name)
+    NineSliceUtil.ApplyLayoutByName(container, name)
+    local parts = {}
+    for _, piece in ipairs(PIECES) do
+        if container[piece] then
+            parts[#parts + 1] = container[piece]
+        end
+    end
+    return parts
+end
+
+-- UIPanelButtonTemplate's three pieces of UI-Panel-Button-Up (Forever's
+-- SecureUIPanelTemplates.xml): ends 12 wide, the art 22 high in 32.
+local BUTTON = "Interface\\Buttons\\UI-Panel-Button-Up"
+local BUTTON_CUTS = { { 0, 0.09375 }, { 0.09375, 0.53125 }, { 0.53125, 0.625 } }
+
+local function PanelButton(frame)
+    local parts = {}
+    for i, cut in ipairs(BUTTON_CUTS) do
+        local piece = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+        piece:SetTexture(BUTTON)
+        piece:SetTexCoord(cut[1], cut[2], 0, 0.6875)
+        parts[i] = piece
+    end
+    parts[1]:SetPoint("TOPLEFT")
+    parts[1]:SetPoint("BOTTOMLEFT")
+    parts[1]:SetWidth(12)
+    parts[3]:SetPoint("TOPRIGHT")
+    parts[3]:SetPoint("BOTTOMRIGHT")
+    parts[3]:SetWidth(12)
+    parts[2]:SetPoint("TOPLEFT", parts[1], "TOPRIGHT")
+    parts[2]:SetPoint("BOTTOMRIGHT", parts[3], "BOTTOMLEFT")
+    return { parts = parts }
+end
+
+-- One atlas over the whole frame, `out` units past its edges; the client
+-- cuts an atlas with slice margins as it draws it.
+local function Atlas(frame, name, layer, sublevel, out)
+    local texture = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sublevel or 1)
+    texture:SetAtlas(name)
+    out = out or 0
+    texture:SetPoint("TOPLEFT", -out, out)
+    texture:SetPoint("BOTTOMRIGHT", out, -out)
+    return texture
+end
+
+-- Three pieces of an atlas each across `host` (tabs): the ends `cap` wide.
+local function Three(host, names, cap)
+    local parts = {}
+    for i = 1, 3 do
+        parts[i] = host:CreateTexture(nil, "BACKGROUND", nil, 1)
+    end
+    parts[1]:SetPoint("TOPLEFT")
+    parts[1]:SetPoint("BOTTOMLEFT")
+    parts[1]:SetWidth(cap)
+    parts[3]:SetPoint("TOPRIGHT")
+    parts[3]:SetPoint("BOTTOMRIGHT")
+    parts[3]:SetWidth(cap)
+    parts[2]:SetPoint("TOPLEFT", parts[1], "TOPRIGHT")
+    parts[2]:SetPoint("BOTTOMRIGHT", parts[3], "BOTTOMLEFT")
+    function parts.Set(names)
+        for i = 1, 3 do
+            parts[i]:SetAtlas(names[i])
+        end
+    end
+    parts.Set(names)
+    return parts
+end
+
+local TAB = { "Options_Tab_Left", "Options_Tab_Middle", "Options_Tab_Right" }
+local TAB_ACTIVE = { "Options_Tab_Active_Left", "Options_Tab_Active_Middle", "Options_Tab_Active_Right" }
+-- The tabs' art stands at the foot of the tab, tall enough that the label,
+-- which keeps its place in the middle, lies on it.
+local TAB_H, TAB_ACTIVE_H = 31, 34
+
+local function TintEdges(container, token)
+    for _, piece in ipairs(EDGES) do
+        if container[piece] then
+            UI.Tint(container[piece], token)
+        end
+    end
+end
+
+UI.skins.bronze = {
+    scheme = "bronze", -- its colours (UI/Theme.lua)
+    gameFont = true, -- every text in the game's font
+    still = true, -- no sparks
+
+    -- ButtonFrameTemplateNoPortrait's metal round the window's flat black
+    -- ground, as the Settings panel wears it. The metal reaches out past the
+    -- window, its title bar above it (Polestar's offsets), and lies over
+    -- everything in it.
+    window = {
+        Draw = function(frame)
+            local shadow = UI.Shadow(frame, 32, 10)
+            local ground = UI.Rect(frame, "window")
+            local metal = CreateFrame("Frame", nil, frame)
+            metal:EnableMouse(false)
+            metal:SetFrameLevel(frame:GetFrameLevel() + 300)
+            metal:SetPoint("TOPLEFT", -7, 21)
+            metal:SetPoint("BOTTOMRIGHT", 2, -2)
+            NineSlice(metal, "ButtonFrameTemplateNoPortrait")
+            return { parts = { shadow, ground, metal } }
+        end,
+    },
+
+    -- The game's tooltip: its border round the card's ground. "chosen": the
+    -- border in gold; "none": not drawn.
+    card = {
+        Draw = function(frame)
+            local look = { frame = frame, parts = NineSlice(frame, "TooltipDefaultLayout") }
+            if frame.Center then
+                UI.Tint(frame.Center, "card")
+            end
+            return look
+        end,
+        Set = function(look, state)
+            for _, part in ipairs(look.parts) do
+                part:SetShown(state ~= "none")
+            end
+            TintEdges(look.frame, state == "chosen" and "accent" or "gameArt")
+        end,
+    },
+
+    -- InsetFrameTemplate: the inner frame round a sunken ground.
+    inset = {
+        Draw = function(frame)
+            local parts = NineSlice(frame, "InsetFrameTemplate")
+            parts[#parts + 1] = UI.Rect(frame, "inset")
+            return { parts = parts }
+        end,
+    },
+
+    -- opts.primary or a labelled button: the red panel button. Anything else
+    -- (an icon button, a dropdown, a chip, a tile): the Settings panel's
+    -- dropdown box; "chosen" lights it in gold.
+    control = {
+        Draw = function(frame, opts)
+            if opts.primary or opts.button then
+                return PanelButton(frame)
+            end
+            local box = Atlas(frame, "common-dropdown-c-button")
+            return { parts = { box }, box = box }
+        end,
+        Set = function(look, state)
+            if look.box then
+                UI.Tint(look.box, state == "chosen" and "accent" or "gameArt")
+            end
+        end,
+    },
+
+    -- The red close button of the client's windows, over the icon.
+    close = {
+        Draw = function(frame)
+            return { parts = { Atlas(frame, "RedButton-Exit", "OVERLAY", 1) } }
+        end,
+    },
+
+    -- No field of its own in the client's art that suits ours: the colours.
+    field = UI.skins.modern.field,
+
+    -- The Settings panel's tabs; "chosen" the active one, a little taller.
+    tab = {
+        Draw = function(frame)
+            local host = CreateFrame("Frame", nil, frame)
+            host:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
+            host:SetPoint("BOTTOMLEFT")
+            host:SetPoint("BOTTOMRIGHT")
+            host:SetHeight(TAB_H)
+            return { parts = { host }, host = host, art = Three(host, TAB, 7) }
+        end,
+        Set = function(look, state)
+            local chosen = state == "chosen"
+            look.art.Set(chosen and TAB_ACTIVE or TAB)
+            look.host:SetHeight(chosen and TAB_ACTIVE_H or TAB_H)
+        end,
+    },
+
+    -- The Settings panel's check box (its art 26 x 25 on an 18 unit box),
+    -- at the right of the switch's place.
+    toggle = {
+        Draw = function(frame)
+            local box = frame:CreateTexture(nil, "ARTWORK", nil, 0)
+            box:SetAtlas("checkbox-minimal")
+            box:SetSize(26, 25)
+            box:SetPoint("CENTER", frame, "RIGHT", -9, 0)
+            local check = frame:CreateTexture(nil, "ARTWORK", nil, 1)
+            check:SetAtlas("checkmark-minimal")
+            check:SetAllPoints(box)
+            return { parts = { box, check }, check = check }
+        end,
+        Set = function(look, state)
+            look.check:SetShown(state == "on")
+        end,
+    },
+
+    -- MinimalScrollBar's small thumb, in three pieces 8 wide.
+    scrollbar = {
+        Draw = function(frame)
+            local top = frame:CreateTexture(nil, "OVERLAY")
+            top:SetAtlas("minimal-scrollbar-small-thumb-top")
+            top:SetSize(8, 8)
+            top:SetPoint("TOP")
+            local bottom = frame:CreateTexture(nil, "OVERLAY")
+            bottom:SetAtlas("minimal-scrollbar-small-thumb-bottom")
+            bottom:SetSize(8, 8)
+            bottom:SetPoint("BOTTOM")
+            local middle = frame:CreateTexture(nil, "OVERLAY")
+            middle:SetAtlas("minimal-scrollbar-small-thumb-middle")
+            middle:SetWidth(8)
+            middle:SetPoint("TOP", top, "BOTTOM")
+            middle:SetPoint("BOTTOM", bottom, "TOP")
+            return { parts = { top, middle, bottom } }
+        end,
+    },
+}
+
+-- What the self-test asks the client for: every atlas and layout used above.
+UI.skins.bronze.atlases = { "common-dropdown-c-button", "RedButton-Exit", "checkbox-minimal", "checkmark-minimal",
+    "minimal-scrollbar-small-thumb-top", "minimal-scrollbar-small-thumb-middle", "minimal-scrollbar-small-thumb-bottom",
+    TAB[1], TAB[2], TAB[3], TAB_ACTIVE[1], TAB_ACTIVE[2], TAB_ACTIVE[3] }
+UI.skins.bronze.layouts = { "ButtonFrameTemplateNoPortrait", "TooltipDefaultLayout", "InsetFrameTemplate" }
+
+-- The client has what this look draws with.
+function UI.skins.bronze.Available()
+    return NineSliceUtil ~= nil and NineSliceUtil.ApplyLayoutByName ~= nil and C_Texture ~= nil
+        and C_Texture.GetAtlasInfo ~= nil
+end

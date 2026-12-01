@@ -334,6 +334,17 @@ function Widget:CreateTexture(_, layer, _, sublevel)
     self.regions[#self.regions + 1] = texture
     return texture
 end
+-- An atlas by name; the mock knows every name (mock.atlases is what was set).
+function Widget:SetAtlas(name)
+    self.atlas = name
+    mock.atlases = mock.atlases or {}
+    mock.atlases[name] = true
+    return true
+end
+function Widget:SetDrawLayer(layer, sublevel)
+    self.layer, self.sublevel = layer, sublevel
+end
+
 function Widget:CreateFontString(_, _, template)
     local text = NewWidget("FontString", self)
     text.fontTemplate = template
@@ -1209,6 +1220,31 @@ end
 PixelUtil = {
     GetNearestPixelSize = function()
         return 1
+    end,
+}
+
+C_Texture = {
+    GetAtlasInfo = function(name)
+        return { file = "atlas:" .. name, width = 16, height = 16 }
+    end,
+}
+
+-- The client's nine-slice layouts (Blizzard_SharedXML/NineSlice.lua): a
+-- known layout puts its nine pieces on the container under their names.
+local NINE_SLICE_LAYOUTS = { ButtonFrameTemplateNoPortrait = true, TooltipDefaultLayout = true, InsetFrameTemplate = true }
+NineSliceUtil = {
+    GetLayout = function(name)
+        return NINE_SLICE_LAYOUTS[name] and {} or nil
+    end,
+    ApplyLayoutByName = function(container, name)
+        assert(NINE_SLICE_LAYOUTS[name], "mock: unknown nine-slice layout " .. tostring(name))
+        for _, piece in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge",
+            "BottomEdge", "LeftEdge", "RightEdge", "Center" }) do
+            if not container[piece] then
+                container[piece] = container:CreateTexture()
+                container[piece]:SetAtlas(name .. "-" .. piece)
+            end
+        end
     end,
 }
 

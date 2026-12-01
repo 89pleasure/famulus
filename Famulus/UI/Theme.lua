@@ -124,7 +124,8 @@ function UI.FontPath(weight)
     if GAME_FONT_LOCALES[GetLocale and GetLocale() or ""] then
         return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
     end
-    if weight == "heading" then
+    local skin = UI.skins and UI.skins[UI.skin]
+    if weight == "heading" or (skin and skin.gameFont) then
         -- From the client's font object, so a Russian client gets the file
         -- with Cyrillic letters.
         local path = GameFontNormal and GameFontNormal.GetFont and GameFontNormal:GetFont()
@@ -286,6 +287,26 @@ local accents = {
     rose = { hue = 330, saturation = 0.13, tones = { "f0567c", "ff9d8c", "2b0711" } },
     lilac = { hue = 240, saturation = 0.19, tones = { "8f7cff", "e08cff", "120b33" } },
     amber = { hue = 257, saturation = 0.13, tones = { "f2a93b", "ffd670", "1a1206" } },
+    -- The colours of the bronze skin (UI/Skins/Bronze.lua), not offered as a
+    -- scheme: near black, the game's gold, white text, headings in gold, and
+    -- no effects (grain, sparks, glow, sheen).
+    bronze = {
+        hue = 35,
+        saturation = 0.08,
+        tones = { "ffd100", "ffe680", "2a1f00" },
+        fixed = {
+            title = hex("ffd100"),
+            primaryInk = hex("ffd100"), -- on the red panel button, as the game writes it
+            grain = { 1, 1, 1, 0 },
+            grainEnd = { 1, 1, 1, 0 },
+            dusk = { 0, 0, 0, 0 },
+            sheen = { 1, 1, 1, 0 },
+            sheenSoft = { 1, 1, 1, 0 },
+            ember = { 1, 1, 1, 0 },
+            accentGlow = { 1, 0.82, 0, 0 },
+            accentHaze = { 1, 0.82, 0, 0 },
+        },
+    },
 }
 
 UI.accents = { "lemon", "mint", "rose", "lilac", "amber" }
@@ -349,6 +370,11 @@ local function Compose(accent)
         colors["schemeTrack_" .. id] = hsl(each.hue, each.saturation * ladder.track[2], ladder.track[1])
         colors["schemeAccent_" .. id] = hex(each.tones[1])
         colors["schemeAccent2_" .. id] = hex(each.tones[2])
+    end
+    colors.title = colors.text -- headings (UI.Text with the weight "heading")
+    colors.primaryInk = colors.onAccent -- the label of the main button
+    for token, value in pairs(scheme.fixed or {}) do
+        colors[token] = value
     end
     return true
 end
@@ -527,7 +553,9 @@ end
 
 -- Follows the saved scheme; repaints everything that was painted.
 function UI.ApplyTheme()
-    if not Compose(ns:GetOption("general", "accent")) then
+    -- A skin with colours of its own (UI/Skins/) wins over the chosen scheme.
+    local skin = UI.skins and UI.skins[UI.skin]
+    if not Compose(skin and skin.scheme or ns:GetOption("general", "accent")) then
         return
     end
     for region, entry in pairs(painted) do

@@ -356,6 +356,53 @@ SCENES.accent = {
     end,
 }
 
+-- Look: the window's own and Forever's bronze side by side, each drawn by its
+-- skin whichever is in use (a tab, a chosen card, a switch that is on); the
+-- one in use named in the accent. Bronze only where the client can draw it.
+local LOOK_W, LOOK_H, LOOK_GAP = 190, 112, 56
+
+SCENES.skin = {
+    Build = function(scene, width)
+        Shared.Ground(scene)
+        scene.looks = {}
+        local ids = { "modern" }
+        if UI.skins.bronze.Available() then
+            ids[2] = "bronze"
+        end
+        local left = (width - #ids * LOOK_W - (#ids - 1) * LOOK_GAP) / 2
+        for index, id in ipairs(ids) do
+            local drawers = UI.skins[id]
+            local window = CreateFrame("Frame", nil, scene)
+            window:SetSize(LOOK_W, LOOK_H)
+            window:SetPoint("TOPLEFT", left + (index - 1) * (LOOK_W + LOOK_GAP), -34)
+            drawers.window.Draw(window, {})
+            local tab = CreateFrame("Frame", nil, window)
+            tab:SetSize(64, 30)
+            tab:SetPoint("TOPLEFT", 10, -2)
+            drawers.tab.Set(drawers.tab.Draw(tab, {}), "chosen")
+            local card = CreateFrame("Frame", nil, window)
+            card:SetPoint("TOPLEFT", 12, -42)
+            card:SetPoint("BOTTOMRIGHT", -12, 12)
+            drawers.card.Set(drawers.card.Draw(card, {}), "chosen")
+            local switch = CreateFrame("Frame", nil, card)
+            switch:SetSize(34, 20)
+            switch:SetPoint("RIGHT", -12, 0)
+            drawers.toggle.Set(drawers.toggle.Draw(switch, {}), "on")
+            window.name = UI.Text(scene, 12, "textMuted", "medium")
+            window.name:SetPoint("TOP", window, "BOTTOM", 0, -12)
+            window.id = id
+            scene.looks[index] = window
+        end
+    end,
+
+    Fill = function(scene)
+        for _, window in ipairs(scene.looks) do
+            window.name:SetText(L["g_skin_" .. window.id])
+            UI.Ink(window.name, window.id == UI.skin and "accent" or "textMuted")
+        end
+    end,
+}
+
 -- Embers: the window's sparks, rising while they are on.
 SCENES.embers = {
     Build = function(scene, width, height)

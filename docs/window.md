@@ -538,9 +538,31 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   the fellow travellers and the pictures of the settings keep `UI.Card` and follow only the
   colours. Head and sidebar are a colour, no surface. The test checks that every skin draws
   every kind and that switching shows the new look at once and the old one again as it was. No
-  skins from other addons (no API, no global). Next: a second skin in Forever's bronze (the
-  client's atlases, as Polestar's `forever` kit in `Theme/Looks/GameSkins.lua` names them),
-  with its own colours and check boxes for switches, chosen under Settings › Appearance.
+  skins from other addons (no API, no global).
+  **Forever bronze (`UI/Skins/Bronze.lua`, the owner's choice of the mockup "Famulus
+  Klassisch-Skin", claude.ai artifact `W3KQtp5n1LUqWBgQx1kxS7`, over the vanilla files; also
+  chosen there: colours of its own, check boxes):** the window in the client's own art, nothing
+  bundled. Frame, cards and the options box are laid out by the client's `NineSliceUtil` with its
+  layouts (`ButtonFrameTemplateNoPortrait`, the metal of its big windows, reaching past the
+  window with its title bar above it, Polestar's offsets; `TooltipDefaultLayout`, gold while
+  chosen; `InsetFrameTemplate`); buttons are `UIPanelButtonTemplate`'s pieces of
+  `UI-Panel-Button-Up`; other controls the Settings panel's `common-dropdown-c-button`; tabs
+  `Options_Tab_*`, a little taller while chosen, at the foot of the tab; switches
+  `checkbox-minimal`; close `RedButton-Exit` over the icon; the scroll thumb
+  `minimal-scrollbar-small-thumb-*`; fields keep the colours. A skin may bring a scheme of its own
+  (`scheme`: "bronze" in `UI/Theme.lua`, not offered as a scheme: near black, the game's gold,
+  `fixed` tokens with no alpha for grain, sheen, glow and sparks), the game's font for every
+  text (`gameFont`; `UI.SetFont` keeps one shared record per size and weight, so
+  `UI.RefreshFonts` sets them again) and no sparks (`still`). Headings in the text's colour take
+  `title` (gold in bronze). Option `general.skin` (`"modern"`, `"bronze"`), Settings › Appearance
+  › "Look", offered only where the client has `NineSliceUtil` and `C_Texture.GetAtlasInfo`;
+  colour scheme and sparks are greyed out there with `g_skin_own`, and keep their value. Its
+  picture (`skin`) shows both looks, each drawn by its own skin. `/fam test`, group `skin`,
+  names any atlas or layout the client lacks. Checked against the mock only, not yet in game.
+  Open in game: whether the metal sits right around the window and its empty title bar looks
+  fine, whether the atlases cut cleanly at our sizes (cards, chips, the 34 px tiles), how the
+  tabs sit under their labels, whether Friz Quadrata, wider than Commissioner, cuts labels off
+  (French above all).
 - **Memory (measured 2026-11-27 against the mock, with the owner's saved data; the client figures
   are estimates for Lua 5.1, about ±30 %):** Before the window opens Famulus holds about 1.8 MB
   (code ~0.9, the seven languages ~0.5, features and data). The window is the rest, and it only

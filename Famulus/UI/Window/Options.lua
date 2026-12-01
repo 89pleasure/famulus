@@ -692,6 +692,7 @@ end
 -- While the welcome page lies over the window, only its own sparks move.
 function PlayEmbers(wanted)
     local playing = wanted ~= false and window ~= nil and window:IsShown() and ns:GetOption("general", "embers") == true
+        and not UI.skins[UI.skin].still
     for _, set in ipairs(embers) do
         set:SetPlaying(playing and not welcoming)
     end
@@ -935,7 +936,7 @@ end
 ns:On("OPTION_CHANGED", function(section, key)
     if section == "general" and key == "windowScale" then
         ApplyScale()
-    elseif section == "general" and key == "embers" then
+    elseif section == "general" and (key == "embers" or key == "skin") then
         PlayEmbers()
     end
     -- Switching a feature greys its options and says why, which moves what
@@ -944,7 +945,8 @@ ns:On("OPTION_CHANGED", function(section, key)
     -- are written anew.
     local feature = ns.features[section]
     if (key == "enabled" and feature and #feature.options > 0) or section == "categories"
-        or (section == "general" and (key == "chronicleNames" or key == "timeFormat" or key == "dateFormat"))
+        or (section == "general" and (key == "chronicleNames" or key == "timeFormat" or key == "dateFormat"
+            or key == "skin")) -- another skin's fonts are wider or narrower
         or (section == "sharing" and key == "reactions") then
         RequestRefresh("layout")
     else

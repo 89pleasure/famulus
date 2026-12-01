@@ -161,6 +161,7 @@ function UI.Surface(frame, kind, opts)
     return surface
 end
 
+-- Draws everything in another skin: its surfaces, its colours, its fonts.
 function UI.SetSkin(skin)
     if skin == UI.skin or not UI.skins[skin] then
         return
@@ -169,7 +170,27 @@ function UI.SetSkin(skin)
     for _, surface in ipairs(surfaces) do
         surface:Draw()
     end
+    UI.RefreshFonts()
+    UI.ApplyTheme()
 end
+
+-- The skin the player chose (general.skin), if the client can draw it.
+function UI.ApplySkin()
+    local skin = ns:GetOption("general", "skin")
+    local drawers = UI.skins[skin]
+    if not drawers or (drawers.Available and not drawers.Available()) then
+        skin = "modern"
+    end
+    UI.SetSkin(skin)
+end
+
+ns:On("OPTION_CHANGED", function(section, key)
+    if section == "general" and key == "skin" then
+        UI.ApplySkin()
+    end
+end)
+ns:On("PROFILE_CHANGED", UI.ApplySkin)
+ns:On("DATABASE_READY", UI.ApplySkin)
 
 -- Soft shadow around a frame, in eight pieces of shadow.tga. The frame
 -- itself covers the middle. spread: how far it reaches beyond the edges.
@@ -447,14 +468,40 @@ local function ApplyFont(region, path, size)
     UI.RetryFonts()
 end
 
+-- What each string asked UI.SetFont for, so that a skin with other fonts
+-- can set them again: one shared record per size and weight, as the colours
+-- keep theirs (see "Memory" in docs/window.md).
+local fonted = setmetatable({}, { __mode = "k" }) -- font string -> { size, weight }
+local fontRecords = {}
+
 function UI.SetFont(region, size, weight)
+    weight = weight or "regular"
+    local bySize = fontRecords[size]
+    if not bySize then
+        bySize = {}
+        fontRecords[size] = bySize
+    end
+    local record = bySize[weight]
+    if not record then
+        record = { size = size, weight = weight }
+        bySize[weight] = record
+    end
+    fonted[region] = record
     ApplyFont(region, UI.FontPath(weight), size)
+end
+
+-- Sets every window font again after a change of skin.
+function UI.RefreshFonts()
+    for region, record in pairs(fonted) do
+        ApplyFont(region, UI.FontPath(record.weight), record.size)
+    end
 end
 
 -- The game's own storybook font (the one of quest titles), for headings of
 -- the chronicle. Taken from the client's font object, so every language gets
 -- the file that has its glyphs; without it, the window's font.
 function UI.SetDisplayFont(region, size)
+    fonted[region] = nil
     local source = QuestTitleFont
     local path = source and source.GetFont and source:GetFont()
     if type(path) == "string" then
@@ -468,6 +515,7 @@ end
 -- "GameTooltipText"), for pictures of the game (UI/Previews/); the
 -- client has them loaded from the start. Without it, the window's font.
 function UI.SetGameFont(region, object, size)
+    fonted[region] = nil
     local source = _G[object]
     local path = type(source) == "table" and source.GetFont and source:GetFont()
     if type(path) == "string" then
@@ -477,11 +525,13 @@ function UI.SetGameFont(region, object, size)
     end
 end
 
--- weight: "regular" (default), "medium", "semibold" or "heading" (the game's font).
+-- weight: "regular" (default), "medium", "semibold" or "heading" (the game's
+-- font). A heading in the text's colour takes the headings' ("title").
 function UI.Text(parent, size, token, weight)
     local text = parent:CreateFontString(nil, "OVERLAY")
     UI.SetFont(text, size, weight)
-    UI.Ink(text, token or "text")
+    token = token or "text"
+    UI.Ink(text, (weight == "heading" and token == "text") and "title" or token)
     text:SetJustifyH("LEFT")
     text:SetJustifyV("TOP")
     return text
@@ -584,13 +634,13 @@ function UI.Button(parent, onClick, variant, icon)
 
     local ground
     if variant == "primary" or variant == "secondary" then
-        ground = UI.Surface(button, "control", { primary = variant == "primary" })
+        ground = UI.Surface(button, "control", { primary = variant == "primary", button = true })
     end
     local hover = UI.Rect(button, variant == "primary" and "knob" or "hover", { layer = "ARTWORK" })
     hover:SetColor(variant == "primary" and "knob" or "hover", variant == "primary" and 0.12 or 1)
     hover:Hide()
 
-    local textToken = variant == "primary" and "onAccent" or (variant == "ghost" and "textDim" or "text")
+    local textToken = variant == "primary" and "primaryInk" or (variant == "ghost" and "textDim" or "text")
     local label = UI.Text(button, 12, textToken, variant == "primary" and "semibold" or "medium")
     label:SetJustifyV("MIDDLE")
     button.label = label

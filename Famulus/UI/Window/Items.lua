@@ -16,6 +16,7 @@ local GENERAL_ICONS = {
     chatOutput = "chat",
     minimapButton = "compass",
     charProfile = "person",
+    skin = "tooltip",
     accent = "drop",
     embers = "sparkle",
     windowScale = "resize",
@@ -29,6 +30,7 @@ local GENERAL_PREVIEWS = {
     chatOutput = "chatfam",
     minimapButton = "minimap",
     charProfile = "profile",
+    skin = "skin",
     accent = "accent",
     embers = "embers",
     windowScale = "scale",
@@ -282,11 +284,33 @@ local function SettingsTabs(areaTabs)
         profileItem,
     })
 
+    -- The look: the window's own or the game's (UI/Skins/), as far as the
+    -- client can draw it. A skin with colours of its own leaves the scheme
+    -- and the sparks without effect; they keep their value.
+    local skinItem = GeneralItem("skin", "select", function()
+        local list = { { value = "modern", text = L.g_skin_modern } }
+        if UI.skins.bronze.Available() then
+            list[2] = { value = "bronze", text = L.g_skin_bronze }
+        end
+        return list
+    end)
+    local function ownColours()
+        return UI.skins[UI.skin].scheme ~= nil
+    end
+    local function ownColoursNote()
+        return ownColours() and L.g_skin_own or nil
+    end
+    local accentItem = GeneralItem("accent", "swatch", function()
+        return UI.accents
+    end)
+    local embersItem = GeneralItem("embers", "toggle")
+    accentItem.disabled, accentItem.note = ownColours, ownColoursNote
+    embersItem.disabled, embersItem.note = ownColours, ownColoursNote
+
     local appearance = SimpleTab("appearance", {
-        GeneralItem("accent", "swatch", function()
-            return UI.accents
-        end),
-        GeneralItem("embers", "toggle"),
+        skinItem,
+        accentItem,
+        embersItem,
         GeneralItem("windowScale", "select", function()
             local list = {}
             for i, percent in ipairs(WINDOW_SCALES) do
