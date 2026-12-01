@@ -10,7 +10,7 @@ It is not another UI suite: it adds three things for playing together and leaves
 
 Made for World of Warcraft: Forever. See it in action, with demos you can try in your browser, on **[famulus.camp](https://famulus.camp)**.
 
-**New in 0.5.0: a new design.** Sharp corners, new fonts, finer lines and icons of the game: Famulus looks new from corner to corner. And the sidebar now shows who of your friends and guild is playing right now.
+**New in 0.6.0: offer help and a group.** When a friend dies or is nearby, one click in the live feed offers help or a group, and they answer by inviting or whispering you. The window can also wear the bronze and gold of WoW Forever's own windows.
 
 > **Beta:** Famulus is young and still growing. Expect rough edges, and please tell me on [Discord](https://discord.gg/JbrGAadyA4) or [GitHub](https://github.com/89pleasure/famulus/issues) what you run into and what you would like to see. Something not working? Type **/fam report**, copy the text with Ctrl+C (Cmd+C on a Mac) and paste it into an issue on [GitHub](https://github.com/89pleasure/famulus/issues). The report contains no player names.
 

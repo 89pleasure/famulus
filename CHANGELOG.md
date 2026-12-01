@@ -6,7 +6,8 @@ That section becomes the changelog of the file on CurseForge and Wago.
 ## 0.6.0
 
 Still a beta. The big news: you can offer a friend help after a death and tell friends nearby
-that you are up for a group, each with one click from the live feed. Besides that, Famulus
+that you are up for a group, each with one click from the live feed. Besides that, the window
+can wear the bronze and gold of WoW Forever's own windows, Nearby shows who uses Famulus, Famulus
 introduces itself right after installing, and the live feed can keep its cards on screen.
 
 ### New: offer help
@@ -27,6 +28,11 @@ introduces itself right after installing, and the live feed can keep its cards o
 Both need "Share with friends" and its reactions switched on, for you and your friend; offering a
 group also needs "Nearby". Every button on a card now names itself under the mouse.
 
+### Forever bronze
+- A second look for the window: the bronze frame, gold and font of WoW Forever's own windows.
+  Choose it under Settings › Appearance › Look or on the welcome page; it switches at once, no
+  `/reload`.
+
 ### Live feed
 - "Keep cards" has three choices: fade out, keep for 30 seconds more, or keep always. You choose
   how many stay, two to eight.
@@ -35,10 +41,14 @@ group also needs "Nearby". Every button on a card now names itself under the mou
 ### First start
 - The window opens by itself on the welcome page a moment after your first login with Famulus,
   once per account. Before, nothing happened until you typed `/fam`, so sharing often stayed off.
+- The welcome page starts with a list of the four areas and a picture of the one you point at,
+  and lets you choose the look beside the colour scheme.
 - At every login one chat line names the installed version and where to give feedback. "Chat
   feedback" under Settings › General switches it off.
 
 ### Nearby
+- A new column shows who uses Famulus: the logo lights up for a friend whose Famulus answered,
+  and its tooltip names their version. It shows while "Share with friends" is on.
 - A friend who only flies over your zone no longer brings a card: someone who arrives is told
   only if they are still there 90 seconds later.
 - A Battle.net friend in another mode than yours (PvP or not) no longer shows as in reach.
