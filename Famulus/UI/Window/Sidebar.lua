@@ -65,7 +65,7 @@ local function CreateNavButton(parent, page)
     button.navId = page.id
 
     if page.area then
-        UI.Card(button, "card", "cardBorder")
+        UI.Surface(button, "card")
     end
     button.fill = UI.Rect(button, "accentFade", { sublevel = 2 })
     button.fill:SetGradient("HORIZONTAL", "accentFade", "accentFadeEnd")
@@ -86,7 +86,7 @@ local function CreateNavButton(parent, page)
         local tile = CreateFrame("Frame", nil, button)
         tile:SetSize(34, 34)
         tile:SetPoint("LEFT", 10, 0)
-        UI.Card(tile, "control", "controlBorder") -- a light frame, or the icon's edge is lost
+        UI.Surface(tile, "control") -- a light frame, or the icon's edge is lost
         -- The area's icon of the game, cut out of its frame, filling the tile
         -- inside its frame: grey until the area is chosen (RefreshNav).
         local inset = UI.Pixel(tile)

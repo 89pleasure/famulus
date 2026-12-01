@@ -91,6 +91,86 @@ function UI.Card(frame, fillToken, borderToken, opts)
     return { border = border, fill = fill }
 end
 
+---------------------------------------------------------------------------
+-- Surfaces: the parts of the window a skin draws in its own way. A surface
+-- names its kind instead of colours, and the skin in use draws it
+-- (UI.skins[UI.skin][kind], see UI/Skins/). Each skin's look of a surface
+-- is made the first time that skin draws it and then kept; on a change of
+-- skin the old look hides and the new one shows, without /reload. A skin
+-- changes only the look, never where things stand or how large they are.
+---------------------------------------------------------------------------
+
+-- window: a whole window; card: a card or the chosen entry's ground;
+-- inset: a box sunk into a card; control: a button, dropdown or chip;
+-- field: a text field; tab: the mark of the chosen tab; close: a window's
+-- close button; toggle: a switch; scrollbar: the scroll position's thumb.
+UI.SURFACE_KINDS = { "window", "card", "inset", "control", "field", "tab", "close", "toggle", "scrollbar" }
+-- skin -> kind -> { Draw = function(frame, opts) -> look, Set = function(look, state, animate) }
+-- A look is a table with the regions and shapes it drew in `parts`.
+UI.skins = {}
+UI.skin = "modern"
+local surfaces = {} -- every surface, to draw them again on a change of skin
+
+local Surface = {}
+Surface.__index = Surface
+
+-- The skin in use's look of the surface, drawn on first need.
+function Surface:Look()
+    local look = self.looks[UI.skin]
+    if not look then
+        local drawer = UI.skins[UI.skin][self.kind]
+        look = drawer.Draw(self.frame, self.opts)
+        look.drawer = drawer
+        self.looks[UI.skin] = look
+    end
+    return look
+end
+
+-- state: one its kind knows ("chosen", "on", "focus", "none" ...); nil is
+-- its rest. animate: blend over instead of switching, where the look can.
+function Surface:Set(state, animate)
+    self.state = state
+    local look = self:Look()
+    if look.drawer.Set then
+        look.drawer.Set(look, state, animate)
+    end
+end
+
+local function ShowLook(look, shown)
+    for _, part in ipairs(look.parts) do
+        part:SetShown(shown)
+    end
+end
+
+function Surface:Draw()
+    for skin, look in pairs(self.looks) do
+        if skin ~= UI.skin then
+            ShowLook(look, false)
+        end
+    end
+    ShowLook(self:Look(), true)
+    self:Set(self.state)
+end
+
+-- kind: one of UI.SURFACE_KINDS; opts: what the kind's looks take.
+function UI.Surface(frame, kind, opts)
+    assert(UI.skins.modern[kind], "unknown kind of surface: " .. tostring(kind))
+    local surface = setmetatable({ frame = frame, kind = kind, opts = opts or {}, looks = {} }, Surface)
+    surfaces[#surfaces + 1] = surface
+    surface:Set(nil)
+    return surface
+end
+
+function UI.SetSkin(skin)
+    if skin == UI.skin or not UI.skins[skin] then
+        return
+    end
+    UI.skin = skin
+    for _, surface in ipairs(surfaces) do
+        surface:Draw()
+    end
+end
+
 -- Soft shadow around a frame, in eight pieces of shadow.tga. The frame
 -- itself covers the middle. spread: how far it reaches beyond the edges.
 -- With an accent token instead of "shadow" it is a glow. Returns a shape, so
@@ -502,17 +582,9 @@ function UI.Button(parent, onClick, variant, icon)
     button:SetHeight(28)
     button.variant = variant
 
-    local ground, face, rim
-    if variant == "primary" then
-        -- Depth without a bulge: a soft shadow below, a darker border, a
-        -- light line just inside it, and the accent running left to right.
-        local pixel = UI.Pixel(button)
-        UI.Shadow(button, 6, 2, "shadowSoft")
-        ground = UI.Rect(button, "accentEdge")
-        rim = UI.Rect(button, "accentRim", { sublevel = 1, inset = pixel })
-        face = UI.Rect(button, "accent", { sublevel = 2, inset = pixel * 2 })
-    elseif variant == "secondary" then
-        ground = UI.Card(button, "control", "controlBorder")
+    local ground
+    if variant == "primary" or variant == "secondary" then
+        ground = UI.Surface(button, "control", { primary = variant == "primary" })
     end
     local hover = UI.Rect(button, variant == "primary" and "knob" or "hover", { layer = "ARTWORK" })
     hover:SetColor(variant == "primary" and "knob" or "hover", variant == "primary" and 0.12 or 1)
@@ -557,11 +629,6 @@ function UI.Button(parent, onClick, variant, icon)
             width, self.tip = self.iconOnly, text
         end
         self:SetWidth(width)
-        if face then
-            -- The gradient needs the final size; it changes with the label.
-            rim:SetGradient("HORIZONTAL", "accentRim", "accentRim2")
-            face:SetGradient("HORIZONTAL", "accent", "accent2")
-        end
         Layout()
     end
 
@@ -629,13 +696,14 @@ end
 
 -- Small square button showing one of the media icons; button.tip names it in
 -- a tooltip under the mouse. Framed like the other action buttons; bare (no
--- frame) only inside a field, such as the search's clear.
-function UI.IconButton(parent, media, onClick, size, bare)
+-- frame) only inside a field, such as the search's clear. kind: the
+-- surface it stands on, "control" unless given.
+function UI.IconButton(parent, media, onClick, size, bare, kind)
     size = size or 26
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(size, size)
     if not bare then
-        button.ground = UI.Card(button, "control", "controlBorder")
+        button.ground = UI.Surface(button, kind or "control")
     end
     local hover = UI.Rect(button, "hover", { layer = "BORDER" })
     hover:Hide()
@@ -657,57 +725,24 @@ function UI.IconButton(parent, media, onClick, size, bare)
     return button
 end
 
----------------------------------------------------------------------------
--- Toggle: a 34x20 pill with a sliding knob. Purely visual; the row that
--- owns it handles the click, so the whole row is the hit target.
----------------------------------------------------------------------------
+-- The close button at a window's top right.
+function UI.CloseButton(parent, onClick, size)
+    return UI.IconButton(parent, "close", onClick, size, false, "close")
+end
 
-local TOGGLE_W, TOGGLE_H, KNOB = 34, 20, 16
-local KNOB_OFF, KNOB_ON = 2, TOGGLE_W - KNOB - 2
+---------------------------------------------------------------------------
+-- Toggle: a 34x20 switch (its look is the skin's). Purely visual; the row
+-- that owns it handles the click, so the whole row is the hit target.
+---------------------------------------------------------------------------
 
 function UI.Toggle(parent)
     local toggle = CreateFrame("Frame", nil, parent)
-    toggle:SetSize(TOGGLE_W, TOGGLE_H)
-
-    local track = UI.Rect(toggle, "track", { layer = "ARTWORK" })
-    -- Switched on, the track runs through the accent and glows a little.
-    local glow = UI.Shadow(toggle, 6, 0, "accentGlow")
-    glow:Hide()
-
-    local knobShadow = toggle:CreateTexture(nil, "OVERLAY", nil, 0)
-    knobShadow:SetColorTexture(0, 0, 0, 0.18)
-    knobShadow:SetSize(KNOB + 2, KNOB + 2)
-
-    local knob = toggle:CreateTexture(nil, "OVERLAY", nil, 1)
-    knob:SetSize(KNOB, KNOB)
-    UI.Paint(knob, "knob")
-
-    local knobX
-
-    local function PlaceKnob(x)
-        knobX = x
-        knob:SetPoint("LEFT", toggle, "LEFT", x, 0)
-        knobShadow:SetPoint("CENTER", knob, "CENTER", 0, -1)
-    end
+    toggle:SetSize(34, 20)
+    toggle.surface = UI.Surface(toggle, "toggle")
 
     function toggle:Set(on, animate)
-        on = on and true or false
-        local changed = self.on ~= on
-        self.on = on
-        track:SetGradient("HORIZONTAL", on and "accent" or "track", on and "accent2" or "track")
-
-        local target = on and KNOB_ON or KNOB_OFF
-        if animate and changed and knobX then
-            local from = knobX
-            UI.Tween(self, 0.14, function(progress)
-                PlaceKnob(from + (target - from) * progress)
-            end)
-            glow:Fade(on)
-        else
-            UI.CancelTween(self)
-            PlaceKnob(target)
-            glow:SetShown(on)
-        end
+        self.on = on and true or false
+        self.surface:Set(self.on and "on" or nil, animate)
     end
 
     return toggle
@@ -807,7 +842,7 @@ function UI.Chip(parent, onClick)
     local chip = CreateFrame("Button", nil, parent)
     chip:SetHeight(CHIP_H)
     local pixel = UI.Pixel(chip)
-    chip.card = UI.Card(chip, "control", "controlBorder")
+    chip.card = UI.Surface(chip, "control")
     chip.lit = UI.Rect(chip, "accentSoft", { sublevel = 2, inset = pixel })
     chip.lit:Hide()
     local hover = UI.Rect(chip, "hover", { sublevel = 3 })
@@ -828,7 +863,7 @@ function UI.Chip(parent, onClick)
         self.icon:SetTexture(UI.media[icon] or UI.media.circle)
         self.on, self.disabled = on, disabled
         self.lit:SetShown(on)
-        self.card.border:SetColor(on and "accentLine" or "controlBorder")
+        self.card:Set(on and "chosen" or nil)
         UI.Tint(self.icon, on and "accent" or "textMuted")
         UI.Ink(self.label, on and "text" or "textDim")
         self:SetAlpha(disabled and 0.45 or 1)
@@ -888,7 +923,7 @@ local function BuildMenu()
     menu:EnableMouse(true)
     menu:Hide()
     UI.Shadow(menu, 14, 3)
-    UI.Card(menu, "card", "cardBorder")
+    UI.Surface(menu, "card")
     menu.rows = {}
     menu:SetScript("OnHide", function()
         catcher:Hide()
@@ -964,7 +999,7 @@ end
 function UI.Dropdown(parent)
     local dropdown = CreateFrame("Frame", nil, parent)
     dropdown:SetSize(DROPDOWN_W, 28)
-    UI.Card(dropdown, "control", "controlBorder")
+    UI.Surface(dropdown, "control")
 
     local chevron = UI.Icon(dropdown, "chevron", 12, "textMuted")
     chevron:SetPoint("RIGHT", -10, 0)
@@ -982,15 +1017,12 @@ end
 -- Text fields
 ---------------------------------------------------------------------------
 
--- Shared body of the search box and the input: a field whose border
--- takes the accent colour while it has the focus.
+-- Shared body of the search box and the input: a field that shows when it
+-- has the focus.
 local function Field(parent, height, maxLetters, leftInset, rightInset)
     local box = CreateFrame("Frame", nil, parent)
     box:SetHeight(height)
-    -- Soft ring in the accent colour around the field that has the focus.
-    local ring = UI.Rect(box, "accentSoft", { sublevel = -1, inset = -3 })
-    ring:Hide()
-    local card = UI.Card(box, "field", "fieldBorder")
+    local ground = UI.Surface(box, "field")
 
     local edit = CreateFrame("EditBox", nil, box)
     edit:SetPoint("TOPLEFT", leftInset, 0)
@@ -1009,12 +1041,10 @@ local function Field(parent, height, maxLetters, leftInset, rightInset)
     box.placeholder = placeholder
 
     edit:SetScript("OnEditFocusGained", function()
-        card.border:SetColor("accent")
-        ring:Fade(true)
+        ground:Set("focus", true)
     end)
     edit:SetScript("OnEditFocusLost", function()
-        card.border:SetColor("fieldBorder")
-        ring:Fade(false)
+        ground:Set(nil, true)
     end)
     box:SetScript("OnMouseDown", function()
         edit:SetFocus()
@@ -1096,7 +1126,7 @@ function UI.Scroll(parent)
 
     local thumb = CreateFrame("Frame", nil, parent)
     thumb:SetWidth(4)
-    UI.Rect(thumb, "thumb", { layer = "OVERLAY" })
+    UI.Surface(thumb, "scrollbar")
     thumb:Hide()
 
     local function Range()

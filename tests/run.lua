@@ -877,7 +877,7 @@ do
     check(mine:GetParent() == window.tabs and everyone.mockPoint[1] == "BOTTOMLEFT"
         and mine.mockPoint[4] > everyone.mockPoint[4] and navButton("Chronicle"):GetHeight() == navButton("Aliases"):GetHeight(),
         "the chosen area's tabs stand side by side at the top of the content; its sidebar entry stays a plain card")
-    check(not tabButton("Settings") and mine.bar:IsShown() and not everyone.bar:IsShown(),
+    check(not tabButton("Settings") and mine.bar:Look().bar:IsShown() and not everyone.bar:Look().bar:IsShown(),
         "an area's tabs are its views only, each by its name; the chosen one is underlined")
     check(window.resetButton.mockPoint[2] == window.tabs and window.resetButton.mockPoint[1] == "RIGHT",
         "reset stands at the right end of the tabs")
@@ -923,7 +923,7 @@ for _, feature in ipairs(ns.featureList) do
     iconsKnown = iconsKnown and feature.icon ~= nil and ns.UI.media[feature.icon] ~= nil
 end
 check(iconsKnown, "every feature names an icon the window has")
-check(entries[1].mark:IsShown() and not entries[2].mark:IsShown() and entries[1].ground.fill.parts[1]:IsShown(),
+check(entries[1].mark:IsShown() and not entries[2].mark:IsShown() and entries[1].ground:Look().fill.parts[1]:IsShown(),
     "the chosen entry lies on a card with the accent mark")
 check(entries[1].sub:GetText() == "On  ·  1 option" and entries[3].sub:GetText() == "On" and entries[1].toggle.on,
     "below each name whether it is on and how many options it has; its switch at the right")
@@ -1047,6 +1047,39 @@ check(not ns.features.tooltipAliases.enabled and entries[2].sub:GetText() == "Of
 mock.Click(detail.switch)
 mock.Advance(0.3)
 check(ns.features.tooltipAliases.enabled and entries[2].toggle.on, "and on again")
+
+do -- Surfaces: the window's parts name their kind, and the skin in use draws them.
+    local UI = ns.UI
+    local complete = true
+    for _, drawers in pairs(UI.skins) do
+        for _, kind in ipairs(UI.SURFACE_KINDS) do
+            complete = complete and drawers[kind] ~= nil and drawers[kind].Draw ~= nil
+        end
+    end
+    check(complete, "every skin draws every kind of surface")
+    check(not pcall(UI.Surface, CreateFrame("Frame"), "plate"), "a surface of a kind no skin knows is refused")
+    -- A skin that draws every kind as one plain texture.
+    local plain = {}
+    for _, kind in ipairs(UI.SURFACE_KINDS) do
+        plain[kind] = {
+            Draw = function(frame)
+                return { parts = { frame:CreateTexture(nil, "BACKGROUND") } }
+            end,
+        }
+    end
+    UI.skins.test = plain
+    local switch, chosen, other = entries[2].toggle.surface, entries[2].ground, entries[1].ground
+    UI.SetSkin("test")
+    check(switch:Look().parts[1]:IsShown() and not switch.looks.modern.knob:IsShown()
+        and chosen:Look().parts[1]:IsShown() and not chosen.looks.modern.fill.parts[1]:IsShown(),
+        "another skin draws its own look at once and hides the old one, without /reload")
+    UI.SetSkin("modern")
+    check(not switch.looks.test.parts[1]:IsShown() and switch.looks.modern.knob:IsShown()
+        and switch.looks.modern.glow.parts[1]:IsShown() and chosen.looks.modern.fill.parts[1]:IsShown()
+        and not other.looks.modern.fill.parts[1]:IsShown(),
+        "back in the first skin, each surface is as it was: the switch on, only the chosen entry on a card")
+    UI.skins.test = nil
+end
 
 -- Pages and tabs.
 check(navButton("Settings").bar:IsShown(), "the chosen icon carries the accent stroke")
