@@ -92,9 +92,9 @@ UI\Window\Report.lua
 UI\Window\News.lua
 UI\Window\Shared.lua
 UI\Window\Items.lua
-UI\Window\Areas\Aliases.lua
 UI\Window\Rows.lua
 UI\Window\Settings.lua
+UI\Window\Areas\Aliases.lua
 UI\Window\Areas\Chronicle.lua
 UI\Window\Areas\Fellows.lua
 UI\Window\Areas\Groups.lua

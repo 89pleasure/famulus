@@ -29,6 +29,9 @@ O.AREA_ICONS = { aliases = "tag", chronicle = "flag", fellows = "people" }
 -- button to remove them behind. A click calls item.open, the button
 -- item.remove.
 O.PERSON_ROWS = { alias = true, fellow = true }
+-- People a list shows at most: the fellow travellers' list, and the search
+-- per tab (rows are never freed); the rest are counted.
+O.FELLOW_ROWS = 60
 
 O.pages, O.pageOrder = {}, {}
 O.selectedTabs = {}
@@ -59,6 +62,14 @@ function O.CurrentTab(page)
         end
     end
     return page.tabs[1]
+end
+
+-- Forgets what the areas' views were narrowed to or armed for: on another
+-- page or tab, and when the window closes.
+function O.ResetViews()
+    O.tidyArmed = false
+    O.chronicleWho, O.chroniclePages, O.fellowStory = nil, nil, nil
+    O.journeyCharacter, O.journeyAll = nil, false
 end
 
 -- Whether any of an area's categories is switched on.

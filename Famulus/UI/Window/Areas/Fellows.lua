@@ -16,7 +16,7 @@ local tidyToken = 0
 -- third holds the switches. A click on someone gives them an alias.
 ---------------------------------------------------------------------------
 
-local FELLOW_ROWS = 60 -- people in the list; the search finds all of them
+local FELLOW_ROWS = O.FELLOW_ROWS -- people in the list; the search finds all of them
 local FELLOW_CARD_W, FELLOW_GAP = 320, 20 -- the person's card beside their story
 -- A fellow traveller's story: their card on the left, the book beside it.
 local FELLOW_BOOK_W = CONTENT_W - FELLOW_CARD_W - FELLOW_GAP
@@ -630,6 +630,6 @@ function O.DrawFellows(content, y, width, top, storyPerson, storyChapters, overv
     return y
 end
 
-O.FELLOW_ROWS, O.FELLOW_ASIDE = FELLOW_ROWS, FELLOW_CARD_W + FELLOW_GAP
+O.FELLOW_ASIDE = FELLOW_CARD_W + FELLOW_GAP
 O.Duration, O.Span, O.SessionChapters, O.ClassWord = Duration, Span, SessionChapters, ClassWord
 O.FellowStory, O.ShowStoryOf = FellowStory, ShowStoryOf

@@ -5,7 +5,6 @@ local UI = ns.UI
 local O = UI.Options
 
 local CONTENT_W, PERSON_ROWS = O.CONTENT_W, O.PERSON_ROWS
-local CreateAliasEditor = O.CreateAliasEditor
 -- First letter of an alias for its avatar; UTF-8 aware, upper case for
 -- plain letters.
 local Initial = UI.Initial
@@ -62,7 +61,7 @@ local function EnsureControls(row, kind)
         end)
         row.swatches:SetPoint("RIGHT", -14, 0)
     elseif kind == "aliasEdit" and not row.editor then
-        row.editor = CreateAliasEditor(row)
+        row.editor = O.CreateAliasEditor(row) -- Areas/Aliases.lua
     elseif kind == "action" and not row.action then
         row.action = UI.Button(row, function()
             row.item.click()

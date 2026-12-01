@@ -382,4 +382,4 @@ function O.ChronicleBars(content, tab)
     return y
 end
 
-O.WEEK, O.JourneyCharacter = WEEK, JourneyCharacter
+O.JourneyCharacter = JourneyCharacter

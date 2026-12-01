@@ -5,7 +5,7 @@ local L = ns.L
 local UI = ns.UI
 local O = UI.Options
 
-local WEEK = O.WEEK
+local WEEK = 7 * 86400
 local Duration, Span, SessionChapters, ShowStoryOf = O.Duration, O.Span, O.SessionChapters, O.ShowStoryOf
 
 ---------------------------------------------------------------------------

@@ -236,19 +236,23 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
 - **Files (split on 2026-12-01, the owner's request: `Options.lua` had grown to 4456 lines,
   near Lua's limit of 200 locals in a file's top-level chunk):** `UI/Window/` holds the window
   in parts, loaded in this order: `Shared.lua` (measures, the shared tables `pages`, `rows`,
-  `cards` ..., `CurrentTab`, `AreaOn`), `Items.lua` (items and the Settings page's tabs),
-  `Areas/Aliases.lua`, `Rows.lua` (rows and cards), `Settings.lua` (the settings tabs, list and
-  detail), `Areas/Chronicle.lua`, `Areas/Fellows.lua` (overview, story, tidying up),
-  `Areas/Groups.lua`, `Areas/Nearby.lua`, `Sidebar.lua`, then `Options.lua` (pages, search,
-  `Render`, head, tabs, reset, building, keeping in sync). They share one internal table,
+  `cards` ..., `CurrentTab`, `AreaOn`, `ResetViews`), `Items.lua` (items and the Settings page's
+  tabs), `Rows.lua` (rows and cards), `Settings.lua` (the settings tabs, list and detail), the
+  areas `Areas/Aliases.lua`, `Areas/Chronicle.lua`, `Areas/Fellows.lua` (overview, story, tidying
+  up) with the fellowship's tabs `Areas/Groups.lua` and `Areas/Nearby.lua`, `Sidebar.lua`, then
+  `Options.lua` (pages, search, `Render`, head, tabs, reset, building, keeping in sync). They share one internal table,
   `UI.Options` (`O` in each file), no global. State more than one file reads is a field of it
   (`O.window`, `O.currentPage`, `O.searchText`, `O.chronicleWho`, `O.fellowStory`,
-  `O.tidyArmed` ...), never a local copy. A file hands on what others need as `O.<Name>` at
+  `O.tidyArmed` ...), never a local copy (only `Options.lua`, which builds the window, also keeps
+  it as `window`). What an area's view is narrowed to or armed for is forgotten in one place,
+  `O.ResetViews()`, on another page or tab and when the window closes: new view state goes there. A file hands on what others need as `O.<Name>` at
   its end, and a later file takes it as a local at its top; what `Options.lua` defines
   (`Render`, `SelectPage`, `RefreshState`) the others call as `O.Render()` at run time. The
   areas draw their own parts of `Render`: `O.ChronicleBars` (the filters above the book) and
   `O.DrawFellows` (a story or the overview). A new file goes into the `.toc` before
-  `Options.lua`, after what it takes.
+  `Options.lua`, after what it takes at load time; the areas take only from the files before
+  them, never from each other (each area stands on its own), except the fellowship's tabs from
+  `Areas/Fellows.lua`.
 - **Time and date format (since 2026-11-26):** Settings › Language & time, below the language.
   The three have a tab of their own, so that General keeps how the addon
   behaves, and resetting General no longer resets the language.

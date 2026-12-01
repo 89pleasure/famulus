@@ -28,7 +28,7 @@ local BLOCK_GAP, BLOCK_TITLE = O.BLOCK_GAP, O.BLOCK_TITLE
 local pages, pageOrder, selectedTabs = O.pages, O.pageOrder, O.selectedTabs
 local rows, cards, embers, layouts = O.rows, O.cards, O.embers, O.layouts
 local CurrentTab = O.CurrentTab
-local AREA_ICONS, PERSON_ROWS = O.AREA_ICONS, O.PERSON_ROWS
+local AREA_ICONS, PERSON_ROWS, FELLOW_ROWS = O.AREA_ICONS, O.PERSON_ROWS, O.FELLOW_ROWS
 local InfoItem, SettingsTabs = O.InfoItem, O.SettingsTabs
 local RowRefresh, RowSetItem, CreateRow, CreateCard = O.RowRefresh, O.RowSetItem, O.CreateRow, O.CreateCard
 local RenderSplit, RefreshSplit = O.RenderSplit, O.RefreshSplit
@@ -205,7 +205,7 @@ local function SearchBlocks(query)
                             local haystack = person and ns.Lower(text) or (ns.Lower(text) .. " " .. context)
                             if string.find(haystack, query, 1, true) then
                                 -- Rows are never freed: no more people than the list shows.
-                                if person and people >= O.FELLOW_ROWS then
+                                if person and people >= FELLOW_ROWS then
                                     more = more + 1
                                 else
                                     hits[#hits + 1] = item
@@ -580,9 +580,7 @@ end
 
 function SelectPage(id)
     DisarmReset()
-    O.tidyArmed = false
-    O.chronicleWho, O.chroniclePages, O.fellowStory = nil, nil, nil
-    O.journeyCharacter, O.journeyAll = nil, false
+    O.ResetViews()
     O.currentPage = id
     if O.searchText ~= "" then
         window.search.edit:SetText("") -- triggers Render through the search callback
@@ -597,9 +595,7 @@ O.Render, O.SelectPage, O.RefreshState = Render, SelectPage, RefreshState
 
 local function SelectTab(id)
     DisarmReset()
-    O.tidyArmed = false
-    O.chronicleWho, O.chroniclePages, O.fellowStory = nil, nil, nil
-    O.journeyCharacter, O.journeyAll = nil, false
+    O.ResetViews()
     selectedTabs[O.currentPage] = id
     Render()
 end
@@ -847,9 +843,8 @@ local function Build()
         UI.CloseMenu()
         PlayEmbers(false)
         DisarmReset()
-        O.tidyArmed = false
-        renderedKey, railKey, O.chronicleWho, O.chroniclePages, O.fellowStory = nil, nil, nil, nil, nil
-        O.journeyCharacter, O.journeyAll = nil, false
+        O.ResetViews()
+        renderedKey, railKey = nil, nil
         O.listKey, O.detailKey = nil, nil
         window.search.edit:ClearFocus()
         if O.aliasEditor then
