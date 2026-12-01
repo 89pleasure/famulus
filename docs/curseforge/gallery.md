@@ -6,7 +6,7 @@ form of CurseForge may not take WebP. Make them in Git Bash (ffmpeg, see "Sound"
 docs/chronicle.md), in the order of the table:
 
 ```bash
-mkdir -p dist/gallery && i=1 && for n in window-lemon fellows story groups feed welcome aliases; do ffmpeg -loglevel error -y -i "website/assets/shots/$n-1593.webp" -q:v 2 "dist/gallery/$(printf %02d $i)-$n.jpg"; i=$((i+1)); done
+mkdir -p dist/gallery && i=1 && for n in window-lemon fellows story groups feed welcome aliases bronze; do ffmpeg -loglevel error -y -i "website/assets/shots/$n-1593.webp" -q:v 2 "dist/gallery/$(printf %02d $i)-$n.jpg"; i=$((i+1)); done
 ```
 
 `dist/gallery/` is in `.gitignore`. When a screenshot on the website changes, upload it here again.
@@ -21,3 +21,4 @@ The first picture shows real friends' names (the owner allowed them on the websi
 | `05-feed.jpg` | Live feed | The newest card on top, older ones as rows. |
 | `06-welcome.jpg` | Welcome | One click switches on the main features. |
 | `07-aliases.jpg` | Aliases | The aliases' settings, with a live picture of the chat. |
+| `08-bronze.jpg` | Forever bronze | The chronicle in Forever bronze: a bronze frame, gold headings and the game's tabs. |
