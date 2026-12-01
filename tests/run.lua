@@ -405,6 +405,15 @@ do
     ns.MigrateSaved({ dataVersion = 2, profile = "broken" }, "account")
     check(kept.profile.liveFeed.keep == "always" and kept.profile.liveFeed.sound == false
         and charKept.profile.liveFeed.keep == "always", "step 3 turns the live feed's kept cards into \"always\"")
+
+    -- Step 4: Moonglade and Alterac Mountains, pre-marked for every character, are forgotten.
+    local marked = { dataVersion = 3, zones = { ["Moonglade"] = true, ["m1450"] = true, ["Alterac Mountains"] = true,
+        ["m1416"] = true, ["Westfall"] = true, ["m102"] = true } }
+    ns.MigrateSaved(marked, "character")
+    ns.MigrateSaved({ dataVersion = 3 }, "character")
+    check(not marked.zones["Moonglade"] and not marked.zones["m1450"] and not marked.zones["Alterac Mountains"]
+        and not marked.zones["m1416"] and marked.zones["Westfall"] and marked.zones["m102"],
+        "step 4 forgets the two zones every character had pre-marked, by name and key, and keeps the rest")
 end
 mock.Fire("PLAYER_LOGIN")
 check(FamulusDB.newcomer == true, "Famulus new on the account is remembered at the first login")
@@ -2147,6 +2156,17 @@ do -- the map's pre-marking: only uncovered parts count, and a zone known by nam
         "a zone with parts shown only under the mouse is not explored")
     check(marked["m102"], "a zone known by its name only gets its map ID, so a change of language keeps it known")
     check(#Chronicle.Entries() == count, "switching on again writes nothing")
+    -- Forever uncovers a part of some zones for every character (Moonglade, Alterac Mountains).
+    Chronicle.mapBaseline[103] = 1
+    FamulusCharDB.zones = {}
+    enable("ownJourney", false)
+    enable("ownJourney")
+    check(not FamulusCharDB.zones["m103"] and not FamulusCharDB.zones["Duskwood"],
+        "a zone with no more parts uncovered than every character has is not explored")
+    Chronicle.mapBaseline[103] = nil
+    enable("ownJourney", false)
+    enable("ownJourney")
+    check(FamulusCharDB.zones["m103"], "without such a part, one uncovered part is enough")
     mock.state.explored, mock.state.mouseOver = explored, mouseOver
     FamulusCharDB.zones = zones
 end

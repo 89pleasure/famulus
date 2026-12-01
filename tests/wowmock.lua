@@ -866,6 +866,10 @@ C_Map = {
         elseif around and mapID == 2 then
             return { mapID = 2, name = around, mapType = 3, parentMapID = 900 }
         end
+        local named = ({ [1450] = "Moonglade", [1416] = "Alterac Mountains" })[mapID]
+        if named then
+            return { mapID = mapID, name = named, mapType = 3, parentMapID = 0 }
+        end
         return { mapID = mapID, name = "Elwynn Forest", parentMapID = mapID == 1 and 900 or 0 }
     end,
     -- mock.state.explored = { "<zone name>", ... }: zones with an uncovered part

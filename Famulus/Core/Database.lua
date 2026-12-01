@@ -193,6 +193,21 @@ local MIGRATIONS = {
     end },
     -- 3: the live feed's "keep" was a switch and is a choice of three (2026-11-30): on is "always".
     { account = KeepAlways, character = KeepAlways },
+    -- 4: the chronicle's pre-marking took Moonglade and Alterac Mountains as explored for every
+    -- character: Forever's map uncovers a part of each for everyone (2026-12-01). Forget them;
+    -- whoever was there has more parts uncovered, and the map marks them again at the next login.
+    { character = function(db)
+        if type(db.zones) ~= "table" then
+            return
+        end
+        for _, id in ipairs({ 1450, 1416 }) do
+            local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id)
+            if type(info) == "table" and type(info.name) == "string" then
+                db.zones[info.name] = nil
+            end
+            db.zones[ns.PlaceKey(id)] = nil
+        end
+    end },
 }
 ns.MIGRATIONS = MIGRATIONS
 ns.DATA_VERSION = #MIGRATIONS

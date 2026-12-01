@@ -55,6 +55,7 @@ Modules\Chronicle\Data\FinalBosses.lua
 Modules\Chronicle\Data\Milestones.lua
 Modules\Chronicle\Data\InstanceIcons.lua
 Modules\Chronicle\Data\InstanceKills.lua
+Modules\Chronicle\Data\MapBaseline.lua
 Modules\Chronicle\Data\Samples.lua
 Modules\Chronicle\OwnJourney.lua
 Modules\Chronicle\Companions.lua

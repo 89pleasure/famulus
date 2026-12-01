@@ -25,21 +25,23 @@ local LANDING = 1 -- seconds after a flight until the character counts as arrive
 local KILLS_DELAY = 2 -- seconds after a last boss until its kill count is read (the server may count it late)
 local explored = false
 
--- True if the map has an uncovered part. The client also lists parts it shows
+-- How many uncovered parts the map has. The client also lists parts it shows
 -- only under the mouse (isShownByMouseOver, Blizzard's MapExplorationDataProvider);
 -- they say nothing about exploring.
 local function Uncovered(textures)
+    local count = 0
     for _, texture in ipairs(type(textures) == "table" and textures or {}) do
         if type(texture) == "table" and not texture.isShownByMouseOver then
-            return true
+            count = count + 1
         end
     end
-    return false
+    return count
 end
 
 -- Marks the zones this character has explored before as seen, so that only
 -- a zone discovered from now on is an arrival. Reads the world map: every
--- zone below the topmost map that has an uncovered part. A zone already known
+-- zone below the topmost map that has more uncovered parts than every
+-- character has (ChronicleService.mapBaseline). A zone already known
 -- by its name gets its key (ns.PlaceKey) too, so it stays known when the
 -- client's language changes. Returns false if the map could not be read
 -- (inside an instance, say); then it is tried again at the next change of zone.
@@ -66,8 +68,9 @@ local function KnowExplored()
         return false
     end
     for _, info in ipairs(zones) do
-        if Chronicle.ZoneSeen(info.name) or Uncovered(exploration.GetExploredMapTextures(info.mapID)) then
-            local id = not ns.IsSecret(info.mapID) and type(info.mapID) == "number" and info.mapID or nil
+        local id = not ns.IsSecret(info.mapID) and type(info.mapID) == "number" and info.mapID or nil
+        if Chronicle.ZoneSeen(info.name)
+            or Uncovered(exploration.GetExploredMapTextures(info.mapID)) > (id and Chronicle.mapBaseline[id] or 0) then
             Chronicle.SeeZone(info.name, ns.PlaceKey(id))
         end
     end

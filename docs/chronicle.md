@@ -334,11 +334,18 @@ picture-book look are built and checked against the mock only.
     the next zone change tries again. If the API is missing, "for the first time since the
     chronicle has been running" applies as before. Whether both functions answer like this in
     the Forever client is not checked in game.
-    **Parts shown under the mouse (since 2026-12-01):** the function also lists parts the map
-    shows only under the mouse (`isShownByMouseOver`, Blizzard's `MapExplorationDataProvider`),
-    explored or not; they do not count (`Uncovered` in `OwnJourney.lua`). Found on Selma, a new
-    level 13 human: Moonglade and Alteracgebirge stood in her list without a visit. That these
-    parts were the cause is read from the UI source, not yet confirmed in game.
+    **Parts every character has (since 2026-12-01):** Selma, a new level 13 human, had
+    Moonglade and Alteracgebirge in her list without a visit. In game, `GetExploredMapTextures`
+    gave one ordinary part for each (not shown under the mouse), and all four characters of the
+    account had both, a bank character in Stormwind among them. So a zone counts only with more
+    uncovered parts than `ChronicleService.mapBaseline` names for it
+    (`Modules/Chronicle/Data/MapBaseline.lua`: world map ID to the parts every character has;
+    1450 Moonglade, 1416 Alterac Mountains, IDs and names confirmed in game). Migration step 4
+    forgets both zones, by name and key, in every character's list once; whoever was there has
+    more parts uncovered and is marked again at the next login. Parts the map shows only under
+    the mouse (`isShownByMouseOver`, Blizzard's `MapExplorationDataProvider`) do not count
+    either (`Uncovered` in `OwnJourney.lua`); none is known in Forever so far. Checked against
+    the mock only: whether a druid who was in Moonglade has more than one part.
   - **Places the map cannot tell (since 2026-12-01):** cities have no fog of war, so the map
     gives them no explored part, and instances are no zones of the map. After the character's
     saved data was lost (the owner emptied Kip's during development; Stormwind came again as
