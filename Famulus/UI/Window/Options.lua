@@ -4397,6 +4397,21 @@ ns:On("PROFILE_CHANGED", function()
     RequestRefresh("layout")
 end)
 
+-- New on the account: the window opens by itself, once, on the welcome
+-- page. A new player waited for something to happen and never typed /fam,
+-- so sharing stayed off. A moment after login, not under the loading screen.
+ns:On("LOGIN", function(first)
+    if not first then
+        return
+    end
+    C_Timer.After(3, function()
+        -- shortcut: in combat it stays closed for good, the chat line names /fam; open after combat if players miss it.
+        if UI.Welcome.Wanted() and not (window and window:IsShown()) and not InCombatLockdown() then
+            ns:ToggleOptions()
+        end
+    end)
+end)
+
 ---------------------------------------------------------------------------
 -- Entry in the game's own options (Options > AddOns): one button that
 -- opens the real window.
