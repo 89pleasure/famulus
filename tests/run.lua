@@ -6598,7 +6598,7 @@ do
         mock.Click(pageTab("Nearby"))
         mock.Advance(0.1)
         rows[2].famulus.scripts.OnEnter(rows[2].famulus)
-        check(rows[2].famulus:IsShown() and ns.UI.tip.text:GetText() == "Uses Famulus 0.6.0" and not ns.UI.tip.note:IsShown()
+        check(rows[2].famulus:IsShown() and ns.UI.tip.text:GetText() == "Uses v0.6.0" and not ns.UI.tip.note:IsShown()
             and not rows[2].famulus.logo.desaturated and rows[4].famulus.tip == "Uses Famulus"
             and rows[2].famulus.mockPoint[2] == rows[2].whisper and rows[2].famulus.mockPoint[3] == "LEFT",
             "lit before the whisper, the release in its tooltip: " .. tostring(ns.UI.tip.text:GetText()))

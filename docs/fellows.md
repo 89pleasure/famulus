@@ -363,7 +363,7 @@ without "Where your people are".
   get a Battle.net whisper (see below).
 - **Who uses Famulus (the owner's request, 2026-12-01; seen in game, "Funktioniert"):** a row
   of the tab has a column before the whisper with the logo (16 px, `UI.media.logo`): lit for
-  someone whose Famulus answered this session, its tooltip "Uses Famulus 0.6.0"
+  someone whose Famulus answered this session, its tooltip "Uses v0.6.0"
   (`ui_near_famulus_release`, without a plain release `ui_near_famulus`); grey for everyone
   else, one line "Not sharing, or doesn't use Famulus yet" (`ui_near_famulus_off`): without
   sharing a Famulus listens to nothing, so no answer cannot tell the two apart. Telling them
