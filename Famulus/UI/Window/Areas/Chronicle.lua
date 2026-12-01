@@ -10,14 +10,14 @@ local Initial = UI.Initial
 local layouts, GeneralItem, CategoryTab = O.layouts, O.GeneralItem, O.CategoryTab
 
 ---------------------------------------------------------------------------
--- Chronicle: the story of the player and their companions. Three tabs
+-- Chronicle: the story of the player and their friends. Three tabs
 -- tell it as a picture book; the switches that record it are in the settings.
 ---------------------------------------------------------------------------
 
 -- Whether anything writes into the chronicle right now.
 local function ChronicleRecording()
     local features = ns.features
-    return features.ownJourney.enabled or features.companions.enabled or features.sharing.enabled
+    return features.ownJourney.enabled or features.friends.enabled or features.sharing.enabled
 end
 
 -- An empty book says whether it waits for the first event or for a switch.
@@ -30,7 +30,7 @@ local CHRONICLE_EMPTY_ITEM = {
         return ChronicleRecording() and L.c_empty_on_desc or L.c_empty_desc
     end,
 }
--- The book narrowed to a companion who has nothing in it yet.
+-- The book narrowed to a friend who has nothing in it yet.
 local CHRONICLE_EMPTY_WHO_ITEM = {
     kind = "info",
     label = function()
@@ -43,7 +43,7 @@ local CHRONICLE_EMPTY_WHO_ITEM = {
 
 ---------------------------------------------------------------------------
 -- The rail beside the book (UI/Window/Rail.lua): the week in numbers, the
--- companions, the professions, the companions' profiles.
+-- friends, the professions, the friends' stats.
 ---------------------------------------------------------------------------
 
 local WEEK = 7 * 86400
@@ -96,23 +96,23 @@ local function ChronicleWeek()
     }
 end
 
--- A companion as the rail shows them; line: what stands below the name.
-local function Person(companion, line)
+-- A friend as the rail shows them; line: what stands below the name.
+local function Person(friend, line)
     local Chronicle = ns.ChronicleService
-    local person = { who = companion.who }
+    local person = { who = friend.who }
     return {
-        key = companion.who,
-        initial = Initial((Chronicle.Companion(person))),
-        class = Chronicle.Class(companion.who),
+        key = friend.who,
+        initial = Initial((Chronicle.Friend(person))),
+        class = Chronicle.Class(friend.who),
         name = Chronicle.Label(person),
         line = line,
-        level = companion.level and L.c_p_level:format(companion.level) or nil,
-        selected = O.chronicleWho == companion.who,
+        level = friend.level and L.c_p_level:format(friend.level) or nil,
+        selected = O.chronicleWho == friend.who,
     }
 end
 
--- A click on a companion narrows the book to them; a second one widens it.
-local function SelectCompanion(who)
+-- A click on a friend narrows the book to them; a second one widens it.
+local function SelectFriend(who)
     O.chronicleWho, O.chroniclePages = O.chronicleWho ~= who and who or nil, nil
     O.Render()
 end
@@ -165,22 +165,22 @@ local function ShowOlder()
     O.Render()
 end
 
--- The companions, the one heard of last first, each with their latest event.
+-- The friends, the one heard of last first, each with their latest event.
 -- The time comes first: a long event is cut off at the row's end, the time never.
-local function ChronicleCompanions(companions)
+local function ChronicleFriends(friends)
     local people = {}
-    for _, companion in ipairs(companions) do
-        local last = companion.last
+    for _, friend in ipairs(friends) do
+        local last = friend.last
         local line = last and (TimeOrDay(last.t) .. "  ·  " .. ns.ChronicleService.Text(last, true)) or nil
-        people[#people + 1] = Person(companion, line)
+        people[#people + 1] = Person(friend, line)
     end
     return {
         kind = "people",
-        title = L.c_companions,
+        title = L.c_friends,
         note = tostring(#people),
         hint = L.c_rail_filter,
         people = people,
-        onSelect = SelectCompanion,
+        onSelect = SelectFriend,
     }
 end
 
@@ -198,24 +198,24 @@ local function ChronicleCrafts()
     return { kind = "bars", title = L.c_crafts, bars = bars }
 end
 
--- One card per companion: who they are, and what they told about themselves.
-local function ChronicleBriefs(companions)
+-- One card per friend: who they are, and what they told about themselves.
+local function ChronicleBriefs(friends)
     local cards = {}
-    for _, companion in ipairs(companions) do
-        local card = Person(companion)
-        card.kind, card.onSelect, card.empty = "brief", SelectCompanion, L.c_no_profile
-        local profile = companion.profile
-        if profile and type(profile.stats) == "table" then
+    for _, friend in ipairs(friends) do
+        local card = Person(friend)
+        card.kind, card.onSelect, card.empty = "brief", SelectFriend, L.c_no_stats
+        local told = friend.stats
+        if told and type(told.numbers) == "table" then
             card.stats = {}
             for _, id in ipairs(ns.ChronicleService.STATISTICS) do
-                local value = tonumber(profile.stats[id])
+                local value = tonumber(told.numbers[id])
                 card.stats[#card.stats + 1] = { value = value and Number(value) or "-", label = L["c_stat_" .. id] }
             end
         end
         cards[#cards + 1] = card
     end
     if #cards == 0 then
-        return { { kind = "note", title = L.c_profiles, text = L.c_profiles_empty } }
+        return { { kind = "note", title = L.c_stats, text = L.c_stats_empty } }
     end
     return cards
 end
@@ -284,10 +284,10 @@ function layouts.chronicle()
         Tab("everyone", function()
             return true
         end, function()
-            local companions = Chronicle.Companions()
+            local friends = Chronicle.Friends()
             local cards = { ChronicleWeek() }
-            if #companions > 0 then
-                cards[2] = ChronicleCompanions(companions)
+            if #friends > 0 then
+                cards[2] = ChronicleFriends(friends)
             end
             return cards
         end, true),
@@ -305,21 +305,21 @@ function layouts.chronicle()
             cards[#cards + 1] = ChronicleCrafts()
             return cards
         end),
-        Tab("companions", function(entry)
+        Tab("friends", function(entry)
             return not Chronicle.IsOwn(entry)
         end, function()
-            return ChronicleBriefs(Chronicle.Companions())
+            return ChronicleBriefs(Chronicle.Friends())
         end, true),
     }, record
 end
 
--- Above the chronicle's book (a tab with a rail): the companion it is
+-- Above the chronicle's book (a tab with a rail): the friend it is
 -- narrowed to, with the way back, and the choice of character on My journey.
 -- Returns where the content goes on; without content it only hides the bars.
 function O.ChronicleBars(content, tab)
     local window = O.window
     local y = 0
-    -- Narrowed to a companion, the book says so above it, with the way back.
+    -- Narrowed to a friend, the book says so above it, with the way back.
     if content and O.chronicleWho then
         local bar = window.bookFilter
         if not bar then
@@ -329,10 +329,10 @@ function O.ChronicleBars(content, tab)
             bar.text:SetPoint("LEFT", 2, 0)
             bar.text:SetJustifyV("MIDDLE")
             bar.clear = UI.Button(bar, function()
-                SelectCompanion(O.chronicleWho)
+                SelectFriend(O.chronicleWho)
             end, "secondary")
             bar.clear:SetPoint("LEFT", bar.text, "RIGHT", 6, 0)
-            -- What you did together is the fellow travellers' to tell.
+            -- What you did together is the companions' to tell.
             bar.toStory = UI.Button(bar, function()
                 O.ShowStoryOf(bar.guid)
             end, "secondary")
@@ -341,8 +341,8 @@ function O.ChronicleBars(content, tab)
         end
         bar.text:SetText(L.c_only_who:format(ns.ChronicleService.Label({ who = O.chronicleWho })))
         bar.clear:SetLabel(L.c_show_all)
-        bar.guid = ns:IsCategoryEnabled("fellows") and ns.FellowService.Find(O.chronicleWho) or nil
-        bar.toStory:SetLabel(L.ui_fellow_story)
+        bar.guid = ns:IsCategoryEnabled("campfire") and ns.CompanionService.Find(O.chronicleWho) or nil
+        bar.toStory:SetLabel(L.ui_companion_story)
         bar.toStory:SetShown(bar.guid ~= nil)
         bar:ClearAllPoints()
         bar:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)

@@ -42,7 +42,7 @@ local EXPECT_PRESENT = {
     "securecallfunction",
     "hooksecurefunc",
     "EventRegistry.RegisterCallback",
-    -- What Core/GroupService.lua and the fellow travellers' page lean on.
+    -- What Core/GroupService.lua and the companions' page lean on.
     "IsInRaid",
     "IsInInstance",
     "UnitIsConnected",
@@ -57,7 +57,7 @@ local EXPECT_PRESENT = {
     "C_FriendList.ShowFriends",
     "BNConnected",
     "C_FriendList.IsIgnored", -- (sharing hears nobody the player ignores)
-    -- What Modules/Fellows/NearbyService.lua uses to tell who is nearby:
+    -- What Modules/Campfire/NearbyService.lua uses to tell who is nearby:
     -- Battle.net friends in this game, who of them is out of reach, quiet
     -- places, and the whisper (to Battle.net friends by Battle.net).
     "BNET_CLIENT_WOW",
@@ -232,7 +232,7 @@ local function CheckMedia()
     table.sort(missing)
     Add("media", "instance icons", #missing == 0 and "ok" or "warn", #missing == 0 and ("all " .. total .. " loaded")
         or string.format("%d of %d missing, the kind's picture stays empty there: %s", #missing, total, table.concat(missing, ", ")))
-    -- The crest of a fellow traveller: the game's class icons, and the ring
+    -- The crest of a companion: the game's class icons, and the ring
     -- drawn as a paused Cooldown swipe.
     local classes = probeFrame:CreateTexture()
     if classes:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles") and type(CLASS_ICON_TCOORDS) == "table" then
@@ -387,7 +387,7 @@ local function CheckNames()
     else
         Add("names", "Battle.net friends", "warn", "BNGetNumFriends or C_BattleNet.GetFriendAccountInfo is missing")
     end
-    -- Tidying up the fellow travellers compares with the friends list and the
+    -- Tidying up the companions compares with the friends list and the
     -- guild roster, also for people who are offline: whether both list them,
     -- and with GUIDs. Counts only, no names.
     local IsPlainText = ns.ChatService.IsPlainText
@@ -640,7 +640,7 @@ end
 -- Quest probe: does the client tell when a party member's quests change, and
 -- does C_QuestLog.IsUnitOnQuest hold at a distance? Traced in developer mode
 -- (kind QUEST) to learn whether the groups can list quests done together.
--- shortcut: a measurement only; remove once docs/fellows.md has the answer.
+-- shortcut: a measurement only; remove once docs/campfire.md has the answer.
 local QUEST_EVENTS = { "UNIT_QUEST_LOG_CHANGED", "QUEST_ACCEPTED", "QUEST_WATCH_UPDATE", "QUEST_TURNED_IN", "QUEST_REMOVED" }
 local questsOf = {} -- [guid] = { [questID] = true }: which of the player's quests a party member was on
 

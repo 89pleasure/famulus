@@ -1,4 +1,4 @@
--- The fellowship's tab "Groups": every group you were in, as a book, and the week beside it.
+-- The campfire's tab "Groups": every group you were in, as a book, and the week beside it.
 
 local _, ns = ...
 local L = ns.L
@@ -9,35 +9,35 @@ local WEEK = 7 * 86400
 local Duration, Span, SessionChapters, ShowStoryOf = O.Duration, O.Span, O.SessionChapters, O.ShowStoryOf
 
 ---------------------------------------------------------------------------
--- The timeline: every group you were in, the newest first, as a book. A
+-- The tab "Groups": every group you were in, the newest first, as a book. A
 -- card per group (where, when, who, and how often the same people came
 -- together again), the people you met and the bond tiers you reached. It
 -- tells only who was together with whom; what happened is the chronicle's.
 -- The rail beside it sums up the week.
 ---------------------------------------------------------------------------
 
-local TIMELINE_ROWS = 50 -- events in the book; older groups stay in the saved data
+local GROUPS_ROWS = 50 -- events in the book; older groups stay in the saved data
 local RUN_SHORT = 60 -- a group shorter than this, without a boss, is not told
 local RUN_NOTE = 5 * 60 -- joined this much later or left this much earlier: the plate says when
 local REGULAR_PEOPLE = 5 -- of a group, the first ones are looked at for coming together again
-local TIMELINE_PEOPLE = 5 -- rows of the rail's list
+local GROUPS_PEOPLE = 5 -- rows of the rail's list
 
-local TIMELINE_EMPTY_ITEM = {
+local GROUPS_EMPTY_ITEM = {
     kind = "info",
     label = function()
-        return L.ui_run_empty
+        return L.ui_group_empty
     end,
     desc = function()
-        return L.ui_run_empty_desc
+        return L.ui_group_empty_desc
     end,
 }
 
--- (The timeline names a person by AliasService.Short, the alias or else the
+-- (The tab names a person by AliasService.Short, the alias or else the
 -- first name, and lists names with ns.NameList.)
 
 -- From when to when someone was with a group; until now while it lasts.
 local function Presence(run, guid, seen, open, now)
-    if run == open and ns.FellowService.IsTogether(guid) then
+    if run == open and ns.CompanionService.IsTogether(guid) then
         return seen.f, now
     end
     return seen.f, seen.l
@@ -65,11 +65,11 @@ end
 -- The people of a set in the same order wherever they are named: the most
 -- time together first.
 local function ByTimeTogether(guids, data)
-    local Fellows = ns.FellowService
+    local Companions = ns.CompanionService
     local seconds, list = {}, {}
     for index, guid in ipairs(guids) do
         list[index] = guid
-        seconds[guid] = Fellows.Seconds(guid, data.byGuid[guid], data.now)
+        seconds[guid] = Companions.Seconds(guid, data.byGuid[guid], data.now)
     end
     table.sort(list, function(a, b)
         if seconds[a] ~= seconds[b] then
@@ -122,20 +122,20 @@ end
 -- list, and per group its people and the set of them that came together
 -- most often so far. nil without any group. Made once per drawing (`window.drawn`):
 -- the tab's cards, its book and its rail all ask.
-local function TimelineData()
+local function GroupsData()
     local drawn = O.window.drawn
-    if drawn.timelineData ~= nil then
-        return drawn.timelineData or nil
+    if drawn.groupsData ~= nil then
+        return drawn.groupsData or nil
     end
-    drawn.timelineData = false
-    local Fellows = ns.FellowService
-    local runs, open = Fellows.Runs()
+    drawn.groupsData = false
+    local Companions = ns.CompanionService
+    local runs, open = Companions.Groups()
     if #runs == 0 then
         return nil
     end
     local now = time()
     local byGuid = {}
-    for _, each in ipairs(Fellows.List()) do
+    for _, each in ipairs(Companions.List()) do
         byGuid[each.guid] = each.person
     end
     local counts, told, metIn = {}, {}, {}
@@ -165,14 +165,14 @@ local function TimelineData()
             end
         end
     end
-    drawn.timelineData = { runs = runs, open = open, now = now, byGuid = byGuid, told = told, metIn = metIn }
-    return drawn.timelineData
+    drawn.groupsData = { runs = runs, open = open, now = now, byGuid = byGuid, told = told, metIn = metIn }
+    return drawn.groupsData
 end
 
 -- When each person reached a new bond tier, as far as the groups tell: the
 -- walk starts from the time before the first of them.
 local function TierMoments(data)
-    local Fellows = ns.FellowService
+    local Companions = ns.CompanionService
     local spans, order = {}, {}
     for _, run in ipairs(data.runs) do
         for guid, seen in pairs(run.who or {}) do
@@ -194,15 +194,15 @@ local function TierMoments(data)
         for _, span in ipairs(list) do
             logged = logged + math.max(0, span.l - span.f)
         end
-        local running = math.max(0, Fellows.Seconds(guid, data.byGuid[guid], data.now) - logged)
-        local tier = Fellows.Tier(running)
+        local running = math.max(0, Companions.Seconds(guid, data.byGuid[guid], data.now) - logged)
+        local tier = Companions.Tier(running)
         for _, span in ipairs(list) do
             local length = math.max(0, span.l - span.f)
-            local nextAt = Fellows.TIERS[tier + 1]
+            local nextAt = Companions.TIERS[tier + 1]
             while nextAt and running + length >= nextAt do
                 moments[#moments + 1] = { guid = guid, tier = tier + 1, t = span.f + (nextAt - running) }
                 tier = tier + 1
-                nextAt = Fellows.TIERS[tier + 1]
+                nextAt = Companions.TIERS[tier + 1]
             end
             running = running + length
         end
@@ -212,8 +212,8 @@ end
 
 -- A person's crest as the book shows it: where they stand on the way to the next tier.
 local function CrestOf(guid, person, now)
-    local Fellows = ns.FellowService
-    local _, progress = Fellows.Tier(Fellows.Seconds(guid, person, now))
+    local Companions = ns.CompanionService
+    local _, progress = Companions.Tier(Companions.Seconds(guid, person, now))
     return { name = person.name, class = person.class, progress = progress }
 end
 
@@ -230,20 +230,20 @@ local function RunEvent(each, data)
     local where = #zones > 0 and ns.NameList(zones) or nil
     local title
     if run.raid then
-        title = where and L.ui_run_raid:format(where) or L.ui_run_raid_nowhere
+        title = where and L.ui_group_raid:format(where) or L.ui_group_raid_nowhere
     else
-        title = where and L.ui_run_title:format(where) or L.ui_fellow_together
+        title = where and L.ui_group_title:format(where) or L.ui_companion_together
     end
     local parts = {
-        run == data.open and L.ui_run_since:format(ns.FormatTime(run.f)) or Span(run.f, finish),
-        Duration(finish - run.f) or L.ui_fellow_minutes:format(0),
+        run == data.open and L.ui_group_since:format(ns.FormatTime(run.f)) or Span(run.f, finish),
+        Duration(finish - run.f) or L.ui_companion_minutes:format(0),
     }
     if run.raid and run.n then
-        parts[#parts + 1] = ns.Plural("ui_run_people", run.n):format(run.n)
+        parts[#parts + 1] = ns.Plural("ui_group_people", run.n):format(run.n)
     end
     local bosses = tonumber(run.b) or 0
     if bosses > 0 then
-        parts[#parts + 1] = ns.Plural("ui_fellow_bosses", bosses):format(bosses)
+        parts[#parts + 1] = ns.Plural("ui_companion_bosses", bosses):format(bosses)
     end
     -- A raid keeps only the number of people; a party says who, and who
     -- came later or left earlier.
@@ -254,9 +254,9 @@ local function RunEvent(each, data)
             local from, to = Presence(run, member.guid, member.seen, data.open, data.now)
             local note
             if to < finish - RUN_NOTE then
-                note = L.ui_run_until:format(ns.FormatTime(to))
+                note = L.ui_group_until:format(ns.FormatTime(to))
             elseif from > run.f + RUN_NOTE then
-                note = L.ui_run_from:format(ns.FormatTime(from))
+                note = L.ui_group_from:format(ns.FormatTime(from))
             end
             plates[#plates + 1] = { name = ns.AliasService.Short(member.person.name), class = member.person.class, note = note }
         end
@@ -267,10 +267,10 @@ local function RunEvent(each, data)
         for index, guid in ipairs(ByTimeTogether(each.again.guids, data)) do
             names[index] = ns.AliasService.Short(data.byGuid[guid].name)
         end
-        foot = ns.Plural("ui_run_again", each.again.count):format(ns.NameList(names), each.again.count)
+        foot = ns.Plural("ui_group_again", each.again.count):format(ns.NameList(names), each.again.count)
     end
     return {
-        kind = "fellow",
+        kind = "companion",
         noPicture = true,
         title = title,
         detail = table.concat(parts, "  ·  "),
@@ -287,11 +287,11 @@ local function MeetEvent(guid, person, data)
     local first = tonumber(person.first)
     local zone = type(person.firstZone) == "string" and person.firstZone or nil
     local level = tonumber(person.firstLevel)
-    local detail = zone and level and L.ui_run_met_where_level:format(zone, level)
-        or zone and L.c_in:format(zone) or level and L.ui_fellow_met_detail:format(level) or nil
+    local detail = zone and level and L.ui_group_met_where_level:format(zone, level)
+        or zone and L.c_in:format(zone) or level and L.ui_companion_met_detail:format(level) or nil
     return {
         kind = "bond",
-        title = L.ui_run_met:format(ns.AliasService.Short(person.name)),
+        title = L.ui_group_met:format(ns.AliasService.Short(person.name)),
         detail = detail,
         when = ns.FormatTime(first),
         crest = CrestOf(guid, person, data.now),
@@ -309,8 +309,8 @@ local function TierEvent(moment, data)
     return {
         kind = "bond",
         big = moment.tier >= 3, -- like the badge: from Trusted on in the accent
-        title = L.ui_run_tier:format(ns.AliasService.Short(person.name), ns.Lower(L["ui_bond_" .. moment.tier])),
-        detail = L.ui_run_tier_detail:format(math.floor(ns.FellowService.TIERS[moment.tier] / 3600)),
+        title = L.ui_group_tier:format(ns.AliasService.Short(person.name), ns.Lower(L["ui_bond_" .. moment.tier])),
+        detail = L.ui_group_tier_detail:format(math.floor(ns.CompanionService.TIERS[moment.tier] / 3600)),
         when = ns.FormatTime(moment.t),
         crest = CrestOf(moment.guid, person, data.now),
         onClick = function()
@@ -325,15 +325,15 @@ end
 -- One chapter per session of play, as in the chronicle: a pause of
 -- Sessions.GAP between the end of an event and the start of the chapter
 -- begins the next. Returns nil if there is nothing to tell.
-local function TimelineBook()
+local function GroupsBook()
     -- Once per drawing: the cards ask whether there is a book, then it is laid out.
-    local built = O.window.drawn.timelineBook
+    local built = O.window.drawn.groupsBook
     if built then
         return built[1], built[2]
     end
     built = {}
-    O.window.drawn.timelineBook = built
-    local data = TimelineData()
+    O.window.drawn.groupsBook = built
+    local data = GroupsData()
     if not data then
         return nil
     end
@@ -364,19 +364,19 @@ local function TimelineBook()
         end
         return a.title < b.title
     end)
-    local chapters, more = SessionChapters(events, data.now, TIMELINE_ROWS)
-    built[1], built[2] = chapters, more and L.ui_run_more or nil
+    local chapters, more = SessionChapters(events, data.now, GROUPS_ROWS)
+    built[1], built[2] = chapters, more and L.ui_group_more or nil
     return built[1], built[2]
 end
 
 -- The week beside the book: the time in groups and what came of it, the
 -- group that came together most often, and with whom you spent the most time.
-local function TimelineRail()
-    local data = TimelineData()
+local function GroupsRail()
+    local data = GroupsData()
     if not data then
         return nil
     end
-    local Fellows = ns.FellowService
+    local Companions = ns.CompanionService
     local since = data.now - WEEK
     local total, count, perPerson, sets, best = 0, 0, {}, {}, nil
     for _, each in ipairs(data.told) do
@@ -432,11 +432,11 @@ local function TimelineRail()
             kind = "stats",
             title = L.c_week,
             stats = {
-                { value = Duration(total) or L.ui_fellow_minutes:format(0), label = L.ui_run_week_time, wide = true },
-                { value = tostring(count), label = L.ui_run_week_runs },
-                { value = tostring(#people), label = L.ui_run_week_people },
-                { value = tostring(met), label = L.ui_run_week_met },
-                { value = tostring(tiers), label = L.ui_run_week_tiers },
+                { value = Duration(total) or L.ui_companion_minutes:format(0), label = L.ui_group_week_time, wide = true },
+                { value = tostring(count), label = L.ui_group_week_groups },
+                { value = tostring(#people), label = L.ui_group_week_people },
+                { value = tostring(met), label = L.ui_group_week_met },
+                { value = tostring(tiers), label = L.ui_group_week_tiers },
             },
         },
     }
@@ -449,33 +449,33 @@ local function TimelineRail()
         end
         cards[#cards + 1] = {
             kind = "group",
-            title = L.ui_run_regular,
-            note = L.ui_run_regular_count:format(best.count),
+            title = L.ui_group_regular,
+            note = L.ui_group_regular_count:format(best.count),
             people = crests,
             names = ns.NameList(names),
-            line = L.ui_fellow_day_time:format(Duration(best.seconds) or L.ui_fellow_minutes:format(0)),
-            text = L.ui_run_regular_desc,
+            line = L.ui_companion_day_time:format(Duration(best.seconds) or L.ui_companion_minutes:format(0)),
+            text = L.ui_group_regular_desc,
         }
     end
     if #people > 0 then
         local rows = {}
-        for index = 1, math.min(TIMELINE_PEOPLE, #people) do
+        for index = 1, math.min(GROUPS_PEOPLE, #people) do
             local guid = people[index]
             local person = data.byGuid[guid]
-            local tier = Fellows.Tier(Fellows.Seconds(guid, person, data.now))
+            local tier = Companions.Tier(Companions.Seconds(guid, person, data.now))
             rows[index] = {
                 key = guid,
                 initial = UI.Initial(person.name),
                 class = person.class,
                 name = ns.AliasService.Get(person.name) or person.name,
                 line = L["ui_bond_" .. tier],
-                level = Duration(perPerson[guid]) or L.ui_fellow_minutes:format(0),
+                level = Duration(perPerson[guid]) or L.ui_companion_minutes:format(0),
             }
         end
         cards[#cards + 1] = {
             kind = "people",
-            title = L.ui_run_most,
-            note = L.ui_run_most_note,
+            title = L.ui_group_most,
+            note = L.ui_group_most_note,
             people = rows,
             onSelect = ShowStoryOf,
         }
@@ -483,23 +483,23 @@ local function TimelineRail()
     return cards
 end
 
-local function FellowTimelineTab()
+local function GroupsTab()
     return {
-        id = "timeline",
-        category = "fellows",
+        id = "groups",
+        category = "campfire",
         label = function()
-            return L.ui_tab_timeline
+            return L.ui_tab_groups
         end,
         settings = {},
         -- The groups are told as a book; a card only says that it is empty.
         blocks = function()
-            if TimelineBook() then
+            if GroupsBook() then
                 return {}
             end
-            return { { items = { TIMELINE_EMPTY_ITEM } } }
+            return { { items = { GROUPS_EMPTY_ITEM } } }
         end,
-        book = TimelineBook,
-        rail = TimelineRail,
+        book = GroupsBook,
+        rail = GroupsRail,
         -- The search finds the people on the overview, not here again.
         search = function()
             return {}
@@ -507,4 +507,4 @@ local function FellowTimelineTab()
     }
 end
 
-O.FellowTimelineTab = FellowTimelineTab
+O.GroupsTab = GroupsTab

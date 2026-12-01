@@ -7,7 +7,7 @@
 --   cards = {
 --       { kind = "stats", title = "This week", note = "Kip",
 --         stats = { { value = "19", plus = "+4", label = "Level" }, ... } },
---       { kind = "people", title = "Companions", note = "3", hint = "Click a name ...",
+--       { kind = "people", title = "Friends", note = "3", hint = "Click a name ...",
 --         people = { { key = "<who>", initial = "J", class = "MAGE", name = "Jule",
 --                      line = "Reached level 22  ·  19:58", level = "Level 22",
 --                      selected = false } },
@@ -16,9 +16,9 @@
 --         bars = { { label = "Tailoring", value = 92, max = 150 } } },
 --       { kind = "brief", key = "<who>", initial = "J", class = "MAGE", name = "Jule",
 --         level = "Level 21",
---         selected = false, stats = { ... } or nil, empty = "No profile",
+--         selected = false, stats = { ... } or nil, empty = "No stats",
 --         onSelect = function(key) end },
---       { kind = "note", title = "Profiles", text = "..." },
+--       { kind = "note", title = "Stats", text = "..." },
 --       { kind = "select", title = "Character", text = "Kip Hollow",
 --         values = { { value = "Kip Hollow", text = "Kip Hollow" } }, current = "Kip Hollow",
 --         onSelect = function(value) end },
@@ -362,7 +362,7 @@ function layouts.bars(card, spec, width)
     return y + 4
 end
 
--- A companion's profile: the person on top, their numbers below.
+-- A friend's stats: the person on top, their numbers below.
 function layouts.brief(card, spec, width)
     local row = Row(card, 1)
     SetRow(row, spec, width, spec.onSelect)

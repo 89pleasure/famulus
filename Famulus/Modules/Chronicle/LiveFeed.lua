@@ -1,4 +1,4 @@
--- Shows what companions have just experienced as a card on screen
+-- Shows what friends have just experienced as a card on screen
 -- (UI/Feed.lua), each kind of event with its own switch. The player's own
 -- events appear only if asked for (option "own", off from the start): the
 -- feed is about the others. A friend's card has a button to react to it, as
@@ -20,7 +20,7 @@ local _, ns = ...
 -- "reaction": a friend reacted to one of the player's events (Sharing.lua).
 -- "joined": someone is new on Famulus (Sharing.lua).
 -- "readiness": a friend's new readiness, and an interest in the player's
--- (Modules/Fellows/Readiness.lua).
+-- (Modules/Campfire/Readiness.lua).
 local KINDS = { "level", "death", "boss", "pvpRank", "instance", "achievement", "ability", "mount", "item", "profession", "skill", "milestone", "joined", "readiness", "zone", "reaction" }
 local OFF_BY_DEFAULT = { zone = true }
 -- The window shows the kinds as a group of chips ("kinds"), each with the
@@ -393,7 +393,7 @@ local function OnGroupOffer(who)
     end)
 end
 
--- A friend's new readiness (Modules/Fellows/Readiness.lua): who in its head,
+-- A friend's new readiness (Modules/Campfire/Readiness.lua): who in its head,
 -- "Up for The Deadmines" and when below, and the actions: say the player
 -- would come along (once; the card then goes, as after a reaction), or a
 -- whisper. interest: what the click does, nil for none (a sample's lights up).

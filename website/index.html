@@ -103,7 +103,7 @@
     </a>
     <div class="nav__links">
       <a href="#chronicle" data-i18n="nav_chronicle">Chronicle</a>
-      <a href="#fellows" data-i18n="nav_fellows">Fellowship</a>
+      <a href="#campfire" data-i18n="nav_campfire">Campfire</a>
       <a href="#feed" data-i18n="nav_feed">Live feed</a>
       <a href="#aliases" data-i18n="nav_aliases">Aliases</a>
     </div>
@@ -211,7 +211,7 @@
         </header>
 
         <!-- As in the addon: the book, and beside it a rail with the week in
-             numbers and the companions. A click on one shows only their events. -->
+             numbers and the friends. A click on one shows only their events. -->
         <div class="journal">
           <div class="journal__book">
             <div class="booktabs" role="tablist" id="book-tabs" aria-label="Chronicle views" data-i18n-attr="aria-label:ch_tabs">
@@ -236,28 +236,28 @@
       </div>
     </section>
 
-    <!-- 02 Fellowship ------------------------------------------------------>
-    <section class="section section--tinted" id="fellows">
+    <!-- 02 Campfire -------------------------------------------------------->
+    <section class="section section--tinted" id="campfire">
       <div class="wrap">
         <header class="section__head">
-          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-people"/></svg></span><span data-i18n="fw_eyebrow">Fellowship</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="fw_title">Nine bosses with Lena, seven with Jonas.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="fw_lead">Who was in your group for that last dungeon? Fellowship shows who you played with and how much time you spent together. Open “Your story” to see where you first met and which bosses you took down together.</p>
+          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-people"/></svg></span><span data-i18n="cf_eyebrow">Campfire</span></p>
+          <h2 class="reveal" style="--i:1" data-i18n="cf_title">Nine bosses with Lena, seven with Jonas.</h2>
+          <p class="lead reveal" style="--i:2" data-i18n="cf_lead">Who was in your group for that last dungeon? The campfire shows who you played with and how much time you spent together. Open “Your story” to see where you first met and which bosses you took down together.</p>
         </header>
 
         <!-- As in the addon: the three closest as tiles, everyone else in a
              list; a click opens your story with that person. -->
-        <div class="booktabs fellows__tabs" role="tablist" id="fellows-tabs" aria-label="Fellowship" data-i18n-attr="aria-label:fw_tabs">
-          <button type="button" role="tab" id="fellows-tab-overview" aria-controls="fellows-demo" aria-selected="true" data-view="overview" data-i18n="fw_tab_overview">Overview</button>
-          <button type="button" role="tab" id="fellows-tab-nearby" aria-controls="fellows-demo" aria-selected="false" tabindex="-1" data-view="nearby" data-i18n="fw_tab_nearby">Campfire</button>
+        <div class="booktabs campfire__tabs" role="tablist" id="campfire-tabs" aria-label="Campfire" data-i18n-attr="aria-label:cf_tabs">
+          <button type="button" role="tab" id="campfire-tab-companions" aria-controls="campfire-demo" aria-selected="true" data-view="companions" data-i18n="cf_tab_companions">Companions</button>
+          <button type="button" role="tab" id="campfire-tab-readiness" aria-controls="campfire-demo" aria-selected="false" tabindex="-1" data-view="readiness" data-i18n="cf_tab_readiness">Readiness</button>
         </div>
-        <div class="fellows" id="fellows-demo" role="tabpanel" aria-labelledby="fellows-tab-overview"></div>
-        <p class="hint" id="fw-said" aria-live="polite" data-i18n="fw_hint">Pick a player to open your story with them. Try the speech bubble to see how whispering works.</p>
+        <div class="campfire" id="campfire-demo" role="tabpanel" aria-labelledby="campfire-tab-companions"></div>
+        <p class="hint" id="cf-said" aria-live="polite" data-i18n="cf_hint">Pick a player to open your story with them. Try the speech bubble to see how whispering works.</p>
 
         <ul class="points">
-          <li><h3 data-i18n="fw_p1_t">A bond that grows</h3><p data-i18n="fw_p1_d">Your bond grows as you spend time together. The bond ring around the crest shows your progress towards the next tier.</p></li>
-          <li><h3 data-i18n="fw_p2_t">Nearby</h3><p data-i18n="fw_p2_d">See which friends and guildmates are in your zone and whisper them directly. Whispers work even if they don’t use Famulus.</p></li>
-          <li><h3 data-i18n="fw_p3_t">Your group history stays on your computer</h3><p data-i18n="fw_p3_d">Nothing is sent to anyone. Famulus starts recording groups once you turn Fellowship on. Battlegrounds and arenas don’t count.</p></li>
+          <li><h3 data-i18n="cf_p1_t">A bond that grows</h3><p data-i18n="cf_p1_d">Your bond grows as you spend time together. The bond ring around the crest shows your progress towards the next tier.</p></li>
+          <li><h3 data-i18n="cf_p2_t">Nearby</h3><p data-i18n="cf_p2_d">See which friends and guildmates are in your zone and whisper them directly. Whispers work even if they don’t use Famulus.</p></li>
+          <li><h3 data-i18n="cf_p3_t">Your group history stays on your computer</h3><p data-i18n="cf_p3_d">Nothing is sent to anyone. Famulus starts recording groups once you turn on “Record my companions”. Battlegrounds and arenas don’t count.</p></li>
         </ul>
       </div>
     </section>
@@ -333,7 +333,7 @@
               <div class="fwin__search" aria-hidden="true"><svg class="icon" width="14" height="14"><use href="#i-search"/></svg><span data-i18n="w_search">Search settings</span></div>
               <div class="fwin__nav">
                 <span class="fwin__card" aria-hidden="true"><span class="fwin__tile"><svg class="icon" width="20" height="20"><use href="#i-flag"/></svg></span><span class="fwin__name" data-i18n="w_chronicle">Chronicle</span><b>18</b></span>
-                <span class="fwin__card" aria-hidden="true"><span class="fwin__tile"><svg class="icon" width="20" height="20"><use href="#i-people"/></svg></span><span class="fwin__name" data-i18n="w_fellows">Fellowship</span><b>6</b></span>
+                <span class="fwin__card" aria-hidden="true"><span class="fwin__tile"><svg class="icon" width="20" height="20"><use href="#i-people"/></svg></span><span class="fwin__name" data-i18n="w_campfire">Campfire</span><b>6</b></span>
                 <button type="button" class="fwin__card" data-tab="names" aria-current="page"><span class="fwin__tile"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-tag"/></svg></span><span class="fwin__name" data-i18n="w_aliases">Aliases</span><b id="alias-count"></b></button>
               </div>
               <div class="fwin__nav fwin__nav--foot">
@@ -367,7 +367,7 @@
                   <div class="fwin__tabs" aria-hidden="true">
                     <span data-i18n="w_tab_general">General</span>
                     <span data-i18n="w_chronicle">Chronicle</span>
-                    <span data-i18n="w_fellows">Fellowship</span>
+                    <span data-i18n="w_campfire">Campfire</span>
                     <span class="is-chosen" data-i18n="w_aliases">Aliases</span>
                     <span data-i18n="w_tab_appearance">Appearance</span>
                     <span data-i18n="w_tab_language">Language &amp; time</span>
@@ -406,7 +406,7 @@
     </section>
 
     <!-- 05 Screenshots: the addon in the game, with the
-         samples of /fam chronicle demo and /fam fellows demo
+         samples of /fam chronicle demo and /fam companions demo
          (tools/make_shot.js). A click opens the large picture. -------------->
     <section class="section section--tinted" id="shots">
       <div class="wrap">
@@ -422,8 +422,8 @@
           <div class="slider__view">
             <div class="slider__track" id="shots-track" aria-live="off">
             <figure class="slide" aria-roledescription="slide">
-              <img src="assets/shots/fellows-1180.webp" srcset="assets/shots/fellows-1180.webp 1180w, assets/shots/fellows-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="Three cards for the closest companions, with more players listed beneath." data-i18n-attr="alt:sh_fellows_alt">
-              <figcaption data-i18n="sh_fellows">Fellowship shows your closest companions and other players you’ve grouped with.</figcaption>
+              <img src="assets/shots/companions-1180.webp" srcset="assets/shots/companions-1180.webp 1180w, assets/shots/companions-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="Three cards for the closest companions, with more players listed beneath." data-i18n-attr="alt:sh_companions_alt">
+              <figcaption data-i18n="sh_companions">The campfire shows your closest companions and other players you’ve grouped with.</figcaption>
             </figure>
             <figure class="slide" aria-roledescription="slide">
               <img src="assets/shots/story-1180.webp" srcset="assets/shots/story-1180.webp 1180w, assets/shots/story-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="Mira’s profile and bond appear on the left. A book of shared sessions is on the right." data-i18n-attr="alt:sh_story_alt">
@@ -552,11 +552,11 @@
               <div class="faq">
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_friends">Do my friends need Famulus too?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_friends">No. You can record your own journey and use Fellowship, Nearby and aliases on your own. When you and your friends turn on sharing, their milestones can appear in your chronicle and you can react to them in the live feed.</p></div>
+                  <div class="faq__a"><p data-i18n="hp_a_friends">No. You can record your own journey and use the campfire, Nearby and aliases on your own. When you and your friends turn on sharing, their milestones can appear in your chronicle and you can react to them in the live feed.</p></div>
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_send">What does Famulus send and to whom?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_send">If you turn on “Share with friends”, Famulus sends milestones, selected character stats and your reactions to friends on your friends list and guildmates who also use Famulus. Fellowship and aliases keep their data on your computer.</p></div>
+                  <div class="faq__a"><p data-i18n="hp_a_send">If you turn on “Share with friends”, Famulus sends milestones, selected character stats and your reactions to friends on your friends list and guildmates who also use Famulus. The campfire and aliases keep their data on your computer.</p></div>
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_chat">Does Famulus post in party chat?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
@@ -630,7 +630,7 @@
             <h2 class="footer__head" data-i18n="ft_h_explore">Explore</h2>
             <ul>
               <li><a href="#chronicle" data-i18n="nav_chronicle">Chronicle</a></li>
-              <li><a href="#fellows" data-i18n="nav_fellows">Fellowship</a></li>
+              <li><a href="#campfire" data-i18n="nav_campfire">Campfire</a></li>
               <li><a href="#feed" data-i18n="nav_feed">Live feed</a></li>
               <li><a href="#aliases" data-i18n="nav_aliases">Aliases</a></li>
               <li><a href="#shots" data-i18n="ft_shots">Screenshots</a></li>

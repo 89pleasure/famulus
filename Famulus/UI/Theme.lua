@@ -41,7 +41,7 @@ UI.gameIcons = {
     gold = ICONS .. "INV_Misc_Coin_02", -- no kind: the milestones of money (Data/Milestones.lua)
     -- The three areas on their tiles in the sidebar (UI/Window/Sidebar.lua).
     area_chronicle = ICONS .. "INV_Misc_Book_09",
-    area_fellows = ICONS .. "Spell_Fire_Fire", -- the campfire, as joined
+    area_campfire = ICONS .. "Spell_Fire_Fire", -- the campfire, as joined
     area_aliases = ICONS .. "INV_Misc_Note_01",
 }
 

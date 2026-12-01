@@ -1,9 +1,9 @@
--- FellowService: the players the player was in a group with, their "fellow
+-- CompanionService: the players the player was in a group with, their "companion
 -- travellers". Like the alias list this is account-wide data, not a
--- setting: it lives in FamulusDB.fellows, outside the profiles, and nothing
+-- setting: it lives in FamulusDB.companions, outside the profiles, and nothing
 -- of it leaves the client.
 --
---   FamulusDB.fellows = {
+--   FamulusDB.companions = {
 --       ["<guid>"] = {
 --           name = "First Last", level = <last seen>, class = "MAGE",
 --           first = <time>, firstZone = "<zone>",  -- when and where you met
@@ -23,12 +23,12 @@
 -- day; a raid only counts them in `b`, so that forty people do not each
 -- keep every boss of the evening.
 --
--- Beside the people, the groups themselves, for the timeline: who was
+-- Beside the people, the groups themselves, for the tab "Groups": who was
 -- together with whom, when and where. One run lasts while anyone counts in
 -- the group; it goes on after a short break with one of the same people
 -- (a /reload, a disconnect), as a new "time together" would not begin.
 --
---   FamulusDB.fellowRuns = { {             -- oldest first, MAX_DAYS at most
+--   FamulusDB.groups = { {             -- oldest first, MAX_DAYS at most
 --       f = <start>, l = <end>,
 --       z = { "<zone>", ... },             -- where, in the order of time
 --       b = <bosses>,
@@ -41,14 +41,14 @@
 -- tidying up does not take them for a stranger. It is kept when someone
 -- stops being a friend; then it simply no longer matches.
 --
--- Modules/Fellows/RememberFellows.lua does the counting; the window reads.
--- Changes are announced with the internal message FELLOWS_CHANGED. None of
+-- Modules/Campfire/RememberCompanions.lua does the counting; the window reads.
+-- Changes are announced with the internal message COMPANIONS_CHANGED. None of
 -- this needs the chronicle: what you did together is kept here.
 
 local _, ns = ...
 
-local FellowService = {}
-ns.FellowService = FellowService
+local CompanionService = {}
+ns.CompanionService = CompanionService
 
 local IsPlainText = ns.ChatService.IsPlainText
 
@@ -56,11 +56,11 @@ local MAX_PEOPLE = 500 -- beyond this, whoever was seen longest ago is forgotten
 local MEET_GAP = 30 * 60 -- apart for this long, the next group is a new time together
 local MAX_DAYS = 30 -- days kept per person in the day log
 local MAX_KILLS = 12 -- bosses named per person and day
-local MAX_RUNS = 400 -- groups kept, whatever their age
+local MAX_GROUPS = 400 -- groups kept, whatever their age
 local MAX_ZONES = 6 -- zones a group keeps; the oldest give way
 
 -- Bond tiers: the time together (seconds) at which tier 1..4 starts.
-FellowService.TIERS = { 0, 3600, 36000, 144000 }
+CompanionService.TIERS = { 0, 3600, 36000, 144000 }
 
 -- guid -> time up to which the stretch in the group is counted. Kept in
 -- memory only: logging out (and /reload) ends every stretch first.
@@ -73,41 +73,41 @@ local function Store(create)
     if not global then
         return nil
     end
-    local fellows = global.fellows
-    if type(fellows) ~= "table" then
+    local companions = global.companions
+    if type(companions) ~= "table" then
         if not create then
             return nil
         end
-        fellows = {}
-        global.fellows = fellows
+        companions = {}
+        global.companions = companions
     end
-    return fellows
+    return companions
 end
 
 -- While the list is too long, the person seen longest ago goes. Whoever is
 -- in the group right now stays.
-local function Prune(fellows)
+local function Prune(companions)
     local count, oldest, oldestTime = 0, nil, nil
-    for guid, person in pairs(fellows) do
+    for guid, person in pairs(companions) do
         count = count + 1
         if not together[guid] and (not oldestTime or person.last < oldestTime) then
             oldest, oldestTime = guid, person.last
         end
     end
     if count > MAX_PEOPLE and oldest then
-        fellows[oldest] = nil
+        companions[oldest] = nil
     end
 end
 
 -- The day a time falls on, as a number: 20261124 (local time).
-function FellowService.DayKey(timestamp)
+function CompanionService.DayKey(timestamp)
     return tonumber(date("%Y%m%d", timestamp))
 end
 
 -- Tier (1..4), progress towards the next one (0..1; 1 at the top) and the
 -- seconds still missing (nil at the top) for a time together.
-function FellowService.Tier(seconds)
-    local tiers = FellowService.TIERS
+function CompanionService.Tier(seconds)
+    local tiers = CompanionService.TIERS
     local tier = 1
     for index = #tiers, 1, -1 do
         if seconds >= tiers[index] then
@@ -129,7 +129,7 @@ local function Today(person, now)
         days = {}
         person.days = days
     end
-    local key = FellowService.DayKey(now)
+    local key = CompanionService.DayKey(now)
     local day = days[key]
     if not day then
         day = { s = 0, b = 0 }
@@ -165,18 +165,18 @@ local function Tally(person, guid, now, zone)
     person.zone = zone or person.zone
 end
 
-local function RunStore(create)
+local function GroupStore(create)
     local global = ns.global
     if not global then
         return nil
     end
-    local runs = global.fellowRuns
+    local runs = global.groups
     if type(runs) ~= "table" then
         if not create then
             return nil
         end
         runs = {}
-        global.fellowRuns = runs
+        global.groups = runs
     end
     return runs
 end
@@ -190,9 +190,9 @@ local function AddZone(run, zone)
     end
 end
 
--- Groups older than the day log go, and beyond MAX_RUNS the oldest.
-local function PruneRuns(runs, now)
-    while #runs > 0 and runs[1] ~= openRun and (#runs > MAX_RUNS or (runs[1].l or 0) < now - MAX_DAYS * 86400) do
+-- Groups older than the day log go, and beyond MAX_GROUPS the oldest.
+local function PruneGroups(runs, now)
+    while #runs > 0 and runs[1] ~= openRun and (#runs > MAX_GROUPS or (runs[1].l or 0) < now - MAX_DAYS * 86400) do
         table.remove(runs, 1)
     end
 end
@@ -203,7 +203,7 @@ local function RunFor(members, now, raid)
     if openRun then
         return openRun
     end
-    local runs = RunStore(true)
+    local runs = GroupStore(true)
     local last = runs[#runs]
     if last and not last.demo and now - (last.l or 0) < MEET_GAP then
         local shared = last.raid and raid or false
@@ -215,7 +215,7 @@ local function RunFor(members, now, raid)
             return last
         end
     end
-    PruneRuns(runs, now)
+    PruneGroups(runs, now)
     openRun = { f = now, l = now, z = {}, b = 0 }
     runs[#runs + 1] = openRun
     return openRun
@@ -223,8 +223,8 @@ end
 
 -- Takes people out of the groups (forgotten, tidied away); a group left
 -- with nobody in it goes too. gone: guid -> true.
-local function LeaveRuns(gone)
-    local runs = RunStore()
+local function LeaveGroups(gone)
+    local runs = GroupStore()
     if not runs then
         return
     end
@@ -246,9 +246,9 @@ end
 -- who is still there has it counted, who left ends it. level: the
 -- player's level, kept for the people met now. raid: in a raid group,
 -- whose run keeps only the number of people.
-function FellowService.Sync(members, now, zone, level, raid)
-    local fellows = Store(#members > 0 or next(together) ~= nil)
-    if not fellows then
+function CompanionService.Sync(members, now, zone, level, raid)
+    local companions = Store(#members > 0 or next(together) ~= nil)
+    if not companions then
         return
     end
     local run = #members > 0 and RunFor(members, now, raid) or openRun
@@ -264,11 +264,11 @@ function FellowService.Sync(members, now, zone, level, raid)
     for _, member in ipairs(members) do
         local guid = member.guid
         present[guid] = true
-        local person = fellows[guid]
+        local person = companions[guid]
         if not person then
             person = { first = now, firstZone = zone, firstLevel = level, last = now, times = 0, seconds = 0, bosses = 0 }
-            fellows[guid] = person
-            Prune(fellows)
+            companions[guid] = person
+            Prune(companions)
         end
         if not together[guid] then
             -- A group right after the last one (a disconnect, a /reload)
@@ -297,7 +297,7 @@ function FellowService.Sync(members, now, zone, level, raid)
     end
     for guid in pairs(together) do
         if not present[guid] then
-            local person = fellows[guid]
+            local person = companions[guid]
             if person then
                 Tally(person, guid, now, zone)
             end
@@ -313,12 +313,12 @@ function FellowService.Sync(members, now, zone, level, raid)
         openRun = nil
     end
     if changed then
-        ns:Fire("FELLOWS_CHANGED")
+        ns:Fire("COMPANIONS_CHANGED")
     end
 end
 
 -- The player went to another zone: the group's run notes it.
-function FellowService.Move(zone)
+function CompanionService.Move(zone)
     if openRun then
         AddZone(openRun, zone)
     end
@@ -326,21 +326,21 @@ end
 
 -- The groups of the last days, oldest first, and the one going on now (or
 -- nil). The tables are shared; callers must not change them.
-function FellowService.Runs()
-    return RunStore() or {}, openRun
+function CompanionService.Groups()
+    return GroupStore() or {}, openRun
 end
 
 -- Ends every stretch in the group (logging out, switching off).
-function FellowService.PartAll(now, zone)
-    FellowService.Sync({}, now, zone)
+function CompanionService.PartAll(now, zone)
+    CompanionService.Sync({}, now, zone)
 end
 
 -- A boss fell: it counts for everyone in the group now. name, zone: the
 -- boss and where (either may be nil); raid: true in a raid group, where the
 -- boss is counted but not named.
-function FellowService.Boss(name, zone, raid)
-    local fellows = Store()
-    if not fellows or next(together) == nil then
+function CompanionService.Boss(name, zone, raid)
+    local companions = Store()
+    if not companions or next(together) == nil then
         return
     end
     local now = time()
@@ -350,7 +350,7 @@ function FellowService.Boss(name, zone, raid)
         openRun.b = (openRun.b or 0) + 1
     end
     for guid in pairs(together) do
-        local person = fellows[guid]
+        local person = companions[guid]
         if person then
             person.bosses = (person.bosses or 0) + 1
             local day = Today(person, now)
@@ -363,20 +363,20 @@ function FellowService.Boss(name, zone, raid)
             end
         end
     end
-    ns:Fire("FELLOWS_CHANGED")
+    ns:Fire("COMPANIONS_CHANGED")
 end
 
 -- Removes a person from the list; returns their name, or nil.
-function FellowService.Forget(guid)
-    local fellows = Store()
-    local person = fellows and fellows[guid]
+function CompanionService.Forget(guid)
+    local companions = Store()
+    local person = companions and companions[guid]
     if not person then
         return nil
     end
-    fellows[guid] = nil
+    companions[guid] = nil
     together[guid] = nil
-    LeaveRuns({ [guid] = true })
-    ns:Fire("FELLOWS_CHANGED")
+    LeaveGroups({ [guid] = true })
+    ns:Fire("COMPANIONS_CHANGED")
     return person.name
 end
 
@@ -385,11 +385,11 @@ end
 -- seen last. The chronicle links a friend to your story with them this way.
 local byKey -- name key -> GUID, made on the first Find and dropped when the list changes
 
-function FellowService.Find(name)
+function CompanionService.Find(name)
     local Key = ns.SocialService.Key
     local key = IsPlainText(name) and Key(name)
-    local fellows = Store()
-    if not key or not fellows then
+    local companions = Store()
+    if not key or not companions then
         return nil
     end
     -- The window asks for everyone it lists (who is nearby, with up to 500
@@ -397,7 +397,7 @@ function FellowService.Find(name)
     if not byKey then
         byKey = {}
         local lastSeen = {}
-        for guid, person in pairs(fellows) do
+        for guid, person in pairs(companions) do
             local each = Key(person.name)
             if not lastSeen[each] or person.last > lastSeen[each] then
                 byKey[each], lastSeen[each] = guid, person.last
@@ -407,7 +407,7 @@ function FellowService.Find(name)
     return byKey[key]
 end
 
-ns:On("FELLOWS_CHANGED", function()
+ns:On("COMPANIONS_CHANGED", function()
     byKey = nil
 end)
 
@@ -415,15 +415,15 @@ end)
 -- no friend and not in the guild, or not any more. As { guid, person }, by
 -- name. Whoever is in the group right now is left out, also someone the
 -- option "only friends and guild" does not count.
-function FellowService.Outsiders(check)
+function CompanionService.Outsiders(check)
     local list = {}
-    local fellows = Store()
-    if fellows then
+    local companions = Store()
+    if companions then
         local present = {}
         for _, member in ipairs(ns.GroupService.Members(true)) do
             present[member.guid] = true
         end
-        for guid, person in pairs(fellows) do
+        for guid, person in pairs(companions) do
             if not together[guid] and not present[guid] and not check(guid, person.name, person.tag) then
                 list[#list + 1] = { guid = guid, person = person }
             end
@@ -437,51 +437,51 @@ end
 
 -- Removes the outsiders; returns how many went. only: a set of GUIDs (the
 -- ones the player was shown); whoever is not in it stays.
-function FellowService.RemoveOutsiders(check, only)
-    local fellows, removed, gone = Store(), 0, {}
-    for _, each in ipairs(FellowService.Outsiders(check)) do
+function CompanionService.RemoveOutsiders(check, only)
+    local companions, removed, gone = Store(), 0, {}
+    for _, each in ipairs(CompanionService.Outsiders(check)) do
         if not only or only[each.guid] then
-            fellows[each.guid] = nil
+            companions[each.guid] = nil
             gone[each.guid] = true
             removed = removed + 1
         end
     end
     if removed > 0 then
-        LeaveRuns(gone)
-        ns:Fire("FELLOWS_CHANGED")
+        LeaveGroups(gone)
+        ns:Fire("COMPANIONS_CHANGED")
     end
     return removed
 end
 
 -- True while the person is in the player's group.
-function FellowService.IsTogether(guid)
+function CompanionService.IsTogether(guid)
     return together[guid] ~= nil
 end
 
 -- The stored person with that GUID, or nil. Shared; callers must not change it.
-function FellowService.Person(guid)
-    local fellows = Store()
-    return fellows and IsPlainText(guid) and fellows[guid] or nil
+function CompanionService.Person(guid)
+    local companions = Store()
+    return companions and IsPlainText(guid) and companions[guid] or nil
 end
 
 -- Everyone on the list as { guid = ..., person = <stored table> }, in no
 -- particular order. The person tables are shared; callers must not change them.
-function FellowService.List()
+function CompanionService.List()
     local list = {}
-    local fellows = Store()
-    if fellows then
-        for guid, person in pairs(fellows) do
+    local companions = Store()
+    if companions then
+        for guid, person in pairs(companions) do
             list[#list + 1] = { guid = guid, person = person }
         end
     end
     return list
 end
 
-function FellowService.Count()
+function CompanionService.Count()
     local count = 0
-    local fellows = Store()
-    if fellows then
-        for _ in pairs(fellows) do
+    local companions = Store()
+    if companions then
+        for _ in pairs(companions) do
             count = count + 1
         end
     end
@@ -489,7 +489,7 @@ function FellowService.Count()
 end
 
 -- The time spent together, the current stretch included.
-function FellowService.Seconds(guid, person, now)
+function CompanionService.Seconds(guid, person, now)
     local seconds = tonumber(person.seconds) or 0
     local since = together[guid]
     if since and now > since then
@@ -500,7 +500,7 @@ end
 
 -- The day log as a list of { key, s, z, b, f, l, k }, newest first. `k`
 -- (the bosses named that day, oldest first) is shared; callers must not change it.
-function FellowService.Days(person)
+function CompanionService.Days(person)
     local list = {}
     if type(person.days) == "table" then
         for key, day in pairs(person.days) do
@@ -516,21 +516,21 @@ end
 -- The days a new tier was reached: day key -> tier. The walk starts from
 -- the time before the log, so time from before it (or from days that fell
 -- out of it) invents no milestones. The running stretch counts for today.
-function FellowService.Milestones(guid, person, now)
+function CompanionService.Milestones(guid, person, now)
     local reached = {}
-    local days = FellowService.Days(person)
+    local days = CompanionService.Days(person)
     local stored = tonumber(person.seconds) or 0
-    local stretch = FellowService.Seconds(guid, person, now) - stored
+    local stretch = CompanionService.Seconds(guid, person, now) - stored
     local running = stored
     for _, day in ipairs(days) do
         running = running - day.s
     end
     running = math.max(0, running)
-    local tier, today = FellowService.Tier(running), FellowService.DayKey(now)
+    local tier, today = CompanionService.Tier(running), CompanionService.DayKey(now)
     for index = #days, 1, -1 do
         local day = days[index]
         running = running + day.s + (day.key == today and stretch or 0)
-        local dayTier = FellowService.Tier(running)
+        local dayTier = CompanionService.Tier(running)
         if dayTier > tier then
             reached[day.key], tier = dayTier, dayTier
         end
@@ -538,11 +538,11 @@ function FellowService.Milestones(guid, person, now)
     return reached
 end
 
--- Sample people and their evenings, to look at the list and the timeline
--- without grouping for days: /fam fellows demo writes them, /fam fellows
+-- Sample people and their evenings, to look at the list and the groups
+-- without grouping for days: /fam companions demo writes them, /fam companions
 -- demo clear removes them. They carry `demo` and a GUID no real player has.
 -- Returns how many people were written or removed. They speak the addon's
--- language, not the client's; Mira, Borin and Lysa are the companions of
+-- language, not the client's; Mira, Borin and Lysa are the friends of
 -- ChronicleService.Demo.
 -- Their zones, the bosses of two of them and the people per language:
 -- Data/Samples.lua.
@@ -551,16 +551,16 @@ local DEMO_CLASSES = { { "MAGE", 40 }, { "WARRIOR", 38 }, { "PRIEST", 39 }, { "H
 
 -- One of the sample people (1 Mira ... 6 Ena) as a stored person looks,
 -- with hours, groups and bosses of their own; never stored. For the
--- pictures of the settings (UI/Previews/Fellows.lua).
+-- pictures of the settings (UI/Previews/Campfire.lua).
 local SAMPLE_TIMES = { -- { hours together, groups, bosses, last seen (hours ago), zone }
     { 26, 14, 34, 2, 2 }, { 19, 11, 21, 26, 4 }, { 8, 5, 9, 70, 3 },
     { 2, 2, 1, 120, 1 }, { 1, 1, 0, 200, 5 }, { 1, 1, 2, 300, 6 },
 }
 
-function FellowService.SamplePerson(index)
+function CompanionService.SamplePerson(index)
     local locale = ns:GetLocaleCode()
-    local people = FellowService.DEMO_PEOPLE[locale] or FellowService.DEMO_PEOPLE.enUS
-    local zones = FellowService.DEMO_ZONES[locale] or FellowService.DEMO_ZONES.enUS
+    local people = CompanionService.DEMO_PEOPLE[locale] or CompanionService.DEMO_PEOPLE.enUS
+    local zones = CompanionService.DEMO_ZONES[locale] or CompanionService.DEMO_ZONES.enUS
     local class, times = DEMO_CLASSES[index], SAMPLE_TIMES[index]
     if not (class and times) then
         return nil
@@ -579,7 +579,7 @@ end
 -- ends the next day), the zones (DEMO_ZONES) and who was there (DEMO_PEOPLE,
 -- both in Data/Samples.lua), the whole time or as long as `part` says. Bosses fall in
 -- the first zone, with names in the two dungeons.
-local DEMO_RUNS = {
+local DEMO_GROUPS = {
     { -21, "19:00", "23:00", { 5 }, { 1 } },
     { -20, "18:00", "22:00", { 5 }, { 1, 2 } },
     { -17, "19:30", "23:30", { 1 }, { 1 } },
@@ -597,18 +597,18 @@ local function DemoGuid(index)
     return ("Player-0-FAMDEMO%02d"):format(index)
 end
 
-function FellowService.ClearDemo()
-    local fellows = Store()
+function CompanionService.ClearDemo()
+    local companions = Store()
     local removed = 0
-    if fellows then
-        for guid, person in pairs(fellows) do
+    if companions then
+        for guid, person in pairs(companions) do
             if person.demo then
-                fellows[guid] = nil
+                companions[guid] = nil
                 removed = removed + 1
             end
         end
     end
-    local runs = RunStore()
+    local runs = GroupStore()
     if runs then
         for index = #runs, 1, -1 do
             if runs[index].demo then
@@ -617,21 +617,21 @@ function FellowService.ClearDemo()
         end
     end
     if removed > 0 then
-        ns:Fire("FELLOWS_CHANGED")
+        ns:Fire("COMPANIONS_CHANGED")
     end
     return removed
 end
 
-function FellowService.Demo()
-    local fellows, runs = Store(true), RunStore(true)
-    if not fellows or not runs then
+function CompanionService.Demo()
+    local companions, runs = Store(true), GroupStore(true)
+    if not companions or not runs then
         return 0
     end
-    FellowService.ClearDemo()
+    CompanionService.ClearDemo()
     local locale = ns:GetLocaleCode()
-    local zones = FellowService.DEMO_ZONES[locale] or FellowService.DEMO_ZONES.enUS
-    local bossesIn = FellowService.DEMO_BOSSES[locale] or FellowService.DEMO_BOSSES.enUS
-    local names = FellowService.DEMO_PEOPLE[locale] or FellowService.DEMO_PEOPLE.enUS
+    local zones = CompanionService.DEMO_ZONES[locale] or CompanionService.DEMO_ZONES.enUS
+    local bossesIn = CompanionService.DEMO_BOSSES[locale] or CompanionService.DEMO_BOSSES.enUS
+    local names = CompanionService.DEMO_PEOPLE[locale] or CompanionService.DEMO_PEOPLE.enUS
     -- The latest evening is today's once it is over, else yesterday's.
     local now = time()
     local clock = date("*t", now)
@@ -652,7 +652,7 @@ function FellowService.Demo()
         people[index] = { name = name, class = DEMO_CLASSES[index][1], level = DEMO_CLASSES[index][2],
             firstLevel = 28 + index, times = 0, seconds = 0, bosses = 0, days = {}, demo = true }
     end
-    for _, sample in ipairs(DEMO_RUNS) do
+    for _, sample in ipairs(DEMO_GROUPS) do
         local from = At(sample[1], sample[2])
         local to = At(sample[1], sample[3], from)
         local run = { f = from, l = to, z = {}, b = sample.bosses or 0, who = {}, demo = true }
@@ -681,7 +681,7 @@ function FellowService.Demo()
             person.times = person.times + 1
             person.seconds = person.seconds + (left - joined)
             person.bosses = person.bosses + run.b
-            local key = FellowService.DayKey(left)
+            local key = CompanionService.DayKey(left)
             local day = person.days[key] or { s = 0, b = 0 }
             person.days[key] = day
             day.s = day.s + (left - joined)
@@ -700,9 +700,9 @@ function FellowService.Demo()
         return a.f < b.f
     end)
     for index, person in ipairs(people) do
-        fellows[DemoGuid(index)] = person
+        companions[DemoGuid(index)] = person
     end
-    ns:Fire("FELLOWS_CHANGED")
+    ns:Fire("COMPANIONS_CHANGED")
     return #people
 end
 
@@ -732,7 +732,7 @@ local function RunIsGood(run)
 end
 
 ns:On("DATABASE_READY", function()
-    local runs = RunStore()
+    local runs = GroupStore()
     if runs then
         for index = #runs, 1, -1 do
             if not RunIsGood(runs[index]) then
@@ -742,18 +742,18 @@ ns:On("DATABASE_READY", function()
         table.sort(runs, function(a, b)
             return a.f < b.f
         end)
-    elseif ns.global and ns.global.fellowRuns ~= nil then
-        ns.global.fellowRuns = nil
+    elseif ns.global and ns.global.groups ~= nil then
+        ns.global.groups = nil
     end
-    local fellows = Store()
-    if not fellows then
+    local companions = Store()
+    if not companions then
         return
     end
     -- The saved file can be edited by hand; drop what is not a person.
-    for guid, person in pairs(fellows) do
+    for guid, person in pairs(companions) do
         if type(guid) ~= "string" or type(person) ~= "table" or not IsPlainText(person.name)
             or type(person.last) ~= "number" or type(person.times) ~= "number" then
-            fellows[guid] = nil
+            companions[guid] = nil
         else
             if type(person.firstLevel) ~= "number" then
                 person.firstLevel = nil

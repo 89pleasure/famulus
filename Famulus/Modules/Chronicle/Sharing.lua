@@ -14,18 +14,18 @@
 -- and the offers. Whoever answered is "linked" for the session and gets the
 -- live entries, and a moment after them the statistics once more.
 --
--- Reactions (option "reactions"): a click on a companion's card in the book,
+-- Reactions (option "reactions"): a click on a friend's card in the book,
 -- or on the button of their card in the live feed, gives one
 -- (ChronicleService.React). It goes to them REACT_DELAY later, so that a
 -- click on and off again sends nothing; to someone not linked it waits for
 -- their next hello. Only what went out counts as told.
 --
--- Passing on: news of someone who is offline comes from a linked companion
+-- Passing on: news of someone who is offline comes from a linked friend
 -- who has it. It is asked for and taken only about people the player shares
 -- a guild with or whose addon answered directly within the last 30 days (an
 -- answer comes only from someone who has the player on their friends list or
 -- in their guild), so nothing arrives about strangers. Each person is asked
--- of one companion per session, so news does not arrive once per companion.
+-- of one friend per session, so news does not arrive once per friend.
 --
 -- Sending: the client refuses addon messages during boss fights and on
 -- restricted maps, and it lets each prefix send ten messages at once and
@@ -39,16 +39,16 @@
 -- anyway waits and goes again; a refused whisper makes whispers count too.
 -- The queue has two lanes. The own entries, live or caught up, go first and
 -- in order, with greetings, questions and the statistics after a live
--- entry; a companion's mark ("I have your news up to <time>") must never
+-- entry; a friend's mark ("I have your news up to <time>") must never
 -- pass over an entry they have not got. The statistics in an answer, offers
 -- and passed-on entries wait behind them. A hello is answered with the
 -- oldest CATCH_UP entries it lacks; once the last of them has gone, the next
--- ones follow. It replaces the own entries still waiting for that companion,
+-- ones follow. It replaces the own entries still waiting for that friend,
 -- so a live entry never goes ahead of older ones. Both sides often greet
 -- twice (when the other comes online and on the first contact); the mark in
 -- a hello is read when it goes out, so the second costs little. Offers go
 -- only about people who are not online themselves, and not again while
--- earlier ones to the same companion still wait or went out just before.
+-- earlier ones to the same friend still wait or went out just before.
 --
 -- Trace: in developer mode ("/fam dev") every step goes into the trace
 -- (ns:DevTrace): what was sent and received, what was dropped or ignored and
@@ -93,7 +93,7 @@ local MAX_LATER = 200 -- messages waiting in the second lane
 local CATCH_UP = 20 -- entries sent to someone who was away, per round
 local MAX_REFUSED = 5 -- tries for a message the client answers with a bare false
 local MAX_OFFERS = 20 -- people whose news is offered on a hello
--- Seconds in which a companion gets no offers again: the second hello of a
+-- Seconds in which a friend gets no offers again: the second hello of a
 -- first contact comes right after the first, a reload takes longer.
 local OFFER_GAP = 60
 -- Seconds for which the statistics written for one hello serve the next ones:
@@ -126,7 +126,7 @@ local guildOnline = {} -- key -> name: guild members who are online
 local online = {} -- key -> name: friends and guild members who are online
 local linked = {} -- key -> name: whose addon answered this session
 local releases = {} -- key -> the plain release their hello named ("0.6.0")
-local asked = {} -- key of someone offline -> key of the companion asked about them
+local asked = {} -- key of someone offline -> key of the friend asked about them
 local gone = {} -- key -> true: the client said they are offline, the lists not yet
 local helloWaiting = {} -- key -> true: a hello to them waits in the queue
 local offeredAt = {} -- key -> GetTime() of the last offers queued for them
@@ -280,11 +280,11 @@ local function Note(what)
     end
 end
 
--- A companion who will not answer: what was asked of them is free to ask
+-- A friend who will not answer: what was asked of them is free to ask
 -- of someone else.
 local function Unask(key)
-    for whoKey, companion in pairs(asked) do
-        if companion == key then
+    for whoKey, friend in pairs(asked) do
+        if friend == key then
             asked[whoKey] = nil
         end
     end
@@ -414,8 +414,8 @@ end
 -- Queues a message for someone by key, or with channel for everyone there.
 -- text: the message, or a function that writes it when it goes out. urgent:
 -- the first lane. entryTime: the time of the own entry it carries; such a
--- message is never turned away, or the companion's mark would pass over it.
--- Each companion has at most CATCH_UP of them from catching up waiting
+-- message is never turned away, or the friend's mark would pass over it.
+-- Each friend has at most CATCH_UP of them from catching up waiting
 -- (CatchUp), and each own event one. always: never turned away either.
 local function Queue(key, text, channel, urgent, entryTime, always)
     local lane = urgent and nowLane or laterLane
@@ -524,8 +524,8 @@ local function SendOffers(key)
     end
 end
 
--- The statistics to every linked companion, STATS_DELAY after the first of
--- the events that called for them. Without this, a companion's view of them
+-- The statistics to every linked friend, STATS_DELAY after the first of
+-- the events that called for them. Without this, a friend's view of them
 -- stayed as it was at the last hello: a death did not count until one of
 -- the two logged in again.
 local function SendStatisticsSoon()
@@ -544,7 +544,7 @@ local function SendStatisticsSoon()
     end)
 end
 
--- Tells the companion whose entry it is the player's reaction as it is now,
+-- Tells the friend whose entry it is the player's reaction as it is now,
 -- if they are linked and have yet to be told. It counts as told once it went
 -- out; a change while it waited goes after it. To someone who is not linked
 -- it waits for their next hello (TellReactions).
@@ -570,7 +570,7 @@ local function TellReaction(entry)
     Trace("reaction to %s queued: %s", Tag(key), reaction and "given" or "taken back")
 end
 
--- The reactions a companion has yet to be told, when they say hello.
+-- The reactions a friend has yet to be told, when they say hello.
 local function TellReactions(key)
     local entries = Chronicle.Entries()
     for i = #entries, 1, -1 do
@@ -601,7 +601,7 @@ local function OnReacted(entry)
     end)
 end
 
--- A fresh entry of the player's own goes to every linked companion, and the
+-- A fresh entry of the player's own goes to every linked friend, and the
 -- statistics after it.
 local function OnChronicleChanged(entry)
     if not sharing.enabled or not entry or entry.demo or entry.who or entry.c ~= Chronicle.Character() then
@@ -678,7 +678,7 @@ function handlers.H(key, since, release)
     Send(key, StatisticsMessage())
     SendOffers(key)
     TellReactions(key)
-    -- The fellowship's readiness goes to whoever says hello (Readiness.lua).
+    -- The campfire's readiness goes to whoever says hello (Readiness.lua).
     ns:Fire("FRIEND_HELLO", online[key])
 end
 
@@ -703,7 +703,7 @@ function handlers.X(key, when, kind, reaction, marks)
 end
 
 -- A friend nearby is up for a group ("1~G"), from a card of who is nearby
--- (Modules/Fellows/NearbyFriends.lua): the live feed shows it. Only while
+-- (Modules/Campfire/NearbyFriends.lua): the live feed shows it. Only while
 -- reactions are on, and one card per friend within OFFER_SPAN.
 function handlers.G(key)
     local now = GetTime()
@@ -715,7 +715,7 @@ function handlers.G(key)
     ns:Fire("FRIEND_GROUP_OFFER", online[key])
 end
 
--- A friend's readiness ("1~B~...", Modules/Fellows/Readiness.lua), nil when
+-- A friend's readiness ("1~B~...", Modules/Campfire/Readiness.lua), nil when
 -- it ended; the feature decides what to show.
 function handlers.B(key, seconds, kinds, dungeon, when)
     ns:Fire("FRIEND_READINESS", online[key], Codec.DecodeReadiness(seconds, kinds, dungeon, when))
@@ -752,9 +752,9 @@ function handlers.E(key, when, kind, fields)
 end
 
 function handlers.S(key, level, fields, classFile)
-    local profile = Codec.DecodeStatistics(level, fields)
+    local stats = Codec.DecodeStatistics(level, fields)
     Chronicle.Class(online[key], classFile) -- checked there; nil from older versions
-    Chronicle.Profile(online[key], profile)
+    Chronicle.Stats(online[key], stats)
 end
 
 -- "I have news of <who> up to <time>": ask for it if it is news to us,
@@ -1082,7 +1082,7 @@ function sharing.OfferGroup(name)
     return Send(Key(name), Codec.VERSION .. "~G", true) ~= nil
 end
 
--- A message of the fellowship's readiness (Readiness.lua) to a friend whose
+-- A message of the campfire's readiness (Readiness.lua) to a friend whose
 -- Famulus answered this session, at once. Returns whether it is on its way.
 function sharing.Tell(name, text)
     local key = Key(name)

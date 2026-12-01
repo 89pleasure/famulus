@@ -7,13 +7,13 @@
 -- too) and guild members: the people the chronicle hears from, and more.
 
 local _, ns = ...
-local Fellows = ns.FellowService
+local Companions = ns.CompanionService
 
-local rememberFellows = ns:NewFeature({
-    id = "rememberFellows",
-    category = "fellows",
+local rememberCompanions = ns:NewFeature({
+    id = "rememberCompanions",
+    category = "campfire",
     icon = "people", -- its entry in the settings (UI.media)
-    preview = "fellows", -- its picture there (UI/Previews/Fellows.lua)
+    preview = "companions", -- its picture there (UI/Previews/Campfire.lua)
     default = false,
     requires = { "GetNumGroupMembers", "UnitGUID", "UnitName" },
     options = {
@@ -24,7 +24,7 @@ local rememberFellows = ns:NewFeature({
 
 local Zone = ns.Zone
 
-function rememberFellows:Scan()
+function rememberCompanions:Scan()
     local friendsOnly = self:Get("friendsOnly")
     local members = {}
     for _, member in ipairs(ns.GroupService.Members(self:Get("raids"))) do
@@ -42,12 +42,12 @@ function rememberFellows:Scan()
             members[#members + 1] = member
         end
     end
-    Fellows.Sync(members, time(), Zone(), UnitLevel and UnitLevel("player"), ns.GroupService.InRaid())
+    Companions.Sync(members, time(), Zone(), UnitLevel and UnitLevel("player"), ns.GroupService.InRaid())
 end
 
 -- The group's run keeps where it went.
-function rememberFellows:ZONE_CHANGED_NEW_AREA()
-    Fellows.Move(Zone())
+function rememberCompanions:ZONE_CHANGED_NEW_AREA()
+    Companions.Move(Zone())
 end
 
 -- Only friends: someone who becomes a friend while in the group counts
@@ -57,7 +57,7 @@ end
 -- BN_FRIEND_INFO_CHANGED, which every status change of a friend sends).
 local FRIEND_EVENTS = { "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE", "BN_FRIEND_LIST_SIZE_CHANGED", "BN_CONNECTED" }
 
-function rememberFellows:ListenToFriends()
+function rememberCompanions:ListenToFriends()
     local listen = self:Get("friendsOnly")
     for _, event in ipairs(FRIEND_EVENTS) do
         if listen then
@@ -68,7 +68,7 @@ function rememberFellows:ListenToFriends()
     end
 end
 
-function rememberFellows:OnEnable()
+function rememberCompanions:OnEnable()
     self:RegisterEvent("GROUP_ROSTER_UPDATE", "Scan")
     -- Entering a battleground ends the stretch; leaving it starts it again.
     self:RegisterEvent("PLAYER_ENTERING_WORLD", "Scan")
@@ -78,11 +78,11 @@ function rememberFellows:OnEnable()
     self:Scan()
 end
 
-function rememberFellows:OnDisable()
-    Fellows.PartAll(time(), Zone())
+function rememberCompanions:OnDisable()
+    Companions.PartAll(time(), Zone())
 end
 
-function rememberFellows:OnOptionChanged(key)
+function rememberCompanions:OnOptionChanged(key)
     if key == "friendsOnly" then
         self:ListenToFriends()
     end
@@ -92,12 +92,12 @@ function rememberFellows:OnOptionChanged(key)
 end
 
 -- ns.BossService tells each boss once.
-function rememberFellows:OnBoss(_, name)
+function rememberCompanions:OnBoss(_, name)
     self:Scan()
-    Fellows.Boss(name, Zone(), ns.GroupService.InRaid())
+    Companions.Boss(name, Zone(), ns.GroupService.InRaid())
 end
 
 -- The saved data is written after this event, so the stretches end here.
-function rememberFellows:PLAYER_LOGOUT()
-    Fellows.PartAll(time(), Zone())
+function rememberCompanions:PLAYER_LOGOUT()
+    Companions.PartAll(time(), Zone())
 end

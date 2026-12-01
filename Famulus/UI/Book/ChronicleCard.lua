@@ -9,7 +9,7 @@
 --       content = UI.ChronicleCard,
 --       weight = "low" or "medium" or "high", -- see WEIGHTS
 --       kind, texture, icon, number, count, item, spell, -- the picture (UI.SetBookPicture)
---       chip = { text = "Companion" },        -- whose it is
+--       chip = { text = "Friend" },        -- whose it is
 --       when = "21:14" or "20:02 – 21:14", -- at the strip's right
 --       title = "Fallen", detail = "at level 13" or nil,
 --       place = "Duskwood" or nil, -- the foot; without a place and a reaction, none

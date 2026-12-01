@@ -4,7 +4,7 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
-The owner's idea (2026-11-19): record the journey of the player and their companions
+The owner's idea (2026-11-19): record the journey of the player and their friends
 (level-ups, deaths, achievements and more), presented graphically "like a picture book", ideally
 with live notifications. Status: recording, sharing between players, the notification and the
 picture-book look are built and checked against the mock only.
@@ -12,11 +12,12 @@ picture-book look are built and checked against the mock only.
 - **Structure:** area and category `chronicle`, data via `ns.ChronicleService`
   (`Modules/Chronicle/ChronicleService.lua`) in `FamulusDB.chronicle` (account-wide, outside the
   profiles, at most 2000 entries, kind and values instead of text; see "Limit" below). Tabs "Everyone", "My journey",
-  "Friends" (until 2026-11-24 "Companions", see "Chronicle and fellow travellers") and "Settings"
+  "Friends" (until 2026-11-24 "Companions", see "Chronicle and campfire") and "Settings"
   (until 2026-11-23 "Recording") (`layouts.chronicle`). In the project notes from before then, the
-  chronicle's people are often still called "companions"; in the window they are "Friends".
-  `Modules/Chronicle/ChronicleTextService.lua` formats entry headlines, details and companion
-  names. Callers use `ChronicleService.Text`, `TextRun`, `Companion` and `Label`.
+  chronicle's people are often still called "companions"; in the window and, since 2026-12-01, in
+  the code they are "Friends" (`friends`).
+  `Modules/Chronicle/ChronicleTextService.lua` formats entry headlines, details and friend
+  names. Callers use `ChronicleService.Text`, `TextRun`, `Friend` and `Label`.
   Book chapters, feed stories and previews are prepared in `UI/ChronicleEntries.lua`.
 - **Limit (since 2026-11-25, the owner's go-ahead after closing issue #12):** at most 2000
   entries (`MAX_ENTRIES`), of them at most 1000 of others (`MAX_OTHERS`, entries with `who`),
@@ -51,12 +52,12 @@ picture-book look are built and checked against the mock only.
     person with their "Stats" (until 2026-11-24 "Profile"; level, the four shared
     numbers), without shared numbers "No stats shared yet."; these cards no longer stand above
     the book.
-  - Companions are everyone with an entry or a profile (`ChronicleService.Companions`), most
+  - Friends are everyone with an entry or stats (`ChronicleService.Friends`), most
     recently heard from first. Level: the higher of the last level entry and the profile.
-  - A click on a companion (list or stats) shows only their events in the book; above it stands
+  - A click on a friend (list or stats) shows only their events in the book; above it stands
     "Only events of …" with "Show all", a second click lifts the filter. Another tab, another page
-    or closing the window forgets the choice (`chronicleWho`). If the fellow travellers know the
-    person (`FellowService.Find`, name in any spelling) and are switched on, "Your story" also
+    or closing the window forgets the choice (`chronicleWho`). If the companions know the
+    person (`CompanionService.Find`, name in any spelling) and are switched on, "Your story" also
     stands there and opens their story.
   - **My journey by character (since 2026-11-29, the owner's request):** the chronicle is
     account-wide, so My journey holds every own character. With more than one
@@ -84,11 +85,11 @@ picture-book look are built and checked against the mock only.
     they share chapter heads, cards, pictures, the line and the footer and differ only in where
     cards and dots stand (`ZIGZAG.Lay`, `SINGLE_ROW.Lay`). One person's events read in the single
     row: Chronicle › My journey (`tab.single`), Chronicle filtered to one friend, and "Your story"
-    with the fellow travellers; Everyone and Friends keep the zigzag. The window keeps one book for
+    with the companions; Everyone and Friends keep the zigzag. The window keeps one book for
     the chronicle and switches it (`book:SetLayout("singleRow" | "zigzag")`): the cards are made
     once and never freed, so two books would hold every card twice. The settings' pictures stay
     zigzag (two cards side by side fit the low stage). Checked against the mock only.
-  - **Bundle repeats:** If deaths in the same zone or level-ups of the same companion follow
+  - **Bundle repeats:** If deaths in the same zone or level-ups of the same friend follow
     each other directly in the book, they share one card (`SameRun`, `ChronicleRun` in
     `UI/ChronicleEntries.lua`; sentence from `ChronicleService.TextRun`): "Fallen 3 times in
     Darkshore" with the number in the corner of the picture, "Reached levels 21 to 22" with the
@@ -133,9 +134,9 @@ picture-book look are built and checked against the mock only.
     asked for.
   - In game the route hit a bug the first time (`head.width`, see "Bug 2026-11-24"); fixed,
     after that the chronicle ran in game ("Works").
-  - Since 2026-11-25 also in "Your story" with the fellow travellers (see there). The chapter
-    head is shared via `UI.BookSessions.SetHeading`. The fellow travellers' books ("Groups" and
-    "Your story") share `SessionChapters` in `UI/Window/Areas/Fellows.lua`. All books are drawn by `UI.ZigzagBook` or `UI.SingleRowBook`.
+  - Since 2026-11-25 also in "Your story" with the companions (see there). The chapter
+    head is shared via `UI.BookSessions.SetHeading`. The companions' books ("Groups" and
+    "Your story") share `SessionChapters` in `UI/Window/Areas/Campfire.lua`. All books are drawn by `UI.ZigzagBook` or `UI.SingleRowBook`.
     The website shows it too since 2026-11-27 (see "Demos" in docs/website.md).
 - **Picture book (2026-11-19):** The owner found the HTML draft "pretty cool already" and had it
   built that way. The three story tabs no longer show rows but a book
@@ -169,7 +170,7 @@ picture-book look are built and checked against the mock only.
     draft does not exist.
 - **Rework after the first screenshot (2026-11-19, four proposals by the assistant, all accepted
   by the owner):**
-  1. **Name in the strip:** The heading of a companion event no longer names them in the book
+  1. **Name in the strip:** The heading of a friend event no longer names them in the book
      ("Received: Schlafsack" instead of "Mira receives: Schlafsack"); the name (or alias) stands
      with the initial in the sunken strip at the bottom (since 2026-11-25 in the card's head, see
      "Weighting"). `ChronicleService.Text(entry, true)` returns
@@ -199,7 +200,7 @@ picture-book look are built and checked against the mock only.
   entries.
 - **The picture frame in the book was the same size for every event** (54 px; the owner's
   requirement, 2026-11-19). Since 2026-11-25 it has its own size per weight in the chronicle's
-  book (40, 48, 56 px), see "Weighting"; the fellow travellers keep 54 px.
+  book (40, 48, 56 px), see "Weighting"; the companions keep 54 px.
 - **Weighting and structure of the cards (the owner's request, 2026-11-25; checked against the
   mock only, not yet seen in game):** Applies only to the chronicle's book. Every event there
   has a weight (`story.weight`, table `WEIGHT` in `UI/ChronicleEntries.lua`, sizes in
@@ -239,7 +240,7 @@ picture-book look are built and checked against the mock only.
     did not tell people apart, every name being the same yellow. The rail keeps its class
     icons. The dots on the line are glowing dots in accent colour like the former
     "x of y active" display (`UI.GlowDot`, glow three times the size of the dot), in
-    all books, so also with the fellow travellers (book design). The book sets the size by
+    all books, so also with the companions (book design). The book sets the size by
     weight (`DOTS`: light 5, medium 7, heavy 9 px; without weight medium, with `big`
     heavy; the owner's request, the assistant chose the sizes). **Since 2026-11-30 only a heavy
     event's dot glows** (`DotLook` in `UI/Book/Layout.lua`; the owner chose it from the
@@ -269,7 +270,7 @@ picture-book look are built and checked against the mock only.
     feature only passes `story.weight`; the zigzag turns it into the card's width (`WIDTHS`
     in `UI/Book/Layout.lua`: light 80 %, medium 90 %, heavy 100 % of its book page; the shares are
     the assistant's decision). A narrower card hangs on the line, so that the
-    stroke from the dot reaches it. Without weight (fellow travellers) the card is as wide as
+    stroke from the dot reaches it. Without weight (companions) the card is as wide as
     before. The content is passed the width and adapts to it. The weight only affects picture
     size, padding at top and bottom, heading and accent. Since 2026-11-25 (the owner's request
     after a screenshot: with HIGH the distance to the name bar was larger than with MEDIUM and
@@ -280,10 +281,10 @@ picture-book look are built and checked against the mock only.
     the bar at its top, so nothing needs the one pixel more at the top any longer). Re-measured on the screenshot of 2026-11-25 (visible before: below the
     bar 32, at the sides 30, at the top 27 screen pixels); the weight now only affects width,
     picture size, heading and accent. A light card with two lines of text can therefore be taller
-    than a medium one with one. The fellow travellers have kept their own padding (12, for
+    than a medium one with one. The companions have kept their own padding (12, for
     milestones 15 px). The assistant's decisions in detail; not yet seen
     in game. The sunken strip with the name below the card
-    is gone; the fellow travellers keep their strip (`story.foot`).
+    is gone; the companions keep their strip (`story.foot`).
   - **The place never stands in the text, except for a zone discovered:** The book reads the
     sentences with the zone hidden (`Placeless` in `UI/ChronicleEntries.lua`): "Fallen" instead
     of "Fallen in Darkshore". The line below a boss drops "in Uldaman" and keeps "with Mira and
@@ -301,8 +302,8 @@ picture-book look are built and checked against the mock only.
     width)` into a frame of its own in the card and returns its height; the card grows with it.
     Per builder function each card has its own frame, which is reused (hence
     the same function for all cards of a kind, no new closure per story). Contents:
-    `UI.ChronicleCard` (`UI/Book/ChronicleCard.lua`, set in `ChronicleRun`) and `UI.FellowCard`
-    (`UI/Fellows.lua`, set in `SessionChapters`; look as before, in the mock card by card
+    `UI.ChronicleCard` (`UI/Book/ChronicleCard.lua`, set in `ChronicleRun`) and `UI.CompanionCard`
+    (`UI/Companions.lua`, set in `SessionChapters`; look as before, in the mock card by card
     the same height as on `main`). Shared building block: the picture frame (`UI.BookPicture`,
     `UI.SetBookPicture` in `UI/Book/Layout.lua`: game icon, own icon, number, count badge,
     tooltip). `ChronicleEvent` still only supplies the data, also for the live feed, which is
@@ -382,7 +383,7 @@ picture-book look are built and checked against the mock only.
     zone and stood in the route. Now the arrival is Redridge Mountains, the same name the
     pre-marking reads from the map. Inside an instance, and where the map tells nothing, it is
     still `GetRealZoneText` (the instance's name). Everyone who asks for the player's zone gets
-    this: the entries' places, the live feed, the fellow travellers' groups and "Nearby". Old
+    this: the entries' places, the live feed, the companions' groups and "Nearby". Old
     entries keep their names. Not checked in game: caves and the cities.
   - On a flight (`UnitOnTaxi`) nothing is written and nothing is marked as seen. After
     landing (`PLAYER_CONTROL_GAINED`, one second later) the landing place is checked like a zone
@@ -398,7 +399,7 @@ picture-book look are built and checked against the mock only.
     and Cooking.
     A click on the card opens the profession window (the owner's request):
     `C_TradeSkillUI.OpenTradeSkill(skillLine)`, not in combat (`story.onClick` in `UI/Book/Layout.lua`,
-    the card glows under the mouse). For companions the click opens their recipe book following
+    the card glows under the mouse). For friends the click opens their recipe book following
     Guildy's pattern (`Game/TradeSkill.lua`, `OpenBook`): the profession link can be built
     directly, `trade:<guid>:<spell>:<skill>`, and `SetItemRef(link, text, "LeftButton")` opens
     Blizzard's window. The GUID comes from the friends list or guild roster at the time of the
@@ -446,7 +447,7 @@ picture-book look are built and checked against the mock only.
         Skyborne; Teleport: Moonglade (unclear whether quest or trainer). Left out on purpose:
         the mage's Study (Forever, for library books), the hunter's further pet spells and the
         totem spells (one entry per quest), level-60 quest weapons.
-    - If a version does not know a companion's `id` (newer addon), it shows the
+    - If a version does not know a friend's `id` (newer addon), it shows the
       spell name sent along ("… learns Swimming").
     - **No spell service and no profession service (checked 2026-11-19):** Only `ownJourney`
       queries learned spells. Professions need no table, because the client lists them
@@ -502,14 +503,14 @@ picture-book look are built and checked against the mock only.
     the first. `/fam test` (group `chronicle`, "boss kill counts") says whether the client finds
     every statistic. Not checked in game.
     **`BOSS_KILL` does not come in Forever's dungeons** (in game, 2026-11-29: the Deadmines
-    cleared in a group, neither the chronicle nor the fellow travellers' group counted a boss;
+    cleared in a group, neither the chronicle nor the companions' group counted a boss;
     on 2026-11-23 the same character's run there had no boss either, while OneForAll's run
     tracker counted four). Both events are declared alike for Forever (API docs, build
     1.60.1.71037), but no UI of Forever's own uses either: the boss banner that listens to
     `BOSS_KILL` (`BossBannerToast.lua`) loads only in retail.
     **Bosses come from `ns.BossService`** (`Core/BossService.lua`, the idea from OneForAll's run
     tracker, no code taken; OneForAll is GPL-3): it listens while a feature with `OnBoss` is on
-    (`ownJourney`, `rememberFellows`) and tells each boss once, by `feature:OnBoss(encounterID,
+    (`ownJourney`, `rememberCompanions`) and tells each boss once, by `feature:OnBoss(encounterID,
     name)`. Ways: a won `ENCOUNTER_END` (`success == 1`) or `BOSS_KILL`; inside a dungeon or raid
     also `UNIT_DIED` and `PARTY_KILL` by the NPC ID in the dead unit's GUID, and looting a boss
     (`LOOT_OPENED`, `GetLootSourceInfo`, every corpse of a slot from area loot). The NPC IDs are in `Core/Data/BossCreatures.lua`
@@ -623,11 +624,11 @@ picture-book look are built and checked against the mock only.
     in `skill`, `rank`, `ability`, `item` or `milestone`. A friend's entry keeps the time the friend wrote
     (see "Numbers and times that come in" in [sharing.md](sharing.md)).
 - **Sample entries (2026-11-19):** `/fam chronicle demo` writes 21 made-up entries over three
-  days (own ones and from two made-up companions, every kind at least once; since 2026-11-23 also
-  three deaths in a row and two levels of a companion, so that the bundling can be seen; since
-  2026-11-24 at the owner's request also a third companion, Lysa, and profiles with
-  level and statistics for Mira, Borin and Lysa, so that the "Companions" tab shows something; a
-  real profile of the same name is not overwritten), `/fam chronicle demo clear`
+  days (own ones and from two made-up friends, every kind at least once; since 2026-11-23 also
+  three deaths in a row and two levels of a friend, so that the bundling can be seen; since
+  2026-11-24 at the owner's request also a third friend, Lysa, and stats with
+  level and statistics for Mira, Borin and Lysa, so that the "Friends" tab shows something; a
+  real friend's stats of the same name is not overwritten), `/fam chronicle demo clear`
   removes them again (`ChronicleService.Demo`, `ClearDemo`). They carry `demo = true` and
   never leave the client: neither the live sending nor the catch-up nor the relaying
   sends them. Meant for looking at the book and for screenshots.
@@ -639,14 +640,14 @@ picture-book look are built and checked against the mock only.
   and people of the samples follow Famulus's language (`ns:GetLocaleCode()` in
   `Core/Locale.lua`), no longer that of the client (`GetLocale()`). In English the people are
   called Mira Stormfeather, Borin Ironbeard and Lysa Morningdew (German: Sturmfeder, Eisenbart,
-  Morgentau), the same in both services, so that the references between chronicle and fellow
+  Morgentau), the same in both services, so that the references between chronicle and companion
   travellers work. After a language change, write the samples again; the old ones stay in their
   language. What the client names itself stays in its language: items
   (`C_Item.GetItemNameByID`, "Schlafsack") and classes (`LOCALIZED_CLASS_NAMES_MALE`, "Magier").
   So for a fully English picture the client must be set to English. The test checks every
   language on a German client (see "Samples" in docs/languages.md). Checked against the mock only.
-- **`companions`:** on `FRIENDLIST_UPDATE` compares the levels in the friends list with the last
-  remembered state (by GUID). Shows companions under their alias.
+- **`friends`:** on `FRIENDLIST_UPDATE` compares the levels in the friends list with the last
+  remembered state (by GUID). Shows friends under their alias.
   - **Together with `sharing` (since 2026-11-28; checked against the mock only):** a friend with
     Famulus tells of a level-up themselves (`level`) and the friends list shows it too
     (`friendLevel`), at different times. `ChronicleService.Add` writes one person's level once:
@@ -817,17 +818,17 @@ picture-book look are built and checked against the mock only.
   - The feature listens to the internal signal `CHRONICLE_CHANGED`, not to the game: no
     game event, no timer of its own. That is why it is **on by default** (it does not act on
     the player's behalf and shows nothing without sharing). Only what is at most 120
-    seconds old is shown: fresh events of companions (on request also own ones, see below),
+    seconds old is shown: fresh events of friends (on request also own ones, see below),
     nothing caught up and no sample entries.
-  - **Companions, own events only on request (the owner's request, 2026-11-24):** By default the
-    feed only shows what companions experience. The option `own` ("My own events too",
+  - **Friends, own events only on request (the owner's request, 2026-11-24):** By default the
+    feed only shows what friends experience. The option `own` ("My own events too",
     default off) adds the player's own. The former switch `companions` (events of
-    companions, default on) was dropped for it, the assistant's decision: the companions are
+    friends, default on) was dropped for it, the assistant's decision: the friends are
     now the core of the feature, switching them off would mean switching the feature off, and
     with both switches off the feature would be on but show nothing. Whoever wants one of the two
     cases (own events only) can no longer have it; if that is missed, ask. With default values
     something only appears once "Share with friends" (`sharing`) or "Follow my friends"
-    (`companions`) is running. A stored value of the old switch stays unused in the profile until
+    (`friends`) is running. A stored value of the old switch stays unused in the profile until
     "Reset" removes it. Checked against the mock only.
   - **Not for the group (the owner's request, 2026-11-29):** a friend in the player's group
     (`GroupService.Members(true)`, name by `SocialService.Key`) gets no card while both are in
@@ -840,14 +841,14 @@ picture-book look are built and checked against the mock only.
   - Switches per event kind (`level`, `death`, `boss`, `pvpRank`, `instance`, `achievement`,
     `ability`, `mount`, `item`, `profession`, `skill`, `milestone`, `joined`, `readiness`, `zone`; `joined`: see "A newcomer
     is welcomed" in [sharing.md](sharing.md), `readiness`: a friend's readiness and an interest
-    in the player's, see "Readiness" in docs/fellows.md); only `zone` is off by default (the
+    in the player's, see "Readiness" in docs/campfire.md); only `zone` is off by default (the
     owner's requirement: zones rather not, level-ups yes). Plus `own` (own events too, default off),
     `sound` (see below), `duration` (4, 7 or 12 seconds), `keep` and `count` (whether and how many cards stay, see
     "Sliding in, waiting its turn, keeping the last three"). A kind without a switch (newer
-    version at the companion's end) stays invisible. A new kind needs an entry in `KINDS` and its
+    version at the friend's end) stays invisible. A new kind needs an entry in `KINDS` and its
     two texts.
   - **Sound (the owner's request, 2026-11-25: "a simple 2-click sound"):** A card comes with a
-    soft double click, `Media/click.ogg` (`UI.Feed.Chime` in `UI/Feed.lua`, which the fellow
+    soft double click, `Media/click.ogg` (`UI.Feed.Chime` in `UI/Feed.lua`, which the companion
     travellers' cards use too; `feed:Chime` in `LiveFeed.lua` plays it if the option is on, also for
     `/fam feed test`). The owner chose a file of Famulus's own over the game's click played twice
     (the assistant's advice: a menu click as a notice sounds like "I clicked something", and the
@@ -945,7 +946,7 @@ picture-book look are built and checked against the mock only.
       the card the dead player sees, its speech bubble opening a whisper to her; then Mira
       arriving nearby with the offer of a group and the whisper beside it, and Borin's offer of
       a group to the player (since 2026-11-30, so both sides of "Offer help" and "Up for a group"
-      in docs/fellows.md show with one account). They
+      in docs/campfire.md show with one account). They
       wait as a stack, come in one after another and shrink to rows; with "keep" they stay.
       The cards are built as real ones are (`Story` in `LiveFeed.lua`, shared with
       `OnChronicleChanged`), only their buttons light up and send nothing (`SampleReaction`).
@@ -1009,7 +1010,7 @@ picture-book look are built and checked against the mock only.
     owner.
   - **The player's own level-up is not shown in the feed** (the owner's decision,
     2026-11-19): the game shows it large itself. It still stands in the chronicle; the switch
-    "Level-ups" only applies to companions. That stays so, even when `own` is on.
+    "Level-ups" only applies to friends. That stays so, even when `own` is on.
   - **Open (2026-11-19):** On reaching level 20 the owner did not see a card
     ("I think"). The entry was correctly in the saved data, the feed was on,
     duration 4 seconds, position right of centre. Whether the card did not come or was overlooked
@@ -1052,7 +1053,7 @@ picture-book look are built and checked against the mock only.
   filter's `|T` shows in the chat frame.
 - **Class and name (the owner's request, 2026-11-24; checked against the mock only):** Next to
   a friend's name stood a circle with the initial; now the game's class icon stands there
-  (`UI-Classes-Circles`, `UI.ClassIcon`/`UI.SetClass` in `UI/Widgets/People.lua`, which the fellow
+  (`UI-Classes-Circles`, `UI.ClassIcon`/`UI.SetClass` in `UI/Widgets/People.lua`, which the companion
   travellers' crest also uses) in the rail (list "Friends", stats cards); if the class is
   unknown, the rail keeps the letter. In the head of a card in the book it stood too until
   2026-11-27; since then the name stands alone there (see "Strip with name and time"). The
@@ -1078,10 +1079,10 @@ picture-book look are built and checked against the mock only.
     level-up (`className` in the client's language, translated back via
     `LOCALIZED_CLASS_NAMES_MALE`/`_FEMALE`, `SocialService.ClassFromName`); the player's own
     characters enter their class with every own entry and at login (only if the
-    chronicle already exists). The sample data have classes as with the fellow travellers (Mira
+    chronicle already exists). The sample data have classes as with the companions (Mira
     mage, Borin warrior, Lysa priest). Only stored for people with an entry or stats; the
-    rest drops out on loading. The fellow travellers' data are deliberately not read (see
-    "Chronicle and fellow travellers": each area stands on its own).
+    rest drops out on loading. The companions' data are deliberately not read (see
+    "Chronicle and campfire": each area stands on its own).
   - **Guild roster and friends list as a source (the owner's request, 2026-11-24, separate PR;
     checked against the mock only):** When the window shows the chronicle's "Everyone" or
     "Friends", it looks once into the friends list and guild roster (`SocialService.Classes`,
@@ -1100,7 +1101,7 @@ picture-book look are built and checked against the mock only.
   - The website's book names people by name alone, as the addon since #69; its rail keeps
     initials in the class colour (no graphics from Blizzard on the page).
 - **Defaults of the recording features:** `ownJourney` is on from the start (see "Defaults" in
-  AGENTS.md); `companions` and `sharing` are off.
+  AGENTS.md); `friends` and `sharing` are off.
 - **What the client provides (researched 2026-11-19 in the UI source code, branch `forever`, and
   in the wiki; none of it checked in game):**
   - Without the friend's involvement only level, zone and online status are visible (friends

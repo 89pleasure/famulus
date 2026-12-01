@@ -1,4 +1,4 @@
--- The fellowship's tab "Campfire" (its id stays "nearby"): friends and guild
+-- The campfire's tab "Readiness": friends and guild
 -- online right now, and what they and the player are up for (readiness).
 
 local _, ns = ...
@@ -489,11 +489,11 @@ local function FansCard()
     }
 end
 
--- The strip on the fellowship's overview: who is at the campfire and what
+-- The strip on the tab "Companions": who is at the campfire and what
 -- they are up for. Only while "Nearby" reads the lists.
 local STRIP_PEOPLE = 3
 
-function O.CampfireStrip()
+function O.ReadinessStrip()
     local data = NearbyData()
     if not data then
         return nil
@@ -521,7 +521,7 @@ function O.CampfireStrip()
     local own = readiness and readiness.Own()
     local fans = own and readiness.Fans() or {}
     return {
-        title = L.ui_tab_nearby,
+        title = L.ui_tab_readiness,
         note = ns.Plural("ui_near_places_note", online):format(online),
         people = people,
         empty = readiness and L.ui_ready_strip_none or L.ui_ready_strip_off,
@@ -532,12 +532,12 @@ function O.CampfireStrip()
     }
 end
 
-local function FellowNearbyTab()
+local function ReadinessTab()
     return {
-        id = "nearby",
-        category = "fellows",
+        id = "readiness",
+        category = "campfire",
         label = function()
-            return L.ui_tab_nearby
+            return L.ui_tab_readiness
         end,
         settings = {},
         -- The list is drawn by UI.NearbyList; a card only says why it is empty.
@@ -567,4 +567,4 @@ local function FellowNearbyTab()
     }
 end
 
-O.FellowNearbyTab = FellowNearbyTab
+O.ReadinessTab = ReadinessTab

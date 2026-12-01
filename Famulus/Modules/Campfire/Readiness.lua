@@ -1,6 +1,6 @@
 -- Readiness: what the player is up for today ("The Deadmines, Questing, this
 -- evening"), shown to friends and guild members with Famulus at the campfire
--- (the fellowship's tab), and theirs to the player. Whoever would like to
+-- (the campfire's tab), and theirs to the player. Whoever would like to
 -- come along says so with a click. The live feed shows a friend's new
 -- readiness and an interest in the player's (LiveFeed.lua).
 --
@@ -22,9 +22,9 @@ local _, ns = ...
 
 local readiness = ns:NewFeature({
     id = "readiness",
-    category = "fellows",
+    category = "campfire",
     icon = "fire", -- its entry in the settings (UI.media)
-    preview = "readiness", -- its picture there (UI/Previews/Fellows.lua)
+    preview = "readiness", -- its picture there (UI/Previews/Campfire.lua)
     default = false,
     requires = { "C_ChatInfo.SendAddonMessage" },
 })
@@ -97,7 +97,7 @@ local function TellAll()
     end
 end
 
--- kinds: up to MAX of KINDS; dungeon: a map ID of FellowService.dungeons or
+-- kinds: up to MAX of KINDS; dungeon: a map ID of CompanionService.dungeons or
 -- nil (any); when: one of WHEN.
 function readiness.Set(kinds, dungeon, when)
     if not readiness.enabled or type(FamulusCharDB) ~= "table" then
@@ -195,7 +195,7 @@ function readiness.DungeonName(map)
     if type(name) == "string" and name ~= "" and not ns.IsSecret(name) then
         return name
     end
-    for _, row in ipairs(ns.FellowService.dungeons) do
+    for _, row in ipairs(ns.CompanionService.dungeons) do
         if row.map == map then
             return row.name
         end
@@ -229,7 +229,7 @@ end
 function readiness.Suggested(level)
     local list = {}
     level = tonumber(level) or 1
-    for _, row in ipairs(ns.FellowService.dungeons) do
+    for _, row in ipairs(ns.CompanionService.dungeons) do
         if level >= row.low - 3 and level <= row.high + 2 and #list < readiness.SUGGEST then
             list[#list + 1] = row.map
         end

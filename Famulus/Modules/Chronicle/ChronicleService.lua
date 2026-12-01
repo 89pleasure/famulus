@@ -1,5 +1,5 @@
 -- ChronicleService: the story of the player's characters and of their
--- companions, one entry per event worth remembering.
+-- friends, one entry per event worth remembering.
 --
 -- The features of the category record events here; the window reads them.
 -- Like the alias list this is account-wide data, not a setting: it lives in
@@ -21,10 +21,10 @@
 --   FamulusCharDB.bosses = { [<encounter ID>] = true, ... }      -- defeated by this character
 --   FamulusCharDB.milestones = { ["<milestone id>"] = <highest mark passed>, ... }
 --
--- An entry about a companion carries `who` (their character name) instead
+-- An entry about a friend carries `who` (their character name) instead
 -- of `c`, and `via` (who passed it on) when it did not come from them.
--- Reactions (see REACTIONS): on a companion's entry the player's own is
--- `mine`, and `told` what the companion was last told of it; on an own entry
+-- Reactions (see REACTIONS): on a friend's entry the player's own is
+-- `mine`, and `told` what the friend was last told of it; on an own entry
 -- `r` = { ["<character name>"] = "<reaction>" } holds those received, and
 -- `heard` = { ["<character name>"] = true } whose were announced (the live
 -- feed shows a person's reaction to an entry once, not again when changed).
@@ -36,7 +36,7 @@ local TextService = ns.ChronicleTextService
 local ChronicleService = {
     Text = TextService.Text,
     TextRun = TextService.TextRun,
-    Companion = TextService.Companion,
+    Friend = TextService.Friend,
     Label = TextService.Label,
 }
 ns.ChronicleService = ChronicleService
@@ -45,14 +45,14 @@ local IsPlainText = ns.ChatService.IsPlainText
 
 local MAX_ENTRIES = 2000
 local MAX_OTHERS = 1000 -- of them, news of others
-local CLOCK_SLACK = 300 -- seconds a companion's clock may run ahead of ours
+local CLOCK_SLACK = 300 -- seconds a friend's clock may run ahead of ours
 
 -- Seconds for which an entry counts as fresh: the live feed announces only
 -- such (older news was caught up on or passed on), and sharing takes only a
 -- few of them at once from one sender.
 ChronicleService.FRESH = 120
 
--- Seconds for which a direct answer vouches for a companion (links, see
+-- Seconds for which a direct answer vouches for a friend (links, see
 -- Link): sharing takes passed-on news only about someone vouched for, and
 -- older links are dropped when the saved data loads.
 ChronicleService.LINK_AGE = 30 * 86400
@@ -153,7 +153,7 @@ end
 
 -- An entry that is there already arrived again; for Add, which returns what
 -- this does. If it was passed on before (`via`) and now comes from the
--- companion themselves, it counts as theirs from here on: the mark for their
+-- friend themselves, it counts as theirs from here on: the mark for their
 -- next hello moves with it (NewestFrom), and it is not sent again each time.
 local function ToldAgain(old, entry)
     if old.via and not entry.via then
@@ -163,7 +163,7 @@ local function ToldAgain(old, entry)
 end
 
 -- Writes an event of a known kind. Secret values and empty strings are dropped.
--- An entry with `who` tells of a companion.
+-- An entry with `who` tells of a friend.
 -- Returns true if it was written, false if it is known already or its time
 -- cannot be (see below).
 function ChronicleService.Add(kind, entry)
@@ -181,7 +181,7 @@ function ChronicleService.Add(kind, entry)
         end
     end
     entry.k = kind
-    -- An entry a companion sent brings its own time and keeps it, however old:
+    -- An entry a friend sent brings its own time and keeps it, however old:
     -- by it the same entry is known when it arrives again, and old news is
     -- not told as new. One from the future is not taken; it comes again with
     -- a later hello, once its time has come. Filed under "now" instead, it
@@ -250,7 +250,7 @@ function ChronicleService.Add(kind, entry)
 end
 
 -- The player's own entries newer than `since`, oldest first: the oldest
--- `limit`, and the rest of the last one's second. For companions who catch
+-- `limit`, and the rest of the last one's second. For friends who catch
 -- up on what they missed: a call with the last one's time continues where
 -- this one stopped, so nothing is skipped.
 function ChronicleService.OwnSince(since, limit)
@@ -273,7 +273,7 @@ end
 
 -- Time of the playing character's own entry just before this one, in the
 -- order of OwnSince, or 0 if it is the first. Sharing sends it along: a
--- companion who has nothing that new knows that something got lost.
+-- friend who has nothing that new knows that something got lost.
 function ChronicleService.OwnBefore(entry)
     local entries = ChronicleService.Entries()
     local found = false
@@ -287,11 +287,11 @@ function ChronicleService.OwnBefore(entry)
     return 0
 end
 
--- Time of the newest entry a companion told, or 0. Entries another
--- companion passed on (`via`) count only with withRelayed: the relay may
--- have missed some, so they must not move the mark the companion answers to.
+-- Time of the newest entry a friend told, or 0. Entries another
+-- friend passed on (`via`) count only with withRelayed: the relay may
+-- have missed some, so they must not move the mark the friend answers to.
 -- A level seen on the friends list never counts: its time is this client's,
--- and the mark would pass over what the companion did before it.
+-- and the mark would pass over what the friend did before it.
 function ChronicleService.NewestFrom(who, withRelayed)
     local entries = ChronicleService.Entries()
     for i = #entries, 1, -1 do
@@ -303,7 +303,7 @@ function ChronicleService.NewestFrom(who, withRelayed)
     return 0
 end
 
--- Companions whose addon answered this one directly, by name key:
+-- Friends whose addon answered this one directly, by name key:
 -- { name = <character name>, t = <time> }. Such an answer comes only from
 -- someone who has the player on their friends list or shares their guild.
 -- Pass a name to record a contact now.
@@ -324,35 +324,35 @@ function ChronicleService.Link(key, name)
     return chronicle.links[key]
 end
 
--- What a companion told about themselves: { t = <time>, level = ..., stats =
--- { [<statistic id>] = <number> } }, by character name. Pass a profile to
--- store it.
-function ChronicleService.Profile(who, profile)
-    local chronicle = Store(profile ~= nil)
+-- What a friend told about themselves: { t = <time>, level = ..., numbers =
+-- { [<statistic id>] = <number> } }, by character name. Pass them to
+-- store them.
+function ChronicleService.Stats(who, stats)
+    local chronicle = Store(stats ~= nil)
     if not chronicle or not IsPlainText(who) then
         return nil
     end
-    if type(chronicle.profiles) ~= "table" then
-        if not profile then
+    if type(chronicle.stats) ~= "table" then
+        if not stats then
             return nil
         end
-        chronicle.profiles = {}
+        chronicle.stats = {}
     end
-    if profile then
-        profile.t = time()
-        chronicle.profiles[who] = profile
+    if stats then
+        stats.t = time()
+        chronicle.stats[who] = stats
         ns:Fire("CHRONICLE_CHANGED")
     end
-    return chronicle.profiles[who]
+    return chronicle.stats[who]
 end
 
--- Names of all companions with a profile, sorted.
-function ChronicleService.ProfileNames()
+-- Names of all friends with stats, sorted.
+function ChronicleService.StatsNames()
     local chronicle = Store()
     local names = {}
-    if chronicle and type(chronicle.profiles) == "table" then
-        for who, profile in pairs(chronicle.profiles) do
-            if type(who) == "string" and type(profile) == "table" then
+    if chronicle and type(chronicle.stats) == "table" then
+        for who, stats in pairs(chronicle.stats) do
+            if type(who) == "string" and type(stats) == "table" then
                 names[#names + 1] = who
             end
         end
@@ -366,9 +366,9 @@ end
 -- death with them. Each kind has a set to choose from (pictures in
 -- UI.media), the first its default; a kind without one cannot be reacted
 -- to, such as arriving in a zone, which happens all the time. The player
--- gives the default with a click on a companion's card, another from the
+-- gives the default with a click on a friend's card, another from the
 -- bar that holding the button or a right-click opens; Sharing.lua tells the
--- companion while both are online, else at their next hello. A death gets
+-- friend while both are online, else at their next hello. A death gets
 -- no cheering or applause, only comfort and courage.
 ---------------------------------------------------------------------------
 
@@ -431,7 +431,7 @@ function ChronicleService.IsReaction(reaction, kind)
     return false
 end
 
--- The reactions a companion's entry can get to choose from, the default
+-- The reactions a friend's entry can get to choose from, the default
 -- first, or nil (see Reaction).
 function ChronicleService.ReactionChoices(entry)
     if not ChronicleService.Reaction(entry) then
@@ -440,7 +440,7 @@ function ChronicleService.ReactionChoices(entry)
     return ChronicleService.REACTION_SETS[entry.k]
 end
 
--- The reaction a companion's entry can get, or nil. The player's own
+-- The reaction a friend's entry can get, or nil. The player's own
 -- entries get none from the player, and neither does a level seen on the
 -- friends list: its time is this client's, the friend's own entry has another.
 function ChronicleService.Reaction(entry)
@@ -450,7 +450,7 @@ function ChronicleService.Reaction(entry)
     return ChronicleService.REACTIONS[entry.k]
 end
 
--- Whether the player can offer help to a companion's entry (see HELP): not
+-- Whether the player can offer help to a friend's entry (see HELP): not
 -- to a death inside an instance (`inside`: dungeon, raid, battleground,
 -- arena), where the group or the match is there. An older version's death
 -- does not say, and gets the offer.
@@ -458,7 +458,7 @@ function ChronicleService.CanHelp(entry)
     return ChronicleService.Reaction(entry) ~= nil and ChronicleService.HELP[entry.k] == true and not entry.inside
 end
 
--- Gives or takes back the player's reaction to a companion's entry: `on`
+-- Gives or takes back the player's reaction to a friend's entry: `on`
 -- is a reaction of the kind's set, true for its default, or false or nil
 -- to take it back. Another than the one given replaces it.
 function ChronicleService.React(entry, on)
@@ -483,13 +483,13 @@ function ChronicleService.React(entry, on)
     ns:Fire("CHRONICLE_REACTED", entry)
 end
 
--- Whether the companion has yet to be told the player's reaction as it is
+-- Whether the friend has yet to be told the player's reaction as it is
 -- now. Sample entries never are.
 function ChronicleService.ReactionUntold(entry)
     return (entry.mine or "") ~= (entry.told or "") and not entry.demo
 end
 
--- The companion was told `reaction` (nil: that there is none).
+-- The friend was told `reaction` (nil: that there is none).
 function ChronicleService.ReactionTold(entry, reaction)
     entry.told = reaction
 end
@@ -594,38 +594,38 @@ function ChronicleService.ReactionGroups(entries)
     return groups
 end
 
--- The companions the chronicle knows: whoever has an entry or a profile, the
+-- The friends the chronicle knows: whoever has an entry or stats, the
 -- one heard of most recently first. Each { who = <character name>, last =
--- <newest entry, or nil>, level = <highest level known, or nil>, profile =
--- <profile, or nil> }.
-function ChronicleService.Companions()
+-- <newest entry, or nil>, level = <highest level known, or nil>, stats =
+-- <stats, or nil> }.
+function ChronicleService.Friends()
     local entries, found, list = ChronicleService.Entries(), {}, {}
     for i = #entries, 1, -1 do
         local entry = entries[i]
         local who = entry.who
         if type(who) == "string" then
-            local companion = found[who]
-            if not companion then
-                companion = { who = who, last = entry }
-                found[who] = companion
-                list[#list + 1] = companion
+            local friend = found[who]
+            if not friend then
+                friend = { who = who, last = entry }
+                found[who] = friend
+                list[#list + 1] = friend
             end
-            if not companion.level and (entry.k == "level" or entry.k == "friendLevel") then
-                companion.level = tonumber(entry.level)
+            if not friend.level and (entry.k == "level" or entry.k == "friendLevel") then
+                friend.level = tonumber(entry.level)
             end
         end
     end
-    for _, who in ipairs(ChronicleService.ProfileNames()) do
-        local companion = found[who]
-        if not companion then
-            companion = { who = who }
-            found[who] = companion
-            list[#list + 1] = companion
+    for _, who in ipairs(ChronicleService.StatsNames()) do
+        local friend = found[who]
+        if not friend then
+            friend = { who = who }
+            found[who] = friend
+            list[#list + 1] = friend
         end
-        companion.profile = ChronicleService.Profile(who)
-        local level = tonumber(companion.profile.level)
-        if level and level > (companion.level or 0) then
-            companion.level = level
+        friend.stats = ChronicleService.Stats(who)
+        local level = tonumber(friend.stats.level)
+        if level and level > (friend.level or 0) then
+            friend.level = level
         end
     end
     return list
@@ -741,9 +741,9 @@ function ChronicleService.Character()
     return character
 end
 
--- The name a companion's entries carry, for a character name in any
+-- The name a friend's entries carry, for a character name in any
 -- spelling ("First Last", "First-Last"), or nil if the chronicle has no
--- entry of theirs. The fellow travellers link a person to their events.
+-- entry of theirs. The companions link a person to their events.
 function ChronicleService.Who(name)
     local Key = ns.SocialService.Key
     local key = IsPlainText(name) and Key(name)
@@ -768,11 +768,11 @@ end
 
 local ClassFile = ns.SocialService.ClassFile
 
--- The class of a companion or of one of the player's characters, by the
+-- The class of a friend or of one of the player's characters, by the
 -- name their entries carry: as the game names it in code ("MAGE"), or nil
--- while it is not known. Pass a class to remember it. Companions tell it
+-- while it is not known. Pass a class to remember it. Friends tell it
 -- along with their stats (Sharing.lua), the friends list along with a
--- friend's level-up (Companions.lua), and the window takes it from the
+-- friend's level-up (Friends.lua), and the window takes it from the
 -- guild roster and the friends list when it shows the chronicle
 -- (LearnClasses).
 function ChronicleService.Class(who, classFile)
@@ -809,8 +809,8 @@ local function PruneClasses(chronicle)
     for _, entry in ipairs(chronicle.entries) do
         known[entry.who or entry.c or false] = true
     end
-    if type(chronicle.profiles) == "table" then
-        for who in pairs(chronicle.profiles) do
+    if type(chronicle.stats) == "table" then
+        for who in pairs(chronicle.stats) do
             known[who] = true
         end
     end
@@ -821,7 +821,7 @@ local function PruneClasses(chronicle)
     end
 end
 
--- True for the player's own characters, false for a companion's event.
+-- True for the player's own characters, false for a friend's event.
 function ChronicleService.IsOwn(entry)
     return entry.who == nil
 end
@@ -852,7 +852,7 @@ function ChronicleService.OtherCharacter(entry)
     return nil
 end
 
--- Last known level of a companion (by GUID); pass a level to remember it.
+-- Last known level of a friend (by GUID); pass a level to remember it.
 function ChronicleService.FriendLevel(guid, level)
     local chronicle = Store(level ~= nil)
     if not chronicle or not IsPlainText(guid) then
@@ -1008,7 +1008,7 @@ function ChronicleService.SeeAbility(id)
     return true
 end
 
--- The recipe book of a companion. The game opens it from a profession link,
+-- The recipe book of a friend. The game opens it from a profession link,
 -- and such a link can be built: "trade:<guid>:<spell>:<skill line>" (the way
 -- the addon Guildy does it). LINK_SPELL: the spell such a link carries, for
 -- the professions that have a book; mining's is Smelting.
@@ -1030,10 +1030,10 @@ local LINK_SPELL = {
 -- this when it shows the chronicle: nothing runs in the background for it.
 function ChronicleService.LearnClasses()
     local find = ns.SocialService.Classes()
-    for _, companion in ipairs(ChronicleService.Companions()) do
-        local classFile = find(companion.who)
-        if classFile and classFile ~= ChronicleService.Class(companion.who) then
-            ChronicleService.Class(companion.who, classFile)
+    for _, friend in ipairs(ChronicleService.Friends()) do
+        local classFile = find(friend.who)
+        if classFile and classFile ~= ChronicleService.Class(friend.who) then
+            ChronicleService.Class(friend.who, classFile)
         end
     end
 end
@@ -1043,7 +1043,7 @@ function ChronicleService.HasBook(skillLine)
     return LINK_SPELL[tonumber(skillLine) or 0] ~= nil
 end
 
--- The link that opens a companion's recipe book, or nil while they are not
+-- The link that opens a friend's recipe book, or nil while they are not
 -- online on the friends list or in the guild.
 function ChronicleService.BookLink(name, skillLine)
     local spell = LINK_SPELL[tonumber(skillLine) or 0]
@@ -1079,8 +1079,8 @@ end
 -- They carry `demo` and never leave this client (see OwnSince and
 -- Modules/Chronicle/Sharing.lua). Returns how many were written or removed.
 -- They speak the addon's language, not the client's, so a German client set
--- to English shows English samples; the companions are the same people as in
--- the fellow travellers' samples (FellowService.Demo), in either language.
+-- to English shows English samples; the friends are the same people as in
+-- the companions' samples (CompanionService.Demo), in either language.
 
 -- The samples' three people (Mira, Borin, Lysa) in the addon's language.
 function ChronicleService.SamplePeople()
@@ -1094,7 +1094,7 @@ local function SampleTexts(locale)
     return zones[locale] or zones.enUS, names[locale] or names.enUS
 end
 
--- Their classes, as the fellow travellers' samples have them.
+-- Their classes, as the companions' samples have them.
 local DEMO_CLASSES = { "MAGE", "WARRIOR", "PRIEST" }
 
 -- The class of one of the samples' people, in any language, or nil.
@@ -1153,10 +1153,10 @@ function ChronicleService.ClearDemo()
                 removed = removed + 1
             end
         end
-        if type(chronicle.profiles) == "table" then
-            for who, profile in pairs(chronicle.profiles) do
-                if type(profile) == "table" and profile.demo then
-                    chronicle.profiles[who] = nil
+        if type(chronicle.stats) == "table" then
+            for who, stats in pairs(chronicle.stats) do
+                if type(stats) == "table" and stats.demo then
+                    chronicle.stats[who] = nil
                 end
             end
         end
@@ -1226,21 +1226,21 @@ function ChronicleService.Demo()
         end
         table.insert(entries, index, entry)
     end
-    -- The companions' profiles (level and the shared statistics), as the
-    -- rail of the companions' tab shows them. Received data only; never sent.
-    chronicle.profiles = type(chronicle.profiles) == "table" and chronicle.profiles or {}
-    local profiles = {
-        [mira] = { level = 40, stats = { [60] = 14, [107] = 5230, [98] = 212, [932] = 31 } },
-        [borin] = { level = 32, stats = { [60] = 22, [107] = 3815, [98] = 167, [932] = 19 } },
-        [lysa] = { level = 39, stats = { [60] = 6, [107] = 4470, [98] = 238, [932] = 24 } },
+    -- The friends' stats (level and the shared statistics), as the
+    -- rail of the friends' tab shows them. Received data only; never sent.
+    chronicle.stats = type(chronicle.stats) == "table" and chronicle.stats or {}
+    local samples = {
+        [mira] = { level = 40, numbers = { [60] = 14, [107] = 5230, [98] = 212, [932] = 31 } },
+        [borin] = { level = 32, numbers = { [60] = 22, [107] = 3815, [98] = 167, [932] = 19 } },
+        [lysa] = { level = 39, numbers = { [60] = 6, [107] = 4470, [98] = 238, [932] = 24 } },
     }
-    for who, profile in pairs(profiles) do
-        if not chronicle.profiles[who] then
-            profile.t, profile.demo = now, true
-            chronicle.profiles[who] = profile
+    for who, stats in pairs(samples) do
+        if not chronicle.stats[who] then
+            stats.t, stats.demo = now, true
+            chronicle.stats[who] = stats
         end
     end
-    -- Their classes, as the fellow travellers' samples have them; a class
+    -- Their classes, as the companions' samples have them; a class
     -- known of a real person of the same name stays.
     for who, classFile in pairs({ [mira] = "MAGE", [borin] = "WARRIOR", [lysa] = "PRIEST" }) do
         if not ChronicleService.Class(who) then
@@ -1286,13 +1286,13 @@ ns:On("DATABASE_READY", function()
             end
         end
     end
-    if type(chronicle.profiles) == "table" then
+    if type(chronicle.stats) == "table" then
         for _, entry in ipairs(kept) do
             heardFrom[entry.who or false] = true
         end
-        for who in pairs(chronicle.profiles) do
+        for who in pairs(chronicle.stats) do
             if not heardFrom[who] then
-                chronicle.profiles[who] = nil
+                chronicle.stats[who] = nil
             end
         end
     end

@@ -148,7 +148,7 @@ FLAG = [
 ]
 write_tga("flag.tga", 32, stroke(FLAG, PEN))
 
-# Two people side by side, the second a step behind: fellow travellers.
+# Two people side by side, the second a step behind: companions.
 PEOPLE = [
     arc(11, 28, 8.6, 180, 360),
     arc(23, 24.5, 6.8, 250, 360),

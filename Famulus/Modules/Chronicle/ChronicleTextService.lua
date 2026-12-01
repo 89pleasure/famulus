@@ -53,9 +53,9 @@ local function Party(entry)
     return nil
 end
 
--- A companion's name as the player knows them: the alias, if there is one.
+-- A friend's name as the player knows them: the alias, if there is one.
 -- A sample (ChronicleService.Sample) may bring the alias it shows under.
-local function Companion(entry)
+local function Friend(entry)
     local name = entry.who or L.c_someone
     local alias = entry.sampleAlias or ns.AliasService and ns.AliasService.Get(name)
     if alias then
@@ -64,13 +64,13 @@ local function Companion(entry)
     return name, nil
 end
 
--- A companion's name as the chronicle shows it: the alias with the
+-- A friend's name as the chronicle shows it: the alias with the
 -- character's name in brackets behind it ("Anna (Jaina Proudmoore)"),
 -- unless the player switched that off; without an alias, the name. An alias
 -- that is the first name would stand twice ("Ori (Ori Schattenflut)"): then
 -- the character's name alone.
 local function Label(entry)
-    local name, realName = Companion(entry)
+    local name, realName = Friend(entry)
     if realName and ns:GetOption("general", "chronicleNames") then
         local first = ns.Lower(realName):match("^(%S+)")
         if first == ns.Lower(name) then
@@ -120,7 +120,7 @@ local function Count(n)
 end
 
 -- title(entry): the headline. detail(entry): the line below it, or nil.
--- An entry with `who` tells of a companion and names them in the headline.
+-- An entry with `who` tells of a friend and names them in the headline.
 local kinds = {
     level = {
         title = function(e)
@@ -214,7 +214,7 @@ local kinds = {
     ability = {
         -- Riding has its own sentences; every other ability is named as the
         -- game names its spell, also one this version does not know (a
-        -- companion's newer addon).
+        -- friend's newer addon).
         title = function(e)
             local known = type(e.ability) == "string" and ns.ChronicleService.Ability(e.ability) or nil
             if e.who then
@@ -310,7 +310,7 @@ function ChronicleTextService.IsKind(kind)
 end
 
 -- Headline and detail of an entry. anonymous: the headline does not name
--- the companion ("Reached level 20" instead of "Jaina reaches level 20"),
+-- the friend ("Reached level 20" instead of "Jaina reaches level 20"),
 -- for places that say whose event it is by other means.
 function ChronicleTextService.Text(entry, anonymous)
     local spec = kinds[entry.k]
@@ -323,7 +323,7 @@ function ChronicleTextService.Text(entry, anonymous)
     end
     local detail = spec.detail and spec.detail(entry) or nil
     -- Under an alias, the character's name stands in brackets wherever the
-    -- companion is named (Label), not in the detail line.
+    -- friend is named (Label), not in the detail line.
     if entry.who and entry.via then
         detail = Join(detail, L.c_via:format(entry.via))
     end
@@ -331,7 +331,7 @@ function ChronicleTextService.Text(entry, anonymous)
 end
 
 -- Several entries told as one, the way the book bundles what repeats: deaths
--- in one place, zones discovered, or levels of one companion. run: the entries, newest first,
+-- in one place, zones discovered, or levels of one friend. run: the entries, newest first,
 -- all of one kind and one person. Headline and detail like Text.
 function ChronicleTextService.TextRun(run, anonymous)
     local newest, count = run[1], #run
@@ -379,7 +379,7 @@ function ChronicleTextService.TextRun(run, anonymous)
     return title, detail
 end
 
--- A companion as the player knows them: alias first, then the name.
-ChronicleTextService.Companion = Companion
+-- A friend as the player knows them: alias first, then the name.
+ChronicleTextService.Friend = Friend
 -- And as the chronicle shows them: the alias with the name in brackets.
 ChronicleTextService.Label = Label

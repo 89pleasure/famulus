@@ -1,7 +1,7 @@
 -- The live feed: cards that appear on screen for a few seconds when the
 -- chronicle writes something down, and fade out again. Nothing exists until
 -- the first card is shown, and nothing runs while none is on screen. The
--- fellow travellers show theirs here too (who is nearby).
+-- companions show theirs here too (who is nearby).
 --
 --   UI.Feed.Show(story, seconds)   -- story: as for the book (UI/Book/Layout.lua); the card
 --                                     reads chip (whose it is: { text }),

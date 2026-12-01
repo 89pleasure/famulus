@@ -1,6 +1,6 @@
--- The readiness (Modules/Fellows/Readiness.lua) in the window: the player's
--- own at the top of the campfire, and a strip on the fellowship's overview.
--- UI/Window/Areas/Nearby.lua builds both models.
+-- The readiness (Modules/Campfire/Readiness.lua) in the window: the player's
+-- own at the top of the campfire, and a strip on the tab "Companions".
+-- UI/Window/Areas/Readiness.lua builds both models.
 --
 --   local card = UI.ReadinessCard(parent)
 --   local height = card:SetModel(model, width)
@@ -14,7 +14,7 @@
 --       onEdit(), onStop(), onKind(id), onDungeon(id), onWhen(id), onSave(), onCancel(),
 --   }
 --
---   local strip = UI.CampfireStrip(parent, onClick)
+--   local strip = UI.ReadinessStrip(parent, onClick)
 --   local height = strip:SetModel(model, width)
 --   model = {
 --       title, note,                                   -- "Campfire", "7 online"
@@ -220,7 +220,7 @@ function UI.ReadinessCard(parent)
 end
 
 ---------------------------------------------------------------------------
--- The strip on the fellowship's overview: who is at the campfire, who of
+-- The strip on the tab "Companions": who is at the campfire, who of
 -- them is up for something, and the player's own readiness. A click opens
 -- the campfire.
 ---------------------------------------------------------------------------
@@ -230,7 +230,7 @@ local LEFT_W = 210
 local OWN_W = 200
 local CREST = 30
 
-function UI.CampfireStrip(parent, onClick)
+function UI.ReadinessStrip(parent, onClick)
     local strip = CreateFrame("Button", nil, parent)
     strip:SetFrameLevel(parent:GetFrameLevel() + 1)
     strip:SetHeight(STRIP_H)

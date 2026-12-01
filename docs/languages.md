@@ -43,7 +43,7 @@ the index there says which file it is in.
   that any number fits ("OK: %d, błędy: %d").
 - **Upper and lower case:** `string.upper` and `string.lower` change only A–Z.
   `ns.Upper`, `ns.Lower` and `ns.Capital` (`Core/Locale.lua`) also change the letters of
-  Latin-1, Latin Extended-A and Cyrillic. Used for the column heads of the fellow travellers,
+  Latin-1, Latin Extended-A and Cyrillic. Used for the column heads of the companions,
   initials, the bond tiers inside a sentence, lines that begin with a sentence fragment and the
   search, which so ignores case in every language.
 - **Fonts:** the Commissioner of the addon (until 2026-11-30 Inter) has Latin, Greek and Cyrillic
@@ -64,8 +64,8 @@ the index there says which file it is in.
     and Ukrainian the words players use, the Edit Mode with its English menu name in brackets.
   - Labels short: the window has fixed widths, and French, Polish and Ukrainian run about a
     third longer than English.
-  - The bond tiers (`ui_bond_<n>`) are also inserted in lower case into `ui_fellow_tier_up` and
-    `ui_run_tier`; tiers and sentences are chosen so that both read well.
+  - The bond tiers (`ui_bond_<n>`) are also inserted in lower case into `ui_companion_tier_up` and
+    `ui_group_tier`; tiers and sentences are chosen so that both read well.
   - Dates and times: `c_date` is the language's order and must be one of `ns.DATE_FORMATS`
     (French, Spanish, Italian `{d}/{m}/{y}`, Polish, Ukrainian `{d}.{m}.{y}`); the picture names
     the orders in the language's letters (`ui_preview_date_y/m/d`: "AAAA", "RRRR", "РРРР" …). The
@@ -75,7 +75,7 @@ the index there says which file it is in.
     one language.
 - **Samples:** `DEMO_ZONES`, `DEMO_NAMES`, `DEMO_PEOPLE` (`ChronicleService`, in
   `Modules/Chronicle/Data/Samples.lua`) and `DEMO_ZONES`, `DEMO_BOSSES`, `DEMO_PEOPLE`
-  (`FellowService`, in `Modules/Fellows/Data/Samples.lua`) have a row per language: zones,
+  (`CompanionService`, in `Modules/Campfire/Data/Samples.lua`) have a row per language: zones,
   professions and bosses as the client of that language names them, Polish and Ukrainian with the English names.
   The people keep their first names and get surnames in the language (Ukrainian in Cyrillic).
 - **Checks** (`tests/run.lua`): every language has every key of enUS and no other, with the same

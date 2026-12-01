@@ -97,8 +97,8 @@ local PICTURES = {
     reaction = { icon = "cheer", fill = "accentDeep", border = "accentLine", ink = "accent2" },
     -- News after an update, in the live feed: the logo as its picture (Core/NewsService.lua).
     news = { fill = "accentDeep", border = "accentLine", ink = "accent2" },
-    -- The story of a fellow traveller: time together, and the bond's milestones.
-    fellow = { icon = "people", fill = "control", border = "controlBorder", ink = "textDim" },
+    -- The story of a companion: time together, and the bond's milestones.
+    companion = { icon = "people", fill = "control", border = "controlBorder", ink = "textDim" },
     bond = { icon = "people", fill = "accentDeep", border = "accentLine", ink = "accent2" },
 }
 

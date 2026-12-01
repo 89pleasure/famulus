@@ -227,7 +227,7 @@ SCENES.guildy = {
         list.online:SetText(L.ui_preview_guildy_online:format(12))
         local wide = 0
         for index, which in ipairs({ 2, 1, 3, 4 }) do
-            local person = ns.FellowService.SamplePerson(which)
+            local person = ns.CompanionService.SamplePerson(which)
             local row = list.rows[index]
             local name = person.name
             if index == 1 and aliased then

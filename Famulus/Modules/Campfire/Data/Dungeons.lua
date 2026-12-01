@@ -6,7 +6,7 @@
 
 local _, ns = ...
 
-ns.FellowService.dungeons = {
+ns.CompanionService.dungeons = {
     { map = 389, name = "Ragefire Chasm", low = 13, high = 18 },
     { map = 43, name = "Wailing Caverns", low = 17, high = 24 },
     { map = 36, name = "The Deadmines", low = 17, high = 26 },

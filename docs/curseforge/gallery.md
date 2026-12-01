@@ -6,7 +6,7 @@ form of CurseForge may not take WebP. Make them in Git Bash (ffmpeg, see "Sound"
 docs/chronicle.md), in the order of the table:
 
 ```bash
-mkdir -p dist/gallery && i=1 && for n in window-lemon fellows story groups feed welcome aliases bronze; do ffmpeg -loglevel error -y -i "website/assets/shots/$n-1593.webp" -q:v 2 "dist/gallery/$(printf %02d $i)-$n.jpg"; i=$((i+1)); done
+mkdir -p dist/gallery && i=1 && for n in window-lemon companions story groups feed welcome aliases bronze; do ffmpeg -loglevel error -y -i "website/assets/shots/$n-1593.webp" -q:v 2 "dist/gallery/$(printf %02d $i)-$n.jpg"; i=$((i+1)); done
 ```
 
 `dist/gallery/` is in `.gitignore`. When a screenshot on the website changes, upload it here again.
@@ -15,7 +15,7 @@ The first picture shows real friends' names (the owner allowed them on the websi
 | File | Title | Description |
 |---|---|---|
 | `01-window-lemon.jpg` | The chronicle | Your friends' journeys as a picture book, one chapter per play session, with their stats beside it. |
-| `02-fellows.jpg` | Fellowship | Your closest companions and everyone you grouped with. |
+| `02-companions.jpg` | Campfire | Your closest companions and everyone you grouped with. |
 | `03-story.jpg` | Your story | Your bond with Mira, your numbers and every session together. |
 | `04-groups.jpg` | Groups | Who was out with whom, and who you play with most often. |
 | `05-feed.jpg` | Live feed | The newest card on top, older ones as rows. |

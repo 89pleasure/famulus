@@ -17,9 +17,9 @@ local Nearby = ns.NearbyService
 
 local nearby = ns:NewFeature({
     id = "nearbyFriends",
-    category = "fellows",
+    category = "campfire",
     icon = "compass", -- its entry in the settings (UI.media)
-    preview = "nearby", -- its picture there (UI/Previews/Fellows.lua)
+    preview = "nearby", -- its picture there (UI/Previews/Campfire.lua)
     default = false,
     requires = { "GetRealZoneText", "C_FriendList.GetFriendInfoByIndex" },
     options = {

@@ -1,8 +1,8 @@
--- The fellow travellers' overview: the three closest as tiles, everyone else
+-- The companions' overview: the three closest as tiles, everyone else
 -- in a list; a click opens the person's story, which shows their card beside
--- a book. UI/Window/Areas/Fellows.lua builds the model and places the parts.
+-- a book. UI/Window/Areas/Campfire.lua builds the model and places the parts.
 --
---   local overview = UI.FellowOverview(content, cardParent, cardWidth)
+--   local overview = UI.CompanionOverview(content, cardParent, cardWidth)
 --   local height = overview:SetModel(model, width)
 --   overview:SetCard(person, actions) -- the card alone, beside a story
 --
@@ -119,27 +119,27 @@ local function FillTile(tile, person, rank)
     tile.footText:SetText(person.lastText)
     UI.Ink(tile.footText, person.together and "accent" or "textMuted")
     tile.whisper:SetShown(person.whisper and true or false)
-    tile.whisper.tip = L.ui_fellow_whisper
+    tile.whisper.tip = L.ui_companion_whisper
     if not tile:IsMouseOver() then
         tile.hover:Hide()
     end
 end
 
 -- A tile of the closest companions on another frame, to look at only: the
--- picture of the fellow travellers' settings (UI/Previews/Fellows.lua). Its width
--- is set before UI.FillFellowTile(tile, person, rank); person as in the
+-- picture of the companions' settings (UI/Previews/Campfire.lua). Its width
+-- is set before UI.FillCompanionTile(tile, person, rank); person as in the
 -- overview's model.
-function UI.FellowTile(parent)
+function UI.CompanionTile(parent)
     local tile = CreateTile(parent)
     tile:EnableMouse(false)
     tile.whisper:EnableMouse(false)
     return tile
 end
 
-function UI.FillFellowTile(tile, person, rank)
+function UI.FillCompanionTile(tile, person, rank)
     FillTile(tile, person, rank, false)
 end
-UI.FELLOW_TILE_H = TILE_H
+UI.COMPANION_TILE_H = TILE_H
 
 ---------------------------------------------------------------------------
 -- List
@@ -210,7 +210,7 @@ local function FillRow(row, person, first)
     row.last:SetText(person.lastShort)
     UI.Ink(row.last, person.together and "accent" or "textMuted")
     row.whisper:SetShown(person.whisper and true or false)
-    row.whisper.tip = L.ui_fellow_whisper
+    row.whisper.tip = L.ui_companion_whisper
     row.line:SetShown(not first)
 end
 
@@ -262,7 +262,7 @@ local function SetTime(cell, hours, minutes)
     end
 end
 
-local function CreateProfile(overview, parent, width)
+local function CreatePersonCard(overview, parent, width)
     local card = Card(parent)
     card:SetWidth(width)
     local inner = width - CARD_PAD * 2
@@ -385,7 +385,7 @@ local function PlaceButtons(card)
     ButtonLine(card, buttons, -width / 2, 1)
 end
 
-local function FillProfile(card, person)
+local function FillPersonCard(card, person)
     card.guid = person.guid
     card.crest:SetPerson(person.name, person.classFile)
     card.crest:SetProgress(person.progress)
@@ -397,18 +397,18 @@ local function FillProfile(card, person)
     card.remaining:SetText(person.nextText or "")
     local time, times, bosses = card.cells[1], card.cells[2], card.cells[3]
     SetTime(time, person.hours, person.minutes)
-    time.label:SetText(L.ui_fellow_col_time)
+    time.label:SetText(L.ui_companion_col_time)
     times.value:SetText(tostring(person.times))
-    times.label:SetText(L.ui_fellow_stat_times)
+    times.label:SetText(L.ui_companion_stat_times)
     bosses.value:SetText(tostring(person.bosses))
-    bosses.label:SetText(L.ui_fellow_stat_bosses)
+    bosses.label:SetText(L.ui_companion_stat_bosses)
     card.first:SetText(person.firstText or "")
     card.firstLevel:SetText(person.firstLevelText or "")
 
-    card.whisper:SetLabel(L.ui_fellow_whisper)
-    card.alias:SetLabel(L.ui_fellow_alias)
-    card.chronicle:SetLabel(L.ui_fellow_chronicle)
-    card.forget:SetLabel(L.ui_fellow_forget)
+    card.whisper:SetLabel(L.ui_companion_whisper)
+    card.alias:SetLabel(L.ui_companion_alias)
+    card.chronicle:SetLabel(L.ui_companion_chronicle)
+    card.forget:SetLabel(L.ui_companion_forget)
     card.whisper:SetShown(person.whisper and true or false)
     card.chronicleWho = person.chronicle or nil
     card.chronicle:SetShown(card.chronicleWho ~= nil)
@@ -419,7 +419,7 @@ end
 -- The whole overview
 ---------------------------------------------------------------------------
 
-function UI.FellowOverview(parent, cardParent, cardWidth)
+function UI.CompanionOverview(parent, cardParent, cardWidth)
     local overview = CreateFrame("Frame", nil, parent)
     overview.tiles, overview.rows = {}, {}
 
@@ -445,20 +445,20 @@ function UI.FellowOverview(parent, cardParent, cardWidth)
     end
     overview.more = UI.Text(overview.list, 12, "textMuted")
 
-    overview.card = CreateProfile(overview, cardParent, cardWidth)
+    overview.card = CreatePersonCard(overview, cardParent, cardWidth)
     overview.card:Hide()
 
     -- Lays everything out for the model; returns the height of the left column.
     function overview:SetCard(person, actions)
         self.actions = actions
-        FillProfile(self.card, person)
+        FillPersonCard(self.card, person)
     end
 
     function overview:SetModel(model, width)
         self.model, self.actions = model, model
         self:SetWidth(width)
 
-        self.closest:SetText(L.ui_fellow_closest)
+        self.closest:SetText(L.ui_companion_closest)
         local tileWidth = (width - GAP * 2) / 3
         for index = 1, 3 do
             local person = model.top[index]
@@ -489,7 +489,7 @@ function UI.FellowOverview(parent, cardParent, cardWidth)
             return y - 26
         end
 
-        self.others:SetText(L.ui_fellow_others:format(#model.rest + model.more))
+        self.others:SetText(L.ui_companion_others:format(#model.rest + model.more))
         self.others:ClearAllPoints()
         self.others:SetPoint("LEFT", self, "TOPLEFT", 2, -(y + 14))
         self.sort:ClearAllPoints()
@@ -506,7 +506,7 @@ function UI.FellowOverview(parent, cardParent, cardWidth)
         list:ClearAllPoints()
         list:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
         for _, head in ipairs(self.heads) do
-            head:SetText(ns.Upper(L["ui_fellow_col_" .. head.key]))
+            head:SetText(ns.Upper(L["ui_companion_col_" .. head.key]))
             head:ClearAllPoints()
             head:SetPoint("TOPLEFT", list, "TOPLEFT", head.key == "name" and 16 or width * COLUMNS[head.key], -12)
         end
@@ -524,7 +524,7 @@ function UI.FellowOverview(parent, cardParent, cardWidth)
         end
         self.more:SetShown(model.more > 0)
         if model.more > 0 then
-            self.more:SetText(ns.Plural("ui_fellow_more", model.more):format(model.more) .. "  ·  " .. L.ui_fellow_more_desc)
+            self.more:SetText(ns.Plural("ui_companion_more", model.more):format(model.more) .. "  ·  " .. L.ui_companion_more_desc)
             self.more:ClearAllPoints()
             self.more:SetPoint("TOPLEFT", list, "TOPLEFT", 16, -(rowY + 10))
             rowY = rowY + 36
@@ -540,7 +540,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Nearby: friends and guild who are online, in sections ("Here in Tanaris",
--- "Similar level", "Also online", "Out of reach"), each a list. UI/Window/Areas/Nearby.lua builds
+-- "Similar level", "Also online", "Out of reach"), each a list. UI/Window/Areas/Readiness.lua builds
 -- the model.
 --
 --   local list = UI.NearbyList(parent)
@@ -549,7 +549,7 @@ end
 --   model = {
 --       sections = { { title = "Here in Tanaris", note = "4", more = "2 more" or nil,
 --                      people = { person, ... } }, ... },
---       onChoose(person),  -- a click on a fellow traveller's row
+--       onChoose(person),  -- a click on a companion's row
 --       onWhisper(person), -- the button at the row's end
 --       onInterest(person), -- the button before it, for someone up for something
 --   }
@@ -557,7 +557,7 @@ end
 --              ready (sub is what they are up for, in the accent),
 --              interest = { lit } or nil (the player would come along),
 --              tier or nil, level, diff, place, here, out (drawn faint),
---              guid (a fellow traveller's) or nil,
+--              guid (a companion's) or nil,
 --              famulus = { tip, off (greyed: no answer) } or nil (unknown) }
 ---------------------------------------------------------------------------
 
@@ -753,12 +753,12 @@ function UI.NearbyList(parent)
 end
 
 ---------------------------------------------------------------------------
--- What a card of the fellow travellers' books holds (UI/Book/Layout.lua): a
+-- What a card of the companions' books holds (UI/Book/Layout.lua): a
 -- picture or a person's crest, the text, the people of a group as plates,
 -- and a sunken strip below that says, in the accent, what the event adds.
 --
 --   story = {
---       content = UI.FellowCard,
+--       content = UI.CompanionCard,
 --       kind, texture, icon, number, ...  -- the picture (UI.SetBookPicture)
 --       noPicture = true,           -- the text takes the card's whole width
 --       crest = { name = "Mira Stormfeather", class = "MAGE", progress = 0.4 },
@@ -857,7 +857,7 @@ local function BuildCard(part)
     part.footText:SetWordWrap(false)
 end
 
-function UI.FellowCard(part, story, width)
+function UI.CompanionCard(part, story, width)
     if not part.title then
         BuildCard(part)
     end

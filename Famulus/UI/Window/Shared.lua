@@ -24,14 +24,14 @@ O.RAIL_W = O.CONTENT_W - O.BOOK_W - O.RAIL_GAP
 O.NAV_ROW = 34
 O.BLOCK_GAP, O.BLOCK_TITLE = 22, 24
 
-O.AREA_ICONS = { aliases = "tag", chronicle = "flag", fellows = "people" }
+O.AREA_ICONS = { aliases = "tag", chronicle = "flag", campfire = "people" }
 -- Rows that stand for a person: an avatar with an initial in front, a
 -- button to remove them behind. A click calls item.open, the button
 -- item.remove.
-O.PERSON_ROWS = { alias = true, fellow = true }
--- People a list shows at most: the fellow travellers' list, and the search
+O.PERSON_ROWS = { alias = true, companion = true }
+-- People a list shows at most: the companions' list, and the search
 -- per tab (rows are never freed); the rest are counted.
-O.FELLOW_ROWS = 60
+O.COMPANION_ROWS = 60
 
 O.pages, O.pageOrder = {}, {}
 O.selectedTabs = {}
@@ -45,13 +45,13 @@ O.layouts = {}
 O.searchText = ""
 -- O.currentPage: the page shown.
 -- O.listKey, O.detailKey: settings tab and entry the list and the detail were last laid out for.
--- O.chronicleWho: the companion the chronicle's book is narrowed to, or nil.
+-- O.chronicleWho: the friend the chronicle's book is narrowed to, or nil.
 -- O.chroniclePages: how many pages of 50 events its book shows; nil: one.
 -- O.journeyCharacter: the own character My journey is narrowed to; nil: the one playing.
 O.journeyAll = false -- My journey shows every own character
--- O.fellowStory: the fellow traveller whose story is open, or nil.
+-- O.companionStory: the companion whose story is open, or nil.
 -- O.readinessDraft: the readiness being set at the campfire ({ kinds, dungeon, when }), or nil.
-O.tidyArmed = false -- the fellow travellers' tidying up asks first, too
+O.tidyArmed = false -- the companions' tidying up asks first, too
 -- O.aliasEditor: input row of the aliases page, once it has been shown.
 
 function O.CurrentTab(page)
@@ -69,7 +69,7 @@ end
 -- page or tab, and when the window closes.
 function O.ResetViews()
     O.tidyArmed = false
-    O.chronicleWho, O.chroniclePages, O.fellowStory = nil, nil, nil
+    O.chronicleWho, O.chroniclePages, O.companionStory = nil, nil, nil
     O.journeyCharacter, O.journeyAll = nil, false
     O.readinessDraft = nil
 end
