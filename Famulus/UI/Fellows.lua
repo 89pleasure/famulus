@@ -551,8 +551,11 @@ end
 --                      people = { person, ... } }, ... },
 --       onChoose(person),  -- a click on a fellow traveller's row
 --       onWhisper(person), -- the button at the row's end
+--       onInterest(person), -- the button before it, for someone up for something
 --   }
 --   person = { name, label (the alias, else the name), sub, class, progress,
+--              ready (sub is what they are up for, in the accent),
+--              interest = { lit } or nil (the player would come along),
 --              tier or nil, level, diff, place, here, out (drawn faint),
 --              guid (a fellow traveller's) or nil,
 --              famulus = { tip, off (greyed: no answer) } or nil (unknown) }
@@ -606,6 +609,20 @@ local function CreateNearRow(list)
         UI.ShowTip(self)
     end)
     row.famulus:SetScript("OnLeave", UI.HideTip)
+    -- Up for something: the player would come along (in the logo's place;
+    -- whoever is ready uses Famulus). Lit once said.
+    row.interest = UI.IconButton(row, "wave", function(self)
+        local person = self:GetParent().person
+        if person and person.interest and not person.interest.lit then
+            list.model.onInterest(person)
+        end
+    end, 28)
+    row.interest:SetPoint("RIGHT", row.whisper, "LEFT", -6, 0)
+    row.interest:HookScript("OnLeave", function(self)
+        if self.lit then
+            UI.Tint(self.icon, "accent")
+        end
+    end)
     row:SetScript("OnEnter", function(self)
         if self.person and self.person.guid then
             self.hover:Fade(true)
@@ -631,6 +648,15 @@ local function FillNearRow(row, person, first, width)
     row.crest:SetProgress(person.progress or 0)
     row.name:SetText(person.label or person.name)
     row.sub:SetText(person.sub or "")
+    UI.Ink(row.sub, person.ready and "accent" or "textMuted")
+    local interest = person.interest
+    row.interest:SetShown(interest ~= nil)
+    if interest then
+        row.interest.lit = interest.lit == true
+        row.interest.tip = interest.lit and L.ui_ready_interested or L.ui_ready_interest
+        row.interest.ground:Set(interest.lit and "chosen" or nil)
+        UI.Tint(row.interest.icon, interest.lit and "accent" or "textMuted")
+    end
     row.name:SetWidth(width * NEAR_COLUMNS.level - 72)
     row.sub:SetWidth(width * NEAR_COLUMNS.level - 72)
     local famulus = person.famulus

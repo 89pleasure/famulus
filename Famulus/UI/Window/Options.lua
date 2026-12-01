@@ -465,6 +465,32 @@ function Render()
     elseif window.news then
         window.news:Hide()
     end
+    -- The player's readiness, above the campfire's people.
+    local readiness = not searching and not off and tab.readiness and tab.readiness() or nil
+    if readiness then
+        window.readiness = window.readiness or UI.ReadinessCard(content)
+        window.readiness:ClearAllPoints()
+        window.readiness:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        y = y + window.readiness:SetModel(readiness, width) + BLOCK_GAP
+        window.readiness:Show()
+    elseif window.readiness then
+        window.readiness:Hide()
+    end
+    -- Who is at the campfire, above the fellowship's overview.
+    local strip = not searching and not off and not storyPerson and tab.strip and tab.strip() or nil
+    if strip then
+        window.strip = window.strip or UI.CampfireStrip(content, function()
+            O.ResetViews()
+            selectedTabs.fellows = "nearby"
+            Render()
+        end)
+        window.strip:ClearAllPoints()
+        window.strip:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        y = y + window.strip:SetModel(strip, width) + BLOCK_GAP
+        window.strip:Show()
+    elseif window.strip then
+        window.strip:Hide()
+    end
     for blockIndex, block in ipairs(blocks) do
         local card = cards[blockIndex]
         if not card then
@@ -971,10 +997,12 @@ for _, message in ipairs({ "CHRONICLE_CHANGED", "ALIASES_CHANGED", "FELLOWS_CHAN
         RequestRefresh((O.searchText ~= "" or shows) and "layout" or "state")
     end)
 end
--- Who is where changed: only the tab that shows it is drawn again, and the
--- sidebar's "Online now".
+-- Who is where, or who is up for what, changed: only the tabs that show it
+-- are drawn again (the campfire, the overview's strip), and the sidebar's
+-- "Online now".
 ns:On("NEARBY_CHANGED", function()
-    if window and window:IsShown() and O.searchText == "" and O.currentPage == "fellows" and CurrentTab().id == "nearby" then
+    local shown = window and window:IsShown() and O.searchText == "" and O.currentPage == "fellows" and CurrentTab().id
+    if shown == "nearby" or (shown == "overview" and not O.fellowStory) then
         RequestRefresh("layout")
     elseif window and window:IsShown() then
         RequestRefresh("state")

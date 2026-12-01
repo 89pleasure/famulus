@@ -678,6 +678,8 @@ function handlers.H(key, since, release)
     Send(key, StatisticsMessage())
     SendOffers(key)
     TellReactions(key)
+    -- The fellowship's readiness goes to whoever says hello (Readiness.lua).
+    ns:Fire("FRIEND_HELLO", online[key])
 end
 
 -- A reaction to one of the player's own entries ("1~X~<time>~<kind>~<reaction>~k=v").
@@ -711,6 +713,17 @@ function handlers.G(key)
     end
     offerHeard[key] = now
     ns:Fire("FRIEND_GROUP_OFFER", online[key])
+end
+
+-- A friend's readiness ("1~B~...", Modules/Fellows/Readiness.lua), nil when
+-- it ended; the feature decides what to show.
+function handlers.B(key, seconds, kinds, dungeon, when)
+    ns:Fire("FRIEND_READINESS", online[key], Codec.DecodeReadiness(seconds, kinds, dungeon, when))
+end
+
+-- A friend would come along with the player's readiness ("1~I").
+function handlers.I(key)
+    ns:Fire("FRIEND_INTEREST", online[key])
 end
 
 -- An own entry names the time of the sender's entry before it ("p"). If that
@@ -918,6 +931,9 @@ local function Refresh()
             if linked[key] or helloWaiting[key] then
                 Trace("%s is no longer online in the lists", Tag(key))
             end
+            if linked[key] then
+                ns:Fire("FRIEND_GONE", linked[key])
+            end
             linked[key], gone[key], releases[key] = nil, nil, nil
             Unask(key)
         end
@@ -1027,6 +1043,9 @@ end
 
 function sharing:OnDisable()
     Trace("switched off")
+    for _, name in pairs(linked) do
+        ns:Fire("FRIEND_GONE", name)
+    end
     friends, guild, guildOnline, online, linked, asked, releases = {}, {}, {}, {}, {}, {}, {}
     gone, helloWaiting, offeredAt = {}, {}, {}
     tracedRoster, tracedFriends, tracedLockdown = nil, nil, false
@@ -1061,6 +1080,26 @@ function sharing.OfferGroup(name)
         return false
     end
     return Send(Key(name), Codec.VERSION .. "~G", true) ~= nil
+end
+
+-- A message of the fellowship's readiness (Readiness.lua) to a friend whose
+-- Famulus answered this session, at once. Returns whether it is on its way.
+function sharing.Tell(name, text)
+    local key = Key(name)
+    if not (sharing.enabled and linked[key]) then
+        return false
+    end
+    return Send(key, text, true) ~= nil
+end
+
+-- The same to everyone whose Famulus answered this session.
+function sharing.TellAll(text)
+    if not sharing.enabled then
+        return
+    end
+    for key in pairs(linked) do
+        Send(key, text, true)
+    end
 end
 
 -- For the bug report (Core/SelfTest.lua): counts only, never names. How many

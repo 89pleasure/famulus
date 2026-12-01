@@ -245,7 +245,7 @@ window.FAMULUS_I18N.fr = {
   fw_met: 'Première rencontre',
   fw_tabs: 'Communauté',
   fw_tab_overview: 'Aperçu',
-  fw_tab_nearby: 'À proximité',
+  fw_tab_nearby: 'Feu de camp',
   fw_from_friend: "Liste d'amis",
   fw_from_bnet: 'Battle.net',
   fw_from_guild: 'Guilde',

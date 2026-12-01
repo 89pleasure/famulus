@@ -251,6 +251,7 @@ local function BuildSidebar()
             ns.NearbyService.Ask() -- a fresh guild roster, at most every ten seconds
             local people, here, level = ns.NearbyService.People(feature:Get("guild"))
             local list = {}
+            local readiness = ns.features.readiness
             for _, person in ipairs(people) do
                 -- Whoever is in the group or out of reach is no one to ask now.
                 if not person.grouped and not person.out then
@@ -259,6 +260,7 @@ local function BuildSidebar()
                         class = person.class,
                         place = person.zone or L.ui_near_nowhere,
                         here = here ~= nil and person.zone == here,
+                        ready = readiness ~= nil and readiness.Of(person.full or person.name) ~= nil,
                         apart = (person.level and level) and math.abs(person.level - level) or 1000,
                     }
                 end

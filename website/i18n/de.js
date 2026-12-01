@@ -245,7 +245,7 @@ window.FAMULUS_I18N.de = {
   fw_met: 'Kennengelernt',
   fw_tabs: 'Gemeinschaft',
   fw_tab_overview: 'Übersicht',
-  fw_tab_nearby: 'In der Nähe',
+  fw_tab_nearby: 'Lagerfeuer',
   fw_from_friend: 'Freundesliste',
   fw_from_bnet: 'Battle.net',
   fw_from_guild: 'Gilde',

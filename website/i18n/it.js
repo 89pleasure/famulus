@@ -245,7 +245,7 @@ window.FAMULUS_I18N.it = {
   fw_met: 'Primo incontro',
   fw_tabs: 'Compagnia',
   fw_tab_overview: 'Panoramica',
-  fw_tab_nearby: 'Nei dintorni',
+  fw_tab_nearby: 'Falò',
   fw_from_friend: 'Lista amici',
   fw_from_bnet: 'Battle.net',
   fw_from_guild: 'Gilda',
