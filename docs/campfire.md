@@ -6,8 +6,8 @@ the index there says which file it is in.
 
 **Name:** players see the area as "Campfire" (German "Lagerfeuer", French "Feu de camp",
 Spanish "Hoguera", Italian "Falò", Polish "Ognisko", Ukrainian "Багаття") with the tabs
-"Fellows", "Readiness" and "Groups" (German "Gefährten", "Bereitschaft", "Gruppen"); the people
-in it are its fellows. Not "Companions" in English: in WoW that is the word for pets (the owner,
+"Fellows" and "Readiness" (German "Gefährten", "Bereitschaft"; its groups are a tab of the
+chronicle); the people in it are its fellows. Not "Companions" in English: in WoW that is the word for pets (the owner,
 2026-12-02). The code uses the same names (`campfire`, `fellows`, `readiness`, `groups`); data
 version 5 moved the groups and the master switch to them (2026-12-01). Before: "Fellowship" /
 "Gemeinschaft" (from 2026-11-27), first "Fellow travellers" / "Weggefährten". The window's
@@ -141,8 +141,8 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   "Fellows – drafts") the owner chose a mix; description and plan:
   `docs/superpowers/specs/2026-11-24-fellows-redesign-design.md` and
   `docs/superpowers/plans/2026-11-24-fellows-redesign.md`. Checked against the mock only.
-  - Tabs "Fellows", "Readiness" (see "Nearby" and "Readiness" below), "Groups" (since
-    2026-11-24, see "Groups" below) and "Settings".
+  - Tabs "Fellows", "Readiness" (see "Nearby" and "Readiness" below) and "Settings"; "Groups"
+    (since 2026-11-24, see "Groups" below) is a tab of the chronicle since 2026-12-02.
     Icon: two figures (`people.tga`).
   - **Tab "Fellows"** (`FellowModel` in `UI/Window/Areas/Campfire.lua`, drawn by `UI.FellowOverview` in
     `UI/Fellows.lua`): on the left "Closest fellows", the three with the most time together as
@@ -223,6 +223,11 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     `LOCALIZED_CLASS_NAMES_MALE`, so in the client's language.
 - **Groups (the owner's decision, 2026-11-24, on the canvas "Fellows – timeline",
   claude.ai artifact `L3v3BWqAv717ro24NVyQGF`: variant B "Groups with their own log"):**
+  **A tab of the chronicle since 2026-12-02** (Chronicle › Groups, after "Friends"; before, the
+  campfire's): it tells what was, as the chronicle does. It still reads the fellows' record, so
+  it stays the campfire's tab (`category = "campfire"`): with the campfire's main switch off it
+  says "Campfire is switched off." and its button opens the campfire's settings; with "Record my
+  fellows" off it says how to switch it on.
   **Name (the owner's choice, 2026-11-25):** The tab is called "Gruppen" / "Groups" ("Runden" in German until 2026-12-01); the owner did not like
   the first name "Verlauf" / "Timeline" ("a bit unattractive"). Also proposed:
   "Unterwegs" (on the road), "Lagerfeuer" (campfire), "Gemeinsam" (together). In code the tab is
@@ -273,7 +278,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     crests side by side, not overlapping as on the canvas, new card type `group`) and "Most
     time together" (up to five people with their time this week, without online/offline; a
     click opens "Your story").
-  - Nothing from the chronicle, see "Chronicle and campfire". "Forget" and "Tidy up" also
+  - Who was out together, not what happened: no deaths, no levels, bosses only as a number. "Forget" and "Tidy up" also
     take the person out of the groups; a group without people then drops out. The search finds
     nothing here; it finds the people in the overview. Without a group the tab shows how to get
     started.

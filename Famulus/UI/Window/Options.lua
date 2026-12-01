@@ -401,8 +401,10 @@ function Render()
         key = page.id .. ":" .. tab.id .. ":" .. (O.chronicleWho or "") .. ":" .. (O.fellowStory or "")
             .. ":" .. (tab.journey and (O.JourneyCharacter() or "*") or "")
     end
+    -- The notice names the main feature the tab belongs to: the chronicle's tab "Groups" is the campfire's.
     window.offNotice:SetShown(off)
-    window.offNotice.text:SetText(L.ui_off_notice:format(page.title()))
+    window.offNotice.category = tab.category
+    window.offNotice.text:SetText(L.ui_off_notice:format(tab.category and L["cat_" .. tab.category] or page.title()))
     window.offNotice.button:SetLabel(L.ui_off_enable)
 
     -- A settings tab lists its entries and shows the chosen one instead of
@@ -774,7 +776,7 @@ local function BuildNotice()
     notice.text:SetPoint("TOP")
     notice.text:SetJustifyH("CENTER")
     notice.button = UI.Button(notice, function()
-        selectedTabs.general = pages[O.currentPage].area.categories[1]
+        selectedTabs.general = notice.category or pages[O.currentPage].area.categories[1]
         SelectPage("general")
     end, "primary")
     notice.button:SetPoint("TOP", notice.text, "BOTTOM", 0, -18)

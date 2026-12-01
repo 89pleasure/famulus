@@ -252,7 +252,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `cards` ..., `CurrentTab`, `AreaOn`, `ResetViews`), `Items.lua` (items and the Settings page's
   tabs), `Rows.lua` (rows and cards), `Settings.lua` (the settings tabs, list and detail), the
   areas `Areas/Aliases.lua`, `Areas/Chronicle.lua`, `Areas/Campfire.lua` (overview, story, tidying
-  up) with the campfire's tabs `Areas/Groups.lua` and `Areas/Readiness.lua`, `Sidebar.lua`, then
+  up) with the chronicle's tab `Areas/Groups.lua` and the campfire's `Areas/Readiness.lua`, `Sidebar.lua`, then
   `Options.lua` (pages, search, `Render`, head, tabs, reset, building, keeping in sync). They share one internal table,
   `UI.Options` (`O` in each file), no global. State more than one file reads is a field of it
   (`O.window`, `O.currentPage`, `O.searchText`, `O.chronicleWho`, `O.fellowStory`,
@@ -264,8 +264,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   areas draw their own parts of `Render`: `O.ChronicleBars` (the filters above the book) and
   `O.DrawFellows` (a story or the overview). A new file goes into the `.toc` before
   `Options.lua`, after what it takes at load time; the areas take only from the files before
-  them, never from each other (each area stands on its own), except the campfire's tabs from
-  `Areas/Campfire.lua`.
+  them, never from each other, except the chronicle's tab `Areas/Groups.lua` and the campfire's
+  `Areas/Readiness.lua`, which take from `Areas/Campfire.lua`.
 - **Time and date format (since 2026-11-26):** Settings › Language & time, below the language.
   The three have a tab of their own, so that General keeps how the addon
   behaves, and resetting General no longer resets the language.

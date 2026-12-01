@@ -5808,11 +5808,11 @@ do -- tidying up: whoever is neither a friend nor in the guild goes, after askin
     mock.Advance(0.1)
 end
 mock.Click(navButton("Campfire"))
-mock.Click(pageTab("Groups"))
+mock.Click(pageTab("Readiness"))
 mock.Click(navButton("Chronicle"))
 check(window.area.name:GetText() == "Chronicle" and pageTab("Everyone"), "another page from the sidebar, with its own tabs")
 mock.Click(navButton("Campfire"))
-check(pageTab("Groups").selected, "the page remembers its tab")
+check(pageTab("Readiness").selected, "the page remembers its tab")
 
 -- The card gives someone an alias; the overview then shows it.
 mock.Click(pageTab("Fellows"))
@@ -6259,10 +6259,14 @@ do -- the search: a person by their own row, no more rows of people than the lis
     mock.Advance(0.1)
 end
 
--- The tab "Groups": every group as a book, the week beside it.
+-- The chronicle's tab "Groups": every group as a book, the week beside it.
 mock.Click(navButton("Campfire"))
 mock.Advance(0.1)
-check(pageTab("Fellows") and pageTab("Groups") and not pageTab("Settings"), "fellows: overview, groups, no settings")
+check(pageTab("Fellows") and pageTab("Readiness") and not pageTab("Groups") and not pageTab("Settings"),
+    "the campfire: fellows and readiness, no groups, no settings")
+mock.Click(navButton("Chronicle"))
+mock.Advance(0.1)
+check(pageTab("Friends") and pageTab("Groups"), "the groups are the chronicle's, after its friends")
 do -- (the cards, the book and the rail of one drawing share what they read)
     local read, readGroups = 0, Fellows.Groups
     Fellows.Groups = function(...)
@@ -6303,7 +6307,7 @@ do
         evening = evening or (head.chapter.small == "19:05 – 23:10" and head)
     end
     check(evening and evening.chapter.sub == "4 h 5 min together", "a chapter per session of play, as in the chronicle")
-    check(not found["Archaedas defeated"], "nothing of what happened: that is the chronicle's to tell")
+    check(not found["Archaedas defeated"], "nothing of what happened: the groups tell who was out together")
 end
 check(window.book.width == 600 and window.railScroll:IsShown() and railCard("stats") and railCard("group") and railCard("people"),
     "beside the book a rail: the week, the most frequent group, the most time together")
@@ -6335,12 +6339,31 @@ check(not demoLeft, "and their evenings")
 do -- no group at all: the tab "Groups" says how to begin
     local keptGroups = FamulusDB.groups
     FamulusDB.groups = nil
-    mock.Click(navButton("Campfire"))
+    mock.Click(navButton("Chronicle"))
     mock.Click(pageTab("Groups"))
     mock.Advance(0.1)
     check(#visibleRows() == 1 and visibleRows()[1].label:GetText() == "No groups yet" and not window.railScroll:IsShown(),
         "without any group, the tab says how to begin, without a rail")
     FamulusDB.groups = keptGroups
+    mock.Click(navButton("Campfire"))
+    mock.Click(pageTab("Fellows"))
+end
+do -- the campfire's main switch off: the chronicle's groups say so and lead to its switch
+    ns:SetOption("categories", "campfire", false)
+    mock.Click(navButton("Chronicle"))
+    mock.Click(pageTab("Groups"))
+    mock.Advance(0.1)
+    check(window.offNotice:IsShown() and window.offNotice.text:GetText() == "Campfire is switched off."
+        and not window.railScroll:IsShown(), "with the campfire off, the groups name it, not the chronicle")
+    mock.Click(window.offNotice.button)
+    mock.Advance(0.1)
+    check(pageTab("Campfire") and pageTab("Campfire").selected, "and the button opens the campfire's settings")
+    mock.Click(navButton("Chronicle"))
+    mock.Click(pageTab("Everyone"))
+    mock.Advance(0.1)
+    check(not window.offNotice:IsShown(), "the chronicle's own tabs stay on")
+    ns:SetOption("categories", "campfire", true)
+    mock.Click(navButton("Campfire"))
     mock.Click(pageTab("Fellows"))
 end
 

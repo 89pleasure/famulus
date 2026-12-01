@@ -17,6 +17,8 @@ itself to, the following:
    ease or extend playing among friends and in the community. The features are the
    **chronicle**, the **fellows** (shown as "Campfire", see docs/campfire.md) and the **aliases** (since 2026-11-23). No unit frames,
    action bars, guides, damage meters or the like.
+   - **What goes where (2026-12-02):** the chronicle tells what was, its tab "Groups" too; the
+     campfire shows who you play with and who is up for something now.
    - **Order (the owner's decision, 2026-11-24):** The aliases come last of the three everywhere,
      in the addon (sidebar, master switches) as on the website (navigation, sections, texts) and
      in the README and the project description. Before, they came first everywhere. The reason
@@ -135,42 +137,6 @@ Researched facts (as of 2026-11-16, the game is patched often):
 | Replaced Blizzard functions, overwritten methods of other addons | Only `hooksecurefunc`; replace nothing, write nothing into other tables |
 | ~90 options, inconsistent defaults, a chat message per action | Few features, one rule for defaults, one summary line per action |
 | FlareUI without German; Polestar languages as extra addons | All languages built in and checked for parity by the test |
-
-## Chronicle and campfire
-
-On 2026-11-24 the owner asked whether it makes sense to keep the two apart. The assistant's
-assessment: keep them apart, because they differ in their basis. The chronicle lives on your own
-events and on what friends with Famulus send (friends list and guild, shares data); the fellows
-on the group roster (anyone from a group, strangers too, nothing is sent, up to 500
-people; since 2026-11-24 on request friends and guild only). But they had grown into each other in
-four places: the same word "companions" for two circles of people, two "profiles", two books per
-person with partly the same cards, and the fellows' boss names came from the chronicle.
-Of three variants (clear line; fellows as the only place for people; merge), the owner
-chose **"clear line"**. The rule since then:
-
-- **The chronicle tells what happened; the fellows show who you play with and how close
-  you are.** Nothing one area shows is repeated in the other; they refer to each other.
-- **Names:** The window and the code use the same names (since 2026-12-01): the chronicle's
-  people are "Friends" (`friends`), their shared numbers "Stats" (German "Bilanz", `stats`); the
-  second area is the "Campfire" (`campfire`), its people the "Fellows" (`fellows`; German "Gefährten"; not "Companions", the word for
-  pets in WoW).
-- **Two books per person with different questions:** Chronicle › Friends, filtered to one person,
-  shows their own journey; "Your story" with the fellows only what you share (days
-  together, shared bosses, bond, first meeting). The entries "from <name>'s chronicle" there are
-  gone. References: "In the chronicle" on the person's card, "Your story" above the filtered book
-  of the chronicle; both only if the other area is switched on and knows the person.
-- **Each area stands on its own:** The fellows remember the names of shared bosses
-  themselves (`k` in the daily log) and read the chronicle only for the reference.
-- Implementation and terms are the assistant's decisions within the variant ("Friends", "Bilanz",
-  "Stats", "In the chronicle", bosses with names only in groups). Checked against the mock only,
-  not yet seen in game. The website follows since 2026-11-27 (tab "Friends", see docs/website.md).
-- **Ideas only the fellows can do:** Regular groups (who is in a group together again
-  and again) are in the tab "Groups" since 2026-11-24 (see "Fellows"); shared dungeons
-  per person are proposed, not commissioned. The groups keep to the rule as well: they show who
-  was out with whom and when, not what happened (no deaths, no own levels, bosses only as a
-  number). Since 2026-11-25 the fellows also show who of the friends and guild is
-  nearby (tab "Readiness", see "Nearby" in docs/campfire.md): who you could play with right now,
-  read from the friends list, Battle.net and the guild roster, nothing sent.
 
 ## Rules for new code
 
