@@ -886,17 +886,27 @@ local function PlacesBefore()
     return seen
 end
 
+-- The places this character has seen, by name and by key (ns.PlaceKey); the
+-- first call takes the places of its entries in the chronicle as seen.
+local function Zones()
+    if type(FamulusCharDB.zones) ~= "table" then
+        FamulusCharDB.zones = PlacesBefore()
+    end
+    return FamulusCharDB.zones
+end
+
+-- True if this character has seen a zone of this name.
+function ChronicleService.ZoneSeen(zone)
+    return IsPlainText(zone) and type(FamulusCharDB) == "table" and Zones()[zone] == true
+end
+
 -- Marks a zone as seen by this character by its name and its key (ns.ZoneKey,
--- the same in every language); true if neither was known. The first call
--- takes the places of the character's entries in the chronicle as seen.
+-- the same in every language); true if neither was known.
 function ChronicleService.SeeZone(zone, key)
     if not IsPlainText(zone) or type(FamulusCharDB) ~= "table" then
         return false
     end
-    if type(FamulusCharDB.zones) ~= "table" then
-        FamulusCharDB.zones = PlacesBefore()
-    end
-    local zones = FamulusCharDB.zones
+    local zones = Zones()
     local known = zones[zone] or (key and zones[key])
     zones[zone] = true
     if key then

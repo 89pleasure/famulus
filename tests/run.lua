@@ -2135,6 +2135,21 @@ do -- a zone is known by its map ID too, whatever the client's language calls it
     mock.state.zone, mock.state.mapZone, mock.state.instanceType, mock.state.instanceMap = zone, mapZone, nil, nil
     FamulusCharDB.zones = zones
 end
+do -- the map's pre-marking: only uncovered parts count, and a zone known by name gets its key
+    local zones, count = FamulusCharDB.zones, #Chronicle.Entries()
+    local explored, mouseOver = mock.state.explored, mock.state.mouseOver
+    FamulusCharDB.zones = { ["Westfall"] = true }
+    mock.state.explored, mock.state.mouseOver = { "Duskwood" }, { "Redridge Mountains" }
+    enable("ownJourney", false)
+    enable("ownJourney")
+    local marked = FamulusCharDB.zones
+    check(marked["m103"] and not marked["Redridge Mountains"] and not marked["m104"],
+        "a zone with parts shown only under the mouse is not explored")
+    check(marked["m102"], "a zone known by its name only gets its map ID, so a change of language keeps it known")
+    check(#Chronicle.Entries() == count, "switching on again writes nothing")
+    mock.state.explored, mock.state.mouseOver = explored, mouseOver
+    FamulusCharDB.zones = zones
+end
 do -- a new mount; a class mount is an ability already
     local count = #Chronicle.Entries()
     local mounts = { [6] = { "Brown Horse", 458, 132261 }, [41] = { "Warhorse", 13819, 132261 } }
