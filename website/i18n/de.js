@@ -303,7 +303,7 @@ window.FAMULUS_I18N.de = {
   sh_feed: 'Die Live-Einblendung zeigt das neueste Ereignis als Karte und ältere als kurze Zeilen.',
   sh_feed_alt: 'Über der Spielwelt erscheint eine Karte für Miras neuen Schlafsack. Zwei kürzere Zeilen zeigen, dass Borin gefallen ist und Borin und Mira Archaedas besiegt haben.',
   sh_welcome: 'Auf der Willkommensseite kannst du die wichtigsten Funktionen mit einem Klick einschalten.',
-  sh_welcome_alt: 'Die Willkommensseite zeigt die drei Bereiche und eine Liste der Funktionen, die sich gemeinsam einschalten lassen.',
+  sh_welcome_alt: "Die Willkommensseite zeigt links die vier Bereiche von Famulus und rechts ein Beispiel aus der Chronik. Unten stehen Knöpfe, um alles einzurichten oder einzuschalten.",
   sh_aliases: 'In der Chatvorschau siehst du, wie ein Alias im Spiel angezeigt wird.',
   sh_aliases_alt: 'Links stehen die Alias-Funktionen. Rechts zeigt die Vorschau einen Alias im Chat.',
   in_title: 'So installierst du Famulus.',
