@@ -443,6 +443,8 @@ check(next(FamulusDB.profile) == nil, "nothing is saved while everything is on d
 check(mock.CountOnUpdateFrames() == 0, "no OnUpdate handler runs while idle (got " .. mock.CountOnUpdateFrames() .. ")")
 check(mock.ActiveTimers() == 0, "no timer runs while idle")
 check(mock.count("Settings.RegisterAddOnCategory") == 1, "entry in the game options is registered")
+ns:Fire("LOGIN", false) -- a later login, as the listeners hear it
+check(mock.ActiveTimers() == 0, "a later login does not open the window by itself")
 
 local function enable(id, value)
     ns:SetOption(id, "enabled", value ~= false)
