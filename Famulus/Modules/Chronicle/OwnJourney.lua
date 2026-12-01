@@ -55,7 +55,8 @@ local function KnowExplored()
     for _, info in ipairs(zones) do
         local textures = exploration.GetExploredMapTextures(info.mapID)
         if type(textures) == "table" and #textures > 0 then
-            Chronicle.SeeZone(info.name)
+            local id = not ns.IsSecret(info.mapID) and type(info.mapID) == "number" and info.mapID
+            Chronicle.SeeZone(info.name, id and "m" .. id or nil) -- the key ns.ZoneKey makes
         end
     end
     return true
@@ -239,7 +240,7 @@ function journey:OnEnable()
     self:RegisterEvent("SKILL_LINES_CHANGED")
     self:RegisterEvent("SPELLS_CHANGED", "CheckAbilities")
     -- Where the character stands now is no arrival.
-    Chronicle.SeeZone(Zone())
+    Chronicle.SeeZone(Zone(), ns.ZoneKey())
     self:RegisterEvent("PLAYER_LEVEL_UP")
     self:RegisterEvent("PLAYER_DEAD")
     self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
@@ -430,9 +431,13 @@ function journey:ZONE_CHANGED_NEW_AREA()
         explored = KnowExplored()
     end
     local zone = Zone()
-    if zone and Chronicle.SeeZone(zone) then
+    if zone and Chronicle.SeeZone(zone, ns.ZoneKey()) then
         if Instance() then
-            Chronicle.Add("instance", WithGroup({ instance = zone, map = InstanceMap(), level = UnitLevel("player") }))
+            -- shortcut: only a kill of the last boss proves an earlier visit; a run that
+            -- never reached it still comes as the first time once.
+            if not Chronicle.BeenInside(InstanceMap()) then
+                Chronicle.Add("instance", WithGroup({ instance = zone, map = InstanceMap(), level = UnitLevel("player") }))
+            end
         else
             Chronicle.Add("zone", { zone = zone, level = UnitLevel("player") })
         end

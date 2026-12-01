@@ -2073,9 +2073,65 @@ do -- the first time in a dungeon or a raid
         "a friend's first time in a raid")
     mock.Fire("ZONE_CHANGED_NEW_AREA")
     check(#Chronicle.Entries() == count + 1, "the second time is no news")
-    mock.state.zone, mock.state.instanceType, mock.state.group = zone, nil, nil
     FamulusCharDB.zones["The Deadmines"] = nil
     table.remove(Chronicle.Entries(), count + 1)
+    local statistics = mock.state.statistics
+    mock.state.instanceMap, mock.state.statistics = 36, { [63570] = "3" }
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    check(#Chronicle.Entries() == count and FamulusCharDB.zones["The Deadmines"],
+        "a dungeon whose last boss the server counts a kill of was visited before Famulus: no first time")
+    local finals = {}
+    for _, statistic in pairs(Chronicle.finalBosses) do
+        finals[statistic] = true
+    end
+    local known = true
+    for _, list in pairs(Chronicle.instanceKills) do
+        for _, statistic in ipairs(list) do
+            known = known and finals[statistic] == true
+        end
+    end
+    check(known, "every instance's kill statistic is a last boss's")
+    mock.state.zone, mock.state.instanceType, mock.state.group = zone, nil, nil
+    mock.state.instanceMap, mock.state.statistics = nil, statistics
+    FamulusCharDB.zones["The Deadmines"] = nil
+end
+do -- after the character's saved data was lost, its entries in the chronicle tell where it was
+    -- (features enable before LOGIN names the character; the chronicle reads the name itself)
+    local units = mock.state.units
+    mock.state.units = { player = { name = "Selma", surname = "Bluetensturm" } }
+    local zones, entries, me = FamulusCharDB.zones, Chronicle.Entries(), Chronicle.Character() or "Selma Bluetensturm"
+    local count = #entries
+    FamulusCharDB.zones = nil
+    entries[count + 1] = { k = "death", t = time(), c = me, zone = "Stranglethorn Vale" }
+    entries[count + 2] = { k = "instance", t = time(), c = me, instance = "Uldaman" }
+    entries[count + 3] = { k = "death", t = time(), who = "Mira Sturmfeder", zone = "Tanaris" }
+    entries[count + 4] = { k = "death", t = time(), c = "Kip Bluetensturm", zone = "Darkshore" }
+    entries[count + 5] = { k = "instance", t = time(), c = me, instance = "Maraudon", map = 349 }
+    check(me ~= nil and not Chronicle.SeeZone("Stranglethorn Vale") and not Chronicle.SeeZone("Uldaman")
+        and Chronicle.SeeZone("Tanaris") and Chronicle.SeeZone("Darkshore"),
+        "places of the character's own entries are known again; a friend's or another character's are not")
+    check(not Chronicle.SeeZone("Maraudon (another language)", "i349"),
+        "an instance of the character's entries is known by its map ID too")
+    for i = count + 5, count + 1, -1 do
+        entries[i] = nil
+    end
+    FamulusCharDB.zones, mock.state.units = zones, units
+end
+do -- a zone is known by its map ID too, whatever the client's language calls it
+    local zones, count = FamulusCharDB.zones, #Chronicle.Entries()
+    local zone, mapZone = mock.state.zone, mock.state.mapZone
+    FamulusCharDB.zones = {}
+    mock.state.zone, mock.state.mapZone = "Lakeshire Inn", "Redridge Mountains"
+    check(ns.ZoneKey() == "m2" and Chronicle.SeeZone(ns.Zone(), ns.ZoneKey()),
+        "outside, the zone's key is its world map's ID: " .. tostring(ns.ZoneKey()))
+    mock.state.zone, mock.state.mapZone = "Gasthaus von Seenhain", "Rotkammgebirge"
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    check(#Chronicle.Entries() == count and FamulusCharDB.zones["Rotkammgebirge"],
+        "after a change of the client's language a zone known by its map ID is no arrival")
+    mock.state.zone, mock.state.mapZone, mock.state.instanceType, mock.state.instanceMap = "Uldaman", nil, "party", 70
+    check(ns.ZoneKey() == "i70", "inside an instance, its map ID: " .. tostring(ns.ZoneKey()))
+    mock.state.zone, mock.state.mapZone, mock.state.instanceType, mock.state.instanceMap = zone, mapZone, nil, nil
+    FamulusCharDB.zones = zones
 end
 do -- a new mount; a class mount is an ability already
     local count = #Chronicle.Entries()

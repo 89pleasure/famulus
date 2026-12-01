@@ -146,9 +146,9 @@ local function ZoneName(name)
     return name
 end
 
--- The zone around the player as the world map names it, or nil inside an
--- instance or when the map does not tell: the first map of type Zone from
--- the player's map upwards.
+-- The zone around the player as the world map names it, and its map ID, or
+-- nil inside an instance or when the map does not tell: the first map of type
+-- Zone from the player's map upwards.
 local ZONE_MAP = 3 -- Enum.UIMapType.Zone; above it Continent, World, Cosmic
 local function MapZone()
     local map = C_Map
@@ -173,7 +173,8 @@ local function MapZone()
             return nil
         end
         if kind == zoneType then
-            return ZoneName(info.name)
+            local name = ZoneName(info.name)
+            return name, name and id
         end
         id = info.parentMapID
     end
@@ -186,6 +187,20 @@ end
 -- first; inside an instance, the instance's name.
 function ns.Zone()
     return MapZone() or ZoneName(GetRealZoneText and GetRealZoneText())
+end
+
+-- The player's zone as a key that is the same in every language: "m<map ID>"
+-- of the world map's zone, "i<map ID>" inside an instance (GetInstanceInfo),
+-- or nil when the client does not tell. Names change with the client's
+-- language, and Forever's are partly untranslated.
+function ns.ZoneKey()
+    local inside = IsInInstance and IsInInstance()
+    if not ns.IsSecret(inside) and inside and GetInstanceInfo then
+        local map = select(8, GetInstanceInfo())
+        return not ns.IsSecret(map) and type(map) == "number" and map > 0 and "i" .. map or nil
+    end
+    local _, id = MapZone()
+    return id and "m" .. id or nil
 end
 
 local PREFIX = "|cffffb347Famulus|r: "
