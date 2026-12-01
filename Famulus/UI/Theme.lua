@@ -124,7 +124,8 @@ function UI.FontPath(weight)
     if GAME_FONT_LOCALES[GetLocale and GetLocale() or ""] then
         return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
     end
-    if weight == "heading" then
+    local skin = UI.skins and UI.skins[UI.skin]
+    if weight == "heading" or (skin and skin.gameFont) then
         -- From the client's font object, so a Russian client gets the file
         -- with Cyrillic letters.
         local path = GameFontNormal and GameFontNormal.GetFont and GameFontNormal:GetFont()
@@ -191,6 +192,7 @@ local ladder = {
     fieldBorder = { 0.160, 0.9 },
     inset = { 0.055, 1 },
     divider = { 0.160, 0.9 }, -- lines inside a card; the content's top and left edge
+    gameEdge = { 0.420, 0.5 }, -- the game's own border art round a card, darkened (UI/Skins/)
     track = { 0.240, 0.9 },
     text = { 0.945, 0.9 },
     textDim = { 0.740, 0.5 },
@@ -287,6 +289,10 @@ local accents = {
     lilac = { hue = 240, saturation = 0.19, tones = { "8f7cff", "e08cff", "120b33" } },
     amber = { hue = 257, saturation = 0.13, tones = { "f2a93b", "ffd670", "1a1206" } },
 }
+-- A skin with colours of its own adds its scheme here (UI/Skins/); it is not
+-- offered as a scheme. fixed: tokens it sets outright ({ r, g, b, a }), after
+-- the rest is composed, so every token a scheme has, it has too.
+UI.schemes = accents
 
 UI.accents = { "lemon", "mint", "rose", "lilac", "amber" }
 local DEFAULT_ACCENT = "lemon"
@@ -349,6 +355,11 @@ local function Compose(accent)
         colors["schemeTrack_" .. id] = hsl(each.hue, each.saturation * ladder.track[2], ladder.track[1])
         colors["schemeAccent_" .. id] = hex(each.tones[1])
         colors["schemeAccent2_" .. id] = hex(each.tones[2])
+    end
+    colors.title = colors.text -- headings (UI.Text with the weight "heading")
+    colors.primaryInk = colors.onAccent -- the label of the main button
+    for token, value in pairs(scheme.fixed or {}) do
+        colors[token] = value
     end
     return true
 end
@@ -527,7 +538,9 @@ end
 
 -- Follows the saved scheme; repaints everything that was painted.
 function UI.ApplyTheme()
-    if not Compose(ns:GetOption("general", "accent")) then
+    -- A skin with colours of its own (UI/Skins/) wins over the chosen scheme.
+    local skin = UI.skins and UI.skins[UI.skin]
+    if not Compose(skin and skin.scheme or ns:GetOption("general", "accent")) then
         return
     end
     for region, entry in pairs(painted) do

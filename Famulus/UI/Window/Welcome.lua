@@ -115,6 +115,7 @@ local COLUMN = 960 -- width of the start's tiles
 local LOGO = 80
 local TILE_GAP, TILE_PAD, BADGE = 12, 16, 30
 local BIG_H = 46 -- the large buttons
+local CHOICE_H = 34 -- the row to choose the look and its colours in (a chip's height)
 local SIDE = 48 -- room left and right of a step
 local TEXT_W = 440 -- a step's text
 local STAGE_GAP, STAGE_H = 40, 340 -- the step's picture
@@ -142,7 +143,7 @@ local AREAS = {
 local function CreateTile(parent)
     local tile = CreateFrame("Frame", nil, parent)
     tile:SetWidth(math.floor((COLUMN - TILE_GAP * 3) / 4))
-    UI.Card(tile, "card", "cardBorder")
+    UI.Surface(tile, "card")
     local pixel = UI.Pixel(tile)
     local sheen = UI.Line(tile, "sheenSoft")
     sheen:SetPoint("TOPLEFT", 10, -pixel)
@@ -310,8 +311,19 @@ function Welcome.Build(window, size, actions)
     end
     page.tiles = tiles
 
-    -- The colour scheme, chosen right here: the window follows at once.
-    local scheme = CreateFrame("Frame", nil, start)
+    -- The look and its colours, chosen right here: the window follows at
+    -- once. A look with colours of its own offers no scheme, as under
+    -- Settings › Appearance.
+    local choice = CreateFrame("Frame", nil, start)
+    choice:SetHeight(CHOICE_H)
+    local looks = CreateFrame("Frame", nil, choice)
+    looks:SetHeight(CHOICE_H)
+    looks:SetPoint("LEFT")
+    looks.label = UI.Text(looks, 12, "textMuted", "medium")
+    looks.label:SetPoint("LEFT")
+    looks.chips = {}
+    page.looks = looks
+    local scheme = CreateFrame("Frame", nil, choice)
     scheme:SetHeight(26)
     scheme.label = UI.Text(scheme, 12, "textMuted", "medium")
     scheme.label:SetPoint("LEFT")
@@ -355,9 +367,42 @@ function Welcome.Build(window, size, actions)
         for index, tile in ipairs(tiles) do
             tileHeight = math.max(tileHeight, FillTile(tile, AREAS[index]))
         end
+        -- One chip per look the client can draw, the one in use lit.
+        looks.label:SetText(L.g_skin)
+        local x, count = UI.TextWidth(looks.label) + 10, 0
+        for _, id in ipairs(UI.SKINS) do
+            if UI.SkinAvailable(id) then
+                count = count + 1
+                local chip = looks.chips[count]
+                if not chip then
+                    chip = UI.Chip(looks, function(self)
+                        ns:SetOption("general", "skin", self.skin)
+                        page:Refresh()
+                    end)
+                    looks.chips[count] = chip
+                end
+                chip.skin = id
+                chip:Set(L["g_skin_" .. id], UI.skin == id and "check" or "circle", UI.skin == id)
+                chip:SetWidth(math.ceil(UI.TextWidth(chip.label)) + 45)
+                chip:ClearAllPoints()
+                chip:SetPoint("LEFT", looks, "LEFT", x, 0)
+                chip:Show()
+                x = x + chip:GetWidth() + 6
+            end
+        end
+        for index = count + 1, #looks.chips do
+            looks.chips[index]:Hide()
+        end
+        looks:SetWidth(x - 6)
+        looks:SetShown(count > 1)
         scheme.label:SetText(L.g_accent)
         scheme.swatches:SetValues(UI.accents, ns:GetOption("general", "accent"))
         scheme:SetWidth(scheme.label:GetStringWidth() + 10 + scheme.swatches:GetWidth())
+        scheme:SetShown(UI.skins[UI.skin].scheme == nil)
+        local before = looks:IsShown() and looks:GetWidth() + 28 or 0
+        scheme:ClearAllPoints()
+        scheme:SetPoint("LEFT", choice, "LEFT", before, 0)
+        choice:SetWidth(math.max(1, scheme:IsShown() and before + scheme:GetWidth() or before - 28))
         page.setup:SetLabel(L.ui_welcome_setup)
         page.all:SetLabel(L.ui_welcome_all)
         buttons:SetWidth(page.setup:GetWidth() + 12 + page.all:GetWidth())
@@ -374,7 +419,7 @@ function Welcome.Build(window, size, actions)
             { title, title:GetStringHeight(), 8 },
             { lede, lede:GetStringHeight(), 12 },
             { tiles[1], tileHeight, 28 }, -- the row of tiles, laid out below
-            { scheme, 26, 20 },
+            { choice, CHOICE_H, 16 },
             { buttons, BIG_H, 24 },
             { note, note:GetStringHeight(), 14 },
             { page.later, page.later:GetHeight(), 8 },
@@ -460,7 +505,7 @@ function Welcome.Build(window, size, actions)
     -- it shows it in the picture.
     local option = CreateFrame("Button", nil, step)
     option:SetWidth(TEXT_W)
-    UI.Card(option, "sunken", "divider")
+    UI.Card(option, "sunken", "divider") -- colours only: the welcome page keeps its own look
     option.name = UI.Text(option, 13, "text", "heading")
     option.name:SetPoint("TOPLEFT", 14, -12)
     option.name:SetWidth(TEXT_W - 28 - 54)
@@ -610,7 +655,7 @@ function Welcome.Build(window, size, actions)
     -- What runs now: the journey, the steps, and the aliases, on already.
     local list = CreateFrame("Frame", nil, done)
     list:SetWidth(DONE_W)
-    UI.Card(list, "sunken", "divider")
+    UI.Card(list, "sunken", "divider") -- colours only: the welcome page keeps its own look
     local rows = {}
     for index = 1, 8 do
         local row = CreateFrame("Frame", nil, list)

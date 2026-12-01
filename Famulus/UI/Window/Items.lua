@@ -16,6 +16,7 @@ local GENERAL_ICONS = {
     chatOutput = "chat",
     minimapButton = "compass",
     charProfile = "person",
+    skin = "tooltip",
     accent = "drop",
     embers = "sparkle",
     windowScale = "resize",
@@ -29,6 +30,7 @@ local GENERAL_PREVIEWS = {
     chatOutput = "chatfam",
     minimapButton = "minimap",
     charProfile = "profile",
+    skin = "skin",
     accent = "accent",
     embers = "embers",
     windowScale = "scale",
@@ -250,7 +252,8 @@ local function CategoryTab(category)
     }
 end
 
--- A tab of the addon's own settings, shown like the features' (split).
+-- A tab of the addon's own settings, shown like the features' (split). An
+-- item with hidden() is left out while that says so.
 local function SimpleTab(id, items)
     return {
         id = id,
@@ -260,7 +263,13 @@ local function SimpleTab(id, items)
         end,
         settings = items,
         blocks = function()
-            return { { items = items } }
+            local shown = {}
+            for _, item in ipairs(items) do
+                if not (item.hidden and item.hidden()) then
+                    shown[#shown + 1] = item
+                end
+            end
+            return { { items = shown } }
         end,
     }
 end
@@ -282,11 +291,31 @@ local function SettingsTabs(areaTabs)
         profileItem,
     })
 
+    -- The look: the window's own or the game's (UI/Skins/), as far as the
+    -- client can draw it. A skin with colours of its own hides the scheme
+    -- and the sparks; they keep their value.
+    local skinItem = GeneralItem("skin", "select", function()
+        local list = {}
+        for _, id in ipairs(UI.SKINS) do
+            if UI.SkinAvailable(id) then
+                list[#list + 1] = { value = id, text = L["g_skin_" .. id] }
+            end
+        end
+        return list
+    end)
+    local function ownColours()
+        return UI.skins[UI.skin].scheme ~= nil
+    end
+    local accentItem = GeneralItem("accent", "swatch", function()
+        return UI.accents
+    end)
+    local embersItem = GeneralItem("embers", "toggle")
+    accentItem.hidden, embersItem.hidden = ownColours, ownColours
+
     local appearance = SimpleTab("appearance", {
-        GeneralItem("accent", "swatch", function()
-            return UI.accents
-        end),
-        GeneralItem("embers", "toggle"),
+        skinItem,
+        accentItem,
+        embersItem,
         GeneralItem("windowScale", "select", function()
             local list = {}
             for i, percent in ipairs(WINDOW_SCALES) do

@@ -17,6 +17,7 @@ local defaults = {
         minimapButton = true,
         minimapAngle = 215,
         windowScale = 90, -- lines stay one pixel more often (UI.Pixel rounds a unit to pixels)
+        skin = "modern", -- an id of UI.SKINS (UI/Skins/)
         accent = "lemon",
         embers = true,
         chronicleNames = true, -- the chronicle shows "Alias (Character Name)"

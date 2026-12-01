@@ -72,6 +72,7 @@ Modules\Fellows\NearbyFriends.lua
 UI\Theme.lua
 UI\Widgets\Base.lua
 UI\Skins\Modern.lua
+UI\Skins\Bronze.lua
 UI\Widgets\Reactions.lua
 UI\Widgets\People.lua
 UI\Widgets\OnlineNow.lua

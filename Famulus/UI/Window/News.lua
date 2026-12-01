@@ -22,7 +22,7 @@ local function NewRow(card)
     local row = {}
     row.tile = CreateFrame("Frame", nil, card)
     row.tile:SetSize(TILE, TILE)
-    UI.Card(row.tile, "accentDeep", "accentLine")
+    UI.Card(row.tile, "accentDeep", "accentLine") -- colours only: an icon's tile on the accent
     row.icon = UI.Icon(row.tile, "flag", TILE_ICON, "accent")
     row.icon:SetPoint("CENTER")
     row.title = UI.Text(card, 14, "text", "medium")

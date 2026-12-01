@@ -249,6 +249,37 @@ local function CheckMedia()
     end
 end
 
+-- A skin drawn in the client's art (UI/Skins/) names the atlases and
+-- nine-slice layouts it uses; what the client lacks stays empty in that look.
+local function CheckSkins()
+    local UI = ns.UI
+    for _, id in ipairs(UI and UI.SKINS or {}) do
+        local skin = UI.skins[id]
+        if skin.atlases or skin.layouts then
+            if not UI.SkinAvailable(id) then
+                Add("skin", id, "warn", "the client cannot draw it (NineSliceUtil, C_Texture.GetAtlasInfo); it is not offered")
+            else
+                local missing, total = {}, 0
+                for _, name in ipairs(skin.atlases or {}) do
+                    total = total + 1
+                    if not C_Texture.GetAtlasInfo(name) then
+                        missing[#missing + 1] = name
+                    end
+                end
+                for _, name in ipairs(skin.layouts or {}) do
+                    total = total + 1
+                    if not NineSliceUtil.GetLayout(name) then
+                        missing[#missing + 1] = "layout " .. name
+                    end
+                end
+                Add("skin", id, #missing == 0 and "ok" or "warn", #missing == 0
+                    and ("all " .. total .. " atlases and layouts known")
+                    or ("the client lacks " .. table.concat(missing, ", ")))
+            end
+        end
+    end
+end
+
 -- The window uses its own font files. SetFont returns false when the
 -- client cannot load one; the window then falls back to the game's font.
 local function CheckFonts()
@@ -522,6 +553,7 @@ local CHECKS = {
     CheckKnownApi,
     CheckFeatures,
     CheckMedia,
+    CheckSkins,
     CheckFonts,
     CheckNames,
     CheckChronicleIds,

@@ -108,8 +108,15 @@ UI.SURFACE_KINDS = { "window", "card", "inset", "control", "field", "tab", "clos
 -- skin -> kind -> { Draw = function(frame, opts) -> look, Set = function(look, state, animate) }
 -- A look is a table with the regions and shapes it drew in `parts`.
 UI.skins = {}
+-- The skins in the order they are offered; each file in UI/Skins/ adds its
+-- own. A skin's table may also say: Available() (whether the client can draw
+-- it), scheme (colours of its own, UI/Theme.lua), gameFont (the game's font
+-- for every text), still (no sparks), atlases and layouts (asked of the
+-- client by /fam test). Its name is the text g_skin_<id>.
+UI.SKINS = {}
 UI.skin = "modern"
 local surfaces = {} -- every surface, to draw them again on a change of skin
+UI.surfaces = surfaces -- (read by the tests)
 
 local Surface = {}
 Surface.__index = Surface
@@ -161,6 +168,7 @@ function UI.Surface(frame, kind, opts)
     return surface
 end
 
+-- Draws everything in another skin: its surfaces, its colours, its fonts.
 function UI.SetSkin(skin)
     if skin == UI.skin or not UI.skins[skin] then
         return
@@ -169,7 +177,29 @@ function UI.SetSkin(skin)
     for _, surface in ipairs(surfaces) do
         surface:Draw()
     end
+    UI.RefreshFonts()
+    UI.ApplyTheme()
 end
+
+-- Whether the client can draw a skin.
+function UI.SkinAvailable(skin)
+    local drawers = UI.skins[skin]
+    return drawers ~= nil and (drawers.Available == nil or drawers.Available())
+end
+
+-- The skin the player chose (general.skin), if the client can draw it.
+function UI.ApplySkin()
+    local skin = ns:GetOption("general", "skin")
+    UI.SetSkin(UI.SkinAvailable(skin) and skin or "modern")
+end
+
+ns:On("OPTION_CHANGED", function(section, key)
+    if section == "general" and key == "skin" then
+        UI.ApplySkin()
+    end
+end)
+ns:On("PROFILE_CHANGED", UI.ApplySkin)
+ns:On("DATABASE_READY", UI.ApplySkin)
 
 -- Soft shadow around a frame, in eight pieces of shadow.tga. The frame
 -- itself covers the middle. spread: how far it reaches beyond the edges.
@@ -447,14 +477,40 @@ local function ApplyFont(region, path, size)
     UI.RetryFonts()
 end
 
+-- What each string asked UI.SetFont for, so that a skin with other fonts
+-- can set them again: one shared record per size and weight, as the colours
+-- keep theirs (see "Memory" in docs/window.md).
+local fonted = setmetatable({}, { __mode = "k" }) -- font string -> { size, weight }
+local fontRecords = {}
+
 function UI.SetFont(region, size, weight)
+    weight = weight or "regular"
+    local bySize = fontRecords[size]
+    if not bySize then
+        bySize = {}
+        fontRecords[size] = bySize
+    end
+    local record = bySize[weight]
+    if not record then
+        record = { size = size, weight = weight }
+        bySize[weight] = record
+    end
+    fonted[region] = record
     ApplyFont(region, UI.FontPath(weight), size)
+end
+
+-- Sets every window font again after a change of skin.
+function UI.RefreshFonts()
+    for region, record in pairs(fonted) do
+        ApplyFont(region, UI.FontPath(record.weight), record.size)
+    end
 end
 
 -- The game's own storybook font (the one of quest titles), for headings of
 -- the chronicle. Taken from the client's font object, so every language gets
 -- the file that has its glyphs; without it, the window's font.
 function UI.SetDisplayFont(region, size)
+    fonted[region] = nil
     local source = QuestTitleFont
     local path = source and source.GetFont and source:GetFont()
     if type(path) == "string" then
@@ -468,6 +524,7 @@ end
 -- "GameTooltipText"), for pictures of the game (UI/Previews/); the
 -- client has them loaded from the start. Without it, the window's font.
 function UI.SetGameFont(region, object, size)
+    fonted[region] = nil
     local source = _G[object]
     local path = type(source) == "table" and source.GetFont and source:GetFont()
     if type(path) == "string" then
@@ -477,11 +534,13 @@ function UI.SetGameFont(region, object, size)
     end
 end
 
--- weight: "regular" (default), "medium", "semibold" or "heading" (the game's font).
+-- weight: "regular" (default), "medium", "semibold" or "heading" (the game's
+-- font). A heading in the text's colour takes the headings' ("title").
 function UI.Text(parent, size, token, weight)
     local text = parent:CreateFontString(nil, "OVERLAY")
     UI.SetFont(text, size, weight)
-    UI.Ink(text, token or "text")
+    token = token or "text"
+    UI.Ink(text, (weight == "heading" and token == "text") and "title" or token)
     text:SetJustifyH("LEFT")
     text:SetJustifyV("TOP")
     return text
@@ -520,7 +579,7 @@ local function Tip()
         tip:SetFrameStrata("TOOLTIP")
         tip:SetClampedToScreen(true)
         UI.Shadow(tip, 10, 3)
-        UI.Card(tip, "card", "accentEdge")
+        UI.Surface(tip, "card", { border = "accentEdge" })
         tip.text = UI.Text(tip, 12, "text", "medium")
         tip.text:SetPoint("TOPLEFT", TIP_PAD_X, -TIP_PAD_Y)
         tip.note = UI.Text(tip, 11, "textMuted")
@@ -584,13 +643,13 @@ function UI.Button(parent, onClick, variant, icon)
 
     local ground
     if variant == "primary" or variant == "secondary" then
-        ground = UI.Surface(button, "control", { primary = variant == "primary" })
+        ground = UI.Surface(button, "control", { primary = variant == "primary", button = true })
     end
     local hover = UI.Rect(button, variant == "primary" and "knob" or "hover", { layer = "ARTWORK" })
     hover:SetColor(variant == "primary" and "knob" or "hover", variant == "primary" and 0.12 or 1)
     hover:Hide()
 
-    local textToken = variant == "primary" and "onAccent" or (variant == "ghost" and "textDim" or "text")
+    local textToken = variant == "primary" and "primaryInk" or (variant == "ghost" and "textDim" or "text")
     local label = UI.Text(button, 12, textToken, variant == "primary" and "semibold" or "medium")
     label:SetJustifyV("MIDDLE")
     button.label = label
@@ -725,9 +784,23 @@ function UI.IconButton(parent, media, onClick, size, bare, kind)
     return button
 end
 
--- The close button at a window's top right.
-function UI.CloseButton(parent, onClick, size)
-    return UI.IconButton(parent, "close", onClick, size, false, "close")
+-- The close button at a window's top right: `size` square, x and y from the
+-- parent's top right corner. The skin places it (UI.PlaceClose), so a skin
+-- may set it in its own frame's corner.
+function UI.CloseButton(parent, onClick, size, x, y)
+    local button = UI.IconButton(parent, "close", onClick, size, true)
+    button.ground = UI.Surface(button, "close", { size = size, x = x, y = y })
+    return button
+end
+
+-- A close button `size` square, x and y from its parent's top right corner,
+-- `above` levels over the parent.
+function UI.PlaceClose(button, size, x, y, above)
+    local parent = button:GetParent()
+    button:SetSize(size, size)
+    button:ClearAllPoints()
+    button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", x, y)
+    button:SetFrameLevel(parent:GetFrameLevel() + above)
 end
 
 ---------------------------------------------------------------------------

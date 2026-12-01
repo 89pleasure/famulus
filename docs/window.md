@@ -126,8 +126,12 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     is shown only they move). Three views:
     - **Start:** logo with glow, "Welcome to Famulus", the website's hero ("For everyone you play
       with." and its lead), the website's four parts as tiles (chronicle, fellow travellers, live
-      feed, aliases; "Already on" on what runs), the colour scheme as swatches (`UI.Swatches`,
-      the owner's request, 2026-11-27; the window follows at once), "Set up now" (the owner's wording), "Switch
+      feed, aliases; "Already on" on what runs; cards of the skin), one row to choose the look
+      (a chip per skin the client can draw, the owner's choice "B" on the mockup
+      "Famulus Willkommen Aussehen", claude.ai artifact `FDV1DewJ2VVGQHjEaBacKe`, 2026-12-01)
+      and beside it the colour scheme as swatches (`UI.Swatches`, the owner's request,
+      2026-11-27), the scheme only in a look without colours of its own; the window follows
+      at once, "Set up now" (the owner's wording), "Switch
       everything on", a note that each step shows an example and that "Switch everything on"
       also switches on sharing, "Later", and below it what "Later" leaves running: the chronicle
       keeps recording, sharing stays off or on, as it is (`ui_welcome_later_off`/`_on`; hidden
@@ -536,11 +540,48 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   entries, detail and options box, the rail's cards, the news card, the bug report, and the
   widgets in `Base.lua`); the chronicle's cards, the live feed, the welcome page's own cards,
   the fellow travellers and the pictures of the settings keep `UI.Card` and follow only the
-  colours. Head and sidebar are a colour, no surface. The test checks that every skin draws
-  every kind and that switching shows the new look at once and the old one again as it was. No
-  skins from other addons (no API, no global). Next: a second skin in Forever's bronze (the
-  client's atlases, as Polestar's `forever` kit in `Theme/Looks/GameSkins.lua` names them),
-  with its own colours and check boxes for switches, chosen under Settings › Appearance.
+  colours. Head and sidebar are a colour, no surface. No skins from other addons (no API, no
+  global).
+  **Changing the window needs no change to a skin** (the owner's aim, 2026-12-01): a skin
+  draws kinds, not places, so a new card, button or switch anywhere in the window is drawn by
+  every skin at once. A skin lives entirely in its file: its drawers, its scheme
+  (`UI.schemes.<id>`, composed like the others, so a new colour token reaches it without a
+  change; only its `fixed` tokens are its own), its place in `UI.SKINS` (the option's choices,
+  the picture and `/fam test` read that list) and its name `g_skin_<id>`. What does need every
+  skin: a new kind of surface, or a new state a part must show. The test holds this: every skin
+  draws every kind; in `UI/Window/` no `UI.Card` (unless the line says `colours only`) and no
+  `border:SetColor`; no file outside `UI/Skins/` and `Locales/` names a skin but `modern`; and,
+  last of all tests, every page and tab, the search and the bug report are drawn first in bronze,
+  then every one of the ~300 surfaces must show the look in use and no other, in bronze and back
+  in modern.
+  **Forever bronze (`UI/Skins/Bronze.lua`, the owner's choice of the mockup "Famulus
+  Klassisch-Skin", claude.ai artifact `W3KQtp5n1LUqWBgQx1kxS7`, over the vanilla files; also
+  chosen there: colours of its own, check boxes):** the window in the client's own art, nothing
+  bundled. Frame, cards and the options box are laid out by the client's `NineSliceUtil` with its
+  layouts (`ButtonFrameTemplateNoPortrait`, the metal of its big windows, reaching past the
+  window with its title bar above it, Polestar's offsets; `TooltipDefaultLayout`, gold while
+  chosen; `InsetFrameTemplate`); buttons are `UIPanelButtonTemplate`'s pieces of
+  `UI-Panel-Button-Up`; other controls the Settings panel's `common-dropdown-c-button`; tabs
+  `Options_Tab_*`, a little taller while chosen, at the foot of the tab, the label on the art (a
+  tab's skin places its label, `opts.label`); switches
+  `checkbox-minimal`; close `RedButton-Exit` over the icon, `RedButton-Highlight` under the mouse,
+  24 square in the metal's top right corner as in the client's windows (a close button's skin
+  places it, `UI.PlaceClose`; the window gives its own place to `UI.CloseButton`);
+  cards the tooltip border darkened by `gameEdge`; the scroll thumb
+  `minimal-scrollbar-small-thumb-*`; fields keep the colours. A skin may bring a scheme of its own
+  (`scheme`, here `UI.schemes.bronze`, not offered as a scheme: near black, the game's gold,
+  `fixed` tokens with no alpha for grain, sheen, glow and sparks), the game's font for every
+  text (`gameFont`; `UI.SetFont` keeps one shared record per size and weight, so
+  `UI.RefreshFonts` sets them again) and no sparks (`still`). Headings in the text's colour take
+  `title` (gold in bronze). Option `general.skin` (`"modern"`, `"bronze"`), Settings › Appearance
+  › "Look", offered only where the client has `NineSliceUtil` and `C_Texture.GetAtlasInfo`;
+  colour scheme and sparks are hidden there (`item.hidden`), and keep their value. Its
+  picture (`skin`) shows both looks, each drawn by its own skin. `/fam test`, group `skin`,
+  names any atlas or layout the client lacks. Checked against the mock only, not yet in game.
+  Open in game: whether the metal sits right around the window and its empty title bar looks
+  fine, whether the atlases cut cleanly at our sizes (cards, chips, the 34 px tiles), how the
+  tabs sit under their labels, whether Friz Quadrata, wider than Commissioner, cuts labels off
+  (French above all).
 - **Memory (measured 2026-11-27 against the mock, with the owner's saved data; the client figures
   are estimates for Lua 5.1, about ±30 %):** Before the window opens Famulus holds about 1.8 MB
   (code ~0.9, the seven languages ~0.5, features and data). The window is the rest, and it only
