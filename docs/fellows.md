@@ -89,7 +89,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     row by its name, not by the names in it. The lists are only read when the
     row is shown, not already while the tabs are built (the search does that on every key for
     all tabs). Technique: row type `action` in
-    `UI/Window/Options.lua` (button on the right; `item.button`, `confirm`, `armed`, `usable`, `click`, plus
+    `UI/Window/Rows.lua` (button on the right; `item.button`, `confirm`, `armed`, `usable`, `click`, plus
     `item.find` for the search), `FellowService.Outsiders` and `RemoveOutsiders`.
   - **Sync** (`SocialService.Circle`): one look at the friends list, guild roster
     (`GetGuildRosterInfo`, 17th value GUID) and Battle.net friends; matching is by GUID, by name
@@ -142,7 +142,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   `docs/superpowers/plans/2026-11-24-fellows-redesign.md`. Checked against the mock only.
   - Tabs "Overview", "Groups" (since 2026-11-24, see "Groups" below) and "Settings".
     Icon: two figures (`people.tga`).
-  - **Overview** (`FellowModel` in `UI/Window/Options.lua`, drawn by `UI.FellowOverview` in
+  - **Overview** (`FellowModel` in `UI/Window/Areas/Fellows.lua`, drawn by `UI.FellowOverview` in
     `UI/Fellows.lua`): on the left "Closest companions", the three with the most time together as
     tiles (rank I–III, crest with ring, name in the book font, level and class, tier
     badge, numbers, foot "in your group now" or "last together … in …"; under the mouse they glow
@@ -247,7 +247,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   - **Zones:** for this `rememberFellows` additionally listens to `ZONE_CHANGED_NEW_AREA`
     (`FellowService.Move`), only while the feature is on. If you return, the zone appears in the
     log a second time, in the card's title only once.
-  - **Book** (`TimelineBook` in `UI/Window/Options.lua`, tab `timeline`): one chapter per play session
+  - **Book** (`TimelineBook` in `UI/Window/Areas/Groups.lua`, tab `timeline`): one chapter per play session
     as in the chronicle (`UI.BookSessions`); chapter head with from–to and "N h
     together". Per group one card without a picture (`story.noPicture`): title "On the road in …" (in
     a raid "Raid in …"), below it from–to, duration and bosses as a number (in a raid
@@ -447,7 +447,7 @@ without "Where your people are".
   ticker asks for both every 60 seconds (`POLL`; `NearbyService.Ask`, at most every ten seconds),
   and so does arriving and opening the tab. List events within a second lead to one look.
   `NEARBY_CHANGED` redraws the tab while it is open.
-- **Tab "Nearby"** (`FellowNearbyTab` in `UI/Window/Options.lua`, list `UI.NearbyList` in
+- **Tab "Nearby"** (`FellowNearbyTab` in `UI/Window/Areas/Nearby.lua`, list `UI.NearbyList` in
   `UI/Fellows.lua`, rail card `places` in `UI/Window/Rail.lua`): sections "Here in <zone>", "Similar
   level" (up to 5 levels apart), "Also online" (40 rows, the rest counted) and "Out of reach"
   (see above). A row: crest with the

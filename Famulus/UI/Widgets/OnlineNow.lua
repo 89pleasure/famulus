@@ -1,5 +1,5 @@
 -- Who of the player's friends and guild is playing right now: a short list
--- for the room the sidebar leaves below the three areas. UI/Window/Options.lua
+-- for the room the sidebar leaves below the three areas. UI/Window/Sidebar.lua
 -- fills it from NearbyService. A click anywhere on it calls onClick.
 --
 --   local block = UI.OnlineNow(parent, width, onClick)

@@ -1,5 +1,5 @@
 -- The rail beside the chronicle's book: a column of small cards that stays
--- put while the book scrolls. UI/Window/Options.lua decides what it shows.
+-- put while the book scrolls. UI/Window/Areas/ decide what it shows.
 --
 --   local rail = UI.Rail(parent, width)
 --   local height = rail:SetCards(cards)
