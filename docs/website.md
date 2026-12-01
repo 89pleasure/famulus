@@ -505,7 +505,7 @@ owner.
   CurseForge, the current version, licence and "legal stuff", modelled on polestar.guide;
   layout and texts the assistant's decisions, not yet seen by the owner):**
   - **Footer:** on top the brand (logo, name, tagline, one sentence on what Famulus is) with the
-    current version as a pill ("Version <x> · What's new", to `CHANGELOG.md` on GitHub, because
+    current version as a pill ("v<x> · What's new", to `CHANGELOG.md` on GitHub, because
     there are no GitHub releases), beside it three columns: Explore (the four areas,
     Screenshots, Help & FAQ), Community (GitHub, Discord, CurseForge, Wago since 2026-11-29, Report a bug) and Legal
     (Privacy, Copyright & trademarks, Licence = `LICENSE` on GitHub). Below a line the notice on Blizzard's
@@ -602,12 +602,12 @@ owner.
   a second one ("Multiple artifacts"). If a run fails, re-run the whole workflow or start it by
   hand, not only the failed job.
 - **Version on the page (2026-11-25, the owner's request: "should show the current release
-  version"):** `fact_version` and `in_rel_d` say "Version <x>" in every language (Spanish
-  "Versión <x>", Italian "Versione <x>"), and so does the footer (in `index.html` and
+  version"):** `fact_version` and `in_rel_d` name the tag as "v<x>" in every language (since 2026-12-01, the
+  owner's request; before "Version <x>", "Versión <x>", "Versione <x>"), and so does the footer (in `index.html` and
   `legal.html`, no text key: it is the same in every language). When
-  publishing, `website.yml` replaces every "Version|Versión|Versione <x.y.z[-alpha|beta.n]>" in
+  publishing, `website.yml` replaces every "v<x.y.z[-alpha|beta.n]>" in
   `index.html`, `i18n/*.js` and `legal.html` with the newest release tag by version, wherever it sits (`git tag --sort=-v:refname`
-  with `versionsort.suffix=-`, so alpha and beta come before their release; without the "v"),
+  with `versionsort.suffix=-`, so alpha and beta come before their release),
   and fails if a file then does not name it (`i18n/en.js` names none). Until 2026-11-25 it took the newest tag on `main`
   (`git describe --tags`); `v0.1.0-alpha.4` was set on the branch of its pull request instead of
   the squash merge, so the page went on showing alpha.3 after the release (since then the Release
@@ -617,9 +617,8 @@ owner.
   publishes `main`. Until 2026-11-25 it ran on the tag itself; that would have failed, because the
   environment `github-pages` lets only the branch `main` deploy (read from the repo settings).
   In the repo the texts carry the last release by hand
-  (`0.4.0` since 2026-11-30), only so that the local preview is right. A new text with the version must
-  keep the form "Version <x>" (or the Spanish and Italian word above); a new language whose word
-  differs needs it in the workflow's pattern. The assistant's decision; the replacement ran on GitHub on
+  (`v0.4.0` since 2026-11-30), only so that the local preview is right. A new text with the version must
+  keep the form "v<x>". The assistant's decision; the replacement ran on GitHub on
   2026-11-25 ("Version 0.1.0-alpha.2") and after the release of `v0.1.0` on 2026-11-27 (the page
   showed "Version 0.1.0").
 - **Download (2026-11-25, the owner's request):** The buttons in the navigation and the header
