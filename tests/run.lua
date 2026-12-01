@@ -830,11 +830,17 @@ do
         and page.title:GetText() == "For everyone you play with." and page.eyebrow:GetText() == "WELCOME TO FAMULUS",
         "with the defaults the window opens on the welcome page, in the website's words; the head keeps only logo, name and close")
     local lit = {}
-    for index, tile in ipairs(page.tiles) do
-        lit[index] = tile.pill:IsShown()
+    for index, row in ipairs(page.areas) do
+        lit[index] = row.pill:IsShown()
     end
-    check(#page.tiles == 4 and lit[1] and not lit[2] and lit[3] and lit[4],
-        "four tiles as on the website; the journey, the live feed and the aliases run already")
+    check(#page.areas == 4 and lit[1] and not lit[2] and lit[3] and lit[4],
+        "the website's four parts in a column; the journey, the live feed and the aliases run already")
+    check(page.stage:IsShown() and page.stage.current == "book" and page.stage.lit and page.areas[1].mark:IsShown()
+        and not page.areas[2].mark:IsShown(), "beside them the chronicle's picture, its row chosen")
+    mock.Click(page.areas[3])
+    check(page.stage.current == "feed" and page.areas[3].mark:IsShown() and not page.areas[1].mark:IsShown(),
+        "pointing at another part shows its picture")
+    mock.Click(page.areas[1])
     check(page.setup.label:GetText() == "Set up now" and page.all.label:GetText() == "Switch everything on"
         and page.note:GetText():find("also switches on sharing", 1, true) ~= nil,
         "set up step by step or all at once; the note says that all at once shares too")
@@ -1792,7 +1798,7 @@ do
 
     -- The fellowship's tile says that it runs, as the others do.
     openAgain()
-    check(page.start:IsShown() and page.tiles[2].pill:IsShown(), "the fellowship's tile says so once one of its features runs")
+    check(page.start:IsShown() and page.areas[2].pill:IsShown(), "the fellowship's row says so once one of its features runs")
 
     -- The line at the end counts what the steps left switched on.
     local function toTheEnd() -- (from sharing on: skip what is off, keep what is on)
@@ -1848,9 +1854,22 @@ do
         ns:SetOption("general", "language", language)
         mock.Advance(0.1)
         openAgain()
-        local laterBottom = -page.laterNote.mockPoint[5] + page.laterNote:GetStringHeight()
-        local fits = page.start:IsShown() and page.title:GetText() == ns.L.ui_welcome_title and laterBottom <= PAGE_H
-            and page.setup:GetWidth() + page.all:GetWidth() + 12 <= 960
+        -- The start: the column (logo 36 from 40, gaps 16, 10, 22 and 4) and
+        -- the picture (340 from 40, the look 16 below, the note 12 below) end
+        -- above the foot; its buttons and the note beside "Later" fit in it.
+        local column = 40 + 36 + 16 + page.title:GetStringHeight() + 10 + page.lede:GetStringHeight() + 22 + 3 * 4
+        for _, row in ipairs(page.areas) do
+            column = column + row:GetHeight()
+        end
+        local picture = 40 + 340 + 16 + page.choice:GetHeight() + 12 + page.note:GetStringHeight()
+        local fits = page.start:IsShown() and page.title:GetText() == ns.L.ui_welcome_title
+            and column <= PAGE_H - 76 - 8 and picture <= PAGE_H - 76 - 8
+            and page.choice:GetWidth() <= page.stage:GetWidth()
+            and page.laterNote:GetWidth() >= 160 and page.laterNote:GetStringHeight() <= 76 - 16
+        if not fits then
+            print(language, "start: column " .. column .. ", picture " .. picture .. ", look " .. page.choice:GetWidth()
+                .. " of " .. page.stage:GetWidth() .. ", beside Later " .. page.laterNote:GetWidth())
+        end
         mock.Click(page.setup)
         local tallest = 0
         for number, current in ipairs(Welcome.Steps()) do
