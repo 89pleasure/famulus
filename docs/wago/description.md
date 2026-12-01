@@ -68,6 +68,10 @@ Type **/fam** (or /famulus), click the minimap button or use the addon menu on t
 
 ![The welcome page: one click switches on the main features.](https://famulus.camp/assets/wago/shot-welcome.jpg)
 
+**Forever bronze:** prefer the game's own look? Under Settings › Appearance, the window wears the bronze frame, gold headings and red buttons of WoW Forever's own windows.
+
+![The chronicle in Forever bronze: a bronze frame, gold headings and the game's tabs.](https://famulus.camp/assets/wago/shot-bronze.jpg)
+
 ## Light on your game
 
 - No libraries, no dependencies.

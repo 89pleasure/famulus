@@ -93,7 +93,10 @@ owner.
   window rebuilt and usable, below it chat and tooltip "in game") → 05 Screenshots ("What Famulus
   looks like in the game", since 2026-11-27, see "Gallery") → 06 Installation → 07 Help (see
   "Help") → footer (see "Footer and legal page"). A tinted background (`section--tinted`:
-  Fellowship, Aliases, Installation) alternates with the plain ground. Since 2026-11-30 (the
+  Fellowship, Aliases, Screenshots, Installation) alternates with the plain ground; the
+  screenshots are tinted since 2026-12-01 (the owner: it needs a change of ground and the
+  light like the others), so they and the installation follow each other tinted, which works
+  because a tinted ground runs out into the plain one at 70 %. Since 2026-11-30 (the
   owner's idea, seen by the owner: "sieht richtig gut aus") only a tinted section has light: a
   soft half circle of the accent hanging from its top edge, where the ground changes
   (`.section--tinted::before`, 8 % accent, at most 560 px deep); the round glows that drifted
@@ -389,6 +392,15 @@ owner.
     `welcome`, its alt text `sh_welcome_alt` rewritten in all five languages, and only
     `shot-welcome` redrawn for CurseForge and Wago (`make_curseforge_art.js <dir> shot-welcome`;
     the banner comes out a little different on every run, so it is left alone).
+    **Forever bronze (2026-12-01, the window's second look, see "Skins" in docs/window.md; the
+    owner chose the chronicle over the welcome page):** `WoWScrnShot_120126_181201` (English,
+    Chronicle › Everyone, real friends and their German zone names as their clients wrote
+    them) → `bronze`, shown in the section "Looks" (see there). The metal frame reaches past
+    the Modern window: 1601 × 1023 at x 1154, y 352 with its dark outline, the close button
+    inside it; cut there, 1593 × 1018 and 1180 × 754. A first cut kept 26 px of the game world
+    left and right for the others' 1593 : 986; the owner found the strips ugly. CurseForge and
+    Wago: a paragraph "Forever bronze" and `shot-bronze` below the welcome page in "Getting
+    started".
   - **State (since 2026-11-27, evening):** Chronicle › Everyone in the five schemes, from the
     owner's screenshots on Windows (`_forever_/Screenshots/WoWScrnShot_112726_1845xx.jpg`,
     3840 × 2160: `184543` Lemon, `184615` Mint, `184622` Rose, `184629` Lilac, `184641` Amber;
@@ -449,6 +461,28 @@ owner.
     now, and a link would fight the swipe). Checked at 1440 and 375 px, English and German:
     moves on after six seconds, arrows, dots and pause, no horizontal scrolling, no console
     messages.
+- **Looks (2026-12-01, the owner's idea: a section of its own for the window's looks, with
+  Forever bronze as the example; texts the assistant's):** in the screenshots' section below
+  the slider (`#looks`, the owner's request: below the slider, with a smaller, less present
+  title; first it was a section of its own between the aliases and the screenshots), under a
+  small head (`h3`, 1.25 to 1.5 rem, weight 500) and a paragraph in the body size instead of
+  a section's title and lead ("The choice is yours." / "Du hast die Wahl.", the owner's words; `lk_title`, `lk_lead`); no entry
+  in the navigation. **One row per look (the owner's design, after tabs with one large
+  picture and then two pictures side by side, which looked bleak):** the picture on the left
+  (7 : 5 of the width), on the right the look's name in its own colours and two sentences
+  (`.look`, `lk_modern`/`lk_modern_d`, `lk_bronze`/`lk_bronze_d`); below 760 px the text
+  under the picture. The names are the owner's: "Fabuluz (Modern)" (a play on "fabulous") in
+  a rainbow of the five schemes' accents, "Forever (Classic)" / "Forever (Klassisch)" in the
+  game's gold `#ffd100` and the page's serif (`--serif`, the stand-in for the game's book
+  font; Friz Quadrata is Blizzard's and not ours to put on the page). Behind each picture a
+  soft glow in its colour (the world's accent, the gold). No frame around the pictures
+  (bronze has its own metal), only a shadow. Modern is the header's picture in the world's
+  colour scheme (`showShot()` sets both, its alt text `shot_alt`), Forever bronze `bronze`
+  (`lk_bronze_alt`). A new skin is a row here. The scheme word as the addon's `g_accent`
+  ("Farbwelten", "esquemas de color", "palettes de couleurs", "schemi di colori"). Checked at
+  1440 and 375 px in all five languages: the rainbow across the whole name, the names on one
+  line on a phone, a change of world changes Modern's picture, no horizontal scrolling, no
+  console messages.
 - **Help (07, since 2026-11-27):** "Questions around the campfire": on the left ten questions
   as an accordion (`details`, keys `hp_q_*`/`hp_a_*`), grouped under Getting started, Friends &
   privacy and In the game; on the right a panel that stays in view while they scroll past
@@ -471,7 +505,7 @@ owner.
   CurseForge, the current version, licence and "legal stuff", modelled on polestar.guide;
   layout and texts the assistant's decisions, not yet seen by the owner):**
   - **Footer:** on top the brand (logo, name, tagline, one sentence on what Famulus is) with the
-    current version as a pill ("Version <x> · What's new", to `CHANGELOG.md` on GitHub, because
+    current version as a pill ("v<x> · What's new", to `CHANGELOG.md` on GitHub, because
     there are no GitHub releases), beside it three columns: Explore (the four areas,
     Screenshots, Help & FAQ), Community (GitHub, Discord, CurseForge, Wago since 2026-11-29, Report a bug) and Legal
     (Privacy, Copyright & trademarks, Licence = `LICENSE` on GitHub). Below a line the notice on Blizzard's
@@ -568,12 +602,12 @@ owner.
   a second one ("Multiple artifacts"). If a run fails, re-run the whole workflow or start it by
   hand, not only the failed job.
 - **Version on the page (2026-11-25, the owner's request: "should show the current release
-  version"):** `fact_version` and `in_rel_d` say "Version <x>" in every language (Spanish
-  "Versión <x>", Italian "Versione <x>"), and so does the footer (in `index.html` and
+  version"):** `fact_version` and `in_rel_d` name the tag as "v<x>" in every language (since 2026-12-01, the
+  owner's request; before "Version <x>", "Versión <x>", "Versione <x>"), and so does the footer (in `index.html` and
   `legal.html`, no text key: it is the same in every language). When
-  publishing, `website.yml` replaces every "Version|Versión|Versione <x.y.z[-alpha|beta.n]>" in
+  publishing, `website.yml` replaces every "v<x.y.z[-alpha|beta.n]>" in
   `index.html`, `i18n/*.js` and `legal.html` with the newest release tag by version, wherever it sits (`git tag --sort=-v:refname`
-  with `versionsort.suffix=-`, so alpha and beta come before their release; without the "v"),
+  with `versionsort.suffix=-`, so alpha and beta come before their release),
   and fails if a file then does not name it (`i18n/en.js` names none). Until 2026-11-25 it took the newest tag on `main`
   (`git describe --tags`); `v0.1.0-alpha.4` was set on the branch of its pull request instead of
   the squash merge, so the page went on showing alpha.3 after the release (since then the Release
@@ -583,9 +617,8 @@ owner.
   publishes `main`. Until 2026-11-25 it ran on the tag itself; that would have failed, because the
   environment `github-pages` lets only the branch `main` deploy (read from the repo settings).
   In the repo the texts carry the last release by hand
-  (`0.4.0` since 2026-11-30), only so that the local preview is right. A new text with the version must
-  keep the form "Version <x>" (or the Spanish and Italian word above); a new language whose word
-  differs needs it in the workflow's pattern. The assistant's decision; the replacement ran on GitHub on
+  (`v0.4.0` since 2026-11-30), only so that the local preview is right. A new text with the version must
+  keep the form "v<x>". The assistant's decision; the replacement ran on GitHub on
   2026-11-25 ("Version 0.1.0-alpha.2") and after the release of `v0.1.0` on 2026-11-27 (the page
   showed "Version 0.1.0").
 - **Download (2026-11-25, the owner's request):** The buttons in the navigation and the header

@@ -2316,6 +2316,9 @@
     const img = $('#shot-window');
     const shot = getComputedStyle(root).getPropertyValue('--shot').trim() || 'lemon';
     const srcset = `assets/shots/window-${shot}-1180.webp 1180w, assets/shots/window-${shot}-1593.webp 1593w`;
+    const modern = $('#looks-modern'); // the section Looks shows the same window
+    modern.srcset = srcset;
+    modern.src = `assets/shots/window-${shot}-1180.webp`;
     if (img.getAttribute('srcset') === srcset) return;
     const next = new Image();
     next.sizes = img.sizes;
@@ -2327,6 +2330,8 @@
       img.src = next.src;
     });
   }
+  showShot();
+
   function switchWorld(next) {
     if (next === world) return;
     world = next;

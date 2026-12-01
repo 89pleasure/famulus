@@ -161,7 +161,7 @@
           <a class="btn btn--ghost" href="#install" data-i18n="hero_cta2">Download</a>
         </div>
         <ul class="hero__facts reveal" style="--i:4">
-          <li data-i18n="fact_version">Version 0.4.0</li>
+          <li data-i18n="fact_version">v0.4.0</li>
           <li data-i18n="fact_game">WoW Forever 1.60</li>
           <li data-i18n="fact_lang">Addon in five languages</li>
           <li data-i18n="fact_free">Free download</li>
@@ -408,7 +408,7 @@
     <!-- 05 Screenshots: the addon in the game, with the
          samples of /fam chronicle demo and /fam fellows demo
          (tools/make_shot.js). A click opens the large picture. -------------->
-    <section class="section" id="shots">
+    <section class="section section--tinted" id="shots">
       <div class="wrap">
         <header class="section__head">
           <h2 class="reveal" style="--i:1" data-i18n="sh_title">What Famulus looks like in the game.</h2>
@@ -456,6 +456,29 @@
             <button type="button" class="slider__btn slider__pause" id="shots-pause" aria-pressed="false" aria-label="Pause slideshow" data-i18n-attr="aria-label:sh_pause"><span aria-hidden="true"></span></button>
           </div>
         </div>
+
+        <!-- The window in each of the addon's skins (UI.SKINS): a row each,
+             the picture on the left, the look's name in its own colours and
+             a few words on the right; a quieter head than a section's. Modern
+             shows the header's picture, in the world's colour scheme (main.js). -->
+        <div class="looks" id="looks">
+          <h3 data-i18n="lk_title">The choice is yours.</h3>
+          <p class="looks__lead" data-i18n="lk_lead">Pick one under Settings › Appearance. It changes at once, no reload needed.</p>
+          <div class="look look--modern">
+            <img id="looks-modern" src="assets/shots/window-lemon-1180.webp" srcset="assets/shots/window-lemon-1180.webp 1180w, assets/shots/window-lemon-1593.webp 1593w" sizes="(max-width: 760px) calc(100vw - 48px), 680px" width="1180" height="730" loading="lazy" alt="The Famulus window in WoW Forever, showing the Chronicle as illustrated chapters with level-ups and boss kills." data-i18n-attr="alt:shot_alt">
+            <div class="look__text">
+              <h4 class="look__name" data-i18n="lk_modern">Fabuluz (Modern)</h4>
+              <p data-i18n="lk_modern_d">Famulus’s own look: dark cards, fine lines and a colour you choose. Five colour schemes tint the whole window, switches and highlights included.</p>
+            </div>
+          </div>
+          <div class="look look--bronze">
+            <img src="assets/shots/bronze-1180.webp" srcset="assets/shots/bronze-1180.webp 1180w, assets/shots/bronze-1593.webp 1593w" sizes="(max-width: 760px) calc(100vw - 48px), 680px" width="1180" height="754" loading="lazy" alt="The chronicle in Forever bronze: a bronze frame, gold headings and the game’s tabs around the picture book and the friends list." data-i18n-attr="alt:lk_bronze_alt">
+            <div class="look__text">
+              <h4 class="look__name" data-i18n="lk_bronze">Forever (Classic)</h4>
+              <p data-i18n="lk_bronze_d">The look of WoW Forever’s own windows: a bronze frame, gold headings and red buttons. Famulus looks as if it came with the game.</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -476,7 +499,7 @@
           <img src="assets/logo.svg" width="56" height="56" alt="">
           <div>
             <h3 data-i18n="in_rel_t">Famulus is still in development.</h3>
-            <p data-i18n="in_rel_d">Version 0.4.0 is available on CurseForge and Wago. If something goes wrong, open the report with <code>/fam report</code> and include it in your <a href="https://github.com/89pleasure/famulus/issues" target="_blank" rel="noopener">GitHub issue</a>.</p>
+            <p data-i18n="in_rel_d">v0.4.0 is available on CurseForge and Wago. If something goes wrong, open the report with <code>/fam report</code> and include it in your <a href="https://github.com/89pleasure/famulus/issues" target="_blank" rel="noopener">GitHub issue</a>.</p>
           </div>
           <div class="release__btns">
             <a class="btn btn--primary" href="https://www.curseforge.com/wow/addons/famulus" target="_blank" rel="noopener"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-curseforge"/></svg><span data-i18n="in_rel_btn">Download from CurseForge</span></a>
@@ -584,7 +607,7 @@
   </main>
 
   <!-- Footer: the same in legal.html, where the page's links lead to index.html.
-       "Version <x>" is replaced by the newest release tag on publishing. -->
+       "v<x>" is replaced by the newest release tag on publishing. -->
   <footer class="footer">
     <div class="wrap">
       <div class="footer__top">
@@ -596,7 +619,7 @@
           <p class="footer__blurb" data-i18n="ft_blurb">An addon for your adventures with friends and guildmates in WoW Forever.</p>
           <a class="footer__version" href="https://github.com/89pleasure/famulus/blob/main/CHANGELOG.md" target="_blank" rel="noopener">
             <span class="footer__dot" aria-hidden="true"></span>
-            <b>Version 0.4.0</b>
+            <b>v0.4.0</b>
             <span class="footer__sep" aria-hidden="true">·</span>
             <span data-i18n="ft_changes">What’s new</span>
             <svg class="icon" width="14" height="14"><use href="#i-out"/></svg>
