@@ -26,7 +26,7 @@ window.FAMULUS_I18N.de = {
   hero_lead: 'Eigentlich wolltet ihr nur kurz in einen Dungeon. Stunden später sitzt ihr noch zusammen am Lagerfeuer. Für solche Abende in Azeroth gibt es Famulus.',
   hero_cta: 'Funktionen ansehen',
   hero_cta2: 'Download',
-  fact_version: 'Version 0.4.0',
+  fact_version: 'v0.4.0',
   fact_game: 'WoW Forever 1.60',
   fact_lang: 'Addon in fünf Sprachen',
   fact_free: 'Kostenloser Download',
@@ -321,7 +321,7 @@ window.FAMULUS_I18N.de = {
   in_s3_t: 'Fenster öffnen',
   in_s3_d: 'Gib <code>/fam</code> in den Chat ein oder klick auf die Flamme an der Minikarte. Beim ersten Öffnen kannst du dir die wichtigsten Funktionen anhand von Beispielen ansehen oder sie alle mit einem Klick einschalten.',
   in_rel_t: 'Famulus ist noch in Entwicklung.',
-  in_rel_d: 'Version 0.4.0 findest du auf CurseForge und Wago. Falls etwas hakt, öffne mit <code>/fam report</code> den Fehlerbericht und füge ihn deiner <a href="https://github.com/89pleasure/famulus/issues" target="_blank" rel="noopener">Fehlermeldung auf GitHub</a> bei.',
+  in_rel_d: 'v0.4.0 findest du auf CurseForge und Wago. Falls etwas hakt, öffne mit <code>/fam report</code> den Fehlerbericht und füge ihn deiner <a href="https://github.com/89pleasure/famulus/issues" target="_blank" rel="noopener">Fehlermeldung auf GitHub</a> bei.',
   in_rel_btn: 'Auf CurseForge herunterladen',
   in_rel_btn_wago: 'Auf Wago herunterladen',
 
