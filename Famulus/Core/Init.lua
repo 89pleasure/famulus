@@ -189,18 +189,34 @@ function ns.Zone()
     return MapZone() or ZoneName(GetRealZoneText and GetRealZoneText())
 end
 
--- The player's zone as a key that is the same in every language: "m<map ID>"
--- of the world map's zone, "i<map ID>" inside an instance (GetInstanceInfo),
--- or nil when the client does not tell. Names change with the client's
--- language, and Forever's are partly untranslated.
+-- The map ID of the instance the character is in (GetInstanceInfo's eighth
+-- value), or nil. Outside an instance the client names the continent, so ask
+-- only inside one.
+function ns.InstanceMap()
+    if not GetInstanceInfo then
+        return nil
+    end
+    local map = select(8, GetInstanceInfo())
+    return not ns.IsSecret(map) and type(map) == "number" and map > 0 and map or nil
+end
+
+-- A place's key, the same in every language: "i<map ID>" for an instance
+-- (ns.InstanceMap), "m<map ID>" for a zone of the world map; nil without an ID.
+-- Names change with the client's language, and Forever's are partly
+-- untranslated. Saved in FamulusCharDB.zones: never change the form.
+function ns.PlaceKey(id, instance)
+    return id and (instance and "i" or "m") .. id or nil
+end
+
+-- The player's zone as a place key (ns.PlaceKey), or nil when the client does
+-- not tell.
 function ns.ZoneKey()
     local inside = IsInInstance and IsInInstance()
-    if not ns.IsSecret(inside) and inside and GetInstanceInfo then
-        local map = select(8, GetInstanceInfo())
-        return not ns.IsSecret(map) and type(map) == "number" and map > 0 and "i" .. map or nil
+    if not ns.IsSecret(inside) and inside then
+        return ns.PlaceKey(ns.InstanceMap(), true)
     end
     local _, id = MapZone()
-    return id and "m" .. id or nil
+    return ns.PlaceKey(id)
 end
 
 local PREFIX = "|cffffb347Famulus|r: "

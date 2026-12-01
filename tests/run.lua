@@ -1784,6 +1784,8 @@ check(#Chronicle.Entries() == 1, "the zone the character already stood in is no 
 setState({ zone = "Duskwood", level = 13 })
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 check(#Chronicle.Entries() == 1, "a zone the character explored before the chronicle began is no arrival")
+check(FamulusCharDB.zones["Duskwood"] and FamulusCharDB.zones["m103"],
+    "the map marks an explored zone by its name and by its map ID, which no change of language touches")
 setState({ zone = "Redridge Mountains", level = 13, onTaxi = true })
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 check(#Chronicle.Entries() == 1 and not FamulusCharDB.zones["Redridge Mountains"],

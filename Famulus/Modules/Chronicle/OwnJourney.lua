@@ -55,8 +55,8 @@ local function KnowExplored()
     for _, info in ipairs(zones) do
         local textures = exploration.GetExploredMapTextures(info.mapID)
         if type(textures) == "table" and #textures > 0 then
-            local id = not ns.IsSecret(info.mapID) and type(info.mapID) == "number" and info.mapID
-            Chronicle.SeeZone(info.name, id and "m" .. id or nil) -- the key ns.ZoneKey makes
+            local id = not ns.IsSecret(info.mapID) and type(info.mapID) == "number" and info.mapID or nil
+            Chronicle.SeeZone(info.name, ns.PlaceKey(id))
         end
     end
     return true
@@ -313,16 +313,9 @@ function journey:PLAYER_DEAD()
     end
 end
 
--- The map ID of the instance the character is in (GetInstanceInfo), or nil:
--- by it the book finds the instance's picture (ChronicleService.instanceIcons)
+-- By the instance's map ID the book finds its picture (ChronicleService.instanceIcons)
 -- whatever the language names it.
-local function InstanceMap()
-    if not GetInstanceInfo then
-        return nil
-    end
-    local map = select(8, GetInstanceInfo())
-    return not ns.IsSecret(map) and type(map) == "number" and map > 0 and map or nil
-end
+local InstanceMap = ns.InstanceMap
 
 -- The last boss of an instance clears it; another one defeated for the
 -- first time says so. ns.BossService tells each boss once.

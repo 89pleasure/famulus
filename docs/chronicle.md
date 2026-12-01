@@ -353,7 +353,7 @@ picture-book look are built and checked against the mock only.
   - **Known by map ID too (since 2026-12-01):** a name changes with the client's language, and
     Forever's German client is partly untranslated ("Moonglade" beside "Alteracgebirge"; Kip's
     list held "Elwynn Forest" and "Wald von Elwynn"). So a zone is also kept under a key the
-    same in every language (`ns.ZoneKey()` in `Core/Init.lua`): `m<map ID>` of the world map's
+    same in every language (`ns.ZoneKey()` in `Core/Init.lua`, built by `ns.PlaceKey`, the one place that knows the form): `m<map ID>` of the world map's
     zone, `i<map ID>` inside an instance (`GetInstanceInfo`), in the same `FamulusCharDB.zones`
     beside the name. A place is known if its name or its key is (`SeeZone(zone, key)`); the
     pre-marking by the map writes keys too, and the entries' `map` gives their instances' keys.

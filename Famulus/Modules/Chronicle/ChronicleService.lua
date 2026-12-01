@@ -879,7 +879,7 @@ local function PlacesBefore()
                 seen[entry.instance] = true
             end
             if type(entry.map) == "number" then
-                seen["i" .. entry.map] = true -- the instance's key, as ns.ZoneKey makes it
+                seen[ns.PlaceKey(entry.map, true)] = true
             end
         end
     end
