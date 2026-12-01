@@ -198,7 +198,7 @@ These points are design decisions; `tests/run.lua` checks most of them.
   `ns.<Name>Service`, no feature in it (the test checks this). That way every call shows whether
   something is a service (`ns.AliasService.Get`), a feature (`ns.features.chatAliases`) or a plain
   helper (`ns.IsSecret` in `Core/Init.lua`). Before writing one of these again, use what is
-  there: the player's zone (`ns.Zone`), a list of names as a sentence (`ns.NameList`), first
+  there: the player's zone (`ns.Zone`; as a key the same in every language `ns.ZoneKey`, any place's key `ns.PlaceKey`), the instance's map ID (`ns.InstanceMap`), a list of names as a sentence (`ns.NameList`), first
   name and surname as one name and a class in the game's code (`SocialService.FullName`,
   `ClassFile`), a person's alias or else first name (`AliasService.Short`), the width of a text
   (`UI.TextWidth`). Services for all categories live under `Core/`

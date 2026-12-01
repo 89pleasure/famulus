@@ -146,9 +146,9 @@ local function ZoneName(name)
     return name
 end
 
--- The zone around the player as the world map names it, or nil inside an
--- instance or when the map does not tell: the first map of type Zone from
--- the player's map upwards.
+-- The zone around the player as the world map names it, and its map ID, or
+-- nil inside an instance or when the map does not tell: the first map of type
+-- Zone from the player's map upwards.
 local ZONE_MAP = 3 -- Enum.UIMapType.Zone; above it Continent, World, Cosmic
 local function MapZone()
     local map = C_Map
@@ -173,7 +173,8 @@ local function MapZone()
             return nil
         end
         if kind == zoneType then
-            return ZoneName(info.name)
+            local name = ZoneName(info.name)
+            return name, name and id
         end
         id = info.parentMapID
     end
@@ -186,6 +187,36 @@ end
 -- first; inside an instance, the instance's name.
 function ns.Zone()
     return MapZone() or ZoneName(GetRealZoneText and GetRealZoneText())
+end
+
+-- The map ID of the instance the character is in (GetInstanceInfo's eighth
+-- value), or nil. Outside an instance the client names the continent, so ask
+-- only inside one.
+function ns.InstanceMap()
+    if not GetInstanceInfo then
+        return nil
+    end
+    local map = select(8, GetInstanceInfo())
+    return not ns.IsSecret(map) and type(map) == "number" and map > 0 and map or nil
+end
+
+-- A place's key, the same in every language: "i<map ID>" for an instance
+-- (ns.InstanceMap), "m<map ID>" for a zone of the world map; nil without an ID.
+-- Names change with the client's language, and Forever's are partly
+-- untranslated. Saved in FamulusCharDB.zones: never change the form.
+function ns.PlaceKey(id, instance)
+    return id and (instance and "i" or "m") .. id or nil
+end
+
+-- The player's zone as a place key (ns.PlaceKey), or nil when the client does
+-- not tell.
+function ns.ZoneKey()
+    local inside = IsInInstance and IsInInstance()
+    if not ns.IsSecret(inside) and inside then
+        return ns.PlaceKey(ns.InstanceMap(), true)
+    end
+    local _, id = MapZone()
+    return ns.PlaceKey(id)
 end
 
 local PREFIX = "|cffffb347Famulus|r: "

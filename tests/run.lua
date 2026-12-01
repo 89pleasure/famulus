@@ -405,6 +405,15 @@ do
     ns.MigrateSaved({ dataVersion = 2, profile = "broken" }, "account")
     check(kept.profile.liveFeed.keep == "always" and kept.profile.liveFeed.sound == false
         and charKept.profile.liveFeed.keep == "always", "step 3 turns the live feed's kept cards into \"always\"")
+
+    -- Step 4: Moonglade and Alterac Mountains, pre-marked for every character, are forgotten.
+    local marked = { dataVersion = 3, zones = { ["Moonglade"] = true, ["m1450"] = true, ["Alterac Mountains"] = true,
+        ["m1416"] = true, ["Westfall"] = true, ["m102"] = true } }
+    ns.MigrateSaved(marked, "character")
+    ns.MigrateSaved({ dataVersion = 3 }, "character")
+    check(not marked.zones["Moonglade"] and not marked.zones["m1450"] and not marked.zones["Alterac Mountains"]
+        and not marked.zones["m1416"] and marked.zones["Westfall"] and marked.zones["m102"],
+        "step 4 forgets the two zones every character had pre-marked, by name and key, and keeps the rest")
 end
 mock.Fire("PLAYER_LOGIN")
 check(FamulusDB.newcomer == true, "Famulus new on the account is remembered at the first login")
@@ -1784,6 +1793,8 @@ check(#Chronicle.Entries() == 1, "the zone the character already stood in is no 
 setState({ zone = "Duskwood", level = 13 })
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 check(#Chronicle.Entries() == 1, "a zone the character explored before the chronicle began is no arrival")
+check(FamulusCharDB.zones["Duskwood"] and FamulusCharDB.zones["m103"],
+    "the map marks an explored zone by its name and by its map ID, which no change of language touches")
 setState({ zone = "Redridge Mountains", level = 13, onTaxi = true })
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 check(#Chronicle.Entries() == 1 and not FamulusCharDB.zones["Redridge Mountains"],
@@ -2073,9 +2084,91 @@ do -- the first time in a dungeon or a raid
         "a friend's first time in a raid")
     mock.Fire("ZONE_CHANGED_NEW_AREA")
     check(#Chronicle.Entries() == count + 1, "the second time is no news")
-    mock.state.zone, mock.state.instanceType, mock.state.group = zone, nil, nil
     FamulusCharDB.zones["The Deadmines"] = nil
     table.remove(Chronicle.Entries(), count + 1)
+    local statistics = mock.state.statistics
+    mock.state.instanceMap, mock.state.statistics = 36, { [63570] = "3" }
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    check(#Chronicle.Entries() == count and FamulusCharDB.zones["The Deadmines"],
+        "a dungeon whose last boss the server counts a kill of was visited before Famulus: no first time")
+    local finals = {}
+    for _, statistic in pairs(Chronicle.finalBosses) do
+        finals[statistic] = true
+    end
+    local known = true
+    for _, list in pairs(Chronicle.instanceKills) do
+        for _, statistic in ipairs(list) do
+            known = known and finals[statistic] == true
+        end
+    end
+    check(known, "every instance's kill statistic is a last boss's")
+    mock.state.zone, mock.state.instanceType, mock.state.group = zone, nil, nil
+    mock.state.instanceMap, mock.state.statistics = nil, statistics
+    FamulusCharDB.zones["The Deadmines"] = nil
+end
+do -- after the character's saved data was lost, its entries in the chronicle tell where it was
+    -- (features enable before LOGIN names the character; the chronicle reads the name itself)
+    local units = mock.state.units
+    mock.state.units = { player = { name = "Selma", surname = "Bluetensturm" } }
+    local zones, entries, me = FamulusCharDB.zones, Chronicle.Entries(), Chronicle.Character() or "Selma Bluetensturm"
+    local count = #entries
+    FamulusCharDB.zones = nil
+    entries[count + 1] = { k = "death", t = time(), c = me, zone = "Stranglethorn Vale" }
+    entries[count + 2] = { k = "instance", t = time(), c = me, instance = "Uldaman" }
+    entries[count + 3] = { k = "death", t = time(), who = "Mira Sturmfeder", zone = "Tanaris" }
+    entries[count + 4] = { k = "death", t = time(), c = "Kip Bluetensturm", zone = "Darkshore" }
+    entries[count + 5] = { k = "instance", t = time(), c = me, instance = "Maraudon", map = 349 }
+    check(me ~= nil and not Chronicle.SeeZone("Stranglethorn Vale") and not Chronicle.SeeZone("Uldaman")
+        and Chronicle.SeeZone("Tanaris") and Chronicle.SeeZone("Darkshore"),
+        "places of the character's own entries are known again; a friend's or another character's are not")
+    check(not Chronicle.SeeZone("Maraudon (another language)", "i349"),
+        "an instance of the character's entries is known by its map ID too")
+    for i = count + 5, count + 1, -1 do
+        entries[i] = nil
+    end
+    FamulusCharDB.zones, mock.state.units = zones, units
+end
+do -- a zone is known by its map ID too, whatever the client's language calls it
+    local zones, count = FamulusCharDB.zones, #Chronicle.Entries()
+    local zone, mapZone = mock.state.zone, mock.state.mapZone
+    FamulusCharDB.zones = {}
+    mock.state.zone, mock.state.mapZone = "Lakeshire Inn", "Redridge Mountains"
+    check(ns.ZoneKey() == "m2" and Chronicle.SeeZone(ns.Zone(), ns.ZoneKey()),
+        "outside, the zone's key is its world map's ID: " .. tostring(ns.ZoneKey()))
+    mock.state.zone, mock.state.mapZone = "Gasthaus von Seenhain", "Rotkammgebirge"
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    check(#Chronicle.Entries() == count and FamulusCharDB.zones["Rotkammgebirge"],
+        "after a change of the client's language a zone known by its map ID is no arrival")
+    mock.state.zone, mock.state.mapZone, mock.state.instanceType, mock.state.instanceMap = "Uldaman", nil, "party", 70
+    check(ns.ZoneKey() == "i70", "inside an instance, its map ID: " .. tostring(ns.ZoneKey()))
+    mock.state.zone, mock.state.mapZone, mock.state.instanceType, mock.state.instanceMap = zone, mapZone, nil, nil
+    FamulusCharDB.zones = zones
+end
+do -- the map's pre-marking: only uncovered parts count, and a zone known by name gets its key
+    local zones, count = FamulusCharDB.zones, #Chronicle.Entries()
+    local explored, mouseOver = mock.state.explored, mock.state.mouseOver
+    FamulusCharDB.zones = { ["Westfall"] = true }
+    mock.state.explored, mock.state.mouseOver = { "Duskwood" }, { "Redridge Mountains" }
+    enable("ownJourney", false)
+    enable("ownJourney")
+    local marked = FamulusCharDB.zones
+    check(marked["m103"] and not marked["Redridge Mountains"] and not marked["m104"],
+        "a zone with parts shown only under the mouse is not explored")
+    check(marked["m102"], "a zone known by its name only gets its map ID, so a change of language keeps it known")
+    check(#Chronicle.Entries() == count, "switching on again writes nothing")
+    -- Forever uncovers a part of some zones for every character (Moonglade, Alterac Mountains).
+    Chronicle.mapBaseline[103] = 1
+    FamulusCharDB.zones = {}
+    enable("ownJourney", false)
+    enable("ownJourney")
+    check(not FamulusCharDB.zones["m103"] and not FamulusCharDB.zones["Duskwood"],
+        "a zone with no more parts uncovered than every character has is not explored")
+    Chronicle.mapBaseline[103] = nil
+    enable("ownJourney", false)
+    enable("ownJourney")
+    check(FamulusCharDB.zones["m103"], "without such a part, one uncovered part is enough")
+    mock.state.explored, mock.state.mouseOver = explored, mouseOver
+    FamulusCharDB.zones = zones
 end
 do -- a new mount; a class mount is an ability already
     local count = #Chronicle.Entries()

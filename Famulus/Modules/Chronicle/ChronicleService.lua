@@ -14,7 +14,7 @@
 --       links = { ["<name key>"] = { name = ..., t = <time> }, ... },
 --       classes = { ["<name>"] = "<class file>", ... },  -- of the people in the entries
 --   }
---   FamulusCharDB.zones = { ["<zone name>"] = true, ... }   -- seen by this character
+--   FamulusCharDB.zones = { ["<zone name>" or "<ns.ZoneKey>"] = true, ... }   -- seen by this character
 --   FamulusCharDB.skills = { [<skill line>] = <last known rank>, ... }
 --   FamulusCharDB.abilities = { ["<ability id>"] = true, ... }   -- learned by this character
 --   FamulusCharDB.items = { [<item ID>] = true, ... }            -- owned once by this character
@@ -660,6 +660,19 @@ function ChronicleService.BossKills(statistic)
     return nil
 end
 
+-- True when the server counts a kill of the last boss of the instance with
+-- this map ID (ChronicleService.instanceKills): the character was inside
+-- before, whether Famulus ran then or not.
+function ChronicleService.BeenInside(map)
+    for _, statistic in ipairs(map and ChronicleService.instanceKills[map] or {}) do
+        local kills = ChronicleService.BossKills(statistic)
+        if kills and kills > 0 then
+            return true
+        end
+    end
+    return false
+end
+
 -- The game's statistics of the playing character as it prints them ("1,234",
 -- "--", money with coin icons): { [id] = text } for the IDs in wanted
 -- ({ [id] = true }). The client lists them by category only, so this walks
@@ -851,19 +864,55 @@ function ChronicleService.FriendLevel(guid, level)
     return chronicle.friends[guid]
 end
 
--- Marks a zone as seen by this character; true if it was new.
-function ChronicleService.SeeZone(zone)
+-- The zones and instances the chronicle's entries of the playing character
+-- name: where it was before its saved data was lost. Features enable before
+-- LOGIN sets `character`, so the name is read here too.
+local function PlacesBefore()
+    local me = character or ns.SocialService.FullName(UnitName("player"))
+    local seen = {}
+    for _, entry in ipairs(ChronicleService.Entries()) do
+        if me and entry.c == me and not entry.demo then
+            if IsPlainText(entry.zone) then
+                seen[entry.zone] = true
+            end
+            if IsPlainText(entry.instance) then
+                seen[entry.instance] = true
+            end
+            if type(entry.map) == "number" then
+                seen[ns.PlaceKey(entry.map, true)] = true
+            end
+        end
+    end
+    return seen
+end
+
+-- The places this character has seen, by name and by key (ns.PlaceKey); the
+-- first call takes the places of its entries in the chronicle as seen.
+local function Zones()
+    if type(FamulusCharDB.zones) ~= "table" then
+        FamulusCharDB.zones = PlacesBefore()
+    end
+    return FamulusCharDB.zones
+end
+
+-- True if this character has seen a zone of this name.
+function ChronicleService.ZoneSeen(zone)
+    return IsPlainText(zone) and type(FamulusCharDB) == "table" and Zones()[zone] == true
+end
+
+-- Marks a zone as seen by this character by its name and its key (ns.ZoneKey,
+-- the same in every language); true if neither was known.
+function ChronicleService.SeeZone(zone, key)
     if not IsPlainText(zone) or type(FamulusCharDB) ~= "table" then
         return false
     end
-    if type(FamulusCharDB.zones) ~= "table" then
-        FamulusCharDB.zones = {}
+    local zones = Zones()
+    local known = zones[zone] or (key and zones[key])
+    zones[zone] = true
+    if key then
+        zones[key] = true
     end
-    if FamulusCharDB.zones[zone] then
-        return false
-    end
-    FamulusCharDB.zones[zone] = true
-    return true
+    return not known
 end
 
 -- The professions of the character that is playing, as the client lists

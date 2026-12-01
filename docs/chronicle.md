@@ -334,6 +334,47 @@ picture-book look are built and checked against the mock only.
     the next zone change tries again. If the API is missing, "for the first time since the
     chronicle has been running" applies as before. Whether both functions answer like this in
     the Forever client is not checked in game.
+    **Parts every character has (since 2026-12-01):** Selma, a new level 13 human, had
+    Moonglade and Alteracgebirge in her list without a visit. In game, `GetExploredMapTextures`
+    gave one ordinary part for each (not shown under the mouse), and all four characters of the
+    account had both, a bank character in Stormwind among them. So a zone counts only with more
+    uncovered parts than `ChronicleService.mapBaseline` names for it
+    (`Modules/Chronicle/Data/MapBaseline.lua`: world map ID to the parts every character has;
+    1450 Moonglade, 1416 Alterac Mountains, IDs and names confirmed in game). Migration step 4
+    forgets both zones, by name and key, in every character's list once; whoever was there has
+    more parts uncovered and is marked again at the next login. Parts the map shows only under
+    the mouse (`isShownByMouseOver`, Blizzard's `MapExplorationDataProvider`) do not count
+    either (`Uncovered` in `OwnJourney.lua`); none is known in Forever so far. Checked against
+    the mock only: whether a druid who was in Moonglade has more than one part.
+  - **Places the map cannot tell (since 2026-12-01):** cities have no fog of war, so the map
+    gives them no explored part, and instances are no zones of the map. After the character's
+    saved data was lost (the owner emptied Kip's during development; Stormwind came again as
+    "for the first time"), `FamulusCharDB.zones` is filled anew from the chronicle: every
+    `zone` and `instance` of the character's own entries (`PlacesBefore` in
+    `ChronicleService.lua`, as `SeeBoss` does for bosses). An instance is no first time either
+    when the server counts a kill of its last boss (`ChronicleService.BeenInside`,
+    `ChronicleService.instanceKills` in `Modules/Chronicle/Data/InstanceKills.lua`: map ID to
+    the statistics of `finalBosses`, map IDs from the DungeonEncounter table); this also holds
+    for a character that played before Famulus. Limits: a city with no entry of the character
+    and an instance whose last boss it never killed (or that has no statistic) still come
+    once. **Flight paths tell nothing** (in game, 2026-12-01): `C_TaxiMap.GetTaxiNodesForMap`
+    answers without a flight master, but lists every node of the continent, the other
+    faction's and old test nodes included, all with `isUndiscovered = false`. Quests would prove
+    a city (`C_QuestLog.GetAllCompletedQuestIDs`) but need a table of quest IDs per city; not
+    built. Checked against the mock only.
+  - **Known by map ID too (since 2026-12-01):** a name changes with the client's language, and
+    Forever's German client is partly untranslated ("Moonglade" beside "Alteracgebirge"; Kip's
+    list held "Elwynn Forest" and "Wald von Elwynn"). So a zone is also kept under a key the
+    same in every language (`ns.ZoneKey()` in `Core/Init.lua`, built by `ns.PlaceKey`, the one place that knows the form): `m<map ID>` of the world map's
+    zone, `i<map ID>` inside an instance (`GetInstanceInfo`), in the same `FamulusCharDB.zones`
+    beside the name. A place is known if its name or its key is (`SeeZone(zone, key)`); the
+    pre-marking by the map writes keys too, and the entries' `map` gives their instances' keys.
+    Old lists of names stay valid, no migration step: at every pre-marking a zone of the map
+    (cities included) whose name the list holds gets its key (`ChronicleService.ZoneSeen`), in
+    whatever language the client speaks then. A migration step would have run once, in one
+    language. Instances known by name only get no key this way (the map has no instance IDs);
+    a language change before the next visit still brings them once, unless the server counts a
+    kill of their last boss. Checked against the mock only.
   - **Which name a zone has (since 2026-11-29):** `ns.Zone()` (`Core/Init.lua`) names the zone
     as the world map does: the first map of type Zone from the player's map upwards
     (`C_Map.GetBestMapForUnit`, `GetMapInfo`). `GetRealZoneText` names an inn by itself (in game,

@@ -866,6 +866,10 @@ C_Map = {
         elseif around and mapID == 2 then
             return { mapID = 2, name = around, mapType = 3, parentMapID = 900 }
         end
+        local named = ({ [1450] = "Moonglade", [1416] = "Alterac Mountains" })[mapID]
+        if named then
+            return { mapID = mapID, name = named, mapType = 3, parentMapID = 0 }
+        end
         return { mapID = mapID, name = "Elwynn Forest", parentMapID = mapID == 1 and 900 or 0 }
     end,
     -- mock.state.explored = { "<zone name>", ... }: zones with an uncovered part
@@ -887,12 +891,19 @@ C_Map = {
     end,
 }
 
+-- mock.state.mouseOver = { "<zone name>", ... }: zones with parts the map
+-- shows only under the mouse (as Blizzard's data has them, explored or not)
 C_MapExplorationInfo = {
     GetExploredMapTextures = function(mapID)
         local info = C_Map.GetMapChildrenInfo(900)[mapID - 100]
         for _, name in ipairs(mock.state.explored or {}) do
             if info and info.name == name then
                 return { {} }
+            end
+        end
+        for _, name in ipairs(mock.state.mouseOver or {}) do
+            if info and info.name == name then
+                return { { isShownByMouseOver = true } }
             end
         end
         return {}

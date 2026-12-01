@@ -21,15 +21,30 @@ local lastDeath = 0
 
 local Zone = ns.Zone
 
--- Marks the zones this character has explored before as seen, so that only
--- a zone discovered from now on is an arrival. Reads the world map: every
--- zone below the topmost map that has an uncovered part. Returns false if
--- the map could not be read (inside an instance, say); then it is tried
--- again at the next change of zone.
 local LANDING = 1 -- seconds after a flight until the character counts as arrived
 local KILLS_DELAY = 2 -- seconds after a last boss until its kill count is read (the server may count it late)
 local explored = false
 
+-- How many uncovered parts the map has. The client also lists parts it shows
+-- only under the mouse (isShownByMouseOver, Blizzard's MapExplorationDataProvider);
+-- they say nothing about exploring.
+local function Uncovered(textures)
+    local count = 0
+    for _, texture in ipairs(type(textures) == "table" and textures or {}) do
+        if type(texture) == "table" and not texture.isShownByMouseOver then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+-- Marks the zones this character has explored before as seen, so that only
+-- a zone discovered from now on is an arrival. Reads the world map: every
+-- zone below the topmost map that has more uncovered parts than every
+-- character has (ChronicleService.mapBaseline). A zone already known
+-- by its name gets its key (ns.PlaceKey) too, so it stays known when the
+-- client's language changes. Returns false if the map could not be read
+-- (inside an instance, say); then it is tried again at the next change of zone.
 local function KnowExplored()
     local map, exploration = C_Map, C_MapExplorationInfo
     if not (map and map.GetBestMapForUnit and map.GetMapInfo and map.GetMapChildrenInfo
@@ -53,9 +68,10 @@ local function KnowExplored()
         return false
     end
     for _, info in ipairs(zones) do
-        local textures = exploration.GetExploredMapTextures(info.mapID)
-        if type(textures) == "table" and #textures > 0 then
-            Chronicle.SeeZone(info.name)
+        local id = not ns.IsSecret(info.mapID) and type(info.mapID) == "number" and info.mapID or nil
+        if Chronicle.ZoneSeen(info.name)
+            or Uncovered(exploration.GetExploredMapTextures(info.mapID)) > (id and Chronicle.mapBaseline[id] or 0) then
+            Chronicle.SeeZone(info.name, ns.PlaceKey(id))
         end
     end
     return true
@@ -239,7 +255,7 @@ function journey:OnEnable()
     self:RegisterEvent("SKILL_LINES_CHANGED")
     self:RegisterEvent("SPELLS_CHANGED", "CheckAbilities")
     -- Where the character stands now is no arrival.
-    Chronicle.SeeZone(Zone())
+    Chronicle.SeeZone(Zone(), ns.ZoneKey())
     self:RegisterEvent("PLAYER_LEVEL_UP")
     self:RegisterEvent("PLAYER_DEAD")
     self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
@@ -312,16 +328,9 @@ function journey:PLAYER_DEAD()
     end
 end
 
--- The map ID of the instance the character is in (GetInstanceInfo), or nil:
--- by it the book finds the instance's picture (ChronicleService.instanceIcons)
+-- By the instance's map ID the book finds its picture (ChronicleService.instanceIcons)
 -- whatever the language names it.
-local function InstanceMap()
-    if not GetInstanceInfo then
-        return nil
-    end
-    local map = select(8, GetInstanceInfo())
-    return not ns.IsSecret(map) and type(map) == "number" and map > 0 and map or nil
-end
+local InstanceMap = ns.InstanceMap
 
 -- The last boss of an instance clears it; another one defeated for the
 -- first time says so. ns.BossService tells each boss once.
@@ -430,9 +439,13 @@ function journey:ZONE_CHANGED_NEW_AREA()
         explored = KnowExplored()
     end
     local zone = Zone()
-    if zone and Chronicle.SeeZone(zone) then
+    if zone and Chronicle.SeeZone(zone, ns.ZoneKey()) then
         if Instance() then
-            Chronicle.Add("instance", WithGroup({ instance = zone, map = InstanceMap(), level = UnitLevel("player") }))
+            -- shortcut: only a kill of the last boss proves an earlier visit; a run that
+            -- never reached it still comes as the first time once.
+            if not Chronicle.BeenInside(InstanceMap()) then
+                Chronicle.Add("instance", WithGroup({ instance = zone, map = InstanceMap(), level = UnitLevel("player") }))
+            end
         else
             Chronicle.Add("zone", { zone = zone, level = UnitLevel("player") })
         end
