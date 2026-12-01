@@ -124,20 +124,29 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     content; the head keeps logo, name, tagline and close, the page's name is hidden
     (`window.area`). It draws the window's ground itself (grain, dusk, sparks of its own; while it
     is shown only they move). Three views:
-    - **Start:** logo with glow, "Welcome to Famulus", the website's hero ("For everyone you play
-      with." and its lead), the website's four parts as tiles (chronicle, fellow travellers, live
-      feed, aliases; "Already on" on what runs; cards of the skin), one row to choose the look
+    - **Start (built like a step since 2026-12-01, the owner's choice "C" on the mockup
+      "Famulus Willkommen Layout", claude.ai artifact `FHFQ4iiSzEtVxZwRaXYwCs`: with the row
+      for the look the page, until then one centred stack, had grown too full):** at the left,
+      as wide as a step's text, the logo with glow beside "Welcome to Famulus", the website's
+      title ("For everyone you play with."), a lead of its own since 2026-12-01 (one sentence
+      on why to use Famulus, the owner's choice; the website keeps its longer one) and the website's four parts as rows
+      one below the other (chronicle, fellow travellers, live feed, aliases; "Already on" on
+      what runs). Pointing at a row (or clicking it) chooses it: it lies on a card with the
+      accent mark, as an entry of a settings tab, and the stage at the right shows its picture
+      (`book`, `fellows`, `feed`, `chat`; the chronicle at first). Start and step share the
+      one stage (`page.stage`), placed by each. Below the picture one row to choose the look
       (a chip per skin the client can draw, the owner's choice "B" on the mockup
       "Famulus Willkommen Aussehen", claude.ai artifact `FDV1DewJ2VVGQHjEaBacKe`, 2026-12-01)
       and beside it the colour scheme as swatches (`UI.Swatches`, the owner's request,
-      2026-11-27), the scheme only in a look without colours of its own; the window follows
-      at once, "Set up now" (the owner's wording), "Switch
-      everything on", a note that each step shows an example and that "Switch everything on"
-      also switches on sharing, "Later", and below it what "Later" leaves running: the chronicle
-      keeps recording, sharing stays off or on, as it is (`ui_welcome_later_off`/`_on`; hidden
-      while the journey is off). The sharing step names what goes out: milestones, those
-      recorded before included, and the stats. Both since 2026-11-29 after a review of the
-      onboarding with the `ux-designer` skill.
+      2026-11-27), the scheme only in a look without colours of its own, on a second line
+      where both do not fit under the picture (French); the window follows at once. Below it
+      the note that each step shows an example and that "Switch everything on" also switches
+      on sharing. At the foot, as in a step: "Later" with what it leaves running beside it
+      (the chronicle keeps recording, sharing stays off or on, as it is,
+      `ui_welcome_later_off`/`_on`; hidden while the journey is off), at the right "Switch
+      everything on" and "Set up now" (the owner's wording). The sharing step names what goes
+      out: milestones, those recorded before included, and the stats. Note and "Later" since
+      2026-11-29 after a review of the onboarding with the `ux-designer` skill.
     - **A step** per feature in `Welcome.STEPS` the client can run, five: the four and, after
       sharing, the live feed with the reactions (the owner's request after the first look in game,
       2026-11-27). "Step 2 of 5" with a bar per step, the area, the
@@ -157,7 +166,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       (`feature.enabled`), as the buttons act on: with its own switch on but its area's off it is
       offered to be switched on.
     - **End:** "All done.", what runs now in two columns (the journey "From the start", the steps,
-      skipped ones marked, the aliases "Already running"), "Open the chronicle", "Back".
+      skipped ones marked, the aliases "Already running"), "Get started" (German "Jetzt loslegen", the owner's wording; it opens the chronicle), "Back".
   - **Switching:** a step switches its feature and the master switch of its area on at once
     (`Welcome.Enable`); "Switch everything on" switches on the four the client can run
     (`Welcome.SwitchOn`). Either way one chat line (`msg_welcome_on`) says how many (what a step

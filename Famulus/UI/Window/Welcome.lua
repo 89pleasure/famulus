@@ -8,7 +8,8 @@
 --
 -- It lies over the window below its head, on a ground of its own, and covers
 -- sidebar and content; UI/Window/Options.lua decides when. Built the first time it
--- is shown. Three views: the start, a step, the end.
+-- is shown. Three views: the start, a step, the end; start and step share
+-- one build (a column at the left, a picture at the right, buttons at the foot).
 
 local _, ns = ...
 local L = ns.L
@@ -111,75 +112,82 @@ end
 -- The page
 ---------------------------------------------------------------------------
 
-local COLUMN = 960 -- width of the start's tiles
-local LOGO = 80
-local TILE_GAP, TILE_PAD, BADGE = 12, 16, 30
-local BIG_H = 46 -- the large buttons
+local COLUMN = 960 -- width of the end's title
+local LOGO = 36 -- the start's logo, beside its eyebrow
+local ROW_PAD, BADGE = 12, 30 -- the start's rows of the four areas
+local ROW_TEXT = ROW_PAD + 2 + BADGE + 14 -- where a row's text begins
+local BIG_H = 46 -- the end's large button
 local CHOICE_H = 34 -- the row to choose the look and its colours in (a chip's height)
-local SIDE = 48 -- room left and right of a step
-local TEXT_W = 440 -- a step's text
-local STAGE_GAP, STAGE_H = 40, 340 -- the step's picture
-local FOOT_H = 76 -- a step's row of buttons
+local SIDE = 48 -- room left and right of start and step
+local TEXT_W = 440 -- a step's text, and the start's column
+local STAGE_GAP, STAGE_H = 40, 340 -- the picture right of it
+local START_TOP, STEP_TOP = 40, 64 -- where column and picture begin
+local FOOT_H, FOOT_BUTTON = 76, 40 -- the row of buttons at the foot of start and step
 local DONE_W, DONE_ROW = 720, 48 -- the end's list
 
--- The start's tiles: the four things Famulus does, as on the website. on():
--- whether it runs already.
+-- The start's rows: the four things Famulus does, as on the website. on():
+-- whether it runs already; preview: the feature whose picture shows it.
 local AREAS = {
-    { key = "chronicle", icon = "flag", on = function()
+    { key = "chronicle", icon = "flag", preview = "ownJourney", on = function()
         return ns.features.ownJourney and ns.features.ownJourney.enabled
     end },
-    { key = "fellows", icon = "people", on = function()
+    { key = "fellows", icon = "people", preview = "rememberFellows", on = function()
         local fellows, nearby = ns.features.rememberFellows, ns.features.nearbyFriends
         return (fellows and fellows.enabled) or (nearby and nearby.enabled) or false
     end },
-    { key = "feed", icon = "bell", name = "f_liveFeed", on = function()
+    { key = "feed", icon = "bell", name = "f_liveFeed", preview = "liveFeed", on = function()
         return ns.features.liveFeed and ns.features.liveFeed.enabled
     end },
-    { key = "aliases", icon = "tag", on = function()
+    { key = "aliases", icon = "tag", preview = "chatAliases", on = function()
         return ns:IsCategoryEnabled("aliases")
     end },
 }
 
-local function CreateTile(parent)
-    local tile = CreateFrame("Frame", nil, parent)
-    tile:SetWidth(math.floor((COLUMN - TILE_GAP * 3) / 4))
-    UI.Surface(tile, "card")
-    local pixel = UI.Pixel(tile)
-    local sheen = UI.Line(tile, "sheenSoft")
-    sheen:SetPoint("TOPLEFT", 10, -pixel)
-    sheen:SetPoint("TOPRIGHT", -10, -pixel)
+-- A row of the start, as an entry of a settings tab: the chosen one lies on
+-- a card with the accent mark at its left. Pointing at it chooses it.
+local function CreateRow(parent, choose)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetWidth(TEXT_W)
+    row.ground = UI.Surface(row, "card")
+    row.mark = row:CreateTexture(nil, "BORDER")
+    row.mark:SetPoint("TOPLEFT", 0, -ROW_PAD)
+    row.mark:SetPoint("BOTTOMLEFT", 0, ROW_PAD)
+    row.mark:SetWidth(2)
+    UI.Paint(row.mark, "accent")
 
-    local badge = CreateFrame("Frame", nil, tile)
+    local badge = CreateFrame("Frame", nil, row)
     badge:SetSize(BADGE, BADGE)
-    badge:SetPoint("TOPLEFT", TILE_PAD, -TILE_PAD)
-    tile.badge = UI.Rect(badge, "control")
-    tile.icon = UI.Icon(badge, "flag", 16, "textMuted")
-    tile.icon:SetPoint("CENTER")
-    tile.pill = UI.Pill(tile)
-    tile.pill:SetPoint("TOPRIGHT", -TILE_PAD + 2, -TILE_PAD - 4)
+    badge:SetPoint("TOPLEFT", ROW_PAD + 2, -ROW_PAD)
+    row.badge = UI.Rect(badge, "control")
+    row.icon = UI.Icon(badge, "flag", 16, "textMuted")
+    row.icon:SetPoint("CENTER")
+    row.pill = UI.Pill(row)
+    row.pill:SetPoint("TOPRIGHT", -ROW_PAD, -ROW_PAD)
 
-    local textWidth = tile:GetWidth() - TILE_PAD * 2
-    tile.name = UI.Text(tile, 14, "text", "heading")
-    tile.name:SetPoint("TOPLEFT", badge, "BOTTOMLEFT", 0, -10)
-    tile.name:SetWidth(textWidth)
-    tile.line = UI.Text(tile, 12, "textDim")
-    tile.line:SetPoint("TOPLEFT", tile.name, "BOTTOMLEFT", 0, -6)
-    tile.line:SetWidth(textWidth)
-    tile.line:SetSpacing(3)
-    return tile
+    row.name = UI.Text(row, 14, "text", "heading")
+    row.name:SetPoint("TOPLEFT", ROW_TEXT, -ROW_PAD - 2)
+    row.line = UI.Text(row, 12, "textDim")
+    row.line:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -4)
+    row.line:SetWidth(TEXT_W - ROW_TEXT - ROW_PAD)
+    row.line:SetSpacing(3)
+    row:SetScript("OnEnter", choose)
+    row:SetScript("OnClick", choose)
+    return row
 end
 
--- Fills a tile; returns the height its text needs.
-local function FillTile(tile, area)
+-- Fills a row and sets its height.
+local function FillArea(row, area)
     local on = area.on()
-    tile.badge:SetColor(on and "accentSoft" or "control")
-    tile.icon:SetTexture(UI.media[area.icon])
-    UI.Tint(tile.icon, on and "accent" or "textMuted")
-    tile.pill:SetShown(on)
-    tile.pill:Set(L.ui_welcome_on, true)
-    tile.name:SetText(area.name and L[area.name] or L["area_" .. area.key])
-    tile.line:SetText(L["ui_welcome_" .. area.key])
-    return TILE_PAD + BADGE + 10 + tile.name:GetStringHeight() + 6 + tile.line:GetStringHeight() + TILE_PAD
+    row.badge:SetColor(on and "accentSoft" or "control")
+    row.icon:SetTexture(UI.media[area.icon])
+    UI.Tint(row.icon, on and "accent" or "textMuted")
+    row.pill:SetShown(on)
+    row.pill:Set(L.ui_welcome_on, true)
+    row.name:SetWidth(TEXT_W - ROW_TEXT - ROW_PAD - (on and row.pill:GetWidth() + 8 or 0))
+    row.name:SetText(area.name and L[area.name] or L["area_" .. area.key])
+    row.line:SetText(L["ui_welcome_" .. area.key])
+    local height = ROW_PAD + 2 + row.name:GetStringHeight() + 4 + row.line:GetStringHeight() + ROW_PAD
+    row:SetHeight(math.max(height, ROW_PAD * 2 + BADGE))
 end
 
 -- A large button: the page's main actions.
@@ -288,37 +296,94 @@ function Welcome.Build(window, size, actions)
         actions.finish()
     end
 
+    -- The picture of start and step, at the right; one stage for both, placed
+    -- by each. It shows what a feature would do, before it is on.
+    local stage = UI.Previews.Stage(page, width - SIDE * 2 - TEXT_W - STAGE_GAP, STAGE_H)
+    stage.lit = true
+    page.stage = stage
+    local function PlaceStage(top)
+        stage:ClearAllPoints()
+        stage:SetPoint("TOPLEFT", page, "TOPLEFT", SIDE + TEXT_W + STAGE_GAP, -top)
+    end
+
+    -- The line above the buttons at the foot of start and step.
+    local foot = UI.Line(page, "divider")
+    foot:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, FOOT_H)
+    foot:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, FOOT_H)
+    local function FootButton(parent, onClick, variant, padding)
+        local button = UI.Button(parent, onClick, variant)
+        button:SetHeight(FOOT_BUTTON)
+        button.padding = padding
+        return button
+    end
+
     -----------------------------------------------------------------------
-    -- Start
+    -- Start: built like a step. At the left what Famulus is and its four
+    -- areas; pointing at one shows its picture at the right, below it the
+    -- look. The buttons at the foot.
     -----------------------------------------------------------------------
     local start = CreateFrame("Frame", nil, page)
     start:SetAllPoints(page)
     page.start = start
+    page.area = "chronicle"
 
     local logo = start:CreateTexture(nil, "ARTWORK")
     logo:SetTexture(UI.media.logo)
     logo:SetSize(LOGO, LOGO)
+    logo:SetPoint("TOPLEFT", SIDE, -START_TOP)
     UI.Halo(start, logo, LOGO * 3.4, "accentHaze")
-    local eyebrow = Centered(start, 12, "accent", "semibold", COLUMN)
-    local title = Centered(start, 30, "text", "heading", COLUMN)
-    local lede = Centered(start, 14, "textDim", nil, 600)
+    local eyebrow = UI.Text(start, 12, "accent", "semibold")
+    eyebrow:SetPoint("LEFT", logo, "RIGHT", 12, 0)
+    local title = UI.Text(start, 30, "text", "heading")
+    title:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -16)
+    title:SetWidth(TEXT_W)
+    title:SetJustifyH("LEFT")
+    local lede = UI.Text(start, 14, "textDim")
+    lede:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+    lede:SetWidth(TEXT_W)
+    lede:SetJustifyH("LEFT")
     lede:SetSpacing(4)
-    page.eyebrow, page.title = eyebrow, title
+    page.eyebrow, page.title, page.lede = eyebrow, title, lede
 
-    local tiles = {}
-    for index = 1, #AREAS do
-        tiles[index] = CreateTile(start)
+    -- The chosen area: its row on a card, its picture on the stage.
+    local rows
+    local function ShowArea()
+        for index, row in ipairs(rows) do
+            local chosen = AREAS[index].key == page.area
+            row.ground:Set(not chosen and "none" or nil)
+            row.mark:SetShown(chosen)
+        end
+        local area
+        for _, candidate in ipairs(AREAS) do
+            if candidate.key == page.area then
+                area = candidate
+            end
+        end
+        local feature = ns.features[area.preview]
+        PlaceStage(START_TOP)
+        UI.Previews.Show(stage, feature and feature.preview)
     end
-    page.tiles = tiles
+    rows = {}
+    for index = 1, #AREAS do
+        rows[index] = CreateRow(start, function()
+            if page.area ~= AREAS[index].key then
+                page.area = AREAS[index].key
+                ShowArea()
+            end
+        end)
+    end
+    page.areas = rows
 
-    -- The look and its colours, chosen right here: the window follows at
-    -- once. A look with colours of its own offers no scheme, as under
-    -- Settings › Appearance.
+    -- The look and its colours, below the picture, chosen right here: the
+    -- window follows at once. A look with colours of its own offers no
+    -- scheme, as under Settings › Appearance.
     local choice = CreateFrame("Frame", nil, start)
     choice:SetHeight(CHOICE_H)
+    choice:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -16)
+    page.choice = choice
     local looks = CreateFrame("Frame", nil, choice)
     looks:SetHeight(CHOICE_H)
-    looks:SetPoint("LEFT")
+    looks:SetPoint("TOPLEFT")
     looks.label = UI.Text(looks, 12, "textMuted", "medium")
     looks.label:SetPoint("LEFT")
     looks.chips = {}
@@ -334,39 +399,50 @@ function Welcome.Build(window, size, actions)
     scheme.swatches:SetPoint("LEFT", scheme.label, "RIGHT", 10, 0)
     page.scheme = scheme
 
-    local buttons = CreateFrame("Frame", nil, start)
-    buttons:SetHeight(BIG_H)
-    page.setup = BigButton(buttons, function()
+    local note = UI.Text(start, 12, "textMuted")
+    note:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -12)
+    note:SetWidth(stage.width)
+    note:SetJustifyH("LEFT")
+    note:SetSpacing(3)
+    page.note = note
+
+    local footY = (FOOT_H - FOOT_BUTTON) / 2
+    page.setup = FootButton(start, function()
         page.via = "start"
         Go(Welcome.Steps()[1] and 1 or "done")
-    end, "primary")
-    page.setup:SetPoint("LEFT")
-    page.all = BigButton(buttons, function()
+    end, "primary", 48)
+    page.setup:SetPoint("BOTTOMRIGHT", -SIDE, footY)
+    page.all = FootButton(start, function()
         page.switched = {}
         Welcome.SwitchOn()
         page.via = "start"
         Go("done")
-    end, "secondary")
-    page.all:SetPoint("LEFT", page.setup, "RIGHT", 12, 0)
-    local note = Centered(start, 12, "textMuted", nil, 640)
-    note:SetSpacing(3)
-    page.note = note
-    page.later = UI.Button(start, function()
+    end, "secondary", 32)
+    page.all:SetPoint("RIGHT", page.setup, "LEFT", -8, 0)
+    page.later = FootButton(start, function()
         Welcome.Decide()
         actions.later()
-    end, "secondary")
-    -- What "Later" leaves running, said before the click.
-    local laterNote = Centered(start, 11, "textMuted", nil, 640)
+    end, "secondary", 32)
+    page.later:SetPoint("BOTTOMLEFT", SIDE, footY)
+    -- What "Later" leaves running, said before the click, beside it.
+    local laterNote = UI.Text(start, 11, "textMuted")
+    laterNote:SetPoint("LEFT", page.later, "RIGHT", 14, 0)
+    laterNote:SetJustifyH("LEFT")
+    laterNote:SetSpacing(2)
     page.laterNote = laterNote
 
     local function RefreshStart()
         eyebrow:SetText(ns.Upper(L.ui_welcome_eyebrow))
         title:SetText(L.ui_welcome_title)
         lede:SetText(L.ui_welcome_lede)
-        local tileHeight = 0
-        for index, tile in ipairs(tiles) do
-            tileHeight = math.max(tileHeight, FillTile(tile, AREAS[index]))
+        local anchor, gap = lede, 22
+        for index, row in ipairs(rows) do
+            FillArea(row, AREAS[index])
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
+            anchor, gap = row, 4
         end
+        ShowArea()
         -- One chip per look the client can draw, the one in use lit.
         looks.label:SetText(L.g_skin)
         local x, count = UI.TextWidth(looks.label) + 10, 0
@@ -400,42 +476,27 @@ function Welcome.Build(window, size, actions)
         scheme:SetWidth(scheme.label:GetStringWidth() + 10 + scheme.swatches:GetWidth())
         scheme:SetShown(UI.skins[UI.skin].scheme == nil)
         local before = looks:IsShown() and looks:GetWidth() + 28 or 0
+        -- Beside the looks, or below them where both do not fit under the picture.
+        local below = scheme:IsShown() and before > 0 and before + scheme:GetWidth() > stage.width
+        if below then
+            before = 0
+        end
         scheme:ClearAllPoints()
-        scheme:SetPoint("LEFT", choice, "LEFT", before, 0)
-        choice:SetWidth(math.max(1, scheme:IsShown() and before + scheme:GetWidth() or before - 28))
+        scheme:SetPoint("LEFT", choice, "TOPLEFT", before, -(below and CHOICE_H + 8 or 0) - CHOICE_H / 2)
+        choice:SetHeight(below and CHOICE_H * 2 + 8 or CHOICE_H)
+        local looksWidth = looks:IsShown() and looks:GetWidth() or 0
+        choice:SetWidth(math.max(1, looksWidth, scheme:IsShown() and before + scheme:GetWidth() or 0))
         page.setup:SetLabel(L.ui_welcome_setup)
         page.all:SetLabel(L.ui_welcome_all)
-        buttons:SetWidth(page.setup:GetWidth() + 12 + page.all:GetWidth())
         note:SetText(L.ui_welcome_note)
         page.later:SetLabel(L.ui_welcome_later)
         local recording = ns.features.ownJourney and ns.features.ownJourney.enabled
         local sharing = ns.features.sharing and ns.features.sharing.enabled
         laterNote:SetShown(recording and true or false)
+        -- The room between "Later" and the two buttons; it wraps beyond.
+        laterNote:SetWidth(math.max(1, width - SIDE * 2 - page.later:GetWidth() - 14 - 24
+            - page.all:GetWidth() - 8 - page.setup:GetWidth()))
         laterNote:SetText(sharing and L.ui_welcome_later_on or L.ui_welcome_later_off)
-
-        local parts = {
-            { logo, LOGO, 0 },
-            { eyebrow, eyebrow:GetStringHeight(), 14 },
-            { title, title:GetStringHeight(), 8 },
-            { lede, lede:GetStringHeight(), 12 },
-            { tiles[1], tileHeight, 28 }, -- the row of tiles, laid out below
-            { choice, CHOICE_H, 16 },
-            { buttons, BIG_H, 24 },
-            { note, note:GetStringHeight(), 14 },
-            { page.later, page.later:GetHeight(), 8 },
-        }
-        if recording then
-            parts[#parts + 1] = { laterNote, laterNote:GetStringHeight(), 2 }
-        end
-        local top = math.max(16, math.floor((height - SumHeight(parts)) * 0.42))
-        Stack(start, parts, top)
-        -- The tiles side by side where the stack put the row.
-        local tileWidth = tiles[1]:GetWidth()
-        for index, tile in ipairs(tiles) do
-            tile:SetHeight(tileHeight)
-            tile:ClearAllPoints()
-            tile:SetPoint("TOPLEFT", start, "TOP", -COLUMN / 2 + (index - 1) * (tileWidth + TILE_GAP), -parts[5].y)
-        end
     end
 
     -----------------------------------------------------------------------
@@ -456,7 +517,7 @@ function Welcome.Build(window, size, actions)
         bars[index] = bar
     end
 
-    local top = 64
+    local top = STEP_TOP
     local area = UI.Icon(step, "flag", 14, "accent")
     area:SetPoint("TOPLEFT", SIDE, -top)
     local areaName = UI.Text(step, 12, "accent", "semibold")
@@ -517,12 +578,6 @@ function Welcome.Build(window, size, actions)
     option.toggle:SetPoint("RIGHT", -14, 0)
     page.option = option
 
-    local stage = UI.Previews.Stage(step, width - SIDE * 2 - TEXT_W - STAGE_GAP, STAGE_H)
-    stage:SetPoint("TOPLEFT", SIDE + TEXT_W + STAGE_GAP, -top)
-    -- The picture shows what the feature would do, before it is on.
-    stage.lit = true
-    page.stage = stage
-
     option:SetScript("OnClick", function(self)
         local current = page.current
         local owner = OptionOwner(current)
@@ -537,9 +592,6 @@ function Welcome.Build(window, size, actions)
         UI.Previews.Focus(stage, nil)
     end)
 
-    local foot = UI.Line(step, "divider")
-    foot:SetPoint("BOTTOMLEFT", step, "BOTTOMLEFT", 0, FOOT_H)
-    foot:SetPoint("BOTTOMRIGHT", step, "BOTTOMRIGHT", 0, FOOT_H)
     local function Next()
         local steps = Welcome.Steps()
         local index = page.view
@@ -628,6 +680,7 @@ function Welcome.Build(window, size, actions)
             option:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -20)
         end
 
+        PlaceStage(STEP_TOP)
         UI.Previews.Show(stage, feature.preview)
         page.back:SetLabel(L.ui_welcome_back)
         page.on:SetLabel(on and L.ui_welcome_continue or (index == #steps and L.ui_welcome_last or L.ui_welcome_next))
@@ -756,6 +809,10 @@ function Welcome.Build(window, size, actions)
         start:SetShown(view == "start")
         step:SetShown(type(view) == "number")
         done:SetShown(view == "done")
+        foot:SetShown(view ~= "done")
+        if view == "done" then
+            stage:Hide()
+        end
         if view == "start" then
             RefreshStart()
         elseif view == "done" then
@@ -767,7 +824,7 @@ function Welcome.Build(window, size, actions)
 
     -- It starts again from the beginning when the page or the window closes.
     local function Reset()
-        page.view, page.via, page.switched = "start", "start", {}
+        page.view, page.via, page.switched, page.area = "start", "start", {}, "chronicle"
     end
     page:SetScript("OnHide", Reset)
     window:HookScript("OnHide", Reset)
