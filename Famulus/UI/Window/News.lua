@@ -34,7 +34,7 @@ end
 
 function UI.NewsCard(parent)
     local card = CreateFrame("Frame", nil, parent)
-    card.shape = UI.Card(card, "card", "cardActive")
+    card.shape = UI.Surface(card, "card", { border = "cardActive" })
     local pixel = UI.Pixel(card)
     local sheen = UI.Line(card, "sheenSoft")
     sheen:SetPoint("TOPLEFT", 10, -pixel)

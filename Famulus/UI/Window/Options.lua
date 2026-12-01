@@ -252,7 +252,7 @@ local function RefreshTabs()
         local alpha = tab.category ~= nil and not ns:IsCategoryEnabled(tab.category) and 0.5 or 1
         button.label:SetAlpha(alpha)
         button.selected = tab.id == current
-        button.bar:SetShown(button.selected)
+        button.bar:Set(button.selected and "chosen" or nil)
         button:Paint(false)
         local width = button.label:GetStringWidth() + 24
         button:SetWidth(width)
@@ -656,14 +656,7 @@ local function CreateContentTabs()
         button.label = UI.Text(button, 13, "textDim", "medium")
         button.label:SetPoint("CENTER")
         button.label:SetJustifyV("MIDDLE")
-        button.bar = CreateFrame("Frame", nil, button)
-        button.bar:SetHeight(2)
-        button.bar:SetPoint("BOTTOMLEFT", 10, 0)
-        button.bar:SetPoint("BOTTOMRIGHT", -10, 0)
-        local stroke = button.bar:CreateTexture(nil, "OVERLAY")
-        stroke:SetAllPoints(button.bar)
-        UI.Shade(stroke, "HORIZONTAL", "accent", "accent2")
-        UI.Shadow(button.bar, 7, 0, "accentGlow")
+        button.bar = UI.Surface(button, "tab")
         function button:Paint(over)
             UI.Ink(self.label, (over or self.selected) and "text" or "textDim")
         end
@@ -740,7 +733,7 @@ local function BuildHead()
     end
     window.area = area
 
-    local close = UI.IconButton(window, "close", function()
+    local close = UI.CloseButton(window, function()
         window:Hide()
     end, 28)
     close:SetPoint("TOPRIGHT", -12, -(HEAD - 28) / 2)
@@ -779,8 +772,7 @@ local function Build()
     window:RegisterForDrag("LeftButton")
     window:Hide()
     ApplyScale()
-    UI.Shadow(window, 32, 10)
-    UI.Card(window, "window", "accentEdge")
+    UI.Surface(window, "window")
 
     -- Light catching the top edge, across sidebar and content alike. Its
     -- own frame, so that it lies above the sidebar's ground.

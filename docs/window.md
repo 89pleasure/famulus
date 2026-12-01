@@ -521,6 +521,26 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   corner pieces reach `drop` into the frame, or a strip below it stays without shadow (seen in
   game when the corners first went square). The former gradient frame (`UI.GradientFrame`) is
   gone.
+- **Skins (since 2026-12-01, the owner's request: some players want the game's own look, as
+  FlareUI and Polestar offer it):** the window's parts are surfaces of a fixed kind
+  (`UI.Surface(frame, kind, opts)` in `UI/Widgets/Base.lua`; kinds in `UI.SURFACE_KINDS`:
+  `window`, `card`, `inset`, `control`, `field`, `tab`, `close`, `toggle`, `scrollbar`) instead
+  of a pair of colour tokens, and a state instead of a colour (`surface:Set("chosen")`; `"on"`
+  for a switch, `"focus"` for a field, `"none"` for an entry's card while it is not chosen). The
+  skin in use (`UI.skin`) draws them: `UI.skins.<id>[kind]` gives `Draw(frame, opts)`, which
+  returns a look with its regions in `parts`, and `Set(look, state, animate)`. Today's look is
+  `UI/Skins/Modern.lua`. `UI.SetSkin(id)` hides every surface's old look and shows the new one,
+  drawn the first time it is needed, so no `/reload`; a window never switched costs nothing more.
+  **A skin changes only the look, never where things stand or how large they are.** Only the
+  window is made of surfaces (frame, sidebar's cards and tiles, rows' cards, the settings'
+  entries, detail and options box, the rail's cards, the news card, the bug report, and the
+  widgets in `Base.lua`); the chronicle's cards, the live feed, the welcome page's own cards,
+  the fellow travellers and the pictures of the settings keep `UI.Card` and follow only the
+  colours. Head and sidebar are a colour, no surface. The test checks that every skin draws
+  every kind and that switching shows the new look at once and the old one again as it was. No
+  skins from other addons (no API, no global). Next: a second skin in Forever's bronze (the
+  client's atlases, as Polestar's `forever` kit in `Theme/Looks/GameSkins.lua` names them),
+  with its own colours and check boxes for switches, chosen under Settings › Appearance.
 - **Memory (measured 2026-11-27 against the mock, with the owner's saved data; the client figures
   are estimates for Lua 5.1, about ±30 %):** Before the window opens Famulus holds about 1.8 MB
   (code ~0.9, the seven languages ~0.5, features and data). The window is the rest, and it only

@@ -114,8 +114,7 @@ local function EntryRefresh(frame, animate)
     frame.icon:SetAlpha(alpha)
 
     -- The chosen entry lies on a card, with the accent mark at its left.
-    frame.ground.border:SetShown(frame.chosen)
-    frame.ground.fill:SetShown(frame.chosen)
+    frame.ground:Set(not frame.chosen and "none" or nil)
     frame.mark:SetShown(frame.chosen)
 end
 
@@ -126,7 +125,7 @@ local function CreateEntry(parent)
     local entry = CreateFrame("Button", nil, parent)
     entry:SetSize(LIST_W, ENTRY_H)
     entry:SetFrameLevel(parent:GetFrameLevel() + 2)
-    entry.ground = UI.Card(entry, "card", "cardBorder")
+    entry.ground = UI.Surface(entry, "card")
     entry.hover = UI.Rect(entry, "hover", { sublevel = 3 })
     entry.hover:Hide()
     entry.mark = entry:CreateTexture(nil, "BORDER")
@@ -270,7 +269,7 @@ local function NewOptionsBox(detail, body)
     local box = { rows = {} }
     box.title = UI.Text(body, 12, "textDim", "heading")
     box.frame = CreateFrame("Frame", nil, body)
-    UI.Card(box.frame, "window", "cardBorder")
+    UI.Surface(box.frame, "inset")
     detail.boxes[#detail.boxes + 1] = box
     return box
 end
@@ -455,7 +454,7 @@ local function CreateDetail()
     local detail = CreateFrame("Frame", nil, O.window)
     detail:SetPoint("TOPLEFT", O.window, "TOPLEFT", SIDEBAR + PAD + LIST_W + SPLIT_GAP, -(HEAD + HEADER))
     detail:SetPoint("BOTTOMRIGHT", O.window, "BOTTOMRIGHT", -PAD, 18)
-    UI.Card(detail, "card", "cardBorder")
+    UI.Surface(detail, "card")
     local pixel = UI.Pixel(detail)
     local sheen = UI.Line(detail, "sheenSoft")
     sheen:SetPoint("TOPLEFT", 10, -pixel)

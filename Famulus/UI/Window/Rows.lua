@@ -221,7 +221,7 @@ local function CreateCard(parent)
     local card = CreateFrame("Frame", nil, parent)
     card:SetWidth(CONTENT_W)
     card:SetFrameLevel(parent:GetFrameLevel() + 1)
-    UI.Card(card, "card", "cardBorder")
+    UI.Surface(card, "card")
 
     -- A little light on the top edge.
     local pixel = UI.Pixel(card)
