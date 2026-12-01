@@ -1,0 +1,343 @@
+-- What the settings consist of: an item per switch, option or line of text, and
+-- the tabs of the Settings page built from them.
+
+local _, ns = ...
+local L = ns.L
+local UI = ns.UI
+local O = UI.Options
+
+local WINDOW_SCALES = { 80, 90, 100, 110, 120, 130, 140 }
+local AREA_ICONS = O.AREA_ICONS
+-- Icons of the addon's own settings in their entries (features: feature.icon).
+local GENERAL_ICONS = {
+    language = "globe",
+    timeFormat = "clock",
+    dateFormat = "calendar",
+    chatOutput = "chat",
+    minimapButton = "compass",
+    charProfile = "person",
+    accent = "drop",
+    embers = "sparkle",
+    windowScale = "resize",
+    chronicleNames = "tag",
+}
+-- Their pictures (UI/Previews/; features: feature.preview).
+local GENERAL_PREVIEWS = {
+    language = "lang",
+    timeFormat = "time",
+    dateFormat = "date",
+    chatOutput = "chatfam",
+    minimapButton = "minimap",
+    charProfile = "profile",
+    accent = "accent",
+    embers = "embers",
+    windowScale = "scale",
+    chronicleNames = "names",
+}
+
+---------------------------------------------------------------------------
+-- Items
+---------------------------------------------------------------------------
+
+local function FeatureItem(feature)
+    local function unusable()
+        return feature.failed or not feature:IsAvailable()
+    end
+    return {
+        kind = "toggle",
+        id = feature.id,
+        section = feature.id,
+        icon = feature.icon or AREA_ICONS[feature.category] or "sparkle",
+        -- A picture of what the feature does, shown above it in its
+        -- settings tab: the name of its scene (UI/Previews/).
+        preview = feature.preview,
+        default = function()
+            return ns:GetDefault(feature.id, "enabled")
+        end,
+        label = function()
+            return L["f_" .. feature.id]
+        end,
+        desc = function()
+            return L["f_" .. feature.id .. "_desc"]
+        end,
+        note = function()
+            if not feature:IsAvailable() then
+                return L.ui_unavailable
+            elseif feature.failed then
+                return L.ui_failed
+            end
+        end,
+        disabled = function()
+            return unusable() or not ns:IsCategoryEnabled(feature.category)
+        end,
+        -- Shows the player's own choice even while the category is off.
+        get = function()
+            return not unusable() and ns:GetOption(feature.id, "enabled")
+        end,
+        set = function(value)
+            ns:SetOption(feature.id, "enabled", value)
+        end,
+    }
+end
+
+local function OptionItem(feature, option)
+    local prefix = "o_" .. feature.id .. "_" .. option.key
+    local item = {
+        kind = option.type,
+        id = feature.id .. "." .. option.key,
+        child = true,
+        section = feature.id,
+        -- Options of a group (option.group) are shown together as chips,
+        -- each with its icon, below a heading of their own.
+        group = option.group,
+        icon = option.icon,
+        -- Pointed at, the feature's picture may show what this option does.
+        optionKey = option.key,
+        default = function()
+            return ns:GetDefault(feature.id, option.key)
+        end,
+        label = function()
+            return L[prefix]
+        end,
+        desc = function()
+            return L[prefix .. "_desc"]
+        end,
+        disabled = function()
+            return not feature.enabled
+        end,
+        get = function()
+            return ns:GetOption(feature.id, option.key)
+        end,
+        set = function(value)
+            ns:SetOption(feature.id, option.key, value)
+        end,
+    }
+    if option.type == "select" then
+        item.values = function()
+            local list = {}
+            for i, value in ipairs(option.values) do
+                -- A number names itself (the live feed's count).
+                list[i] = { value = value, text = type(value) == "number" and tostring(value) or L[prefix .. "_" .. value] }
+            end
+            return list
+        end
+    end
+    if option.heading then
+        item.headingId = option.heading
+        item.heading = function()
+            return L["o_" .. feature.id .. "_" .. option.heading]
+        end
+    end
+    if option.group then
+        local group = "o_" .. feature.id .. "_" .. option.group
+        item.groupLabel = function()
+            return L[group]
+        end
+        item.groupDesc = function()
+            return L[group .. "_desc"]
+        end
+    end
+    return item
+end
+
+-- An option of the addon itself. Unlike feature rows, it resets on its own
+-- (key) instead of with its whole section.
+local function GeneralItem(key, kind, values)
+    return {
+        kind = kind,
+        id = "general." .. key,
+        section = "general",
+        icon = GENERAL_ICONS[key] or "gear",
+        preview = GENERAL_PREVIEWS[key],
+        key = key,
+        default = function()
+            return ns:GetDefault("general", key)
+        end,
+        label = function()
+            return L["g_" .. key]
+        end,
+        desc = function()
+            return L["g_" .. key .. "_desc"]
+        end,
+        get = function()
+            return ns:GetOption("general", key)
+        end,
+        set = function(value)
+            ns:SetOption("general", key, value)
+        end,
+        values = values,
+    }
+end
+
+-- The master switch of a main feature, first on its tab in the settings.
+local function CategoryItem(category)
+    return {
+        kind = "toggle",
+        id = "categories." .. category,
+        section = "categories",
+        icon = AREA_ICONS[category] or "sparkle",
+        preview = "areas",
+        key = category,
+        default = function()
+            return ns:GetDefault("categories", category)
+        end,
+        label = function()
+            return L["area_" .. category]
+        end,
+        desc = function()
+            return L["area_" .. category .. "_desc"]
+        end,
+        get = function()
+            return ns:IsCategoryEnabled(category)
+        end,
+        set = function(value)
+            ns:SetOption("categories", category, value)
+        end,
+    }
+end
+
+local function InfoItem(key, value)
+    return {
+        kind = "info",
+        label = function()
+            return L["about_" .. key]
+        end,
+        desc = value,
+    }
+end
+
+local function FeatureItems(category)
+    local items = {}
+    for _, feature in ipairs(ns.featureList) do
+        if feature.category == category and feature:IsShown() then
+            items[#items + 1] = FeatureItem(feature)
+            for _, option in ipairs(feature.options) do
+                items[#items + 1] = OptionItem(feature, option)
+            end
+        end
+    end
+    return items
+end
+
+---------------------------------------------------------------------------
+-- Pages and tabs
+---------------------------------------------------------------------------
+
+-- A main feature's tab in the settings: its master switch, then its
+-- features, each followed by its options. Shown as entries with the chosen
+-- one in full (split). No `category`: switched off, the tab still shows the
+-- switch that turns it on again.
+local function CategoryTab(category)
+    local items = FeatureItems(category)
+    table.insert(items, 1, CategoryItem(category))
+    -- A list of its own: a layout may add to the settings (for reset)
+    -- what it shows in a block of its own.
+    local shown = {}
+    for index, item in ipairs(items) do
+        shown[index] = item
+    end
+    local blocks = { { items = shown } }
+    return {
+        id = category,
+        split = true,
+        label = function()
+            return L["area_" .. category]
+        end,
+        settings = items,
+        blocks = function()
+            return blocks
+        end,
+    }
+end
+
+-- A tab of the addon's own settings, shown like the features' (split).
+local function SimpleTab(id, items)
+    return {
+        id = id,
+        split = true,
+        label = function()
+            return L["ui_tab_" .. id]
+        end,
+        settings = items,
+        blocks = function()
+            return { { items = items } }
+        end,
+    }
+end
+
+-- General first, then the main features' tabs in the sidebar's order.
+local function SettingsTabs(areaTabs)
+    local profileItem = GeneralItem("charProfile", "toggle")
+    profileItem.section, profileItem.key = nil, nil -- not part of a profile; reset leaves it alone
+    profileItem.get = function()
+        return ns:UsesCharacterProfile()
+    end
+    profileItem.set = function(value)
+        ns:SetUseCharacterProfile(value)
+    end
+
+    local general = SimpleTab("general", {
+        GeneralItem("chatOutput", "toggle"),
+        GeneralItem("minimapButton", "toggle"),
+        profileItem,
+    })
+
+    local appearance = SimpleTab("appearance", {
+        GeneralItem("accent", "swatch", function()
+            return UI.accents
+        end),
+        GeneralItem("embers", "toggle"),
+        GeneralItem("windowScale", "select", function()
+            local list = {}
+            for i, percent in ipairs(WINDOW_SCALES) do
+                list[i] = { value = percent, text = percent .. "%" }
+            end
+            return list
+        end),
+    })
+
+    -- How Famulus writes: its language, the clock and the order of a date.
+    local languageItem = GeneralItem("language", "select", function()
+        local list = { { value = "auto", text = L.lang_auto } }
+        for _, code in ipairs(ns:GetLocaleCodes()) do
+            list[#list + 1] = { value = code, text = ns.locales[code].lang_name or code }
+        end
+        return list
+    end)
+    -- A saved language that is not offered (yet) speaks the client's, so it reads so.
+    local savedLanguage = languageItem.get
+    languageItem.get = function()
+        local code = savedLanguage()
+        return ns:IsLocaleOffered(code) and code or "auto"
+    end
+    local language = SimpleTab("language", {
+        languageItem,
+        -- Each clock and order by an example: today at 21:40, today's date.
+        GeneralItem("timeFormat", "select", function()
+            local today = date("*t")
+            local evening = time({ year = today.year, month = today.month, day = today.day, hour = 21, min = 40 })
+            local list = {}
+            for index, format in ipairs(ns.TIME_FORMATS) do
+                list[index] = { value = format, text = ns.FormatTime(evening, format) }
+            end
+            return list
+        end),
+        GeneralItem("dateFormat", "select", function()
+            local year, month, day = string.match(date("%Y-%m-%d"), "^(%d+)-(%d+)-(%d+)$")
+            local list = { { value = "auto", text = L.g_dateFormat_auto } }
+            for _, pattern in ipairs(ns.DATE_FORMATS) do
+                list[#list + 1] = { value = pattern, text = ns.FormatDate(year, month, day, pattern) }
+            end
+            return list
+        end),
+    })
+    local tabs = { general }
+    for _, tab in ipairs(areaTabs) do
+        tabs[#tabs + 1] = tab
+    end
+    tabs[#tabs + 1] = appearance
+    tabs[#tabs + 1] = language
+    return tabs
+end
+
+O.GeneralItem, O.InfoItem, O.CategoryTab, O.SettingsTabs = GeneralItem, InfoItem, CategoryTab, SettingsTabs

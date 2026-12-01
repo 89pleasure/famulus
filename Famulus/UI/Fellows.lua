@@ -1,6 +1,6 @@
 -- The fellow travellers' overview: the three closest as tiles, everyone else
 -- in a list; a click opens the person's story, which shows their card beside
--- a book. UI/Window/Options.lua builds the model and places the parts.
+-- a book. UI/Window/Areas/Fellows.lua builds the model and places the parts.
 --
 --   local overview = UI.FellowOverview(content, cardParent, cardWidth)
 --   local height = overview:SetModel(model, width)
@@ -540,8 +540,8 @@ end
 
 ---------------------------------------------------------------------------
 -- Nearby: friends and guild who are online, in sections ("Here in Tanaris",
--- "Similar level", "Also online", "Out of reach"), each a list. UI/Window/Options.lua builds the
--- model.
+-- "Similar level", "Also online", "Out of reach"), each a list. UI/Window/Areas/Nearby.lua builds
+-- the model.
 --
 --   local list = UI.NearbyList(parent)
 --   local height = list:SetModel(model, width)

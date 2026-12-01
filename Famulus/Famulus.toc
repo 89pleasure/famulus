@@ -90,5 +90,15 @@ UI\Previews\Settings.lua
 UI\Window\Welcome.lua
 UI\Window\Report.lua
 UI\Window\News.lua
+UI\Window\Shared.lua
+UI\Window\Items.lua
+UI\Window\Areas\Aliases.lua
+UI\Window\Rows.lua
+UI\Window\Settings.lua
+UI\Window\Areas\Chronicle.lua
+UI\Window\Areas\Fellows.lua
+UI\Window\Areas\Groups.lua
+UI\Window\Areas\Nearby.lua
+UI\Window\Sidebar.lua
 UI\Window\Options.lua
 UI\MinimapButton.lua

@@ -65,7 +65,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     (`window.tabs.back`) stands in place of the tabs. Title and
     description of the sub-area are no longer shown above the content (their texts,
     `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
-    (`Ground` in `UI/Window/Options.lua`), so that the grain runs over it as one band.
+    (`Ground` in `UI/Window/Sidebar.lua`), so that the grain runs over it as one band.
     The assistant's decisions in detail, not yet seen in game.
   - In the code the areas are still called "pages" (`pages`, buttons `navButtons`) and the
     sub-areas "tabs" (`page.tabs`, `window.tabs`, texts `ui_tab_<id>`); where the project notes
@@ -81,7 +81,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   test checks this). Order since 2026-11-24: Chronicle, Fellow travellers, Aliases (see
   "Requirements"); `ns.categories` follows it, so that the master switches are in the same order.
   Each area has a layout of its own (`layouts.<area>` in
-  `UI/Window/Options.lua`): it returns the page's views and its tab for the Settings page.
+  `UI/Window/Areas/<Area>.lua`): it returns the page's views and its tab for the Settings page.
   `aliases`: only the list, the card "New alias" and the card "Your aliases" (avatar with
   initial), so no tabs. `chronicle`: see "Chronicle". `fellows`: see "Fellow travellers".
   The first page on opening is the first in the sidebar,
@@ -233,9 +233,22 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   same settings tab is drawn again, so news that comes in does not take the menu away. What a
   tab's cards, book and rail all need is built once per drawing and kept in `window.drawn`
   (emptied when `Render` begins): the chronicle's book, the groups' data and book.
-- **200 local variables:** Lua limits the number of locals in a file's top-level chunk.
-  `UI/Window/Options.lua` had 198 at its fullest point. Extracting the chronicle's entries and shared
-  book session headings leaves room for 20 more top-level locals (verified with LuaJIT).
+- **Files (split on 2026-12-01, the owner's request: `Options.lua` had grown to 4456 lines,
+  near Lua's limit of 200 locals in a file's top-level chunk):** `UI/Window/` holds the window
+  in parts, loaded in this order: `Shared.lua` (measures, the shared tables `pages`, `rows`,
+  `cards` ..., `CurrentTab`, `AreaOn`), `Items.lua` (items and the Settings page's tabs),
+  `Areas/Aliases.lua`, `Rows.lua` (rows and cards), `Settings.lua` (the settings tabs, list and
+  detail), `Areas/Chronicle.lua`, `Areas/Fellows.lua` (overview, story, tidying up),
+  `Areas/Groups.lua`, `Areas/Nearby.lua`, `Sidebar.lua`, then `Options.lua` (pages, search,
+  `Render`, head, tabs, reset, building, keeping in sync). They share one internal table,
+  `UI.Options` (`O` in each file), no global. State more than one file reads is a field of it
+  (`O.window`, `O.currentPage`, `O.searchText`, `O.chronicleWho`, `O.fellowStory`,
+  `O.tidyArmed` ...), never a local copy. A file hands on what others need as `O.<Name>` at
+  its end, and a later file takes it as a local at its top; what `Options.lua` defines
+  (`Render`, `SelectPage`, `RefreshState`) the others call as `O.Render()` at run time. The
+  areas draw their own parts of `Render`: `O.ChronicleBars` (the filters above the book) and
+  `O.DrawFellows` (a story or the overview). A new file goes into the `.toc` before
+  `Options.lua`, after what it takes.
 - **Time and date format (since 2026-11-26):** Settings › Language & time, below the language.
   The three have a tab of their own, so that General keeps how the addon
   behaves, and resetting General no longer resets the language.
@@ -437,7 +450,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   - **Icons of the entries** (added on 2026-11-25 after the owner's first look in game: "the
     icons are missing"): a feature names its own (`icon` in `ns:NewFeature`, a name from
     `UI.media`; the test checks that every feature has one the window knows), the addon's own
-    settings theirs in `GENERAL_ICONS` (`UI/Window/Options.lua`), the master switches the area's icon,
+    settings theirs in `GENERAL_ICONS` (`UI/Window/Items.lua`), the master switches the area's icon,
     tidying up `trash`. Thirteen new line icons, drawn like the others in `tools/make_media.py`
     (`ICONS` there): share, bell, chat, shield (Guildy), tooltip, menu, link (Battle.net), trash,
     globe (language), compass (minimap), person (character profile), drop (colour scheme), resize.

@@ -135,7 +135,7 @@ picture-book look are built and checked against the mock only.
     after that the chronicle ran in game ("Works").
   - Since 2026-11-25 also in "Your story" with the fellow travellers (see there). The chapter
     head is shared via `UI.BookSessions.SetHeading`. The fellow travellers' books ("Groups" and
-    "Your story") share `SessionChapters` in `UI/Window/Options.lua`. All books are drawn by `UI.ZigzagBook` or `UI.SingleRowBook`.
+    "Your story") share `SessionChapters` in `UI/Window/Areas/Fellows.lua`. All books are drawn by `UI.ZigzagBook` or `UI.SingleRowBook`.
     The website shows it too since 2026-11-27 (see "Demos" in docs/website.md).
 - **Picture book (2026-11-19):** The owner found the HTML draft "pretty cool already" and had it
   built that way. The three story tabs no longer show rows but a book
@@ -149,8 +149,8 @@ picture-book look are built and checked against the mock only.
     as in the draft (the book starts with the last 50 events, so a count would not be
     stable).
   - **Older events (since 2026-11-29):** the book shows 50 events (`CHRONICLE_ROWS`); below it
-    a button "Show older events" (`c_more`) adds the next 50 (`chroniclePages` in
-    `UI/Window/Options.lua`, `onFooter` of `book:SetChapters`), up to four pages, 200 events
+    a button "Show older events" (`c_more`) adds the next 50 (`O.chroniclePages` in
+    `UI/Window/Areas/Chronicle.lua`, `onFooter` of `book:SetChapters`), up to four pages, 200 events
     (`MAX_PAGES` in `UI/ChronicleEntries.lua`, the owner's choice); then the closing line
     "Older events are kept, but not shown here." (`c_more_kept`). The limit, because card frames
     are never freed (the window keeps as many as the longest book it showed) and every event
@@ -995,7 +995,7 @@ picture-book look are built and checked against the mock only.
     above are therefore outdated.
   - **Look like the options cards (the owner's request, 2026-11-19):** The card of an
     event in the book and the banner of the feed are built like the card of a feature in the
-    window (`CreateCard` in `UI/Window/Options.lua`): background `card` with hairline and highlight
+    window (`CreateCard` in `UI/Window/Rows.lua`): background `card` with hairline and highlight
     edge; what stands out (there a running feature, here a milestone) has the accent border
     `cardActive` and the accent mark on the left (the feed's banner no longer has the mark, see
     "Running-out line"). The glow behind milestones was dropped for it.

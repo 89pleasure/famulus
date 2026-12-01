@@ -39,7 +39,7 @@ local L = ns.L
 ns.categories = { "chronicle", "fellows", "aliases" }
 
 -- Main features ("areas") each get an entry in the window's sidebar and a
--- page layout of their own (UI/Window/Options.lua). Every category belongs to
+-- page layout of their own (UI/Window/Areas/). Every category belongs to
 -- exactly one area. The order is the sidebar's; the window opens on the
 -- first. The aliases come last: they serve the other two.
 ns.areas = {
