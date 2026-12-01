@@ -260,7 +260,7 @@ window.FAMULUS_I18N.it = {
   // 04 Live feed
   fd_eyebrow: 'Eventi sullo schermo',
   fd_title: 'Un amico ha appena imparato a cavalcare nella Foresta di Elwynn.',
-  fd_lead: 'Quando un amico abbatte un boss o impara a cavalcare, nel gioco compare un riquadro a cui puoi reagire con un clic. Nelle impostazioni scegli dove compare, quanto dura e quali eventi mostrare, compresi i tuoi.',
+  fd_lead: 'Quando un amico abbatte un boss o impara a cavalcare, nel gioco compare un riquadro a cui puoi reagire con un clic. Puoi anche offrire aiuto dopo una morte o proporre un gruppo agli amici vicini. Nelle impostazioni scegli dove compare, quanto dura e quali eventi mostrare, compresi i tuoi.',
   fd_mover: 'Trascina il riquadro dove vuoi che compaiano gli eventi.',
   fd_mover_keys: 'Usa i tasti freccia per spostare il riquadro.',
   fd_try: 'Prova un evento',
@@ -272,6 +272,19 @@ window.FAMULUS_I18N.it = {
   fd_c_skill: 'Professione',
   fd_c_item: 'Oggetto',
   fd_move: 'Sposta i riquadri',
+  c_action_help: 'Offri aiuto',
+  c_action_assist: 'Proponi un gruppo',
+  c_action_invite: 'Invita nel gruppo',
+  c_reacted_help: 'Ti offre aiuto',
+  c_group_offer: 'Ha voglia di fare gruppo con te',
+  fd_near_came: 'Ora anche in %s',
+  fd_help_said: 'Nel gioco %s riceverebbe un riquadro con la tua offerta di aiuto e potrebbe invitarti o sussurrarti con un clic.',
+  fd_offer_said: 'Nel gioco %s riceverebbe un riquadro in cui dici che hai voglia di fare gruppo.',
+  fd_invite_said: 'Nel gioco questo inviterebbe %s nel tuo gruppo.',
+  fd_c_helped: 'Aiuto offerto',
+  fd_c_nearby: 'Amico vicino',
+  fd_c_offer: 'Proposta di gruppo',
+  fd_hint: 'Prova una morte o un amico vicino. Chi riceve la tua offerta può invitarti nel suo gruppo o sussurrarti con un clic.',
 
   // 05 Screenshots
   sh_slider: 'Screenshot',

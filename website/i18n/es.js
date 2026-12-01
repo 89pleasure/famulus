@@ -260,7 +260,7 @@ window.FAMULUS_I18N.es = {
   // 04 Live feed
   fd_eyebrow: 'Eventos en pantalla',
   fd_title: 'Un amigo acaba de aprender a montar en el Bosque de Elwynn.',
-  fd_lead: 'Cuando un amigo derrota a un jefe o aprende a montar, aparece una tarjeta en el juego. Puedes reaccionar con un clic. En los ajustes eliges dónde aparecen las tarjetas, cuánto duran y qué eventos muestran, incluidos los tuyos.',
+  fd_lead: 'Cuando un amigo derrota a un jefe o aprende a montar, aparece una tarjeta en el juego. Puedes reaccionar con un clic, ofrecer ayuda tras una muerte o proponer un grupo a amigos cercanos. En los ajustes eliges dónde aparecen las tarjetas, cuánto duran y qué eventos muestran, incluidos los tuyos.',
   fd_mover: 'Arrastra el recuadro al lugar donde quieras que aparezcan las tarjetas.',
   fd_mover_keys: 'Usa las flechas del teclado para mover el recuadro.',
   fd_try: 'Prueba un evento',
@@ -272,6 +272,19 @@ window.FAMULUS_I18N.es = {
   fd_c_skill: 'Profesión',
   fd_c_item: 'Objeto',
   fd_move: 'Mover las tarjetas',
+  c_action_help: 'Ofrecer ayuda',
+  c_action_assist: 'Proponer un grupo',
+  c_action_invite: 'Invitar al grupo',
+  c_reacted_help: 'Te ofrece ayuda',
+  c_group_offer: 'Se apunta a un grupo contigo',
+  fd_near_came: 'Ahora también en %s',
+  fd_help_said: 'En el juego, %s recibiría una tarjeta de que le ofreces ayuda y podría invitarte o susurrarte con un clic.',
+  fd_offer_said: 'En el juego, %s recibiría una tarjeta de que te apuntas a un grupo.',
+  fd_invite_said: 'En el juego, esto invitaría a %s a tu grupo.',
+  fd_c_helped: 'Ayuda ofrecida',
+  fd_c_nearby: 'Amigo cerca',
+  fd_c_offer: 'Oferta de grupo',
+  fd_hint: 'Prueba una muerte o un amigo cerca. Quien recibe tu oferta puede invitarte a su grupo o susurrarte con un clic.',
 
   // 05 Screenshots
   sh_slider: 'Capturas de pantalla',
