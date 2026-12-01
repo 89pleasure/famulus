@@ -10,10 +10,6 @@ local CreateAliasEditor = O.CreateAliasEditor
 -- plain letters.
 local Initial = UI.Initial
 
----------------------------------------------------------------------------
--- Rows
----------------------------------------------------------------------------
-
 -- The text of a select's value: the chosen one, or the one given.
 local function ValueText(item, current)
     if current == nil then
