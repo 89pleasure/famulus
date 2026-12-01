@@ -5,25 +5,38 @@ That section becomes the changelog of the file on CurseForge and Wago.
 
 ## 0.6.0
 
-Still a beta. Famulus introduces itself right after installing, the live feed lets you offer help
-or a group, and it can keep its cards on screen.
+Still a beta. The big news: you can offer a friend help after a death and tell friends nearby
+that you are up for a group, each with one click from the live feed. Besides that, Famulus
+introduces itself right after installing, and the live feed can keep its cards on screen.
+
+### New: offer help
+- When a friend dies, their card in the live feed has a second button beside the reaction, a
+  first-aid cross: "Offer help". One click, no typing.
+- Your friend sees a card "Offers help" with your name and two answers: invite you into their
+  group, or whisper you.
+- It is one or the other: you either react to the death or offer help.
+- No offer for a death inside a dungeon, raid, battleground or arena; the group is there already.
+  An offer is for the moment: it reaches your friend only for a death of the last five minutes.
+
+### New: offer a group
+- When Famulus tells you a friend is nearby, the card has a waving hand: "Offer a group". The
+  whisper button stands beside it.
+- Your friend sees a card "Up for a group" with your name and the same two answers: invite you,
+  or whisper you.
+
+Both need "Share with friends" and its reactions switched on, for you and your friend; offering a
+group also needs "Nearby". Every button on a card now names itself under the mouse.
+
+### Live feed
+- "Keep cards" has three choices: fade out, keep for 30 seconds more, or keep always. You choose
+  how many stay, two to eight.
+- Kept cards stay on screen when the feed is placed low.
 
 ### First start
 - The window opens by itself on the welcome page a moment after your first login with Famulus,
   once per account. Before, nothing happened until you typed `/fam`, so sharing often stayed off.
 - At every login one chat line names the installed version and where to give feedback. "Chat
   feedback" under Settings › General switches it off.
-
-### Live feed
-- Offer help: a friend's death has a second button beside the reaction. Your friend gets a card
-  and can invite you or whisper back. Not for deaths inside a dungeon, raid, battleground or
-  arena.
-- Offer a group: a card of who is nearby lets you tell a friend with Famulus that you are up for
-  a group. They can invite you or whisper back.
-- Every button on a card names itself under the mouse.
-- "Keep cards" has three choices: hide, keep for 30 seconds more, or keep always. You choose how
-  many stay, two to eight.
-- Kept cards stay on screen when the feed is placed low.
 
 ### Nearby
 - A friend who only flies over your zone no longer brings a card: someone who arrives is told
