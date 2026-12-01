@@ -125,6 +125,7 @@ local guild = {} -- key -> name: guild members, online or not
 local guildOnline = {} -- key -> name: guild members who are online
 local online = {} -- key -> name: friends and guild members who are online
 local linked = {} -- key -> name: whose addon answered this session
+local releases = {} -- key -> the plain release their hello named ("0.6.0")
 local asked = {} -- key of someone offline -> key of the companion asked about them
 local gone = {} -- key -> true: the client said they are offline, the lists not yet
 local helloWaiting = {} -- key -> true: a hello to them waits in the queue
@@ -671,6 +672,8 @@ end
 -- what we know of others, and the reactions to their news they missed.
 function handlers.H(key, since, release)
     ns.NewsService.Heard(release, key)
+    -- Untrusted: only a plain release is kept; an alpha, a beta or "dev" sends none.
+    releases[key] = type(release) == "string" and string.match(release, "^%d+%.%d+%.%d+$") or nil
     CatchUp(key, Codec.Int(since) or 0)
     Send(key, StatisticsMessage())
     SendOffers(key)
@@ -915,7 +918,7 @@ local function Refresh()
             if linked[key] or helloWaiting[key] then
                 Trace("%s is no longer online in the lists", Tag(key))
             end
-            linked[key], gone[key] = nil, nil
+            linked[key], gone[key], releases[key] = nil, nil, nil
             Unask(key)
         end
     end
@@ -1024,7 +1027,7 @@ end
 
 function sharing:OnDisable()
     Trace("switched off")
-    friends, guild, guildOnline, online, linked, asked = {}, {}, {}, {}, {}, {}
+    friends, guild, guildOnline, online, linked, asked, releases = {}, {}, {}, {}, {}, {}, {}
     gone, helloWaiting, offeredAt = {}, {}, {}
     tracedRoster, tracedFriends, tracedLockdown = nil, nil, false
     whispersCounted = false
@@ -1039,6 +1042,16 @@ end
 -- answered this session, and reactions are on. Any spelling of the name.
 function sharing.CanOffer(name)
     return sharing.enabled and sharing:Get("reactions") == true and linked[Key(name)] ~= nil
+end
+
+-- Whether a friend's Famulus answered this session (who is nearby), and the
+-- release their hello named, nil for an alpha, a beta or "dev". Any spelling.
+function sharing.Famulus(name)
+    local key = Key(name)
+    if sharing.enabled and linked[key] then
+        return true, releases[key]
+    end
+    return false
 end
 
 -- Offers a friend a group ("1~G"), at once: an offer is for now, so one

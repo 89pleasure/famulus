@@ -112,7 +112,9 @@ guild channel), only known fields; `|` and control characters are removed.
   `Release` in `SharingCodecService.lua`). Older versions skip it: `handlers.P` took only the
   key, `handlers.H` only the time, and the dispatch passes further fields without reading them.
   The receiver hands it to `NewsService.Heard`, which tells of a newer release (see "What is
-  new" in docs/window.md). Both greetings together reach friends (hello by whisper) and the
+  new" in docs/window.md), and keeps a hello's plain release per person for the session
+  (`releases`, cleared with `linked`); `sharing.Famulus(name)` gives whether their Famulus
+  answered and that release, for the logo in "Nearby" (see docs/fellows.md). Both greetings together reach friends (hello by whisper) and the
   guild (`P`) without a message of their own (the owner's decision, 2026-11-29).
 - **Reactions (the owner's request, 2026-11-25; checked against the mock only, not yet in
   game):** A click on a friend's card in the chronicle, or on the button of their card in the
