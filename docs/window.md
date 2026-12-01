@@ -176,11 +176,11 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     `4QWBiRsCVYusMxfEbDAmn8`): the three areas as cards with every switch, and one question "with
     friends / only for me / decide myself". Replaced on 2026-11-27: the one big button with a list
     "What exactly?" and "Choose myself".
-  - Checked against the mock only, not yet seen in game. Open in game: how the pictures look on the
+  - The start seen in game in English, Modern and Forever bronze (2026-12-01, the screenshot
+    `welcome` on the website, CurseForge and Wago). Open in game: how the pictures look on the
     larger stage (the book and the tiles are made smaller to fit only when needed, the sharing
     scene centres itself in the height), whether the text column fits in French (the mock says the
-    tallest step ends at 480 of 568), whether dragging the page moves the window. The screenshot
-    `welcome` on the website and on CurseForge still shows the old page; take it again in game.
+    tallest step ends at 480 of 568), whether dragging the page moves the window.
 - **What is new (`Core/NewsService.lua`, since 2026-11-28, the owner's request):** no window
   after an update (most addons open one at login, and several updated at once pile up). Instead:
   - **Once per account a card in the live feed**, eight seconds after login (not under the

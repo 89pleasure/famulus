@@ -383,6 +383,12 @@ owner.
     Rhodea Glimmerhut") name their zones in German, as the friends' clients wrote them.
     The pictures for CurseForge and Wago are drawn anew from them, with square frames and heads;
     the heads keep the numbered eyebrow.
+    **The welcome page again (2026-12-01, its start laid out like a step):**
+    `WoWScrnShot_120126_181315` (English, Lemon, Modern, the chronicle chosen; the book's
+    picture names the owner's character), 1593 × 986 at x 1158, y 385 →
+    `welcome`, its alt text `sh_welcome_alt` rewritten in all five languages, and only
+    `shot-welcome` redrawn for CurseForge and Wago (`make_curseforge_art.js <dir> shot-welcome`;
+    the banner comes out a little different on every run, so it is left alone).
   - **State (since 2026-11-27, evening):** Chronicle › Everyone in the five schemes, from the
     owner's screenshots on Windows (`_forever_/Screenshots/WoWScrnShot_112726_1845xx.jpg`,
     3840 × 2160: `184543` Lemon, `184615` Mint, `184622` Rose, `184629` Lilac, `184641` Amber;

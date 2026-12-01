@@ -303,7 +303,7 @@ window.FAMULUS_I18N.it = {
   sh_feed: 'L’ultimo evento ha un riquadro tutto suo. Quelli precedenti restano visibili in righe più brevi.',
   sh_feed_alt: 'Un riquadro mostra il sacco a pelo ricevuto da Mira. Sotto, due righe: Borin è caduto, e Borin e Mira hanno sconfitto Archaedas.',
   sh_welcome: 'Dalla schermata di benvenuto puoi attivare le funzioni principali con un clic.',
-  sh_welcome_alt: "La schermata di benvenuto mostra le tre sezioni e l’elenco delle funzioni che puoi attivare insieme.",
+  sh_welcome_alt: "La schermata di benvenuto mostra a sinistra le quattro parti di Famulus e a destra un esempio della cronaca. In basso, i pulsanti per configurare o attivare tutto.",
   sh_aliases: "L’anteprima della chat mostra come appaiono gli alias in gioco.",
   sh_aliases_alt: "A sinistra, le funzioni degli alias. A destra, l’anteprima della chat.",
   in_title: 'Come installare Famulus',

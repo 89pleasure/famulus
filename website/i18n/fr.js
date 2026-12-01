@@ -303,7 +303,7 @@ window.FAMULUS_I18N.fr = {
   sh_feed: "Une carte présente l’événement le plus récent. Les précédents restent visibles sous forme de lignes.",
   sh_feed_alt: "La carte du sac de couchage reçu par Mira surplombe deux lignes plus courtes\u00a0: Borin est tombé, et Borin et Mira ont vaincu Archaedas.",
   sh_welcome: "La page d’accueil permet d’activer les fonctions principales en un clic.",
-  sh_welcome_alt: "La page d’accueil réunit les trois sections et la liste des fonctions que vous pouvez activer en une fois.",
+  sh_welcome_alt: "La page d’accueil présente à gauche les quatre volets de Famulus et à droite un exemple de la chronique. En bas, des boutons pour tout configurer ou tout activer.",
   sh_aliases: 'L’aperçu du chat montre comment vos alias s’affichent en jeu.',
   sh_aliases_alt: 'Les fonctions liées aux alias sont à gauche, l’aperçu du chat à droite.',
   in_title: 'Installer Famulus',

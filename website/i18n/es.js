@@ -303,7 +303,7 @@ window.FAMULUS_I18N.es = {
   sh_feed: 'El último evento aparece en una tarjeta y los anteriores quedan en líneas más cortas.',
   sh_feed_alt: 'Una tarjeta muestra el saco de dormir que ha recibido Mira. Debajo, dos líneas: Borin ha caído, y Borin y Mira han derrotado a Archaedas.',
   sh_welcome: 'Desde la pantalla de bienvenida puedes activar las funciones principales con un clic.',
-  sh_welcome_alt: 'La pantalla de bienvenida muestra las tres secciones y las funciones que puedes activar de una vez.',
+  sh_welcome_alt: "La pantalla de bienvenida muestra a la izquierda las cuatro partes de Famulus y a la derecha un ejemplo de la crónica. Abajo, botones para configurarlo o activarlo todo.",
   sh_aliases: 'La vista previa del chat enseña cómo se ven tus alias en el juego.',
   sh_aliases_alt: 'Las funciones de alias están a la izquierda y la vista previa del chat, a la derecha.',
   in_title: 'Cómo instalar Famulus',
