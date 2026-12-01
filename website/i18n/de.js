@@ -260,7 +260,7 @@ window.FAMULUS_I18N.de = {
   // 04 Live feed
   fd_eyebrow: 'Live-Einblendung',
   fd_title: 'Ein Freund lernt im Wald von Elwynn gerade reiten.',
-  fd_lead: 'Wenn ein Freund einen Boss legt oder Reiten lernt, siehst du es direkt im Spiel. Auf der eingeblendeten Karte kannst du mit einem Klick reagieren. Position, Dauer und die angezeigten Ereignisse stellst du selbst ein. Auf Wunsch siehst du auch deine eigenen.',
+  fd_lead: 'Wenn ein Freund einen Boss legt oder Reiten lernt, siehst du es direkt im Spiel. Auf der eingeblendeten Karte kannst du mit einem Klick reagieren, nach einem Tod Hilfe anbieten oder Freunden in der Nähe eine Gruppe anbieten. Position, Dauer und die angezeigten Ereignisse stellst du selbst ein. Auf Wunsch siehst du auch deine eigenen.',
   fd_mover: 'Zieh das Feld dorthin, wo die Karten erscheinen sollen.',
   fd_mover_keys: 'Verschiebe das Feld mit den Pfeiltasten.',
   fd_try: 'Ereignis ausprobieren',
@@ -272,6 +272,19 @@ window.FAMULUS_I18N.de = {
   fd_c_skill: 'Beruf',
   fd_c_item: 'Gegenstand',
   fd_move: 'Einblendung verschieben',
+  c_action_help: 'Hilfe anbieten',
+  c_action_assist: 'Gruppe anbieten',
+  c_action_invite: 'In die Gruppe einladen',
+  c_reacted_help: 'Bietet Hilfe an',
+  c_group_offer: 'Offen für Gruppe',
+  fd_near_came: 'Jetzt auch in %s',
+  fd_help_said: 'Im Spiel bekäme %s eine Karte, dass du Hilfe anbietest, und könnte dich mit einem Klick einladen oder anflüstern.',
+  fd_offer_said: 'Im Spiel bekäme %s eine Karte, dass du offen für eine Gruppe bist.',
+  fd_invite_said: 'Im Spiel würdest du %s damit in deine Gruppe einladen.',
+  fd_c_helped: 'Hilfe angeboten',
+  fd_c_nearby: 'Freund in der Nähe',
+  fd_c_offer: 'Gruppenangebot',
+  fd_hint: 'Probier einen Tod oder einen Freund in der Nähe. Wer dein Angebot bekommt, kann dich mit einem Klick in die Gruppe einladen oder anflüstern.',
 
   // 05 Screenshots
   sh_slider: 'Screenshots',

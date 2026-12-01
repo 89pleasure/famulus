@@ -260,7 +260,7 @@ window.FAMULUS_I18N.fr = {
   // 04 Live feed
   fd_eyebrow: "Événements à l'écran",
   fd_title: 'Un ami vient d’apprendre à monter dans la forêt d’Elwynn.',
-  fd_lead: "Quand un ami vainc un boss ou apprend la monte, une carte s’affiche en jeu. Vous pouvez y réagir d’un clic. Choisissez dans les paramètres sa position, sa durée et les événements à afficher, y compris les vôtres.",
+  fd_lead: 'Quand un ami vainc un boss ou apprend la monte, une carte s’affiche en jeu. Vous pouvez y réagir d’un clic, proposer votre aide après une mort ou proposer un groupe aux amis à proximité. Choisissez dans les paramètres sa position, sa durée et les événements à afficher, y compris les vôtres.',
   fd_mover: 'Faites glisser le cadre à l’endroit où les cartes doivent apparaître.',
   fd_mover_keys: 'Déplacez le cadre avec les touches fléchées.',
   fd_try: 'Essayer un événement',
@@ -272,6 +272,19 @@ window.FAMULUS_I18N.fr = {
   fd_c_skill: 'Métier',
   fd_c_item: 'Objet',
   fd_move: "Déplacer les cartes",
+  c_action_help: 'Proposer votre aide',
+  c_action_assist: 'Proposer un groupe',
+  c_action_invite: 'Inviter dans le groupe',
+  c_reacted_help: 'Vous propose son aide',
+  c_group_offer: 'Partant pour un groupe avec vous',
+  fd_near_came: 'Arrive aussi : %s',
+  fd_help_said: 'En jeu, %s recevrait une carte indiquant que vous proposez votre aide, et pourrait vous inviter ou vous chuchoter d’un clic.',
+  fd_offer_said: 'En jeu, %s recevrait une carte indiquant que vous êtes partant pour un groupe.',
+  fd_invite_said: 'En jeu, cela inviterait %s dans votre groupe.',
+  fd_c_helped: 'Aide proposée',
+  fd_c_nearby: 'Ami à proximité',
+  fd_c_offer: 'Proposition de groupe',
+  fd_hint: 'Essayez une mort ou un ami à proximité. L’ami qui reçoit votre proposition peut vous inviter dans son groupe ou vous chuchoter d’un clic.',
 
   // 05 Screenshots
   sh_slider: "Captures d'écran",
