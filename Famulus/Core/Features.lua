@@ -317,13 +317,15 @@ ns:RegisterEvent("PLAYER_LOGIN", loader, function()
     for i = 1, #featureList do
         ns:SyncFeature(featureList[i])
     end
-    if not ns.global.seen then
+    local first = not ns.global.seen
+    if first then
         ns.global.seen = true
         -- Famulus is new on this account: sharing announces it once (Sharing.lua).
         ns.global.newcomer = true
         ns:Print(L.msg_welcome)
     end
-    ns:Fire("LOGIN")
+    -- first: the window opens by itself on the welcome page (UI/Window/Options.lua).
+    ns:Fire("LOGIN", first)
 end)
 
 ---------------------------------------------------------------------------

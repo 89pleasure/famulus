@@ -409,6 +409,13 @@ end
 mock.Fire("PLAYER_LOGIN")
 check(FamulusDB.newcomer == true, "Famulus new on the account is remembered at the first login")
 FamulusDB.newcomer = nil -- announced in a test of its own (sharing, "joined")
+-- New on the account, the window opens by itself on the welcome page.
+check(FamulusOptionsFrame == nil, "the window is not built at login")
+mock.Advance(3)
+check(FamulusOptionsFrame ~= nil and FamulusOptionsFrame:IsShown() and ns.UI.Welcome.Wanted() and FamulusDB.welcome == nil,
+    "a moment after the first login the window opens by itself on the welcome page")
+FamulusOptionsFrame:Hide()
+mock.Advance(70) -- the fade and the wait for the fonts end
 
 do
     local active, total = ns:CountActiveFeatures()
@@ -708,7 +715,7 @@ setState({})
 section("Settings window")
 ---------------------------------------------------------------------------
 
-check(FamulusOptionsFrame == nil, "the window does not exist before it is opened")
+check(not FamulusOptionsFrame:IsShown(), "the window is closed (built only by the first login's welcome, see \"Login\")")
 SlashCmdList.FAMULUS("")
 local window = FamulusOptionsFrame
 check(window ~= nil and window:IsShown(), "/fam opens the window")

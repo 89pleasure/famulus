@@ -115,6 +115,11 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     from the beginning; "Later", "Switch everything on" and the end are. An alias asked for from a
     player's menu (`ns:EditAlias`) opens the aliases page instead, without choosing. Again from
     "About" (row "Welcome", button "Show welcome page").
+  - **Opens by itself (since 2026-12-01, the owner's request):** three seconds after the first
+    login on an account (`ns:Fire("LOGIN", first)`, no `FamulusDB.seen` yet) the window opens on
+    the welcome page, once. A new guild member had waited for something to happen after
+    installing and never typed `/fam`, so sharing stayed off. Not in combat (then only the chat
+    line names `/fam`); a later login never opens it. Checked against the mock only.
   - **Look:** an opaque page of its own below the head (frame level +100) that covers sidebar and
     content; the head keeps logo, name, tagline and close, the page's name is hidden
     (`window.area`). It draws the window's ground itself (grain, dusk, sparks of its own; while it
