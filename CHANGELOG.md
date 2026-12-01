@@ -3,6 +3,52 @@
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
 That section becomes the changelog of the file on CurseForge and Wago.
 
+## 0.6.0
+
+Still a beta. The big news: you can offer a friend help after a death and tell friends nearby
+that you are up for a group, each with one click from the live feed. Besides that, Famulus
+introduces itself right after installing, and the live feed can keep its cards on screen.
+
+### New: offer help
+- When a friend dies, their card in the live feed has a second button beside the reaction, a
+  first-aid cross: "Offer help". One click, no typing.
+- Your friend sees a card "Offers help" with your name and two answers: invite you into their
+  group, or whisper you.
+- It is one or the other: you either react to the death or offer help.
+- No offer for a death inside a dungeon, raid, battleground or arena; the group is there already.
+  An offer is for the moment: it reaches your friend only for a death of the last five minutes.
+
+### New: offer a group
+- When Famulus tells you a friend is nearby, the card has a waving hand: "Offer a group". The
+  whisper button stands beside it.
+- Your friend sees a card "Up for a group" with your name and the same two answers: invite you,
+  or whisper you.
+
+Both need "Share with friends" and its reactions switched on, for you and your friend; offering a
+group also needs "Nearby". Every button on a card now names itself under the mouse.
+
+### Live feed
+- "Keep cards" has three choices: fade out, keep for 30 seconds more, or keep always. You choose
+  how many stay, two to eight.
+- Kept cards stay on screen when the feed is placed low.
+
+### First start
+- The window opens by itself on the welcome page a moment after your first login with Famulus,
+  once per account. Before, nothing happened until you typed `/fam`, so sharing often stayed off.
+- At every login one chat line names the installed version and where to give feedback. "Chat
+  feedback" under Settings › General switches it off.
+
+### Nearby
+- A friend who only flies over your zone no longer brings a card: someone who arrives is told
+  only if they are still there 90 seconds later.
+- A Battle.net friend in another mode than yours (PvP or not) no longer shows as in reach.
+
+### Chronicle
+- A city, dungeon or raid you already know is no longer told as "for the first time" after lost
+  data or a change of the game's language.
+- Moonglade and Alterac Mountains no longer count as discovered without a visit.
+- The rail's list of friends no longer says who is online; "Online now" in the sidebar does.
+
 ## 0.5.0
 
 Still a beta, and a design update: Famulus looks new from corner to corner. On top of that, the
