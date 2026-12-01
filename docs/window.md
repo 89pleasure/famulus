@@ -126,8 +126,12 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     is shown only they move). Three views:
     - **Start:** logo with glow, "Welcome to Famulus", the website's hero ("For everyone you play
       with." and its lead), the website's four parts as tiles (chronicle, fellow travellers, live
-      feed, aliases; "Already on" on what runs), the colour scheme as swatches (`UI.Swatches`,
-      the owner's request, 2026-11-27; the window follows at once), "Set up now" (the owner's wording), "Switch
+      feed, aliases; "Already on" on what runs; cards of the skin), one row to choose the look
+      (a chip per skin the client can draw, the owner's choice "B" on the mockup
+      "Famulus Willkommen Aussehen", claude.ai artifact `FDV1DewJ2VVGQHjEaBacKe`, 2026-12-01)
+      and beside it the colour scheme as swatches (`UI.Swatches`, the owner's request,
+      2026-11-27), the scheme only in a look without colours of its own; the window follows
+      at once, "Set up now" (the owner's wording), "Switch
       everything on", a note that each step shows an example and that "Switch everything on"
       also switches on sharing, "Later", and below it what "Later" leaves running: the chronicle
       keeps recording, sharing stays off or on, as it is (`ui_welcome_later_off`/`_on`; hidden

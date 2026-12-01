@@ -856,6 +856,19 @@ do
         and not page.scheme.swatches.dots[1].selected and page.start:IsShown(), "a click changes it at once; the page stays")
     ns:SetOption("general", "accent", ns.UI.accents[1])
     mock.Advance(0.1)
+    local lookChips = page.looks.chips
+    check(page.looks:IsShown() and page.looks.label:GetText() == "Look" and lookChips[1]:IsShown() and lookChips[2]:IsShown()
+        and lookChips[1].label:GetText() == ns.L.g_skin_modern and lookChips[1].on and not lookChips[2].on,
+        "the look can be chosen on the page too, beside the colour scheme; the window's own is lit")
+    mock.Click(lookChips[2])
+    mock.Advance(0.1)
+    check(ns.UI.skin == "bronze" and ns:GetOption("general", "skin") == "bronze" and page.looks.chips[2].on
+        and not page.scheme:IsShown() and not page.embers.playing and page.start:IsShown(),
+        "Forever bronze at a click: the window follows, no colour scheme to choose, the page's sparks stop")
+    mock.Click(lookChips[1])
+    mock.Advance(0.1)
+    check(ns.UI.skin == "modern" and page.scheme:IsShown() and page.embers.playing and lookChips[1].on,
+        "back to the window's own look: the scheme is offered again, the sparks rise")
     mock.Click(page.setup)
     check(page.step:IsShown() and not page.start:IsShown() and page.count:GetText() == "Step 1 of 5"
         and page.name:GetText() == ns.L.f_companions and page.tag.text:GetText() == "Only for you"
