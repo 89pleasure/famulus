@@ -1119,6 +1119,29 @@ div.nrow:hover { background-color: transparent; }
 /* ---------- Installation ---------- */
 
 /* The page ends as it began: the sky comes up out of the ground of the page. */
+/* ---------- Looks: the window in each skin ---------- */
+
+/* Columns as wide as their pictures' sides are long (1593 : 986 and 1593 :
+   1018), so both stand equally tall. */
+.looks { margin-top: clamp(72px, 9vw, 120px); }
+.looks h3 { margin: 0 0 10px; font-size: clamp(1.25rem, 1.8vw, 1.5rem); font-weight: 500; letter-spacing: -0.01em; }
+.looks__lead { margin: 0 0 clamp(36px, 4.5vw, 56px); max-width: 72ch; font-size: 15.5px; line-height: 1.6; color: var(--text-dim); text-wrap: pretty; }
+.look { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 4vw, 56px); align-items: center; }
+.look + .look { margin-top: clamp(40px, 5vw, 64px); }
+.look img { display: block; width: 100%; height: auto; box-shadow: 0 30px 70px -30px rgb(0 0 0 / 0.9), 0 0 80px -16px var(--look-glow); }
+.look__name { width: fit-content; margin: 0 0 12px; font-size: clamp(1.6rem, 2.6vw, 2.1rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; }
+.look__text p { margin: 0; max-width: 44ch; line-height: 1.6; color: var(--text-dim); text-wrap: pretty; }
+/* Colours only of their own: Modern in the five schemes' accents (as
+   :root[data-world]), bronze in the game's gold (GOLD in UI/Skins/Bronze.lua)
+   and the page's stand-in for the game's serif; Friz Quadrata is Blizzard's. */
+.look--modern { --look-glow: color-mix(in srgb, var(--accent) 24%, transparent); }
+.look--modern .look__name { background: linear-gradient(90deg, #f2d640, #f2a93b, #f0567c, #8f7cff, #35d3bf); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.look--bronze { --look-glow: rgb(255 209 0 / 0.16); }
+.look--bronze .look__name { font-family: var(--serif); font-weight: 400; letter-spacing: 0.01em; color: #ffd100; }
+@media (max-width: 760px) {
+  .look { grid-template-columns: 1fr; gap: 20px; }
+}
+
 /* ---------- Screenshots: a slider ---------- */
 
 .slider { position: relative; container-type: inline-size; }
