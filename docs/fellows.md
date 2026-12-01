@@ -361,6 +361,17 @@ without "Where your people are".
   (`SocialService.EachGuildMember`, values 4 and 6). A whisper uses the name as the list wrote it,
   realm and all (`ChatFrameUtil.SendTell`, as Blizzard's friends frame does); Battle.net friends
   get a Battle.net whisper (see below).
+- **Who uses Famulus (the owner's request, 2026-12-01; seen in game, "Funktioniert"):** a row
+  of the tab has a column before the whisper with the logo (16 px, `UI.media.logo`): lit for
+  someone whose Famulus answered this session, its tooltip "Uses v0.6.0"
+  (`ui_near_famulus_release`, without a plain release `ui_near_famulus`); grey for everyone
+  else, one line "Not sharing, or doesn't use Famulus yet" (`ui_near_famulus_off`): without
+  sharing a Famulus listens to nothing, so no answer cannot tell the two apart. Telling them
+  apart would need an answer with sharing off, against the rules for defaults and idle cost. Read from `sharing.Famulus` (see
+  "The sender's release in the greetings" in docs/sharing.md), so the column is there only
+  while sharing runs ("Nearby" sends nothing of its own) and never for someone out of reach.
+  For it the bond moved from 80 to 73 % of the width, place and level a little too. Not on the
+  cards or in "Online now".
 - **Out of reach (the owner's request, 2026-11-27):** Forever has no servers as in retail, only
   modes (Normal, PvP, RP, RP-PvP), and friends can only play together in the same one. The tab
   showed Battle.net friends in another mode like anyone else, "Here in Tanaris" and cards

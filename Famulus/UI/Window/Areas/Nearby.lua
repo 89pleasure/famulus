@@ -92,6 +92,18 @@ local function NearPerson(person, data)
     elseif not (person.mode or person.faction) then
         parts[#parts + 1] = person.out
     end
+    -- Known only while sharing runs ("Nearby" itself sends nothing), and
+    -- not of someone out of reach, whom no addon message reaches.
+    local sharing, famulus = ns.features.sharing, nil
+    if sharing and sharing.enabled and not person.out then
+        local uses, release = sharing.Famulus(person.full or person.name)
+        if uses then
+            famulus = { tip = release and L.ui_near_famulus_release:format(release) or L.ui_near_famulus }
+        else
+            -- No answer cannot tell the two apart: without sharing nothing listens.
+            famulus = { tip = L.ui_near_famulus_off, off = true }
+        end
+    end
     local diff
     if person.level and data.level and person.level ~= data.level then
         diff = (person.level > data.level and "+" or "−") .. math.abs(person.level - data.level)
@@ -111,6 +123,7 @@ local function NearPerson(person, data)
         here = not person.out and data.here ~= nil and person.zone == data.here,
         out = person.out ~= nil,
         apart = LevelApart(person, data),
+        famulus = famulus,
         source = person,
     }
 end

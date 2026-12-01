@@ -3677,6 +3677,16 @@ do
     check(find("death", at).inside == 1 and card.react:IsShown() and not card.actionButtons[1]:IsShown(),
         "a death inside an instance, battleground or arena gets no offer of help, only the reaction")
     Feed.Clear()
+
+    do -- who uses Famulus, and which release (the logo in "Nearby")
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~" .. time() .. "~0.7.0", "WHISPER", "Jaina Proudmoore")
+        local uses, release = ns.features.sharing.Famulus("Jaina Proudmoore")
+        check(uses and release == "0.7.0" and not ns.features.sharing.Famulus("Kael Dornhain-Realm"),
+            "her hello names her release; nobody else counts: " .. tostring(release))
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~" .. time() .. "~0.7.0-alpha.1|cff", "WHISPER", "Jaina Proudmoore")
+        uses, release = ns.features.sharing.Famulus("Jaina Proudmoore")
+        check(uses and release == nil, "an alpha or anything else is no release, she still uses Famulus")
+    end
     mock.Advance(3)
     mock.sent = {}
 
@@ -6573,6 +6583,36 @@ do
     check(rows[6].name:GetText() == "Grosh Steinhauer" and rows[6].sub:GetText() == ns.UI.Colored("classWARRIOR", "Warrior") .. "  ·  "
         .. ns.UI.Colored("factionHorde", "Horde") and ns.UI.Colored("factionHorde", "Horde") == "|cffc7837fHorde|r",
         "the other faction in its colour: " .. tostring(rows[6].sub:GetText()))
+    check(not rows[1].famulus:IsShown() and not rows[2].famulus:IsShown(), "without sharing nothing is known: no column")
+    do -- with sharing, the logo before the whisper: lit for whose Famulus answered, grey for the rest
+        local real = { ns.features.sharing.Famulus, ns.features.sharing.enabled } -- (one local: this function is at Lua's 200)
+        ns.features.sharing.enabled = true
+        ns.features.sharing.Famulus = function(name)
+            if string.find(name, "^Kael") then
+                return true, "0.6.0"
+            elseif string.find(name, "^Lysa") then
+                return true, nil
+            end
+            return false
+        end
+        mock.Click(pageTab("Nearby"))
+        mock.Advance(0.1)
+        rows[2].famulus.scripts.OnEnter(rows[2].famulus)
+        check(rows[2].famulus:IsShown() and ns.UI.tip.text:GetText() == "Uses v0.6.0" and not ns.UI.tip.note:IsShown()
+            and not rows[2].famulus.logo.desaturated and rows[4].famulus.tip == "Uses Famulus"
+            and rows[2].famulus.mockPoint[2] == rows[2].whisper and rows[2].famulus.mockPoint[3] == "LEFT",
+            "lit before the whisper, the release in its tooltip: " .. tostring(ns.UI.tip.text:GetText()))
+        rows[2].famulus.scripts.OnLeave(rows[2].famulus)
+        rows[1].famulus.scripts.OnEnter(rows[1].famulus)
+        check(rows[1].famulus:IsShown() and rows[1].famulus.logo.desaturated and rows[1].famulus.logo:GetAlpha() < 1
+            and ns.UI.tip.text:GetText() == "Not sharing, or doesn't use Famulus yet" and not ns.UI.tip.note:IsShown(),
+            "grey for who did not answer, one honest line: " .. tostring(ns.UI.tip.text:GetText()))
+        rows[1].famulus.scripts.OnLeave(rows[1].famulus)
+        check(not rows[7].famulus:IsShown(), "nothing for someone out of reach: no message reaches them")
+        ns.features.sharing.Famulus, ns.features.sharing.enabled = real[1], real[2]
+        mock.Click(pageTab("Nearby"))
+        mock.Advance(0.1)
+    end
     local places = window.rail.cards[1].places
     check(window.rail.cards[1].note:GetText() == "5 online" and places[1].name:GetText() == "Tanaris" and places[1].count:GetText() == "2"
         and places[1].line:GetText() == "Level 41–42" and places[2].count:GetText() == "1", "where your people are: the player's zone first")

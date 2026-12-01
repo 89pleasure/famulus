@@ -554,13 +554,16 @@ end
 --   }
 --   person = { name, label (the alias, else the name), sub, class, progress,
 --              tier or nil, level, diff, place, here, out (drawn faint),
---              guid (a fellow traveller's) or nil }
+--              guid (a fellow traveller's) or nil,
+--              famulus = { tip, off (greyed: no answer) } or nil (unknown) }
 ---------------------------------------------------------------------------
 
 local NEAR_ROW = 52
-local NEAR_COLUMNS = { level = 0.47, place = 0.58, bond = 0.8 } -- share of the width
+local NEAR_COLUMNS = { level = 0.45, place = 0.56, bond = 0.73 } -- share of the width
 local SECTION_SPACE = 22 -- between two sections
 local NEAR_FAINT = 0.6 -- a row of someone out of reach
+local NEAR_LOGO = 16 -- the logo before the whisper: who shares with Famulus
+local NEAR_LOGO_OFF = 0.35 -- the logo of someone who does not
 
 local function CreateNearRow(list)
     local row = CreateFrame("Button", nil, list)
@@ -592,6 +595,17 @@ local function CreateNearRow(list)
         list.model.onWhisper(self:GetParent().person)
     end, 28)
     row.whisper:SetPoint("RIGHT", -10, 0)
+    -- A frame, not a texture: it explains itself under the mouse.
+    row.famulus = CreateFrame("Frame", nil, row)
+    row.famulus:SetSize(NEAR_LOGO, NEAR_LOGO)
+    row.famulus:SetPoint("RIGHT", row.whisper, "LEFT", -8, 0)
+    row.famulus.logo = row.famulus:CreateTexture(nil, "ARTWORK")
+    row.famulus.logo:SetTexture(UI.media.logo)
+    row.famulus.logo:SetAllPoints()
+    row.famulus:SetScript("OnEnter", function(self)
+        UI.ShowTip(self)
+    end)
+    row.famulus:SetScript("OnLeave", UI.HideTip)
     row:SetScript("OnEnter", function(self)
         if self.person and self.person.guid then
             self.hover:Fade(true)
@@ -619,6 +633,13 @@ local function FillNearRow(row, person, first, width)
     row.sub:SetText(person.sub or "")
     row.name:SetWidth(width * NEAR_COLUMNS.level - 72)
     row.sub:SetWidth(width * NEAR_COLUMNS.level - 72)
+    local famulus = person.famulus
+    row.famulus:SetShown(famulus ~= nil)
+    if famulus then
+        row.famulus.tip = famulus.tip
+        row.famulus.logo:SetDesaturated(famulus.off == true)
+        row.famulus.logo:SetAlpha(famulus.off and NEAR_LOGO_OFF or 1)
+    end
     row.level:SetText(person.level or "")
     row.level:ClearAllPoints()
     row.level:SetPoint("LEFT", row, "LEFT", width * NEAR_COLUMNS.level, 0)
