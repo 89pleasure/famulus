@@ -489,7 +489,7 @@ local function FansCard()
     }
 end
 
--- The strip on the tab "Companions": who is at the campfire and what
+-- The strip on the tab "Fellows": who is at the campfire and what
 -- they are up for. Only while "Nearby" reads the lists.
 local STRIP_PEOPLE = 3
 

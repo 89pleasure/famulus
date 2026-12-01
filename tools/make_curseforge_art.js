@@ -108,14 +108,13 @@ const PICTURES = [
     `,
   },
   head('head-chronicle', '01', 'Chronicle', 'Your journey, told like a picture book.', 'i-flag'),
-  // The files keep their first names (head-fellows, shot-fellows): the published descriptions link them.
   head('head-fellows', '02', 'Campfire', 'Remember who was there.', 'i-people'),
   head('head-aliases', '03', 'Aliases',
     'To you, <span class="cls--warrior">Grimtusk</span> is just <em>Tom.</em>', 'i-tag'),
   shot('shot-chronicle', 'window-lemon'),
   // Only the cards and a little of the tavern around them; the whole picture leaves them small.
   shot('shot-feed', 'feed', [510, 30, 580, 302]),
-  shot('shot-fellows', 'companions'),
+  shot('shot-fellows', 'fellows'),
   shot('shot-story', 'story'),
   shot('shot-welcome', 'welcome'),
   shot('shot-bronze', 'bronze'),

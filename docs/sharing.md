@@ -328,7 +328,7 @@ guild channel), only known fields; `|` and control characters are removed.
   not saved; two tables of columns filled in place, so reading the roster leaves no garbage.
   Everyone who reads the roster benefits: sharing (a `P` received then is answered, not taken
   as from a stranger; the trace says `guild roster came empty, keeping the last one: …`),
-  `SocialService.Circle` (no waiting, so the companions' cleanup does not stop at "still
+  `SocialService.Circle` (no waiting, so the fellows' cleanup does not stop at "still
   loading"), `Online`, `Classes` and "Who is nearby". The kept roster's online states and zones
   are those of when it came. Whether this was the cause of "Mel not linked" is not proven.
 - **Not checked in game:** whether whispered addon messages arrive the way name and sender

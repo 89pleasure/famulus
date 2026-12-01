@@ -60,7 +60,7 @@
 --
 -- The client tells which character a Battle.net friend plays only while
 -- they are online. Whoever wants to know a Battle.net friend again later
--- keeps their BattleTag (the companions do).
+-- keeps their BattleTag (the fellows do).
 
 local _, ns = ...
 

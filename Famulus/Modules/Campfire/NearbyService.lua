@@ -21,7 +21,7 @@
 --   NearbyService.Here() -> zone, level
 --       The player's own zone and level, without looking at the lists.
 --   NearbyService.Bond(person, now) -> tier, progress, seconds, guid or nil
---       If the person is a companion: the bond's tier, the way to
+--       If the person is a fellow: the bond's tier, the way to
 --       the next one (0..1), the time together and their GUID on the list.
 --   NearbyService.Ask()
 --       Asks the client for a fresh friends list and guild roster, at most
@@ -84,18 +84,18 @@ end
 NearbyService.Here = Own
 
 function NearbyService.Bond(person, now)
-    local Companions = ns.CompanionService
+    local Fellows = ns.FellowService
     local guid = person.guid
-    local stored = guid and Companions.Person(guid)
+    local stored = guid and Fellows.Person(guid)
     if not stored then
-        guid = Companions.Find(person.name)
-        stored = guid and Companions.Person(guid)
+        guid = Fellows.Find(person.name)
+        stored = guid and Fellows.Person(guid)
     end
     if not stored then
         return nil
     end
-    local seconds = Companions.Seconds(guid, stored, now)
-    local tier, progress = Companions.Tier(seconds)
+    local seconds = Fellows.Seconds(guid, stored, now)
+    local tier, progress = Fellows.Tier(seconds)
     return tier, progress, seconds, guid
 end
 

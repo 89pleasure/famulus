@@ -724,8 +724,8 @@
     ability: { icon: 'horseshoe', tone: 'accent' },
     death: { icon: 'skull', tone: 'death' },
     boss: { icon: 'swords', tone: 'boss' },
-    // The story of a companion: time together, and the bond's milestones.
-    companion: { icon: 'people', tone: 'plain' },
+    // The story of a fellow: time together, and the bond's milestones.
+    fellow: { icon: 'people', tone: 'plain' },
     bond: { icon: 'people', tone: 'accent' },
     // The live feed's cards of friends: help offered, nearby, up for a group.
     helped: { icon: 'help', tone: 'accent' },
@@ -1205,15 +1205,15 @@
 
   // -------------------------------------------------------------------------
   // 03 Campfire: who you were in a group with, as in
-  // Famulus/UI/Companions.lua. The people are the addon's samples
-  // (/fam companions demo), with the faces this page already knows.
+  // Famulus/UI/Fellows.lua. The people are the addon's samples
+  // (/fam fellows demo), with the faces this page already knows.
   // -------------------------------------------------------------------------
 
-  // Bond by time together, in minutes: CompanionService.TIERS (0, 1, 10, 40 h).
+  // Bond by time together, in minutes: FellowService.TIERS (0, 1, 10, 40 h).
   const TIERS = [0, 60, 600, 2400];
 
   // The tier (1 to 4), the way to the next (0 to 1; 1 at the top) and the
-  // minutes still to go. As CompanionService.Tier.
+  // minutes still to go. As FellowService.Tier.
   function tierOf(minutes) {
     let tier = 1;
     while (tier < TIERS.length && minutes >= TIERS[tier]) tier++;
@@ -1229,7 +1229,7 @@
   // bosses without a name (`more`, as in a raid). What the log does not
   // cover came before it, as in the addon, which keeps 30 days.
   const UL = (...times) => ['Revelosh', 'Ironaya', 'Archaedas'].map((name, index) => [name, times[index]]);
-  const COMPANIONS = [
+  const FELLOWS = [
     {
       who: MIRA, now: true, times: 14, bosses: 9, minutes: 1880,
       met: { ago: 9, zone: 'Westfall', level: 34, at: '18:12' },
@@ -1278,8 +1278,8 @@
     },
   ];
 
-  let companionSort = 'last'; // the list's order: 'last' or 'time'
-  let companionOpen = null; // whose story is open
+  let fellowSort = 'last'; // the list's order: 'last' or 'time'
+  let fellowOpen = null; // whose story is open
 
   // "2 h 10 min", "25 min".
   const duration = minutes => (minutes < 60 ? t('cf_minutes', minutes) : t('cf_hours', Math.floor(minutes / 60), minutes % 60));
@@ -1291,26 +1291,26 @@
   const bossesText = count => (count === 1 ? t('cf_boss') : t('cf_bosses', count));
 
   // What the tiles, the list and the card show of a person.
-  function companionOf(companion) {
-    const alias = aliasOf(companion.who);
-    const person = PEOPLE[companion.who];
-    const bond = tierOf(companion.minutes);
-    const last = companion.days[0];
-    const stats = [duration(companion.minutes), t('cf_times_short', companion.times)];
-    if (companion.bosses) stats.push(bossesText(companion.bosses));
+  function fellowOf(fellow) {
+    const alias = aliasOf(fellow.who);
+    const person = PEOPLE[fellow.who];
+    const bond = tierOf(fellow.minutes);
+    const last = fellow.days[0];
+    const stats = [duration(fellow.minutes), t('cf_times_short', fellow.times)];
+    if (fellow.bosses) stats.push(bossesText(fellow.bosses));
     return {
-      ...companion,
+      ...fellow,
       ...bond,
-      name: alias || companion.who,
-      realName: alias ? companion.who : null,
+      name: alias || fellow.who,
+      realName: alias ? fellow.who : null,
       colour: person.colour,
       levelClass: () => levelClass(person.level, person.cls),
       lastAgo: last.ago,
-      lastText: capital(companion.now ? t('cf_now') : t('cf_last', when(last.ago), last.zone)),
-      lastShort: companion.now ? t('cf_now_short') : capital(last.ago < 2 ? when(last.ago) : dateOf(last.ago)),
+      lastText: capital(fellow.now ? t('cf_now') : t('cf_last', when(last.ago), last.zone)),
+      lastShort: fellow.now ? t('cf_now_short') : capital(last.ago < 2 ? when(last.ago) : dateOf(last.ago)),
       statsText: stats.join('  ·  '),
       nextText: bond.tier < TIERS.length ? t('cf_bond_next', duration(Math.ceil(bond.left)), tierName(bond.tier + 1)) : '',
-      firstText: capital(t('cf_first', when(companion.met.ago), companion.met.zone)),
+      firstText: capital(t('cf_first', when(fellow.met.ago), fellow.met.zone)),
     };
   }
 
@@ -1377,10 +1377,10 @@
     return withWhisper(button, shown.who, 'frow-box');
   }
 
-  function companionsView(host) {
-    const people = COMPANIONS.map(companionOf).sort((a, b) => b.minutes - a.minutes);
+  function fellowsView(host) {
+    const people = FELLOWS.map(fellowOf).sort((a, b) => b.minutes - a.minutes);
     const top = people.slice(0, 3);
-    const rest = people.slice(3).sort(companionSort === 'time'
+    const rest = people.slice(3).sort(fellowSort === 'time'
       ? (a, b) => b.minutes - a.minutes
       : (a, b) => (a.now ? -1 : b.now ? 1 : a.lastAgo - b.lastAgo));
 
@@ -1393,11 +1393,11 @@
     for (const value of ['last', 'time']) {
       const option = make('option', '', t(`cf_sort_${value}`));
       option.value = value;
-      option.selected = value === companionSort;
+      option.selected = value === fellowSort;
       sort.append(option);
     }
     sort.addEventListener('change', () => {
-      companionSort = sort.value;
+      fellowSort = sort.value;
       renderCampfire();
       $('#campfire-demo .fsort').focus({ preventScroll: true });
     });
@@ -1459,51 +1459,51 @@
     return card;
   }
 
-  // One chapter per session of play, the newest first, as CompanionStory in
+  // One chapter per session of play, the newest first, as FellowStory in
   // Famulus/UI/Window/Options.lua: named like the chronicle's, from when to when on
   // the left (an older one its date), the time together on the right. Inside:
   // where you were on the road, the bosses that fell, the day the bond
   // reached a new tier, and the day you met. The day log knows one stretch a
   // day, so a day is one session here, as in the addon.
-  function storyChapters(companion) {
-    // The days a new tier was reached (CompanionService.Milestones): the walk
+  function storyChapters(fellow) {
+    // The days a new tier was reached (FellowService.Milestones): the walk
     // starts from the time before the log.
     const reached = {};
-    let running = Math.max(0, companion.minutes - companion.days.reduce((sum, day) => sum + day.minutes, 0));
+    let running = Math.max(0, fellow.minutes - fellow.days.reduce((sum, day) => sum + day.minutes, 0));
     let tier = tierOf(running).tier;
-    for (const day of [...companion.days].reverse()) {
+    for (const day of [...fellow.days].reverse()) {
       running += day.minutes;
       const now = tierOf(running).tier;
       if (now > tier) reached[day.ago] = tier = now;
     }
 
-    const met = { kind: 'bond', big: true, title: t('cf_met'), detail: t('c_at_level', companion.met.level), time: companion.met.at, order: -1 };
+    const met = { kind: 'bond', big: true, title: t('cf_met'), detail: t('c_at_level', fellow.met.level), time: fellow.met.at, order: -1 };
     let metShown = false;
-    const chapters = companion.days.map(day => {
+    const chapters = fellow.days.map(day => {
       const start = minutesOf(day.from);
       const end = clock(start + day.minutes);
       const span = t('cf_span', day.from, end);
-      const events = [{ kind: 'companion', title: t('cf_run', day.zone), detail: day.more ? `${span}  ·  ${bossesText(day.more)}` : span, sort: day.from }];
+      const events = [{ kind: 'fellow', title: t('cf_run', day.zone), detail: day.more ? `${span}  ·  ${bossesText(day.more)}` : span, sort: day.from }];
       for (const [name, time] of day.kills || []) {
         events.push({ kind: 'boss', title: t('c_boss', name), detail: t('c_in', day.zone), time, sort: time });
       }
       if (reached[day.ago]) {
         events.push({ kind: 'bond', big: true, title: t('cf_tier_up', tierName(reached[day.ago]).toLowerCase()), sort: end });
       }
-      if (day.ago === companion.met.ago) {
-        events.push({ ...met, sort: companion.met.at });
+      if (day.ago === fellow.met.ago) {
+        events.push({ ...met, sort: fellow.met.at });
         metShown = true;
       }
       // Newest first; the meeting is the oldest of its day.
       events.sort((a, b) => (b.sort > a.sort ? 1 : b.sort < a.sort ? -1 : (b.order || 0) - (a.order || 0)));
-      const from = day.ago === companion.met.ago && companion.met.at < day.from ? companion.met.at : day.from;
+      const from = day.ago === fellow.met.ago && fellow.met.at < day.from ? fellow.met.at : day.from;
       const head = sessionTitle(day.ago, from);
       return { day: head.date || `${from} – ${end}`, title: head.title, sub: t('cf_day_time', duration(day.minutes)), events };
     });
     // Met before the day log: a chapter of its own.
     if (!metShown) {
-      const head = sessionTitle(companion.met.ago, companion.met.at);
-      chapters.push({ day: head.date || companion.met.at, title: head.title, sub: '', events: [met] });
+      const head = sessionTitle(fellow.met.ago, fellow.met.at);
+      chapters.push({ day: head.date || fellow.met.at, title: head.title, sub: '', events: [met] });
     }
     return chapters;
   }
@@ -1525,13 +1525,13 @@
   }
 
   function story(host, who) {
-    const companion = COMPANIONS.find(each => each.who === who);
-    const shown = companionOf(companion);
+    const fellow = FELLOWS.find(each => each.who === who);
+    const shown = fellowOf(fellow);
     const back = make('button', 'campfire__back');
     back.type = 'button';
     back.append(icon('chevron', 14), make('span', '', t('cf_back')));
     back.addEventListener('click', () => {
-      companionOpen = null;
+      fellowOpen = null;
       renderCampfire();
       const again = $$('#campfire-demo [data-who]').find(button => button.dataset.who === who);
       if (again) again.focus({ preventScroll: true });
@@ -1539,7 +1539,7 @@
 
     const book = make('div', 'book fstory__book is-single');
     book.setAttribute('aria-label', t('cf_story_with', shown.name));
-    for (const chapter of storyChapters(companion)) {
+    for (const chapter of storyChapters(fellow)) {
       const head = make('header', 'chapter__head');
       const before = make('div', 'chapter__side');
       before.append(make('i'), make('p', 'chapter__day', chapter.day));
@@ -1575,11 +1575,11 @@
 
   // A row as UI.NearbyList: crest with the bond's ring, alias or name, below
   // it the name, class and where you know them from; level and how far from
-  // yours; the zone, yours in the accent; the bond; the whisper. A companion's
+  // yours; the zone, yours in the accent; the bond; the whisper. A fellow's
   // row opens your story.
   function nearRow(person) {
-    const companion = COMPANIONS.find(each => each.who === person.who);
-    const shown = companion ? companionOf(companion) : null;
+    const fellow = FELLOWS.find(each => each.who === person.who);
+    const shown = fellow ? fellowOf(fellow) : null;
     const alias = aliasOf(person.who);
     const { level, cls, colour } = PEOPLE[person.who];
     const row = make(shown ? 'button' : 'div', 'frow nrow');
@@ -1625,22 +1625,22 @@
     }
   }
 
-  let campfireView = 'companions'; // the tab: 'companions' or 'readiness'
+  let campfireView = 'fellows'; // the tab: 'fellows' or 'readiness'
 
   function renderCampfire() {
     const host = $('#campfire-demo');
     host.textContent = '';
-    host.classList.toggle('is-story', companionOpen != null);
-    if (companionOpen) story(host, companionOpen);
+    host.classList.toggle('is-story', fellowOpen != null);
+    if (fellowOpen) story(host, fellowOpen);
     else if (campfireView === 'readiness') readinessView(host);
-    else companionsView(host);
+    else fellowsView(host);
     spaceDots();
   }
 
   for (const tab of $$('#campfire-tabs button')) {
     tab.addEventListener('click', () => {
       campfireView = tab.dataset.view;
-      companionOpen = null; // another tab closes a story, as in the addon
+      fellowOpen = null; // another tab closes a story, as in the addon
       for (const other of $$('#campfire-tabs button')) chooseTab(other, other === tab);
       $('#campfire-demo').setAttribute('aria-labelledby', tab.id);
       renderCampfire();
@@ -1649,7 +1649,7 @@
   tablist($('#campfire-tabs'));
 
   function openStory(who) {
-    companionOpen = who;
+    fellowOpen = who;
     renderCampfire();
     $('#campfire-demo .campfire__back').focus({ preventScroll: true });
     // The story starts where the tab did, also on a phone.

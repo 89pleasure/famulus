@@ -368,12 +368,12 @@ SlashCmdList.FAMULUS = function(input)
     elseif command == "chronicle demo clear" then
         local count = ns.ChronicleService.ClearDemo()
         ns:Print(ns.Plural("msg_demo_cleared", count):format(count))
-    elseif command == "companions demo" then
-        local count = ns.CompanionService.Demo()
-        ns:Print(ns.Plural("msg_companion_demo_added", count):format(count))
-    elseif command == "companions demo clear" then
-        local count = ns.CompanionService.ClearDemo()
-        ns:Print(ns.Plural("msg_companion_demo_cleared", count):format(count))
+    elseif command == "fellows demo" then
+        local count = ns.FellowService.Demo()
+        ns:Print(ns.Plural("msg_fellow_demo_added", count):format(count))
+    elseif command == "fellows demo clear" then
+        local count = ns.FellowService.ClearDemo()
+        ns:Print(ns.Plural("msg_fellow_demo_cleared", count):format(count))
     else
         ns:ToggleOptions()
     end

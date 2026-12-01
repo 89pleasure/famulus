@@ -37,7 +37,7 @@ local GROUPS_EMPTY_ITEM = {
 
 -- From when to when someone was with a group; until now while it lasts.
 local function Presence(run, guid, seen, open, now)
-    if run == open and ns.CompanionService.IsTogether(guid) then
+    if run == open and ns.FellowService.IsTogether(guid) then
         return seen.f, now
     end
     return seen.f, seen.l
@@ -65,11 +65,11 @@ end
 -- The people of a set in the same order wherever they are named: the most
 -- time together first.
 local function ByTimeTogether(guids, data)
-    local Companions = ns.CompanionService
+    local Fellows = ns.FellowService
     local seconds, list = {}, {}
     for index, guid in ipairs(guids) do
         list[index] = guid
-        seconds[guid] = Companions.Seconds(guid, data.byGuid[guid], data.now)
+        seconds[guid] = Fellows.Seconds(guid, data.byGuid[guid], data.now)
     end
     table.sort(list, function(a, b)
         if seconds[a] ~= seconds[b] then
@@ -128,14 +128,14 @@ local function GroupsData()
         return drawn.groupsData or nil
     end
     drawn.groupsData = false
-    local Companions = ns.CompanionService
-    local runs, open = Companions.Groups()
+    local Fellows = ns.FellowService
+    local runs, open = Fellows.Groups()
     if #runs == 0 then
         return nil
     end
     local now = time()
     local byGuid = {}
-    for _, each in ipairs(Companions.List()) do
+    for _, each in ipairs(Fellows.List()) do
         byGuid[each.guid] = each.person
     end
     local counts, told, metIn = {}, {}, {}
@@ -172,7 +172,7 @@ end
 -- When each person reached a new bond tier, as far as the groups tell: the
 -- walk starts from the time before the first of them.
 local function TierMoments(data)
-    local Companions = ns.CompanionService
+    local Fellows = ns.FellowService
     local spans, order = {}, {}
     for _, run in ipairs(data.runs) do
         for guid, seen in pairs(run.who or {}) do
@@ -194,15 +194,15 @@ local function TierMoments(data)
         for _, span in ipairs(list) do
             logged = logged + math.max(0, span.l - span.f)
         end
-        local running = math.max(0, Companions.Seconds(guid, data.byGuid[guid], data.now) - logged)
-        local tier = Companions.Tier(running)
+        local running = math.max(0, Fellows.Seconds(guid, data.byGuid[guid], data.now) - logged)
+        local tier = Fellows.Tier(running)
         for _, span in ipairs(list) do
             local length = math.max(0, span.l - span.f)
-            local nextAt = Companions.TIERS[tier + 1]
+            local nextAt = Fellows.TIERS[tier + 1]
             while nextAt and running + length >= nextAt do
                 moments[#moments + 1] = { guid = guid, tier = tier + 1, t = span.f + (nextAt - running) }
                 tier = tier + 1
-                nextAt = Companions.TIERS[tier + 1]
+                nextAt = Fellows.TIERS[tier + 1]
             end
             running = running + length
         end
@@ -212,8 +212,8 @@ end
 
 -- A person's crest as the book shows it: where they stand on the way to the next tier.
 local function CrestOf(guid, person, now)
-    local Companions = ns.CompanionService
-    local _, progress = Companions.Tier(Companions.Seconds(guid, person, now))
+    local Fellows = ns.FellowService
+    local _, progress = Fellows.Tier(Fellows.Seconds(guid, person, now))
     return { name = person.name, class = person.class, progress = progress }
 end
 
@@ -232,18 +232,18 @@ local function RunEvent(each, data)
     if run.raid then
         title = where and L.ui_group_raid:format(where) or L.ui_group_raid_nowhere
     else
-        title = where and L.ui_group_title:format(where) or L.ui_companion_together
+        title = where and L.ui_group_title:format(where) or L.ui_fellow_together
     end
     local parts = {
         run == data.open and L.ui_group_since:format(ns.FormatTime(run.f)) or Span(run.f, finish),
-        Duration(finish - run.f) or L.ui_companion_minutes:format(0),
+        Duration(finish - run.f) or L.ui_fellow_minutes:format(0),
     }
     if run.raid and run.n then
         parts[#parts + 1] = ns.Plural("ui_group_people", run.n):format(run.n)
     end
     local bosses = tonumber(run.b) or 0
     if bosses > 0 then
-        parts[#parts + 1] = ns.Plural("ui_companion_bosses", bosses):format(bosses)
+        parts[#parts + 1] = ns.Plural("ui_fellow_bosses", bosses):format(bosses)
     end
     -- A raid keeps only the number of people; a party says who, and who
     -- came later or left earlier.
@@ -270,7 +270,7 @@ local function RunEvent(each, data)
         foot = ns.Plural("ui_group_again", each.again.count):format(ns.NameList(names), each.again.count)
     end
     return {
-        kind = "companion",
+        kind = "fellow",
         noPicture = true,
         title = title,
         detail = table.concat(parts, "  ·  "),
@@ -288,7 +288,7 @@ local function MeetEvent(guid, person, data)
     local zone = type(person.firstZone) == "string" and person.firstZone or nil
     local level = tonumber(person.firstLevel)
     local detail = zone and level and L.ui_group_met_where_level:format(zone, level)
-        or zone and L.c_in:format(zone) or level and L.ui_companion_met_detail:format(level) or nil
+        or zone and L.c_in:format(zone) or level and L.ui_fellow_met_detail:format(level) or nil
     return {
         kind = "bond",
         title = L.ui_group_met:format(ns.AliasService.Short(person.name)),
@@ -310,7 +310,7 @@ local function TierEvent(moment, data)
         kind = "bond",
         big = moment.tier >= 3, -- like the badge: from Trusted on in the accent
         title = L.ui_group_tier:format(ns.AliasService.Short(person.name), ns.Lower(L["ui_bond_" .. moment.tier])),
-        detail = L.ui_group_tier_detail:format(math.floor(ns.CompanionService.TIERS[moment.tier] / 3600)),
+        detail = L.ui_group_tier_detail:format(math.floor(ns.FellowService.TIERS[moment.tier] / 3600)),
         when = ns.FormatTime(moment.t),
         crest = CrestOf(moment.guid, person, data.now),
         onClick = function()
@@ -376,7 +376,7 @@ local function GroupsRail()
     if not data then
         return nil
     end
-    local Companions = ns.CompanionService
+    local Fellows = ns.FellowService
     local since = data.now - WEEK
     local total, count, perPerson, sets, best = 0, 0, {}, {}, nil
     for _, each in ipairs(data.told) do
@@ -432,7 +432,7 @@ local function GroupsRail()
             kind = "stats",
             title = L.c_week,
             stats = {
-                { value = Duration(total) or L.ui_companion_minutes:format(0), label = L.ui_group_week_time, wide = true },
+                { value = Duration(total) or L.ui_fellow_minutes:format(0), label = L.ui_group_week_time, wide = true },
                 { value = tostring(count), label = L.ui_group_week_groups },
                 { value = tostring(#people), label = L.ui_group_week_people },
                 { value = tostring(met), label = L.ui_group_week_met },
@@ -453,7 +453,7 @@ local function GroupsRail()
             note = L.ui_group_regular_count:format(best.count),
             people = crests,
             names = ns.NameList(names),
-            line = L.ui_companion_day_time:format(Duration(best.seconds) or L.ui_companion_minutes:format(0)),
+            line = L.ui_fellow_day_time:format(Duration(best.seconds) or L.ui_fellow_minutes:format(0)),
             text = L.ui_group_regular_desc,
         }
     end
@@ -462,14 +462,14 @@ local function GroupsRail()
         for index = 1, math.min(GROUPS_PEOPLE, #people) do
             local guid = people[index]
             local person = data.byGuid[guid]
-            local tier = Companions.Tier(Companions.Seconds(guid, person, data.now))
+            local tier = Fellows.Tier(Fellows.Seconds(guid, person, data.now))
             rows[index] = {
                 key = guid,
                 initial = UI.Initial(person.name),
                 class = person.class,
                 name = ns.AliasService.Get(person.name) or person.name,
                 line = L["ui_bond_" .. tier],
-                level = Duration(perPerson[guid]) or L.ui_companion_minutes:format(0),
+                level = Duration(perPerson[guid]) or L.ui_fellow_minutes:format(0),
             }
         end
         cards[#cards + 1] = {

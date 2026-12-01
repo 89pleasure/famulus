@@ -20,7 +20,7 @@ UI.Welcome = Welcome
 
 -- The main features that are off by default; while one is on, the page no
 -- longer opens by itself, and one click switches them all on.
-Welcome.FEATURES = { "friends", "sharing", "rememberCompanions", "nearbyFriends" }
+Welcome.FEATURES = { "friends", "sharing", "rememberFellows", "nearbyFriends" }
 
 -- The steps, in the order of the sidebar: a feature each, and the option
 -- shown with it (`owner`: the feature the option belongs to, if another;
@@ -30,7 +30,7 @@ Welcome.STEPS = {
     { id = "friends" },
     { id = "sharing" },
     { id = "liveFeed", option = "reactions", owner = "sharing", desc = "ui_welcome_liveFeed_option" },
-    { id = "rememberCompanions", option = "friendsOnly" },
+    { id = "rememberFellows", option = "friendsOnly" },
     { id = "nearbyFriends", option = "guild" },
 }
 
@@ -131,8 +131,8 @@ local AREAS = {
     { key = "chronicle", icon = "flag", preview = "ownJourney", on = function()
         return ns.features.ownJourney and ns.features.ownJourney.enabled
     end },
-    { key = "campfire", icon = "people", preview = "rememberCompanions", on = function()
-        local remember, nearby = ns.features.rememberCompanions, ns.features.nearbyFriends
+    { key = "campfire", icon = "people", preview = "rememberFellows", on = function()
+        local remember, nearby = ns.features.rememberFellows, ns.features.nearbyFriends
         return (remember and remember.enabled) or (nearby and nearby.enabled) or false
     end },
     { key = "feed", icon = "bell", name = "f_liveFeed", preview = "liveFeed", on = function()

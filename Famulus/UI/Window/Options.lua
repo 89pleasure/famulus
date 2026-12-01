@@ -28,7 +28,7 @@ local BLOCK_GAP, BLOCK_TITLE = O.BLOCK_GAP, O.BLOCK_TITLE
 local pages, pageOrder, selectedTabs = O.pages, O.pageOrder, O.selectedTabs
 local rows, cards, embers, layouts = O.rows, O.cards, O.embers, O.layouts
 local CurrentTab = O.CurrentTab
-local AREA_ICONS, PERSON_ROWS, COMPANION_ROWS = O.AREA_ICONS, O.PERSON_ROWS, O.COMPANION_ROWS
+local AREA_ICONS, PERSON_ROWS, FELLOW_ROWS = O.AREA_ICONS, O.PERSON_ROWS, O.FELLOW_ROWS
 local InfoItem, SettingsTabs = O.InfoItem, O.SettingsTabs
 local RowRefresh, RowSetItem, CreateRow, CreateCard = O.RowRefresh, O.RowSetItem, O.CreateRow, O.CreateCard
 local RenderSplit, RefreshSplit = O.RenderSplit, O.RefreshSplit
@@ -57,7 +57,7 @@ local function BuildPages()
         chronicle = function()
             return #ns.ChronicleService.Entries()
         end,
-        campfire = ns.CompanionService.Count,
+        campfire = ns.FellowService.Count,
         aliases = ns.AliasService.Count,
     }
     local areaTabs = {}
@@ -200,12 +200,12 @@ local function SearchBlocks(query)
                             -- An item whose help text changes (a list of names) says what to search in.
                             local text = item.find and item.find() or (item.label() .. " " .. item.desc())
                             -- A person is found by their own row, not by the name of the page:
-                            -- "o" would find every companion through "overview".
+                            -- "o" would find every fellow through "overview".
                             local person = PERSON_ROWS[item.kind]
                             local haystack = person and ns.Lower(text) or (ns.Lower(text) .. " " .. context)
                             if string.find(haystack, query, 1, true) then
                                 -- Rows are never freed: no more people than the list shows.
-                                if person and people >= COMPANION_ROWS then
+                                if person and people >= FELLOW_ROWS then
                                     more = more + 1
                                 else
                                     hits[#hits + 1] = item
@@ -219,7 +219,7 @@ local function SearchBlocks(query)
                     blocks[#blocks + 1] = {
                         title = where,
                         items = hits,
-                        note = more > 0 and ns.Plural("ui_companion_more", more):format(more) or nil,
+                        note = more > 0 and ns.Plural("ui_fellow_more", more):format(more) or nil,
                     }
                     total = total + #hits + more
                 end
@@ -230,17 +230,17 @@ local function SearchBlocks(query)
 end
 
 -- The chosen page's tabs at the top of the content, left to right, with
--- Reset at the right end. In a companion's story the way back stands
+-- Reset at the right end. In a fellow's story the way back stands
 -- there instead; while searching there are none. A page with a single tab
 -- shows none.
 local function RefreshTabs()
     local bar = window.tabs
     local page = pages[O.currentPage]
     local searching = O.searchText ~= ""
-    local story = not searching and O.companionStory ~= nil
+    local story = not searching and O.fellowStory ~= nil
     bar.back:SetShown(story)
     if story then
-        bar.back:SetLabel(L.ui_companion_back)
+        bar.back:SetLabel(L.ui_fellow_back)
     end
     local shown = not searching and not story and #page.tabs > 1
     local current = CurrentTab(page).id
@@ -398,7 +398,7 @@ function Render()
         key = "search:" .. O.searchText
     else
         blocks = off and {} or tab.blocks()
-        key = page.id .. ":" .. tab.id .. ":" .. (O.chronicleWho or "") .. ":" .. (O.companionStory or "")
+        key = page.id .. ":" .. tab.id .. ":" .. (O.chronicleWho or "") .. ":" .. (O.fellowStory or "")
             .. ":" .. (tab.journey and (O.JourneyCharacter() or "*") or "")
     end
     window.offNotice:SetShown(off)
@@ -419,17 +419,17 @@ function Render()
         UI.CloseMenu()
     end
 
-    -- A companion's story, if one is open and the person still there.
+    -- A fellow's story, if one is open and the person still there.
     local storyPerson, storyChapters
-    if not searching and not off and tab.companions and O.companionStory then
-        storyPerson, storyChapters = O.CompanionStory(O.companionStory)
-        O.companionStory = storyPerson and O.companionStory or nil
+    if not searching and not off and tab.fellows and O.fellowStory then
+        storyPerson, storyChapters = O.FellowStory(O.fellowStory)
+        O.fellowStory = storyPerson and O.fellowStory or nil
     end
 
     -- A story keeps the person's card on the left; the book scrolls beside it.
     local left, contentWidth, top = SIDEBAR + PAD, CONTENT_W, HEAD + HEADER
     if storyPerson then
-        left, contentWidth = left + O.COMPANION_ASIDE, contentWidth - O.COMPANION_ASIDE
+        left, contentWidth = left + O.FELLOW_ASIDE, contentWidth - O.FELLOW_ASIDE
     end
     window.scroll:SetPoint("TOPLEFT", window, "TOPLEFT", left, -top)
     window.scroll.content:SetWidth(contentWidth)
@@ -440,7 +440,7 @@ function Render()
 
     -- A tab with a rail leaves it the right part of the content.
     local railCards = not searching and not off and tab.rail and tab.rail() or nil
-    local overview = not searching and not off and not storyPerson and tab.companions and tab.companions() or nil
+    local overview = not searching and not off and not storyPerson and tab.fellows and tab.fellows() or nil
     local nearby = not searching and not off and tab.nearby and tab.nearby() or nil
     local aside = railCards and RAIL_GAP + RAIL_W or 0
     local width = railCards and BOOK_W or contentWidth
@@ -476,7 +476,7 @@ function Render()
     elseif window.readiness then
         window.readiness:Hide()
     end
-    -- Who is at the campfire, above the tab "Companions".
+    -- Who is at the campfire, above the tab "Fellows".
     local strip = not searching and not off and not storyPerson and tab.strip and tab.strip() or nil
     if strip then
         window.strip = window.strip or UI.ReadinessStrip(content, function()
@@ -552,8 +552,8 @@ function Render()
         window.book:Hide()
     end
 
-    -- A companion's story or the overview of them all.
-    y = O.DrawCompanions(content, y, width, top, storyPerson, storyChapters, overview)
+    -- A fellow's story or the overview of them all.
+    y = O.DrawFellows(content, y, width, top, storyPerson, storyChapters, overview)
 
     if nearby then
         if not window.nearby then
@@ -698,9 +698,9 @@ local function CreateContentTabs()
         return button
     end
 
-    -- In a companion's story: the way back to the overview.
+    -- In a fellow's story: the way back to the overview.
     bar.back = UI.Button(bar, function()
-        O.companionStory = nil
+        O.fellowStory = nil
         Render()
     end, "secondary", "chevron")
     bar.back.icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) -- the chevron turned to point left
@@ -986,11 +986,11 @@ end)
 ns:On("LOCALE_CHANGED", function()
     RequestRefresh("layout")
 end)
--- Data changed (an entry, an alias, a companion; the guild roster came,
+-- Data changed (an entry, an alias, a fellow; the guild roster came,
 -- so tidying up can count again). Only what shows it is laid out anew: an
 -- area's page, a settings tab that counts data (`live`) or the search. Other
 -- tabs only refresh their numbers and keep what is open on them.
-for _, message in ipairs({ "CHRONICLE_CHANGED", "ALIASES_CHANGED", "COMPANIONS_CHANGED", "SOCIAL_CHANGED" }) do
+for _, message in ipairs({ "CHRONICLE_CHANGED", "ALIASES_CHANGED", "FELLOWS_CHANGED", "SOCIAL_CHANGED" }) do
     ns:On(message, function()
         local page = pages[O.currentPage or ""] -- (no page before the window is built)
         local shows = page and (page.area or CurrentTab(page).live)
@@ -1002,7 +1002,7 @@ end
 -- "Online now".
 ns:On("NEARBY_CHANGED", function()
     local shown = window and window:IsShown() and O.searchText == "" and O.currentPage == "campfire" and CurrentTab().id
-    if shown == "readiness" or (shown == "companions" and not O.companionStory) then
+    if shown == "readiness" or (shown == "fellows" and not O.fellowStory) then
         RequestRefresh("layout")
     elseif window and window:IsShown() then
         RequestRefresh("state")

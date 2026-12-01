@@ -22,7 +22,7 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
   share this with friends and guild members who use Famulus too, and shows their news live as a
   card on screen. A click on a friend's card celebrates it with them, or mourns a death.
 - **Campfire:** remembers who you grouped with: when, where, how often, for how long, and
-  which bosses you beat together. Your closest companions and your bond with them, from Encounter to
+  which bosses you beat together. Your closest fellows and your bond with them, from Encounter to
   Inseparable. Optionally friends and guild only. Shows who of your friends and guild is in your
   zone or at your level, with a card when you meet up in a zone. Nothing of this is sent anywhere.
 - **Aliases:** names of your own for other players that only you see, in chat, in the tooltip and in
@@ -36,7 +36,7 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 | Chronicle | Share with friends (addon messages between Famulus users) | off |
 | Chronicle | Show events on screen | **on** |
 | Chronicle | Tell my group in chat (challenges, cleared dungeons) | **on** |
-| Campfire | Record my companions | off |
+| Campfire | Record my fellows | off |
 | Campfire | Nearby (friends and guild in your zone; the Readiness tab) | off |
 | Campfire | Readiness (tell friends what you are up for today) | off |
 | Aliases | In chat, in the tooltip, in the context menu | **on** |
@@ -48,7 +48,7 @@ events or sends messages to other players starts switched off, except the party 
 area has a main switch, first on its tab under Settings.
 
 More commands: `/fam feed` moves the live cards (or use the game's Edit Mode; `reset` and `test`
-after it), `/fam chronicle demo` and `/fam companions demo` add sample data (`clear` after it removes
+after it), `/fam chronicle demo` and `/fam fellows demo` add sample data (`clear` after it removes
 it).
 
 ## Development

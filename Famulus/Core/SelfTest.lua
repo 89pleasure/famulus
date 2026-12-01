@@ -42,7 +42,7 @@ local EXPECT_PRESENT = {
     "securecallfunction",
     "hooksecurefunc",
     "EventRegistry.RegisterCallback",
-    -- What Core/GroupService.lua and the companions' page lean on.
+    -- What Core/GroupService.lua and the fellows' page lean on.
     "IsInRaid",
     "IsInInstance",
     "UnitIsConnected",
@@ -232,7 +232,7 @@ local function CheckMedia()
     table.sort(missing)
     Add("media", "instance icons", #missing == 0 and "ok" or "warn", #missing == 0 and ("all " .. total .. " loaded")
         or string.format("%d of %d missing, the kind's picture stays empty there: %s", #missing, total, table.concat(missing, ", ")))
-    -- The crest of a companion: the game's class icons, and the ring
+    -- The crest of a fellow: the game's class icons, and the ring
     -- drawn as a paused Cooldown swipe.
     local classes = probeFrame:CreateTexture()
     if classes:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles") and type(CLASS_ICON_TCOORDS) == "table" then
@@ -387,7 +387,7 @@ local function CheckNames()
     else
         Add("names", "Battle.net friends", "warn", "BNGetNumFriends or C_BattleNet.GetFriendAccountInfo is missing")
     end
-    -- Tidying up the companions compares with the friends list and the
+    -- Tidying up the fellows compares with the friends list and the
     -- guild roster, also for people who are offline: whether both list them,
     -- and with GUIDs. Counts only, no names.
     local IsPlainText = ns.ChatService.IsPlainText

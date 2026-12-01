@@ -743,7 +743,7 @@ end
 
 -- The name a friend's entries carry, for a character name in any
 -- spelling ("First Last", "First-Last"), or nil if the chronicle has no
--- entry of theirs. The companions link a person to their events.
+-- entry of theirs. The fellows link a person to their events.
 function ChronicleService.Who(name)
     local Key = ns.SocialService.Key
     local key = IsPlainText(name) and Key(name)
@@ -1080,7 +1080,7 @@ end
 -- Modules/Chronicle/Sharing.lua). Returns how many were written or removed.
 -- They speak the addon's language, not the client's, so a German client set
 -- to English shows English samples; the friends are the same people as in
--- the companions' samples (CompanionService.Demo), in either language.
+-- the fellows' samples (FellowService.Demo), in either language.
 
 -- The samples' three people (Mira, Borin, Lysa) in the addon's language.
 function ChronicleService.SamplePeople()
@@ -1094,7 +1094,7 @@ local function SampleTexts(locale)
     return zones[locale] or zones.enUS, names[locale] or names.enUS
 end
 
--- Their classes, as the companions' samples have them.
+-- Their classes, as the fellows' samples have them.
 local DEMO_CLASSES = { "MAGE", "WARRIOR", "PRIEST" }
 
 -- The class of one of the samples' people, in any language, or nil.
@@ -1240,7 +1240,7 @@ function ChronicleService.Demo()
             chronicle.stats[who] = stats
         end
     end
-    -- Their classes, as the companions' samples have them; a class
+    -- Their classes, as the fellows' samples have them; a class
     -- known of a real person of the same name stays.
     for who, classFile in pairs({ [mira] = "MAGE", [borin] = "WARRIOR", [lysa] = "PRIEST" }) do
         if not ChronicleService.Class(who) then

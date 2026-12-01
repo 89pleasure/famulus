@@ -74,18 +74,18 @@ local function List(scene, count)
     return list
 end
 
--- Remember companions: the closest companions' tiles, as in the
+-- Remember fellows: the closest fellows' tiles, as in the
 -- overview. Pointed at "raids": which groups count; at "friendsOnly":
 -- whom it remembers.
 local TILE_W, TILE_GAP = 200, 12
 
-SCENES.companions = {
+SCENES.fellows = {
     Build = function(scene, width, height)
         Shared.Ground(scene)
         scene.holder = CreateFrame("Frame", nil, scene)
         scene.tiles = {}
         for index = 1, 3 do
-            local tile = UI.CompanionTile(scene.holder)
+            local tile = UI.FellowTile(scene.holder)
             tile:SetWidth(TILE_W)
             tile:SetPoint("TOPLEFT", (index - 1) * (TILE_W + TILE_GAP), 0)
             scene.tiles[index] = tile
@@ -95,36 +95,36 @@ SCENES.companions = {
     end,
 
     Fill = function(scene, focus)
-        local feature = ns.features.rememberCompanions
-        local Companions = ns.CompanionService
+        local feature = ns.features.rememberFellows
+        local Fellows = ns.FellowService
         local listed = focus == "raids" or focus == "friendsOnly"
         scene.holder:SetShown(not listed)
         scene.list:SetShown(listed)
         if focus == "raids" then
             local on = feature:Get("raids") == true
             scene.list:Set({
-                { glyph = "swords", name = L.ui_preview_zone_dungeon, pill = L.ui_preview_companions_dungeon, note = L.ui_preview_companions_counts },
-                { glyph = "skull", name = L.ui_preview_zone_raid, pill = L.ui_preview_companions_raid,
-                    note = on and L.ui_preview_companions_counts or L.ui_preview_companions_not, out = not on },
-                { glyph = "flag", name = L.ui_preview_zone_bg, pill = L.ui_preview_companions_bg, note = L.ui_preview_companions_never, out = true },
+                { glyph = "swords", name = L.ui_preview_zone_dungeon, pill = L.ui_preview_fellows_dungeon, note = L.ui_preview_fellows_counts },
+                { glyph = "skull", name = L.ui_preview_zone_raid, pill = L.ui_preview_fellows_raid,
+                    note = on and L.ui_preview_fellows_counts or L.ui_preview_fellows_not, out = not on },
+                { glyph = "flag", name = L.ui_preview_zone_bg, pill = L.ui_preview_fellows_bg, note = L.ui_preview_fellows_never, out = true },
             })
         elseif focus == "friendsOnly" then
             local only = feature:Get("friendsOnly") == true
             local rows = {}
             for index, circle in ipairs({ "friend", "guild", "bnet", "random" }) do
-                local person = Companions.SamplePerson(index)
+                local person = Fellows.SamplePerson(index)
                 local out = only and circle == "random"
-                rows[index] = { class = person.class, name = person.name, pill = L["ui_preview_companions_" .. circle],
-                    note = out and L.ui_preview_companions_skipped or nil, out = out }
+                rows[index] = { class = person.class, name = person.name, pill = L["ui_preview_fellows_" .. circle],
+                    note = out and L.ui_preview_fellows_skipped or nil, out = out }
             end
             scene.list:Set(rows)
         else
             for index, tile in ipairs(scene.tiles) do
-                UI.FillCompanionTile(tile, UI.CompanionSample(Companions.SamplePerson(index)), index)
+                UI.FillFellowTile(tile, UI.FellowSample(Fellows.SamplePerson(index)), index)
             end
-            Shared.Fit(scene, scene.holder, 3 * TILE_W + 2 * TILE_GAP, UI.COMPANION_TILE_H)
+            Shared.Fit(scene, scene.holder, 3 * TILE_W + 2 * TILE_GAP, UI.FELLOW_TILE_H)
         end
-        local alpha = Shared.On(scene, "rememberCompanions") and 1 or Shared.FAINT
+        local alpha = Shared.On(scene, "rememberFellows") and 1 or Shared.FAINT
         scene.holder:SetAlpha(alpha)
         scene.list:SetAlpha(alpha)
     end,
@@ -141,11 +141,11 @@ SCENES.tidy = {
     end,
 
     Fill = function(scene)
-        local Companions = ns.CompanionService
+        local Fellows = ns.FellowService
         local rows = {}
         for _, each in ipairs({ { 1, "friend" }, { 2, "guild" }, { 4, "neither" }, { 5, "neither" } }) do
-            local person = Companions.SamplePerson(each[1])
-            rows[#rows + 1] = { class = person.class, name = person.name, pill = L["ui_preview_companions_" .. each[2]], out = each[2] == "neither" }
+            local person = Fellows.SamplePerson(each[1])
+            rows[#rows + 1] = { class = person.class, name = person.name, pill = L["ui_preview_fellows_" .. each[2]], out = each[2] == "neither" }
         end
         scene.list:Set(rows)
         scene.caption:Set(L.ui_preview_tidy)
@@ -157,7 +157,7 @@ SCENES.tidy = {
 -- came. Pointed at "guild": with or without the guild; at "cities": a card
 -- in a city, faint while it would not come.
 local function NearbyPerson(index, from)
-    local person = ns.CompanionService.SamplePerson(index)
+    local person = ns.FellowService.SamplePerson(index)
     return { name = person.name, class = person.class, level = person.level, from = from }
 end
 

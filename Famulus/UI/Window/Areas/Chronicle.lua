@@ -332,7 +332,7 @@ function O.ChronicleBars(content, tab)
                 SelectFriend(O.chronicleWho)
             end, "secondary")
             bar.clear:SetPoint("LEFT", bar.text, "RIGHT", 6, 0)
-            -- What you did together is the companions' to tell.
+            -- What you did together is the fellows' to tell.
             bar.toStory = UI.Button(bar, function()
                 O.ShowStoryOf(bar.guid)
             end, "secondary")
@@ -341,8 +341,8 @@ function O.ChronicleBars(content, tab)
         end
         bar.text:SetText(L.c_only_who:format(ns.ChronicleService.Label({ who = O.chronicleWho })))
         bar.clear:SetLabel(L.c_show_all)
-        bar.guid = ns:IsCategoryEnabled("campfire") and ns.CompanionService.Find(O.chronicleWho) or nil
-        bar.toStory:SetLabel(L.ui_companion_story)
+        bar.guid = ns:IsCategoryEnabled("campfire") and ns.FellowService.Find(O.chronicleWho) or nil
+        bar.toStory:SetLabel(L.ui_fellow_story)
         bar.toStory:SetShown(bar.guid ~= nil)
         bar:ClearAllPoints()
         bar:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)

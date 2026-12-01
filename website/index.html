@@ -248,16 +248,16 @@
         <!-- As in the addon: the three closest as tiles, everyone else in a
              list; a click opens your story with that person. -->
         <div class="booktabs campfire__tabs" role="tablist" id="campfire-tabs" aria-label="Campfire" data-i18n-attr="aria-label:cf_tabs">
-          <button type="button" role="tab" id="campfire-tab-companions" aria-controls="campfire-demo" aria-selected="true" data-view="companions" data-i18n="cf_tab_companions">Companions</button>
+          <button type="button" role="tab" id="campfire-tab-fellows" aria-controls="campfire-demo" aria-selected="true" data-view="fellows" data-i18n="cf_tab_fellows">Fellows</button>
           <button type="button" role="tab" id="campfire-tab-readiness" aria-controls="campfire-demo" aria-selected="false" tabindex="-1" data-view="readiness" data-i18n="cf_tab_readiness">Readiness</button>
         </div>
-        <div class="campfire" id="campfire-demo" role="tabpanel" aria-labelledby="campfire-tab-companions"></div>
+        <div class="campfire" id="campfire-demo" role="tabpanel" aria-labelledby="campfire-tab-fellows"></div>
         <p class="hint" id="cf-said" aria-live="polite" data-i18n="cf_hint">Pick a player to open your story with them. Try the speech bubble to see how whispering works.</p>
 
         <ul class="points">
           <li><h3 data-i18n="cf_p1_t">A bond that grows</h3><p data-i18n="cf_p1_d">Your bond grows as you spend time together. The bond ring around the crest shows your progress towards the next tier.</p></li>
           <li><h3 data-i18n="cf_p2_t">Nearby</h3><p data-i18n="cf_p2_d">See which friends and guildmates are in your zone and whisper them directly. Whispers work even if they don’t use Famulus.</p></li>
-          <li><h3 data-i18n="cf_p3_t">Your group history stays on your computer</h3><p data-i18n="cf_p3_d">Nothing is sent to anyone. Famulus starts recording groups once you turn on “Record my companions”. Battlegrounds and arenas don’t count.</p></li>
+          <li><h3 data-i18n="cf_p3_t">Your group history stays on your computer</h3><p data-i18n="cf_p3_d">Nothing is sent to anyone. Famulus starts recording groups once you turn on “Record my fellows”. Battlegrounds and arenas don’t count.</p></li>
         </ul>
       </div>
     </section>
@@ -406,7 +406,7 @@
     </section>
 
     <!-- 05 Screenshots: the addon in the game, with the
-         samples of /fam chronicle demo and /fam companions demo
+         samples of /fam chronicle demo and /fam fellows demo
          (tools/make_shot.js). A click opens the large picture. -------------->
     <section class="section section--tinted" id="shots">
       <div class="wrap">
@@ -422,8 +422,8 @@
           <div class="slider__view">
             <div class="slider__track" id="shots-track" aria-live="off">
             <figure class="slide" aria-roledescription="slide">
-              <img src="assets/shots/companions-1180.webp" srcset="assets/shots/companions-1180.webp 1180w, assets/shots/companions-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="Three cards for the closest companions, with more players listed beneath." data-i18n-attr="alt:sh_companions_alt">
-              <figcaption data-i18n="sh_companions">The campfire shows your closest companions and other players you’ve grouped with.</figcaption>
+              <img src="assets/shots/fellows-1180.webp" srcset="assets/shots/fellows-1180.webp 1180w, assets/shots/fellows-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="Three cards for the closest fellows, with more players listed beneath." data-i18n-attr="alt:sh_fellows_alt">
+              <figcaption data-i18n="sh_fellows">The campfire shows your closest fellows and other players you’ve grouped with.</figcaption>
             </figure>
             <figure class="slide" aria-roledescription="slide">
               <img src="assets/shots/story-1180.webp" srcset="assets/shots/story-1180.webp 1180w, assets/shots/story-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="Mira’s profile and bond appear on the left. A book of shared sessions is on the right." data-i18n-attr="alt:sh_story_alt">

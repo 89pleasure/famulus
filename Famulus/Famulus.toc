@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Famulus
-## Notes: Play together: a chronicle of your shared journey, a campfire for your companions and aliases for your friends.
+## Notes: Play together: a chronicle of your shared journey, a campfire for your fellows and aliases for your friends.
 ## Notes-deDE: Gemeinsam spielen: eine Chronik eurer gemeinsamen Reise, ein Lagerfeuer für deine Gefährten und Aliase für deine Freunde.
 ## Notes-esES: Juega en compañía: una crónica de tu viaje compartido, una hoguera para tus compañeros y alias para tus amigos.
 ## Notes-esMX: Juega en compañía: una crónica de tu viaje compartido, una hoguera para tus compañeros y alias para tus amigos.
@@ -63,10 +63,10 @@ Modules\Chronicle\SharingCodecService.lua
 Modules\Chronicle\Sharing.lua
 Modules\Chronicle\LiveFeed.lua
 Modules\Chronicle\GroupChat.lua
-Modules\Campfire\CompanionService.lua
+Modules\Campfire\FellowService.lua
 Modules\Campfire\Data\Samples.lua
 Modules\Campfire\Data\Dungeons.lua
-Modules\Campfire\RememberCompanions.lua
+Modules\Campfire\RememberFellows.lua
 Modules\Campfire\NearbyService.lua
 Modules\Campfire\NearbyFriends.lua
 Modules\Campfire\Readiness.lua
@@ -84,7 +84,7 @@ UI\Book\Layout.lua
 UI\Book\ChronicleCard.lua
 UI\ChronicleEntries.lua
 UI\Window\Rail.lua
-UI\Companions.lua
+UI\Fellows.lua
 UI\Feed.lua
 UI\Previews\Stage.lua
 UI\Previews\Shared.lua

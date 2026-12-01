@@ -6,11 +6,12 @@ the index there says which file it is in.
 
 **Name:** players see the area as "Campfire" (German "Lagerfeuer", French "Feu de camp",
 Spanish "Hoguera", Italian "Falò", Polish "Ognisko", Ukrainian "Багаття") with the tabs
-"Companions", "Readiness" and "Groups"; the people in it are its companions (German "Gefährten").
-The code uses the same names (`campfire`, `companions`, `readiness`, `groups`); data version 5
-moved the saved data to them (2026-12-01). Before: "Fellowship" / "Gemeinschaft" (from
-2026-11-27), first "Companions" / "Weggefährten". The window's screenshots on the website may still
-show an older name until the next capture.
+"Fellows", "Readiness" and "Groups" (German "Gefährten", "Bereitschaft", "Gruppen"); the people
+in it are its fellows. Not "Companions" in English: in WoW that is the word for pets (the owner,
+2026-12-02). The code uses the same names (`campfire`, `fellows`, `readiness`, `groups`); data
+version 5 moved the groups and the master switch to them (2026-12-01). Before: "Fellowship" /
+"Gemeinschaft" (from 2026-11-27), first "Fellow travellers" / "Weggefährten". The window's
+screenshots on the website may still show an older name until the next capture.
 
 Idea from a list of ideas by the assistant (2026-11-23), picked by the owner: Famulus remembers
 who the player was in a group with. Reasoning: Forever lacks "Recently played together" (Recent
@@ -20,11 +21,11 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   sub-area of aliases or chronicle; one entry in the sidebar). First version: the list (who, when, where, how often, how long)
   and chronicle boss entries that name who was there. **Not** chosen: notes on people,
   a hint in the tooltip, an "Add friend" button. Do not build them without asking.
-- **Structure:** category and area `campfire`, one feature `rememberCompanions`
-  (`Modules/Campfire/RememberCompanions.lua`, off by default because it listens to game events), data
-  via `ns.CompanionService` (`Modules/Campfire/CompanionService.lua`). Who is in the group right now comes from
+- **Structure:** category and area `campfire`, one feature `rememberFellows`
+  (`Modules/Campfire/RememberFellows.lua`, off by default because it listens to game events), data
+  via `ns.FellowService` (`Modules/Campfire/FellowService.lua`). Who is in the group right now comes from
   `ns.GroupService` (`Core/GroupService.lua`), which the chronicle uses as well.
-- **Data:** `FamulusDB.companions = { [guid] = { name, level, class, first, firstZone, last, zone,
+- **Data:** `FamulusDB.fellows = { [guid] = { name, level, class, first, firstZone, last, zone,
   times, seconds, bosses, tag } }`, account-wide, outside the profiles, by GUID (a name can
   change). `tag` is the BattleTag if the person was recognised as a Battle.net friend in the group
   (since 2026-11-24, see below). None of it is sent. At most 500 people; beyond that, whoever has
@@ -46,7 +47,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   - "Where" is the player's zone (`ns.Zone()`, the world map's zone, see "Which name a zone
     has" in docs/chronicle.md), not the member's.
 - **Friends and guild only, cleanup (the owner's request, 2026-11-24):** Reason: the chronicle
-  only hears from friends and guild members, while the companions remembered everyone from
+  only hears from friends and guild members, while the fellows remembered everyone from
   a group. Requested were an option for this and a cleanup for former friends and guild members.
   Implementation and texts are the assistant's decisions.
   - **Option `friendsOnly`** ("Only friends and guild", off by default so that nothing changes in
@@ -74,7 +75,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     determined for older entries, because it was never noted who was a friend back then, and
     whoever wants only friends does not want the strangers either. Whoever is in the group right
     now stays, even a stranger the option is not counting at the moment (`GroupService.Members`,
-    not only the counted ones); the sample companions go too (they are nobody's friend).
+    not only the counted ones); the sample fellows go too (they are nobody's friend).
     That is why the row is called "Alle außer Freunden und Gilde entfernen" / "Remove everyone but
     friends and guild"; the first version ("Remove former friends and guild members") promised
     less than the button does (review 2026-11-24, approved for fixing by the owner). Should the
@@ -90,7 +91,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     row is shown, not already while the tabs are built (the search does that on every key for
     all tabs). Technique: row type `action` in
     `UI/Window/Rows.lua` (button on the right; `item.button`, `confirm`, `armed`, `usable`, `click`, plus
-    `item.find` for the search), `CompanionService.Outsiders` and `RemoveOutsiders`.
+    `item.find` for the search), `FellowService.Outsiders` and `RemoveOutsiders`.
   - **Sync** (`SocialService.Circle`): one look at the friends list, guild roster
     (`GetGuildRosterInfo`, 17th value GUID) and Battle.net friends; matching is by GUID, by name
     (any spelling, without realm) and by BattleTag. Offline, Battle.net friends can only be
@@ -137,30 +138,30 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   may call it is unchecked.
 - **Window (redesign 2026-11-24):** The owner found the two lists "boring" next to the
   chronicle. From four drafts (Profile card, Album, Encounter book, Bond; canvas
-  "Companions – drafts") the owner chose a mix; description and plan:
+  "Fellows – drafts") the owner chose a mix; description and plan:
   `docs/superpowers/specs/2026-11-24-fellows-redesign-design.md` and
   `docs/superpowers/plans/2026-11-24-fellows-redesign.md`. Checked against the mock only.
-  - Tabs "Companions", "Readiness" (see "Nearby" and "Readiness" below), "Groups" (since
+  - Tabs "Fellows", "Readiness" (see "Nearby" and "Readiness" below), "Groups" (since
     2026-11-24, see "Groups" below) and "Settings".
     Icon: two figures (`people.tga`).
-  - **Tab "Companions"** (`CompanionModel` in `UI/Window/Areas/Campfire.lua`, drawn by `UI.CompanionOverview` in
-    `UI/Companions.lua`): on the left "Closest companions", the three with the most time together as
+  - **Tab "Fellows"** (`FellowModel` in `UI/Window/Areas/Campfire.lua`, drawn by `UI.FellowOverview` in
+    `UI/Fellows.lua`): on the left "Closest fellows", the three with the most time together as
     tiles (rank I–III, crest with ring, name in the book font, level and class, tier
     badge, numbers, foot "in your group now" or "last together … in …"; under the mouse they glow
     like a clickable card in the book, since 2026-11-24 at the owner's request). Below that
     "Everyone else · N" with a choice of "Last seen" / "Most time together" (sorts only the list)
-    and the list with column headers, at most 60 rows (`COMPANION_ROWS`) plus "N more". Up to three
+    and the list with column headers, at most 60 rows (`FELLOW_ROWS`) plus "N more". Up to three
     people there is no list; with no people, the hint on how to get started.
   - A click on a tile or row opens the person's story (the owner's decision,
     2026-11-24: with the sidebar, a person's card next to the list would be too cramped).
     The sorting applies for the session.
-  - **Your story** (`CompanionStory`): fixed on the left the **person's card** (320 wide): crest, name,
+  - **Your story** (`FellowStory`): fixed on the left the **person's card** (320 wide): crest, name,
     level and class, online line ("in your group now" or "last together …"), then the bond
     bar, below it the number bar and "met …", with "at level N" in a line of its own
     below it so that the sentence does not wrap (the former second line
     "last together …" below it has been dropped since 2026-11-24, it repeated the online line; the
     owner's request after a screenshot), then at its foot one row of square icon buttons
-    (`button:SetIconOnly`, `PlaceButtons` in `UI/Companions.lua`), each named by the game's tooltip
+    (`button:SetIconOnly`, `PlaceButtons` in `UI/Fellows.lua`), each named by the game's tooltip
     under the mouse. "Whisper" (speech bubble, 40 px, in the accent; see "Whisper" below) stands
     on the card's middle axis like everything above it; "Set alias" (tag, `ns:EditAlias`) to its
     left, "Forget" (bin; the cross on the rows has been dropped; a chat line says so) to its
@@ -183,13 +184,13 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     now <tier>" on the day of a tier-up and "Met" (at level N). If meeting lies
     before the log, it stands in a last chapter of its own. Since 2026-11-24 it holds
     only shared things from its own daily log, nothing from the chronicle (see "Chronicle and
-    companions"). If the chronicle has entries for the person (`ChronicleService.Who`, name
+    fellows"). If the chronicle has entries for the person (`ChronicleService.Who`, name
     in any spelling) and it is switched on, the card carries the button "In the chronicle"
     (the flag): it opens Chronicle › Friends, filtered to the person. Instead of the tabs,
-    "All companions" stands at the top; another tab, another page or closing closes
+    "All fellows" stands at the top; another tab, another page or closing closes
     the story.
   - **Layout of the person's card (the owner's decision, 2026-11-24, on the canvas
-    "Companions – person card", claude.ai artifact `EyiMx3kvy6qkrjnkYKV8eX`: variant B
+    "Fellows – person card", claude.ai artifact `EyiMx3kvy6qkrjnkYKV8eX`: variant B
     "Number bar", with the bond bar above the numbers instead of below them):** Reason:
     the card looked untidy, the time was too large (17 px semibold, wider than its
     column). Rejected: A (calm list), C (large ring, time as a sentence, path of two dots),
@@ -211,22 +212,22 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     rank), at the end of every row of the list, and on the card open the chat box with a
     whisper to the person (`ChatService.Whisper`, `ChatFrameUtil.SendTell` as in "Nearby"); a
     tooltip names it. Nothing is sent until the player writes. A click on the bubble does not open the
-    story. Companions may be strangers and offline; the game says so when the whisper is
+    story. Fellows may be strangers and offline; the game says so when the whisper is
     sent. Without `ChatFrameUtil.SendTell` neither bubble nor button shows. The name is the stored
     "First Last" without a realm, unlike "Nearby", which whispers the name as the friends list or
     guild roster writes it, realm and all. **Open in game:** whether a whisper to "First Last"
     reaches someone the lists write as "First Last-Realm".
-  - The search still finds every person as a simple person row (`CompanionItem`, `tab.search`),
+  - The search still finds every person as a simple person row (`FellowItem`, `tab.search`),
     60 at most with the rest counted (see "Search" in `docs/window.md`).
     Under an alias the name stands in the second line. The class comes from
     `LOCALIZED_CLASS_NAMES_MALE`, so in the client's language.
-- **Groups (the owner's decision, 2026-11-24, on the canvas "Companions – timeline",
+- **Groups (the owner's decision, 2026-11-24, on the canvas "Fellows – timeline",
   claude.ai artifact `L3v3BWqAv717ro24NVyQGF`: variant B "Groups with their own log"):**
   **Name (the owner's choice, 2026-11-25):** The tab is called "Gruppen" / "Groups" ("Runden" in German until 2026-12-01); the owner did not like
   the first name "Verlauf" / "Timeline" ("a bit unattractive"). Also proposed:
   "Unterwegs" (on the road), "Lagerfeuer" (campfire), "Gemeinsam" (together). In code the tab is
   `groups` as well (`ui_tab_groups`, `GroupsBook`, `GroupsRail`). The owner's
-  question was whether a view that shows the stories of all companions is worth it. The
+  question was whether a view that shows the stories of all fellows is worth it. The
   assistant's recommendation: not all individual stories one below the other (that would be a
   second book of the chronicle), but when you played together and with whom. Rejected: A,
   a diary from the existing daily log (one card per person and day; who was together in
@@ -238,15 +239,15 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     at most six), `b` (bosses) and `who = { [guid] = { f, l } }` (who was there from when to
     when). In a raid only `raid = true` and `n` (the most people at once), no names,
     the same rule as for the bosses. At most 30 days (like the daily log) and 400 groups.
-    `CompanionService.Sync` records them; `Runs()` returns the groups and the current one.
+    `FellowService.Sync` records them; `Runs()` returns the groups and the current one.
   - **A group** lasts as long as someone in the group is counted. Whoever comes later or leaves
     earlier changes nothing about the group, only their own `f`/`l`. After a break of less than 30
     minutes (`MEET_GAP`) with at least one of the same people the old group continues
     (`/reload`, disconnect, short break), otherwise a new one starts. That is why the evening
     on the canvas (Uldaman, then Tanaris with Mimi) is one group "On the road in Uldaman and
     Tanaris", because Mimi stayed the whole time; Borin and Lysa carry "until 22:40".
-  - **Zones:** for this `rememberCompanions` additionally listens to `ZONE_CHANGED_NEW_AREA`
-    (`CompanionService.Move`), only while the feature is on. If you return, the zone appears in the
+  - **Zones:** for this `rememberFellows` additionally listens to `ZONE_CHANGED_NEW_AREA`
+    (`FellowService.Move`), only while the feature is on. If you return, the zone appears in the
     log a second time, in the card's title only once.
   - **Book** (`GroupsBook` in `UI/Window/Areas/Groups.lua`, tab `groups`): one chapter per play session
     as in the chronicle (`UI.BookSessions`); chapter head with from–to and "N h
@@ -267,7 +268,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     without a boss and groups none of whose people are still on the list do not appear.
     At most 50 events, below them "Older groups are kept …".
   - **Rail** (`GroupsRail`): "This week" (time in groups alone in its row, for that
-    `wide` in `UI/Window/Rail.lua`; groups, companions, met, new bond), "Most frequent
+    `wide` in `UI/Window/Rail.lua`; groups, fellows, met, new bond), "Most frequent
     group" (the subgroup that was together most often in the last seven days, from twice;
     crests side by side, not overlapping as on the canvas, new card type `group`) and "Most
     time together" (up to five people with their time this week, without online/offline; a
@@ -276,13 +277,13 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     take the person out of the groups; a group without people then drops out. The search finds
     nothing here; it finds the people in the overview. Without a group the tab shows how to get
     started.
-  - Whoever already had companions before this state sees under "Groups" only the groups
+  - Whoever already had fellows before this state sees under "Groups" only the groups
     from the update on; daily log and "Your story" stay as they are. The website does not show
     the groups yet.
 - **Bond (the owner's decision on the mockup, 2026-11-24):** tiers by time
-  together, `CompanionService.TIERS`: Begegnung under 1 h, Bekannt from 1, Vertraut from 10, Unzertrennlich
+  together, `FellowService.TIERS`: Begegnung under 1 h, Bekannt from 1, Vertraut from 10, Unzertrennlich
   from 40 (German names; enUS: Encounter, Acquainted, Trusted, Inseparable; the assistant chose the
-  English names). `CompanionService.Tier(seconds)` returns tier, progress and remainder.
+  English names). `FellowService.Tier(seconds)` returns tier, progress and remainder.
   `UI/Widgets/People.lua` shows the bond as a ring around the crest (`UI.Crest`), a badge
   (`UI.TierBadge`, accent from Trusted) and a bar (`UI.TierBar`, until 2026-11-24 the ladder
   `UI.TierLadder`). The ring is a paused `Cooldown` swipe with `ring.tga` (without
@@ -298,7 +299,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   `b` counts, so that 39 people do not store every boss of the evening (the same rule as `with` and
   `others` in the chronicle). At most 30 days, the oldest drops first. A
   stretch across midnight counts for the day on which it ends. Tier-up days are computed when
-  building (`CompanionService.Milestones`), from the time before the log (`seconds − Σ s`), so that
+  building (`FellowService.Milestones`), from the time before the log (`seconds − Σ s`), so that
   earlier time does not invent milestones. Broken days drop out on load.
 - **In the chronicle:** If a boss falls or the player dies in a group (deaths since 2026-11-28,
   also on a bundled wipe, there the newest death's group; who of a party lies dead at the
@@ -307,14 +308,14 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   group up to four) or `others` (only the number, in a raid, so that 39 names per boss do not
   bloat the data). The line below reads "in Uldaman  ·  with Mira and Tom" (alias, otherwise
   first name) or "with 12 others". This applies as soon as "Record my journey" runs, regardless of
-  the companions' switch. Both fields are missing from `FIELDS` in `Sharing.lua` and are
-  therefore not shared. The sample boss in `/fam chronicle demo` has two friends. The companion
+  the fellows' switch. Both fields are missing from `FIELDS` in `Sharing.lua` and are
+  therefore not shared. The sample boss in `/fam chronicle demo` has two friends. The fellow
   travellers no longer read `with` since 2026-11-24; they remember their bosses themselves (`k` in
   the daily log).
-- **Sample data (2026-11-24, the owner's request):** `/fam companions demo` adds six
-  made-up companions (classes, levels, zones; Mira and Borin as in the chronicle),
-  `/fam companions demo clear` removes only them (`CompanionService.Demo`, `ClearDemo`;
-  `CompanionService.SamplePerson(index)` gives one as a stored person, never stored, for the
+- **Sample data (2026-11-24, the owner's request):** `/fam fellows demo` adds six
+  made-up fellows (classes, levels, zones; Mira and Borin as in the chronicle),
+  `/fam fellows demo clear` removes only them (`FellowService.Demo`, `ClearDemo`;
+  `FellowService.SamplePerson(index)` gives one as a stored person, never stored, for the
   pictures of the settings, see "Settings tabs" in `docs/window.md`). They carry
   `demo = true` and GUIDs `Player-0-FAMDEMO..`. Language as with the chronicle's samples (since
   2026-11-24 Famulus's); the three others are called in English Kael Thornwood, Tomas
@@ -345,7 +346,7 @@ without "Where your people are".
 - **The owner's decisions (2026-11-25, on the canvas "In der Nähe – Entwürfe", claude.ai artifact
   `Ste3CibFuPCTWcoBaWXxaY`):** the card in form B, people's crests (class icon, ring of the bond)
   instead of a compass picture like the other live cards; a tab "In der Nähe" / "Nearby" with the
-  companions; guild members count from the start. Everything else was the assistant's
+  fellows; guild members count from the start. Everything else was the assistant's
   proposal, accepted without objection: no cards in cities and inns, the whisper button, the rail.
 - **Structure:** feature `nearbyFriends` (`Modules/Campfire/NearbyFriends.lua`, category
   `campfire`, off by default because it listens to game events), the reading in
@@ -427,7 +428,7 @@ without "Where your people are".
   on a taxi) is arriving, control back after a stun is not. The same person in the same zone at most
   once in 30 minutes (`REPEAT`). After a `/reload` the first ten seconds are only taken note of
   (`HUSH`). Who was in the player's group is in the last look, so leaving the group brings no card.
-  The detail line of one person: level, class, then the bond's tier for a companion, else
+  The detail line of one person: level, class, then the bond's tier for a fellow, else
   where the player knows them from ("Friends list", "Guild", "Battle.net"); of several, their
   levels. Crests: the closest bond first; one crest of 48 px or two of 40 side by side
   (`story.people` in `UI/Feed.lua`). Place, duration and "Keep cards" are the live
@@ -463,12 +464,12 @@ without "Where your people are".
   "Campfire": it shows who is up for what, not only who is near; the feature `nearbyFriends` and
   the keys `ui_near_*` keep their name) (`ReadinessTab` in
   `UI/Window/Areas/Readiness.lua`, list `UI.NearbyList` in
-  `UI/Companions.lua`, rail card `places` in `UI/Window/Rail.lua`): sections "Here in <zone>", "Similar
+  `UI/Fellows.lua`, rail card `places` in `UI/Window/Rail.lua`): sections "Here in <zone>", "Similar
   level" (up to 5 levels apart), "Also online" (40 rows, the rest counted) and "Out of reach"
   (see above). A row: crest with the
   bond's ring, the alias or name, below it the name under an alias, class and from where; level and
   the difference to the player's; zone (the player's own in the accent); the bond's badge; a button
-  that opens a whisper. A click on a companion's row opens "Your story". Beside it "Where
+  that opens a whisper. A click on a fellow's row opens "Your story". Beside it "Where
   your people are": the zones, the player's first, then the fullest, with the levels there.
   Switched off, the tab says how to switch it on. The search finds nothing here.
 - **"Online now" in the window's sidebar** (since 2026-11-30) reads the same lists while the
@@ -489,7 +490,7 @@ mock only, not yet seen in game.
 - **Structure:** feature `readiness` (`Modules/Campfire/Readiness.lua`, category `campfire`, off by
   default because it sends), no options. Sharing carries it (`1~B`, `1~I`, see "Messages" in
   docs/sharing.md): without "Share with friends" the campfire's card says so. The dungeons the
-  window suggests are `CompanionService.dungeons` (`Modules/Campfire/Data/Dungeons.lua`: map ID,
+  window suggests are `FellowService.dungeons` (`Modules/Campfire/Data/Dungeons.lua`: map ID,
   English name, levels; the classic dungeons only, a `shortcut` for Forever's own nine).
 - **What:** up to three kinds (`readiness.KINDS`: dungeon, questing, levelling, professions, PvP,
   company; a fourth chosen pushes the oldest out), a dungeon (any, or one of five made for about
@@ -519,10 +520,10 @@ mock only, not yet seen in game.
   while set, forgotten with `O.ResetViews`), then "You are up for" with what and when, "End" and
   "Change". Whoever is up for something stands in a first section "Up for something", what and
   when in the accent below the name, the hand in the logo's place. The sidebar's "Online now"
-  marks them with a flame. The tab "Companions" gets a strip above "Closest companions"
+  marks them with a flame. The tab "Fellows" gets a strip above "Closest fellows"
   (`UI.ReadinessStrip`, `O.ReadinessStrip`): "Readiness", how many are online, up to three who are
   up for something, the player's own and who would come along; a click opens the tab "Readiness". Left
-  out from the canvas: the closest companions' foot naming a readiness, the flame in "Everyone
+  out from the canvas: the closest fellows' foot naming a readiness, the flame in "Everyone
   else", the line "Questing in Westfall" (the zone does not travel), the box "announce in my
   friends' feed" (the receiver's switch decides).
 - **Open in game:** whether `GetRealZoneText(map)` names a dungeon by its map ID in Forever, and,

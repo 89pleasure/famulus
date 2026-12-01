@@ -109,23 +109,23 @@ owner.
   `#scene-foot`) stands behind the last section, since 2026-11-27 the help instead of the
   installation. The skip link and "What it does" lead to the chronicle (the arrow in the
   header has been gone since the window in the header).
-  Before: 01 Aliases, 02 Chronicle, 03 Companions, 04 Live feed. The demos show invented
+  Before: 01 Aliases, 02 Chronicle, 03 Fellows, 04 Live feed. The demos show invented
   people and the samples from `/fam chronicle demo`, with our own drawings instead of
   game icons. An alias from the aliases demo also appears in the picture book, in the
-  live feed banners and in the companions.
+  live feed banners and in the fellows.
 - **Campfire section (2026-11-24, the owner's request; structure, texts and data decided by the
-  assistant, not yet seen by the owner):** Like the tab "Companions" in the addon
-  (`UI/Companions.lua`), but without a window frame, so that the section does not depend on the
-  rebuilt window: three tiles "Closest companions" (rank, crest with ring, name in the
+  assistant, not yet seen by the owner):** Like the tab "Fellows" in the addon
+  (`UI/Fellows.lua`), but without a window frame, so that the section does not depend on the
+  rebuilt window: three tiles "Closest fellows" (rank, crest with ring, name in the
   book font, bond, numbers, footer), below them "Everyone else" with a choice of
   sort order and a list. A click opens "Your story": on the left the profile card with the ladder
   of the bond, on the right the book of the days together ("Together on the road", bosses, "You
   are now …", "Met"). `main.js` computes tiers and milestones like
-  `CompanionService.Tier` and `Milestones`. The crest shows the initial in the
+  `FellowService.Tier` and `Milestones`. The crest shows the initial in the
   class colour instead of a class icon (no graphics from Blizzard). "Set alias"
   fills in the aliases window, "In the chronicle" (only for Mira and Borin, who have entries)
   filters the chronicle's book. The people: Mira, Borin, Kaelric (Papa) and Yorick
-  from the page, plus Lysa and Ena from `/fam companions demo`; times and days match the page's
+  from the page, plus Lysa and Ena from `/fam fellows demo`; times and days match the page's
   chronicle. Difference from the addon: the card says "last …" only once (in the addon it is
   under the name and once more at the bottom).
 - **Adapted to the new window structure (2026-11-24, the owner's request; the details of the
@@ -362,15 +362,15 @@ owner.
     `System.Drawing`). Capture in 4K, then the window is about 1770 px wide.
   - **For the capture:** client and Famulus in English (otherwise item and class names stay
     German, see "Sample entries"), then `/fam chronicle demo` and
-    `/fam companions demo`.
+    `/fam fellows demo`.
   - **New captures (2026-11-30, the current look, sample data only):** the owner's saved data
     was backed up (`_forever_/WTF/Famulus-Sicherung-2026-11-30/`) and removed, so the window
-    held only `/fam chronicle demo` and `/fam companions demo` (the rail's friends and "Online now"
+    held only `/fam chronicle demo` and `/fam fellows demo` (the rail's friends and "Online now"
     still read the real friends list). Screenshots `WoWScrnShot_113026_1042xx`–`1043xx`, 3840 ×
     2160, English, Lemon, the window at 90 %: 1593 × 986 at x 1131, y 356 in all of them
     (hairline measured with `System.Drawing`). **Every picture is now 1593 and 1180 wide, never
     scaled up** (`<name>-1593.webp`, `1593w`; before `-1770`): `104251` → `window-lemon`,
-    `104228` → `welcome`, `104259` → `companions`, `104311` → `story`, `104323` → `groups`;
+    `104228` → `welcome`, `104259` → `fellows`, `104311` → `story`, `104323` → `groups`;
     `104745` (`/fam feed test` over the park in Stormwind: Mira's card above two rows, the
     player's own character below) → `feed`, 2068 × 1280 at x 894, y 120, chat, quests, minimap
     and player frame outside (its alt text `sh_feed_alt` rewritten in all five languages). The
@@ -431,7 +431,7 @@ owner.
   aliases and the installation, two columns (one below 760 px), each picture a link to its
   large version in a new tab, a caption below (`sh_<name>`) and its own alt text
   (`sh_<name>_alt`). Pictures (`assets/shots/<name>-<width>.webp`, cut with
-  `tools/make_shot.js` from the same screenshots): `companions` (tab "Companions", 15.35.04), `story`
+  `tools/make_shot.js` from the same screenshots): `fellows` (tab "Fellows", 15.35.04), `story`
   (Mira, 15.35.17), `groups` (15.36.03), `feed` (`/fam feed test` over the game world, 15.44.25,
   2233 × 1380 at x 1418, y 60, the window's shape and about the same scale as the window shots;
   the first crop, 1110 × 687 at x 1980, y 230, was blown up past its size in the slider and the
@@ -572,7 +572,7 @@ owner.
   - Checked at 1440, 1024, 768 and 375 px in all five languages: the hero's title on two lines,
     the aliases' title on one line from 768 px up, the fact chips in one row at 1440 px, no
     horizontal scrolling; text cut with "…" only where English cuts it too (the slim live feed
-    rows, the companions' list), plus the Spanish and French boss row in the header's
+    rows, the fellows' list), plus the Spanish and French boss row in the header's
     feed ("Victoria sobre Archaedas"). After the scenes of #92 again at 1440, 1024 and 375 px:
     the navigation with both dropdowns keeps room (at least 161 px between links and buttons at
     1024 px, French); the language menu switches all five; the scene names translated; the legal
@@ -668,13 +668,13 @@ owner.
   German and English, no messages in the console; colour schemes not this time. After the
   review (2026-11-24): window header re-measured at 375 to 1081 px in both languages, tabs via
   keyboard, focus, reading aloud and moving checked by script. "Reduced motion" could not be
-  switched on in the app's browser and is still unchecked. The companions (2026-11-24) at
+  switched on in the app's browser and is still unchecked. The fellows (2026-11-24) at
   1440, 1024, 768 and 375 px in both languages: tiles, list, sort order, opening
   and closing the story (focus returns), "Set alias", "In the chronicle"; no messages in the
   console, no horizontal scrolling.
 - **Texts brought up to date (2026-11-27, issue #50, first step; the owner chose "texts first"):**
   the chronicle's people are "Friends" (tab, rail, texts), a chapter is a play session, reactions
-  in the chronicle and the live feed, "Who is nearby" and whispering in the companions' lead,
+  in the chronicle and the live feed, "Who is nearby" and whispering in the fellows' lead,
   the welcome page in step 3 of the installation. The release box no longer says "alpha" or "beta"
   (the owner's choice: a wording true before and after `v0.1.0`, because the page goes live with
   every merge) and points to `/fam report` and the GitHub issues. Still behind the addon then:
@@ -688,7 +688,7 @@ owner.
   at 1440 px); chronicle point 1 "Shared with your friends" instead of "Famulus talks to
   Famulus", with friends without Famulus showing up via "Follow my friends"; point 2 says that a
   mutual friend's Famulus passes on news of a friend who is offline (as `docs/sharing.md`); point 3
-  ends on privacy instead of aliases; the companions' second point is "Who is nearby"
+  ends on privacy instead of aliases; the fellows' second point is "Who is nearby"
   (the old "Your story together" repeated the lead); the aliases open with a scene ("Grimtusk"
   is Tom); "Famulus adds to Blizzard's interface without replacing anything" instead of
   "Blizzard's interface stays untouched"; installation names the CurseForge app first (the
@@ -710,7 +710,7 @@ owner.
     its right. Weights as `WEIGHT` in `UI/ChronicleEntries.lua` (`weightOf`): light 80 %, medium 90 %,
     heavy 100 % of the column, a narrower card hangs on the line; picture 40/48/56 px; square
     dots of 5/7/9 px instead of icons on the line, only a heavy one glowing, a light one muted
-    (in the companions' book too). The
+    (in the fellows' book too). The
     sentences have no place (`c_death_nowhere`, `c_deaths_nowhere`), except a zone discovered,
     which names itself in the book and the rail (`c_zone`, a run `c_zones`; the feed keeps
     `c_zone_nowhere`), as in the addon since 2026-11-29.
@@ -745,10 +745,10 @@ owner.
     one but the whisper lights up and lets the card go. The section's autoplay shows the new cards too;
     the hero keeps its six events (its death gets the help button). Checked at 800 and 375 px, English and German, no
     horizontal scrolling, no console messages.
-  - **Campfire:** tabs "Companions" and "Readiness" above the demo (`#campfire-tabs`). Readiness
+  - **Campfire:** tabs "Fellows" and "Readiness" above the demo (`#campfire-tabs`). Readiness
     as `UI.NearbyList`: "Here in Tanaris", "Similar level" (up to 5 apart) and "Also online",
     rows with crest, name and below it name, class and where from, level with the difference to
-    yours (40), zone (yours in the accent), bond, whisper; a companion's row opens the
+    yours (40), zone (yours in the accent), bond, whisper; a fellow's row opens the
     story. A new person only there: Garrick Stonehand, guild, level 22 in Westfall. Speech
     bubbles (`i-chat`, from `tools/make_media.py`) on the tiles, the rows and the person's card;
     on the page a click says in the hint below the demo what the game would do (`#fw-said`).
@@ -759,7 +759,7 @@ owner.
     duration, as in the addon). A day of the log is one session, as in the addon. Not built:
     "Forget", the card of Nearby (only in the live feed's demo since 2026-12-01), "Where your people are", the tab "Groups".
   - **Class colours (2026-11-27, the owner's request after the addon's #83):** a class named in
-    the companions' tiles, list, the person's card and the rows of Nearby stands in the
+    the fellows' tiles, list, the person's card and the rows of Nearby stands in the
     addon's muted colour (`.cls--<class>` in `styles.css`, the values of `class<FILE>` in
     `UI/Theme.lua`; `classWord`, `levelClass` and `joined` in `main.js` build the line as nodes).
     The game's tooltip below the aliases window keeps the game's look. The page has nobody out of
@@ -822,7 +822,7 @@ owner.
 - **Keep in step with changes to the addon:** the screenshot in the header as soon as the window
   visibly changes; the aliases' features in Settings (`ALIAS_FEATURES` in `main.js`), new main
   features as entries in the window's sidebar and as their own section with an entry in the
-  navigation; the bond tiers (`TIERS` in `main.js`) like `CompanionService.TIERS`; the answers of
+  navigation; the bond tiers (`TIERS` in `main.js`) like `FellowService.TIERS`; the answers of
   the help (`hp_a_*`) when a command, a language or what Famulus sends changes; the privacy
   policy in `legal.html` (and its date) when the page loads something from elsewhere, stores
   something new or embeds a service, and when the addon starts sending something new; the

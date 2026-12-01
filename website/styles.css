@@ -929,7 +929,7 @@ button.react:hover { color: var(--text); border-color: var(--accent-line); }
 
 /* ---------- The campfire ---------- */
 
-/* As in Famulus/UI/Companions.lua: the three closest as tiles, everyone else in
+/* As in Famulus/UI/Fellows.lua: the three closest as tiles, everyone else in
    a list, and a person's story as their card beside a book. */
 .campfire__title { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
 .campfire > .campfire__title { margin-bottom: 14px; }
@@ -1021,7 +1021,7 @@ button.react:hover { color: var(--text); border-color: var(--accent-line); }
 .fprofile__first { margin-top: 14px; font-size: 13px; color: var(--text-dim); }
 .fprofile__buttons { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 18px; }
 
-/* The tabs Companions and Readiness above the campfire. */
+/* The tabs Fellows and Readiness above the campfire. */
 .campfire__tabs { margin-bottom: 24px; }
 .campfire > .campfire__bar:first-child { margin-top: 0; }
 .campfire__note { margin-left: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; }

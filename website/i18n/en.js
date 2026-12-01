@@ -131,7 +131,7 @@ window.FAMULUS_I18N.en = {
   c_stat_98: 'Quests',
   c_stat_932: 'Dungeons',
 
-  cf_closest: 'Closest companions',
+  cf_closest: 'Closest fellows',
   cf_others: 'Everyone else  ·  %d',
   cf_sort: 'Sort by',
   cf_sort_last: 'Last seen',
@@ -163,7 +163,7 @@ window.FAMULUS_I18N.en = {
   cf_story_with: 'Your story with %s',
   cf_alias: 'Set alias',
   cf_chronicle: 'In the chronicle',
-  cf_back: 'Back to companions',
+  cf_back: 'Back to fellows',
   cf_span: '%s to %s',
   cf_run: 'On the road in %s',
   cf_day_time: '%s together',

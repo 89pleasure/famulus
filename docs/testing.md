@@ -19,7 +19,7 @@ the index there says which file it is in.
   filled from 1; walk it with `pairs`.
 - **What the client measures:** `FontString:GetStringWidth()` is the width of the text as
   shown, so no wider than a width set before; the mock's is unbounded. Set the width to 0
-  before measuring a string that is used again (`Feed.lua`, `Companions.lua`).
+  before measuring a string that is used again (`Feed.lua`, `Fellows.lua`).
 - Secret values in the mock: `mock.SECRET` refuses indexing, arithmetic, comparison and
   concatenation. A true/false check (`not x`) cannot be intercepted in Lua; so the test checks in
   the source that `ns.IsSecret(x)` comes before every test of `x`.
@@ -46,8 +46,8 @@ the index there says which file it is in.
   garbage in game: `/run collectgarbage("collect") UpdateAddOnMemoryUsage()
   print(GetAddOnMemoryUsage("Famulus"))` (not yet tried; the client may refuse it to addons).
 - **Bug 2026-11-24 (found and fixed in game, fix confirmed in game):** The window opened without
-  content and with almost no text; after a click on "Companions" everything came back, a
-  click on "Chronicle" left the companions highlighted and cut them off at 600 px. Cause:
+  content and with almost no text; after a click on "Fellows" everything came back, a
+  click on "Chronicle" left the fellows highlighted and cut them off at 600 px. Cause:
   the chapter head with route (`LayRoute` in `UI/Book/Layout.lua`) computed with `head.width`, which only
   the mock knew. The error aborted `Render` after the content area had already been set to book
   width and before the sidebar, header and tabs were labelled. Found via the game's error display
@@ -125,18 +125,18 @@ the index there says which file it is in.
 - **New window (2026-11-18, checked against the mock only, not yet in game):** see "The
   window" below. The Inter fonts load (see "Font"). Open in game: whether rounded corners, shadows and hairlines look clean, switching
   the colour schemes, the sliding tab marker, gradients and glow effects.
-- **Companions (2026-11-23, checked against the mock only, not yet in game):** its own area,
-  see "Companions" below.
-- **Companions with friends and guild only, cleanup (2026-11-24, checked against the mock
-  only, not yet in game):** see "Friends and guild only, cleanup" under "Companions".
-- **New frame and companions overview (2026-11-24, checked against the mock only, not yet in
-  game):** see "The window" and "Companions". Open in game: ring around the crest (`/fam test`,
+- **Fellows (2026-11-23, checked against the mock only, not yet in game):** its own area,
+  see "Fellows" below.
+- **Fellows with friends and guild only, cleanup (2026-11-24, checked against the mock
+  only, not yet in game):** see "Friends and guild only, cleanup" under "Fellows".
+- **New frame and fellows overview (2026-11-24, checked against the mock only, not yet in
+  game):** see "The window" and "Fellows". Open in game: ring around the crest (`/fam test`,
   group `media`, check `ring`), class icons (check `class icons`), the page without
   sidebar, the continuous background of header and sidebar. Visible on a screenshot from
   2026-11-24 (sample data): ring with progress and class icon (warrior) on the crest
   in a person's story.
-- **Clear line between chronicle and companions (2026-11-24):** see "Chronicle and
-  companions". Seen in game with the sample data (screenshots from the owner, 2026-11-24):
+- **Clear line between chronicle and fellows (2026-11-24):** see "Chronicle and
+  fellows". Seen in game with the sample data (screenshots from the owner, 2026-11-24):
   tab and rail "Friends", the stats cards, the filter row with "Show all" and "Your
   story" on one line, on the person's card "Set alias" and "In the chronicle"
   side by side, bosses with names as cards of their own, no entries from the chronicle in "Your
@@ -150,8 +150,8 @@ the index there says which file it is in.
   in the rail (30 px) look clean (in the book's strip they are gone since 2026-11-27: at 18 px
   hardly more than a dark speck), whether `className` from the
   friends list in Forever matches `LOCALIZED_CLASS_NAMES_MALE`/`_FEMALE`.
-- **Companions' groups (2026-11-24, checked against the mock only, not yet in game):**
-  see "Groups" under "Companions". Open in game: whether a group stays together across
+- **Fellows' groups (2026-11-24, checked against the mock only, not yet in game):**
+  see "Groups" under "Fellows". Open in game: whether a group stays together across
   `/reload` and disconnects, whether `ZONE_CHANGED_NEW_AREA` delivers a group's zones
   completely, how crests and name plates look in the book.
 - **Not yet checked in game:** the remaining aliases (context menu, tooltip, input row in the window),

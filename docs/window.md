@@ -13,7 +13,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
 
 - **Layout (since 2026-11-23, the owner's request following the example of OneForAll, confirmed
   on an HTML mockup):** The features are at the top, their sub-areas on the left.
-  - **New layout (2026-11-24, the owner's request after the first look at the companions
+  - **New layout (2026-11-24, the owner's request after the first look at the fellows
     without a sidebar):** Navigation is back in the sidebar, the same on all pages.
     In between, on the same day, there was briefly a header with tabs, search and icons and a page
     without a sidebar (`page.sidebar = false`); both are removed again.
@@ -34,9 +34,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     its own colours, `gameArt`; checked by `/fam test`, group `media`; the settings' entries,
     the welcome page and the website keep the line icons, the website because Blizzard's art is
     not ours to show there), the name (wraps to a second line if long), and at the right a
-    small live number without a label (12 px, semibold, `textMuted`) (`page.count`: the chronicle's entries, the companion
+    small live number without a label (12 px, semibold, `textMuted`) (`page.count`: the chronicle's entries, the fellow
     travellers, the aliases), redrawn with the window's refresh on `CHRONICLE_CHANGED`,
-    `COMPANIONS_CHANGED` and `ALIASES_CHANGED`. The owner first chose a live count as a subtitle
+    `FELLOWS_CHANGED` and `ALIASES_CHANGED`. The owner first chose a live count as a subtitle
     below the name, then after a look in game the bare number at the right instead, at first larger, then as muted as the subtitle had been. A
     switched-off one is greyed out with an "OFF" pill in place of the number; the selected one
     has the fading gradient and the glowing bar. At the bottom after a line "Settings" and
@@ -61,7 +61,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     From 2026-11-29 the tabs stood for a few hours as rows in the sidebar, inside the chosen
     area's card (PR #135); back in the content at the owner's request, since the sidebar moved
     too much when cards opened and closed. A page with only one sub-area (Aliases, "About")
-    shows no tabs; during a search there are none. In a companion's story the way back
+    shows no tabs; during a search there are none. In a fellow's story the way back
     (`window.tabs.back`) stands in place of the tabs. Title and
     description of the sub-area are no longer shown above the content (their texts,
     `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
@@ -110,7 +110,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   window opens on a page that says what Famulus does, in the website's words, and walks through
   the four main features that stay off by default. The rule for defaults stays as it is.
   - **When:** until the player chooses (`FamulusDB.welcome`, account-wide) and only while none of
-    the four in `Welcome.FEATURES` (friends, sharing, rememberCompanions, nearbyFriends) is on;
+    the four in `Welcome.FEATURES` (friends, sharing, rememberFellows, nearbyFriends) is on;
     whoever switched one on never gets it. Closing (X, Escape) is no choice and starts it again
     from the beginning; "Later", "Switch everything on" and the end are. An alias asked for from a
     player's menu (`ns:EditAlias`) opens the aliases page instead, without choosing. Again from
@@ -130,7 +130,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       as wide as a step's text, the logo with glow beside "Welcome to Famulus", the website's
       title ("For everyone you play with."), a lead of its own since 2026-12-01 (one sentence
       on why to use Famulus, the owner's choice; the website keeps its longer one) and the website's four parts as rows
-      one below the other (chronicle, companions, live feed, aliases; "Already on" on
+      one below the other (chronicle, fellows, live feed, aliases; "Already on" on
       what runs). Pointing at a row (or clicking it) chooses it: it lies on a card with the
       accent mark, as an entry of a settings tab, and the stage at the right shows its picture
       (`book`, `campfire`, `feed`, `chat`; the chronicle at first). Start and step share the
@@ -150,7 +150,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     - **A step** per feature in `Welcome.STEPS` the client can run, five: the four and, after
       sharing, the live feed with the reactions (the owner's request after the first look in game,
       2026-11-27). "Step 2 of 5" with a bar per step, the area, the
-      feature's name (since 2026-11-27 in the owner's wording "Record my companions", German
+      feature's name (since 2026-11-27 in the owner's wording "Record my fellows", German
       "Gefährten aufzeichnen", and "Nearby", German "In der Nähe"), "Only for you" or, for
       sharing, "Goes to friends and guild members who use Famulus" (`shareInk`), a lead and two points (`ui_welcome_<id>_lede`, `_p1_t`, `_p1`,
       `_p2_t`, `_p2`), and the one option worth deciding at once (`option` in `Welcome.STEPS`,
@@ -234,13 +234,13 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
 - **Search:** in the header, across all pages and tabs, hits grouped per tab in cards ("Settings ·
   Aliases"); no tabs in the results view. It leaves out an area's views while it is switched
   off; its settings, master switch included, are still found (greyed out). On a page without a sidebar the
-  hits take the full width. A person (an alias, a companion) is found by what their own
-  row says, not by the name of the page or tab ("o" found all 500 companions through
-  "overview"), and a tab shows at most 60 of them (`COMPANION_ROWS`), the rest as "N more" at the
+  hits take the full width. A person (an alias, a fellow) is found by what their own
+  row says, not by the name of the page or tab ("o" found all 500 fellows through
+  "overview"), and a tab shows at most 60 of them (`FELLOW_ROWS`), the rest as "N more" at the
   card's right: rows are never freed. A tab whose content is a book has a `search` that returns
   nothing; without one the search asks for its cards and built the book with every key.
 - **Drawing again (since 2026-11-28; checked against the mock only):** data signals
-  (`CHRONICLE_CHANGED`, `ALIASES_CHANGED`, `COMPANIONS_CHANGED`, `SOCIAL_CHANGED`) lay the window
+  (`CHRONICLE_CHANGED`, `ALIASES_CHANGED`, `FELLOWS_CHANGED`, `SOCIAL_CHANGED`) lay the window
   out anew only on an area's page, a settings tab marked `live` or during a search; elsewhere on "Settings" and on "About" they refresh
   numbers and switches (`RequestRefresh("state")`). `Render` closes an open dropdown unless the
   same settings tab is drawn again, so news that comes in does not take the menu away. What a
@@ -255,14 +255,14 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   up) with the campfire's tabs `Areas/Groups.lua` and `Areas/Readiness.lua`, `Sidebar.lua`, then
   `Options.lua` (pages, search, `Render`, head, tabs, reset, building, keeping in sync). They share one internal table,
   `UI.Options` (`O` in each file), no global. State more than one file reads is a field of it
-  (`O.window`, `O.currentPage`, `O.searchText`, `O.chronicleWho`, `O.companionStory`,
+  (`O.window`, `O.currentPage`, `O.searchText`, `O.chronicleWho`, `O.fellowStory`,
   `O.tidyArmed` ...), never a local copy (only `Options.lua`, which builds the window, also keeps
   it as `window`). What an area's view is narrowed to or armed for is forgotten in one place,
   `O.ResetViews()`, on another page or tab and when the window closes: new view state goes there. A file hands on what others need as `O.<Name>` at
   its end, and a later file takes it as a local at its top; what `Options.lua` defines
   (`Render`, `SelectPage`, `RefreshState`) the others call as `O.Render()` at run time. The
   areas draw their own parts of `Render`: `O.ChronicleBars` (the filters above the book) and
-  `O.DrawCompanions` (a story or the overview). A new file goes into the `.toc` before
+  `O.DrawFellows` (a story or the overview). A new file goes into the `.toc` before
   `Options.lua`, after what it takes at load time; the areas take only from the files before
   them, never from each other (each area stands on its own), except the campfire's tabs from
   `Areas/Campfire.lua`.
@@ -274,7 +274,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `c_date`: enUS 2026-11-19, deDE 19.11.2026) or one of `ns.DATE_FORMATS` (`{y}-{m}-{d}`,
   `{d}.{m}.{y}`, `{m}/{d}/{y}`, `{d}/{m}/{y}`); an unknown saved value falls back to the language.
   The dropdowns name each choice by an example (today at 21:40, today's date). Every time and
-  date the window writes (chronicle, companions) goes through `ns.FormatTime(t)` and
+  date the window writes (chronicle, fellows) goes through `ns.FormatTime(t)` and
   `ns.FormatDate(year, month, day)` in `Core/Locale.lua`; never `date("%H:%M")` in the UI. Only the
   logs keep ISO with seconds (self-test, `devLog`, the sharing trace). A change redraws the open
   window (`RequestRefresh("layout")`). Why the clock has no "automatic": the game's clock has a
@@ -300,9 +300,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   so ivory). Of two palettes on a canvas in the chat the owner chose A, "gedeckt" (B kept more of
   the saturation). Only the word is coloured, not the line or the name: `UI.Colored(token,
   text)` wraps it in the game's colour code, so it suits words within a line but does not
-  follow a change of scheme (these tokens are the same in every scheme). Where: the companion
+  follow a change of scheme (these tokens are the same in every scheme). Where: the fellow
   travellers' tiles and list ("Level 41 Mage"), the rows of "Nearby" and its cards, the faction
-  of someone out of reach. Not in what the search reads (`CompanionDesc`), which would find the
+  of someone out of reach. Not in what the search reads (`FellowDesc`), which would find the
   colour code. Names stay white. The pictures of the settings show the game and keep its own
   colours (`gameClass<FILE>`). Seen in game by the owner ("Passt", 2026-11-27). The website's
   demos follow (see "Demos" in docs/website.md).
@@ -318,7 +318,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   |---|---|---|
   | `cardBorder` | 0.185 | card borders, menus |
   | `controlBorder` | 0.230 | secondary buttons, dropdowns, pictures in the book, crests in the feed |
-  | `fieldBorder` | 0.160 | text fields, search, the plates in book and companions |
+  | `fieldBorder` | 0.160 | text fields, search, the plates in book and fellows |
   | `divider` | 0.160 | the content's top and left edge, the line below the tabs and above "Settings", lines inside a card |
   | `windowBorder` | 0.054 | only the bug report's outline now |
 
@@ -418,7 +418,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     while the scene is hidden. What is switched off is drawn faint (0.38).
     - **Samples:** `ChronicleService.SamplePeople`, `Sample(kind, own)` (one unsaved entry of the
       chronicle's samples), `SampleClass(name)` and `entry.sampleAlias` (a sample shows under that
-      alias); `CompanionService.SamplePerson(index)` (a stored person as the samples would have
+      alias); `FellowService.SamplePerson(index)` (a stored person as the samples would have
       written them). The scenes' own words are `ui_preview_*`.
     - **Two grounds:** scenes of the game stand on the website's night sky (`World`, after
       `website/scene.js` and `styles.css`: a rounded gradient `skyTop` into `skyLow`, a dusk with a
@@ -440,8 +440,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       player's. The older card is a slim row, as on screen (`UI.Feed.Fill(card, story, true)`);
       while cards stay (`keep`), it rests (`card.body` at `UI.Feed.REST`) and the
       caption says how long a card is new (`ui_preview_feed_keep`).
-    - **Companions:** `companions`: the tiles of the tab "Companions" (`UI.CompanionTile`,
-      `UI.FillCompanionTile`, the person from `UI.CompanionSample`); pointed at "raids" a list of which
+    - **Fellows:** `fellows`: the tiles of the tab "Fellows" (`UI.FellowTile`,
+      `UI.FillFellowTile`, the person from `UI.FellowSample`); pointed at "raids" a list of which
       groups count, at "friendsOnly" whom it remembers. `tidy`: who stays, who goes (struck out).
       `nearby` (Who is nearby): the feature's own cards on the feed's place
       (`nearbyFriends.Story`, the same layout as `feed`): friends and guild where the player
@@ -506,7 +506,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   the tooltip, `button.tip`), or `UI.IconButton` with `button.tip` set by its owner. The tooltip
   goes when the mouse leaves or the button hides.
   **Every action button has a border** (since 2026-11-29, the owner's request: like the
-  reactions and the buttons on a companion's card): `UI.IconButton` draws the control's
+  reactions and the buttons on a fellow's card): `UI.IconButton` draws the control's
   card unless `bare` is given, and actions in the content use `"secondary"`, not `"ghost"`.
   Bare and ghost stay only for Reset in the head and the search's clear; Close (window and bug
   report) and the welcome page's "Later", "Back" and "Skip" are framed as well. Checked against the mock only.
@@ -548,7 +548,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   window is made of surfaces (frame, sidebar's cards and tiles, rows' cards, the settings'
   entries, detail and options box, the rail's cards, the news card, the bug report, and the
   widgets in `Base.lua`); the chronicle's cards, the live feed, the welcome page's own cards,
-  the companions and the pictures of the settings keep `UI.Card` and follow only the
+  the fellows and the pictures of the settings keep `UI.Card` and follow only the
   colours. Head and sidebar are a colour, no surface. No skins from other addons (no API, no
   global).
   **Changing the window needs no change to a skin** (the owner's aim, 2026-12-01): a skin

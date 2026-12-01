@@ -36,7 +36,7 @@ Famulus records what happens on your adventures and tells it as a picture book, 
 
 Famulus remembers everyone you grouped with: when and where you met, how often, for how long, and which bosses you beat together. The more time you spend together, the stronger your bond, from *Encounter* to *Acquainted*, *Trusted* and ***Inseparable***. Optionally keep only friends and guild members; one click clears out everyone else. Battlegrounds and arenas never count. All of this stays on your computer and is never sent anywhere.
 
-![The campfire: three tiles for the closest companions, a list of everyone else.](https://famulus.camp/assets/wago/shot-fellows.jpg)
+![The campfire: three tiles for the closest fellows, a list of everyone else.](https://famulus.camp/assets/wago/shot-fellows.jpg)
 
 Click someone to see your story together, or whisper them with one click.
 
@@ -82,7 +82,7 @@ Type **/fam** (or /famulus), click the minimap button or use the addon menu on t
 
 ## Privacy
 
-The chronicle only talks to people on your friends list or in your guild who use Famulus themselves, and only once you switch sharing on. Your companions and aliases never leave your computer. More in the [privacy policy](https://famulus.camp/legal.html#privacy).
+The chronicle only talks to people on your friends list or in your guild who use Famulus themselves, and only once you switch sharing on. Your fellows and aliases never leave your computer. More in the [privacy policy](https://famulus.camp/legal.html#privacy).
 
 ## Links
 

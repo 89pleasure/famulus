@@ -1,5 +1,5 @@
 -- The readiness (Modules/Campfire/Readiness.lua) in the window: the player's
--- own at the top of the campfire, and a strip on the tab "Companions".
+-- own at the top of the campfire, and a strip on the tab "Fellows".
 -- UI/Window/Areas/Readiness.lua builds both models.
 --
 --   local card = UI.ReadinessCard(parent)
@@ -220,7 +220,7 @@ function UI.ReadinessCard(parent)
 end
 
 ---------------------------------------------------------------------------
--- The strip on the tab "Companions": who is at the campfire, who of
+-- The strip on the tab "Fellows": who is at the campfire, who of
 -- them is up for something, and the player's own readiness. A click opens
 -- the campfire.
 ---------------------------------------------------------------------------

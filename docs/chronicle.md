@@ -56,8 +56,8 @@ picture-book look are built and checked against the mock only.
     recently heard from first. Level: the higher of the last level entry and the profile.
   - A click on a friend (list or stats) shows only their events in the book; above it stands
     "Only events of …" with "Show all", a second click lifts the filter. Another tab, another page
-    or closing the window forgets the choice (`chronicleWho`). If the companions know the
-    person (`CompanionService.Find`, name in any spelling) and are switched on, "Your story" also
+    or closing the window forgets the choice (`chronicleWho`). If the fellows know the
+    person (`FellowService.Find`, name in any spelling) and are switched on, "Your story" also
     stands there and opens their story.
   - **My journey by character (since 2026-11-29, the owner's request):** the chronicle is
     account-wide, so My journey holds every own character. With more than one
@@ -85,7 +85,7 @@ picture-book look are built and checked against the mock only.
     they share chapter heads, cards, pictures, the line and the footer and differ only in where
     cards and dots stand (`ZIGZAG.Lay`, `SINGLE_ROW.Lay`). One person's events read in the single
     row: Chronicle › My journey (`tab.single`), Chronicle filtered to one friend, and "Your story"
-    with the companions; Everyone and Friends keep the zigzag. The window keeps one book for
+    with the fellows; Everyone and Friends keep the zigzag. The window keeps one book for
     the chronicle and switches it (`book:SetLayout("singleRow" | "zigzag")`): the cards are made
     once and never freed, so two books would hold every card twice. The settings' pictures stay
     zigzag (two cards side by side fit the low stage). Checked against the mock only.
@@ -134,8 +134,8 @@ picture-book look are built and checked against the mock only.
     asked for.
   - In game the route hit a bug the first time (`head.width`, see "Bug 2026-11-24"); fixed,
     after that the chronicle ran in game ("Works").
-  - Since 2026-11-25 also in "Your story" with the companions (see there). The chapter
-    head is shared via `UI.BookSessions.SetHeading`. The companions' books ("Groups" and
+  - Since 2026-11-25 also in "Your story" with the fellows (see there). The chapter
+    head is shared via `UI.BookSessions.SetHeading`. The fellows' books ("Groups" and
     "Your story") share `SessionChapters` in `UI/Window/Areas/Campfire.lua`. All books are drawn by `UI.ZigzagBook` or `UI.SingleRowBook`.
     The website shows it too since 2026-11-27 (see "Demos" in docs/website.md).
 - **Picture book (2026-11-19):** The owner found the HTML draft "pretty cool already" and had it
@@ -200,7 +200,7 @@ picture-book look are built and checked against the mock only.
   entries.
 - **The picture frame in the book was the same size for every event** (54 px; the owner's
   requirement, 2026-11-19). Since 2026-11-25 it has its own size per weight in the chronicle's
-  book (40, 48, 56 px), see "Weighting"; the companions keep 54 px.
+  book (40, 48, 56 px), see "Weighting"; the fellows keep 54 px.
 - **Weighting and structure of the cards (the owner's request, 2026-11-25; checked against the
   mock only, not yet seen in game):** Applies only to the chronicle's book. Every event there
   has a weight (`story.weight`, table `WEIGHT` in `UI/ChronicleEntries.lua`, sizes in
@@ -240,7 +240,7 @@ picture-book look are built and checked against the mock only.
     did not tell people apart, every name being the same yellow. The rail keeps its class
     icons. The dots on the line are glowing dots in accent colour like the former
     "x of y active" display (`UI.GlowDot`, glow three times the size of the dot), in
-    all books, so also with the companions (book design). The book sets the size by
+    all books, so also with the fellows (book design). The book sets the size by
     weight (`DOTS`: light 5, medium 7, heavy 9 px; without weight medium, with `big`
     heavy; the owner's request, the assistant chose the sizes). **Since 2026-11-30 only a heavy
     event's dot glows** (`DotLook` in `UI/Book/Layout.lua`; the owner chose it from the
@@ -270,7 +270,7 @@ picture-book look are built and checked against the mock only.
     feature only passes `story.weight`; the zigzag turns it into the card's width (`WIDTHS`
     in `UI/Book/Layout.lua`: light 80 %, medium 90 %, heavy 100 % of its book page; the shares are
     the assistant's decision). A narrower card hangs on the line, so that the
-    stroke from the dot reaches it. Without weight (companions) the card is as wide as
+    stroke from the dot reaches it. Without weight (fellows) the card is as wide as
     before. The content is passed the width and adapts to it. The weight only affects picture
     size, padding at top and bottom, heading and accent. Since 2026-11-25 (the owner's request
     after a screenshot: with HIGH the distance to the name bar was larger than with MEDIUM and
@@ -281,10 +281,10 @@ picture-book look are built and checked against the mock only.
     the bar at its top, so nothing needs the one pixel more at the top any longer). Re-measured on the screenshot of 2026-11-25 (visible before: below the
     bar 32, at the sides 30, at the top 27 screen pixels); the weight now only affects width,
     picture size, heading and accent. A light card with two lines of text can therefore be taller
-    than a medium one with one. The companions have kept their own padding (12, for
+    than a medium one with one. The fellows have kept their own padding (12, for
     milestones 15 px). The assistant's decisions in detail; not yet seen
     in game. The sunken strip with the name below the card
-    is gone; the companions keep their strip (`story.foot`).
+    is gone; the fellows keep their strip (`story.foot`).
   - **The place never stands in the text, except for a zone discovered:** The book reads the
     sentences with the zone hidden (`Placeless` in `UI/ChronicleEntries.lua`): "Fallen" instead
     of "Fallen in Darkshore". The line below a boss drops "in Uldaman" and keeps "with Mira and
@@ -302,8 +302,8 @@ picture-book look are built and checked against the mock only.
     width)` into a frame of its own in the card and returns its height; the card grows with it.
     Per builder function each card has its own frame, which is reused (hence
     the same function for all cards of a kind, no new closure per story). Contents:
-    `UI.ChronicleCard` (`UI/Book/ChronicleCard.lua`, set in `ChronicleRun`) and `UI.CompanionCard`
-    (`UI/Companions.lua`, set in `SessionChapters`; look as before, in the mock card by card
+    `UI.ChronicleCard` (`UI/Book/ChronicleCard.lua`, set in `ChronicleRun`) and `UI.FellowCard`
+    (`UI/Fellows.lua`, set in `SessionChapters`; look as before, in the mock card by card
     the same height as on `main`). Shared building block: the picture frame (`UI.BookPicture`,
     `UI.SetBookPicture` in `UI/Book/Layout.lua`: game icon, own icon, number, count badge,
     tooltip). `ChronicleEvent` still only supplies the data, also for the live feed, which is
@@ -383,7 +383,7 @@ picture-book look are built and checked against the mock only.
     zone and stood in the route. Now the arrival is Redridge Mountains, the same name the
     pre-marking reads from the map. Inside an instance, and where the map tells nothing, it is
     still `GetRealZoneText` (the instance's name). Everyone who asks for the player's zone gets
-    this: the entries' places, the live feed, the companions' groups and "Nearby". Old
+    this: the entries' places, the live feed, the fellows' groups and "Nearby". Old
     entries keep their names. Not checked in game: caves and the cities.
   - On a flight (`UnitOnTaxi`) nothing is written and nothing is marked as seen. After
     landing (`PLAYER_CONTROL_GAINED`, one second later) the landing place is checked like a zone
@@ -503,14 +503,14 @@ picture-book look are built and checked against the mock only.
     the first. `/fam test` (group `chronicle`, "boss kill counts") says whether the client finds
     every statistic. Not checked in game.
     **`BOSS_KILL` does not come in Forever's dungeons** (in game, 2026-11-29: the Deadmines
-    cleared in a group, neither the chronicle nor the companions' group counted a boss;
+    cleared in a group, neither the chronicle nor the fellows' group counted a boss;
     on 2026-11-23 the same character's run there had no boss either, while OneForAll's run
     tracker counted four). Both events are declared alike for Forever (API docs, build
     1.60.1.71037), but no UI of Forever's own uses either: the boss banner that listens to
     `BOSS_KILL` (`BossBannerToast.lua`) loads only in retail.
     **Bosses come from `ns.BossService`** (`Core/BossService.lua`, the idea from OneForAll's run
     tracker, no code taken; OneForAll is GPL-3): it listens while a feature with `OnBoss` is on
-    (`ownJourney`, `rememberCompanions`) and tells each boss once, by `feature:OnBoss(encounterID,
+    (`ownJourney`, `rememberFellows`) and tells each boss once, by `feature:OnBoss(encounterID,
     name)`. Ways: a won `ENCOUNTER_END` (`success == 1`) or `BOSS_KILL`; inside a dungeon or raid
     also `UNIT_DIED` and `PARTY_KILL` by the NPC ID in the dead unit's GUID, and looting a boss
     (`LOOT_OPENED`, `GetLootSourceInfo`, every corpse of a slot from area loot). The NPC IDs are in `Core/Data/BossCreatures.lua`
@@ -640,7 +640,7 @@ picture-book look are built and checked against the mock only.
   and people of the samples follow Famulus's language (`ns:GetLocaleCode()` in
   `Core/Locale.lua`), no longer that of the client (`GetLocale()`). In English the people are
   called Mira Stormfeather, Borin Ironbeard and Lysa Morningdew (German: Sturmfeder, Eisenbart,
-  Morgentau), the same in both services, so that the references between chronicle and companion
+  Morgentau), the same in both services, so that the references between chronicle and fellow
   travellers work. After a language change, write the samples again; the old ones stay in their
   language. What the client names itself stays in its language: items
   (`C_Item.GetItemNameByID`, "Schlafsack") and classes (`LOCALIZED_CLASS_NAMES_MALE`, "Magier").
@@ -848,7 +848,7 @@ picture-book look are built and checked against the mock only.
     version at the friend's end) stays invisible. A new kind needs an entry in `KINDS` and its
     two texts.
   - **Sound (the owner's request, 2026-11-25: "a simple 2-click sound"):** A card comes with a
-    soft double click, `Media/click.ogg` (`UI.Feed.Chime` in `UI/Feed.lua`, which the companion
+    soft double click, `Media/click.ogg` (`UI.Feed.Chime` in `UI/Feed.lua`, which the fellow
     travellers' cards use too; `feed:Chime` in `LiveFeed.lua` plays it if the option is on, also for
     `/fam feed test`). The owner chose a file of Famulus's own over the game's click played twice
     (the assistant's advice: a menu click as a notice sounds like "I clicked something", and the
@@ -1053,7 +1053,7 @@ picture-book look are built and checked against the mock only.
   filter's `|T` shows in the chat frame.
 - **Class and name (the owner's request, 2026-11-24; checked against the mock only):** Next to
   a friend's name stood a circle with the initial; now the game's class icon stands there
-  (`UI-Classes-Circles`, `UI.ClassIcon`/`UI.SetClass` in `UI/Widgets/People.lua`, which the companion
+  (`UI-Classes-Circles`, `UI.ClassIcon`/`UI.SetClass` in `UI/Widgets/People.lua`, which the fellow
   travellers' crest also uses) in the rail (list "Friends", stats cards); if the class is
   unknown, the rail keeps the letter. In the head of a card in the book it stood too until
   2026-11-27; since then the name stands alone there (see "Strip with name and time"). The
@@ -1079,9 +1079,9 @@ picture-book look are built and checked against the mock only.
     level-up (`className` in the client's language, translated back via
     `LOCALIZED_CLASS_NAMES_MALE`/`_FEMALE`, `SocialService.ClassFromName`); the player's own
     characters enter their class with every own entry and at login (only if the
-    chronicle already exists). The sample data have classes as with the companions (Mira
+    chronicle already exists). The sample data have classes as with the fellows (Mira
     mage, Borin warrior, Lysa priest). Only stored for people with an entry or stats; the
-    rest drops out on loading. The companions' data are deliberately not read (see
+    rest drops out on loading. The fellows' data are deliberately not read (see
     "Chronicle and campfire": each area stands on its own).
   - **Guild roster and friends list as a source (the owner's request, 2026-11-24, separate PR;
     checked against the mock only):** When the window shows the chronicle's "Everyone" or
