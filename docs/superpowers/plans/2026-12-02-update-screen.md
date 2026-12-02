@@ -77,11 +77,11 @@ check(ns.UI.Splash and ns.UI.Splash.Build and ns.UI.Splash.Row and ns.UI.Splash.
 **Interfaces:**
 - Consumes: everything `UI.Splash` produces (Task 1).
 - Produces:
-  - `NewsService.ITEMS = { { icon = "help", preview = "feed" }, { icon = "sparkle", preview = "skin" }, { icon = "people", preview = "nearby" } }`; `NewsService.COUNT = #NewsService.ITEMS`; `Model().items[i] = { icon, title, text, preview }`.
+  - `NewsService.ITEMS = { { icon = "help", preview = "feed", focus = "death" }, { icon = "sparkle", preview = "skin" }, { icon = "people" } }` (see the spec: the pictures must show what the news says); `NewsService.COUNT = #NewsService.ITEMS`; `Model().items[i] = { icon, title, text, preview, focus }`.
   - `UI.NewsPage.Build(window, size, actions) -> page` — `actions.done()`; `page:Refresh()` lays it out anew from `NewsService.Model()`; fields `page.eyebrow`, `page.title`, `page.lede`, `page.rows` (one `Splash.Row` per item, `hover = false`), `page.chosen` (index, starts at 1, back to 1 on hide), `page.stage`, `page.embers`, `page.done` (primary foot button at the right, `ui_news_done`), `page.newsRows = true` (marker for the test).
   - Locale keys: `ui_news_lede`, `ui_news_done`. English: `"A short look at what this version brings. Click a row to see it."`, `"Got it"`; German: `"Ein kurzer Blick auf das, was diese Version bringt. Klick auf eine Zeile, um sie zu sehen."`, `"Alles klar"`. The other five languages per `docs/languages.md`.
 
-Layout: head from `Splash.Head` (eyebrow `ns.Upper(L.ui_news_title:format(model.release))`, title `L.ui_news_heading`, lede `L.ui_news_lede`), rows below the lede (gap 22, then 4), each `FillRow(row, { icon = item.icon, name = item.title, line = index == page.chosen and item.text or nil, lit = true })`. Stage at `START_TOP`, `UI.Previews.Show(stage, item.preview)` for the chosen row. A click on a row sets `page.chosen` and refreshes.
+Layout: head from `Splash.Head` (eyebrow `ns.Upper(L.ui_news_title:format(model.release))`, title `L.ui_news_heading`, lede `L.ui_news_lede`), rows below the lede (gap 22, then 4), each `FillRow(row, { icon = item.icon, name = item.title, line = index == page.chosen and item.text or nil, lit = true })`. Stage at `START_TOP`, `UI.Previews.Show(stage, item.preview)` for the chosen row, then `UI.Previews.Focus(stage, item.focus)`. A click on a row sets `page.chosen` and refreshes.
 
 - [ ] **Step 1: Write the failing tests** (in "What is new", before the newer-release part; build the page directly, wiring comes in Task 3):
 
@@ -147,16 +147,17 @@ Behaviour: `Render` shows the news page (and hides `window.area`) while `newsSho
 
 ```lua
 ns:ShowNews()
-local page = newsPage() -- helper beside welcomePage(): the frame with .newsRows
+local page = welcomePage(true) -- welcomePage(news): the frame with .newsRows (no new local: the main chunk is near 200)
 check(window:IsShown() and page and page:IsShown() and not window.area:IsShown() and not News.Unread()
     and not FamulusMinimapButton.dot:IsShown() and not about.dot:IsShown() and page.embers.playing,
     "the card's button opens the news page over the window, and the dots go")
 check(News.Story().detail == ns.L.ui_news_card_detail, "the card says a click shows what is new")
 window:Hide()
 News.UpdateStory("9.9.9").reaction.give()
-check(window:IsShown() and not newsPage():IsShown() and window.area.name:GetText() == ns.L.cat_about,
+check(window:IsShown() and not welcomePage(true):IsShown() and window.area.name:GetText() == ns.L.cat_about,
     "the card of a newer release still opens About, where CurseForge and Wago stand")
 window:Hide()
+chronicle:GetScript("OnClick")() -- (the newer release's card left the window on About)
 ns:ShowNews()
 mock.Click(page.done)
 check(not page:IsShown() and window.area:IsShown() and window.area.name:GetText() == ns.L.area_chronicle,
@@ -164,7 +165,7 @@ check(not page:IsShown() and window.area:IsShown() and window.area.name:GetText(
 ns:ShowNews()
 window:Hide()
 window:Show()
-check(not newsPage():IsShown() and window.area:IsShown(), "closed with the window, it does not come back by itself")
+check(not welcomePage(true):IsShown() and window.area:IsShown(), "closed with the window, it does not come back by itself")
 navButton(ns.L.cat_about):GetScript("OnClick")()
 check(window.news and window.news:IsShown(), "About keeps the news as a card, to look up later")
 ```
@@ -173,7 +174,7 @@ Keep the existing About-card checks (rows, eyebrow, width ≤ 600) after the las
 
 ```lua
 ns:ShowNews()
-check(newsPage():IsShown() and not welcomePage():IsShown(), "asked for, the news page wins over the welcome page")
+check(welcomePage(true):IsShown() and not welcomePage():IsShown(), "asked for, the news page wins over the welcome page")
 window:Hide()
 window:Show()
 check(welcomePage():IsShown(), "and the welcome page comes again at the next opening")

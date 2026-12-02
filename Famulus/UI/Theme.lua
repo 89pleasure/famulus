@@ -466,6 +466,16 @@ function UI.Colored(token, text)
     return string.format("|cff%02x%02x%02x%s|r", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), text)
 end
 
+-- A path through the window in a text, written {Settings » Appearance} in the
+-- locale files: shown in the accent, without the braces. ns.L does it for every
+-- text it reads. Like UI.Colored it keeps the accent of the moment it is read.
+-- At least two letters: c_date's {y}, {m} and {d} are no paths.
+function UI.Breadcrumbs(text)
+    return (string.gsub(text, "{([^{}][^{}]+)}", function(path)
+        return UI.Colored("accent", path)
+    end))
+end
+
 local function ApplyShade(texture, entry)
     local r1, g1, b1, a1 = UI.Color(entry.from)
     local r2, g2, b2, a2 = UI.Color(entry.to)

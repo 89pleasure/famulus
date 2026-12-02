@@ -120,6 +120,10 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     the welcome page, once. A new guild member had waited for something to happen after
     installing and never typed `/fam`, so sharing stayed off. Not in combat (then only the chat
     line names `/fam`); a later login never opens it. Checked against the mock only.
+  - **Splash frame (`UI/Window/Splash.lua`, since 2026-12-02):** what has nothing to do with
+    features (the page over the window, its ground and sparks, the stage at the right, the
+    column's head, the rows, the foot) is `UI.Splash`, which the news page shares (see "What is
+    new"); the welcome page keeps its logic.
   - **Look:** an opaque page of its own below the head (frame level +100) that covers sidebar and
     content; the head keeps logo, name, tagline and close, the page's name is hidden
     (`window.area`). It draws the window's ground itself (grain, dusk, sparks of its own; while it
@@ -185,9 +189,10 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   after an update (most addons open one at login, and several updated at once pile up). Instead:
   - **Once per account a card in the live feed**, eight seconds after login (not under the
     loading screen): the logo as its crest (`news` in `UI.BookPictures`), "Famulus 0.2.0",
-    "3 new things", "Under "About" in the window", and in the slot of a reaction a button (`info`
+    "3 new things", "One click shows what's new", and in the slot of a reaction a button (`info`
     and the text "View", `ui_news_view`, since 2026-11-29; a friend's reaction button stays an
-    icon) that opens the window on About (`ns:ShowNews`, wins over the welcome page). 12 seconds, the
+    icon) that opens the news page (`ns:ShowNews`, wins over the welcome page; until 2026-12-02 it
+    opened About). 12 seconds, the
     feed's sound. Also with the live feed off (the owner's request, 2026-11-29): the card is
     Famulus's own, no friend's event, so the feed's options do not apply then ("keep" is set only
     while it runs); only its sound switch is asked.
@@ -200,20 +205,36 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     later and not in combat. Only plain releases (`%d+.%d+.%d+`) count, compared as numbers; a
     release is newer than its own alphas and betas (`NewsService.IsNewer`); a reported alpha,
     beta or `dev` is never announced, and a player on `dev` gets no card. The card: the logo,
-    "Famulus 0.5.0", "A newer version is out", the installed version and "About"; its button
-    ("View") opens About, where the row "Updates" names CurseForge and Wago (and the newer release, while
-    it is newer than what runs). No restart notice: `/reload` is enough (docs/testing.md).
+    "Famulus 0.5.0", "A newer version is out", the installed version and where to get it
+    ("You have 0.4.0. Get it from CurseForge or Wago"), without a button (since 2026-12-02,
+    when the rows "Updates" and "Idea" left About at the owner's request; until then its button
+    opened About, whose row "Updates" named CurseForge and Wago). The chat line at login still
+    names the newer release (`msg_login_newer`). No restart notice: `/reload` is enough (docs/testing.md).
   - **Until the news is seen**, a glowing dot on the minimap button (with a line in its tooltip)
-    and on "About" in the sidebar (`page.dot`). Seen means: About was in front of the player
-    (`RefreshNav` calls `NewsService.MarkRead`, signal `NEWS_READ`).
-  - **The news** is a card of its own at the top of About (`UI.NewsCard` in `UI/Window/News.lua`, the
-    tab's `news`; variant B of the owner's choice on the mockup "Famulus: Neuigkeiten auf
-    „Über“", claude.ai artifact `3nybWdTPGmUZpyvd9jANag`, 2026-11-28; first it was plain info rows
-    like those below, which the owner found plain after a look in game): an accent border
-    (`cardActive`), the logo with its glow, "NEW IN 0.2.0" in the accent and "What changed"
-    (`ui_news_heading`), then a row per piece of news with its icon on an accent tile
-    (`NewsService.ICONS`), title and text, at most 600 px wide. Rejected: A, three tiles side by
-    side (look best with exactly three, cramped with long texts). The texts (`ui_news_<n>_t`,
+    and on "About" in the sidebar (`page.dot`). Seen means: the news page was in front of the
+    player (`ns:ShowNews` calls `NewsService.MarkRead`, signal `NEWS_READ`); until 2026-12-02
+    About itself, which showed the news.
+  - **The news page (`UI/Window/NewsPage.lua`, since 2026-12-02, the owner's request: a proper
+    update screen in the welcome page's style; approach A of the spec
+    `docs/superpowers/specs/2026-12-02-update-screen-design.md`):** over the window on the splash
+    frame, like the welcome page: "NEW IN v0.6.0" (the version as the website names it), "What changed", a lede, a row per piece of news
+    with its icon lit, its kind as a pill ("New", "Improved", "Fixed": `kind` in
+    `NewsService.ITEMS`, `ui_news_kind_<kind>`), its title and a short line (`ui_news_<n>_s`), to
+    skim (the owner after the first look in game, 2026-12-02: the whole texts under the titles
+    were too long). A click chooses one (pointing does not); at the right its picture
+    (`preview`, `focus`) with the whole text (`ui_news_<n>`) below it, or without a picture its
+    title and text in the picture's place. One button at the foot, "Got it", leaves the window on the page it
+    showed. **Never opens by itself** (the owner: too many addons update at once, players click
+    everything away); only the news card's button and the row under About open it, and it marks
+    the news read. Closing
+    the window ends it; the next opening shows the window (or the welcome page, if still wanted).
+    Checked against the mock only, not yet seen in game.
+  - **Again from About (since 2026-12-02, the owner's request):** a row "What's new" ("See
+    what's new in Famulus v0.6.0.") with the button "Show what's new" (`about_news`), as the row
+    "Welcome" opens the welcome page.
+    From 2026-11-28 to 2026-12-02 About showed the news itself, as a card at its top
+    (`UI.NewsCard` in `UI/Window/News.lua`, the owner's choice B on the mockup "Famulus:
+    Neuigkeiten auf „Über“", claude.ai artifact `3nybWdTPGmUZpyvd9jANag`); git has it. The texts (`ui_news_<n>_t`,
     `ui_news_<n>`) and icons are written anew for a release that brings news (see "Course of a
     release" in docs/release.md); `RELEASE` names the version they belong to, so a release without
     news keeps the old ones and shows nothing new. The texts tell 0.6.0's highlights.
@@ -235,8 +256,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   Aliases"); no tabs in the results view. It leaves out an area's views while it is switched
   off; its settings, master switch included, are still found (greyed out). On a page without a sidebar the
   hits take the full width. A person (an alias, a fellow) is found by what their own
-  row says, not by the name of the page or tab ("o" found all 500 fellows through
-  the tab "Overview", now "Fellows"), and a tab shows at most 60 of them (`FELLOW_ROWS`), the rest as "N more" at the
+  row says, not by the name of the page or tab ("f" would find all 500 fellows
+  through the tab "Fellows"), and a tab shows at most 60 of them (`FELLOW_ROWS`), the rest as "N more" at the
   card's right: rows are never freed. A tab whose content is a book has a `search` that returns
   nothing; without one the search asks for its cards and built the book with every key.
 - **Drawing again (since 2026-11-28; checked against the mock only):** data signals
@@ -446,7 +467,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       `nearby` (Who is nearby): the feature's own cards on the feed's place
       (`nearbyFriends.Story`, the same layout as `feed`): friends and guild where the player
       arrives, and one who came; pointed at "guild" with or without the guild, at "cities" a
-      card in a city, faint while it would not come.
+      card in a city, faint while it would not come. `famulus` (only on the news page, since
+      2026-12-02): rows of Campfire › Readiness as the tab draws them (`UI.NearbyList`), the
+      logo lit for two who answered and faint for the third, framed in the accent.
     - **Aliases:** `chat` (four lines of chat, Borin under the alias as `AliasService.Format`
       writes it, also in the online notice), `tooltip` (the line `TooltipAliases` adds), `menu`
       (the entry `AliasMenu` adds), `bnet` (a Battle.net friend under the alias, with three
@@ -546,7 +569,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   drawn the first time it is needed, so no `/reload`; a window never switched costs nothing more.
   **A skin changes only the look, never where things stand or how large they are.** Only the
   window is made of surfaces (frame, sidebar's cards and tiles, rows' cards, the settings'
-  entries, detail and options box, the rail's cards, the news card, the bug report, and the
+  entries, detail and options box, the rail's cards, the bug report, and the
   widgets in `Base.lua`); the chronicle's cards, the live feed, the welcome page's own cards,
   the fellows and the pictures of the settings keep `UI.Card` and follow only the
   colours. Head and sidebar are a colour, no surface. No skins from other addons (no API, no
@@ -614,7 +637,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   game's own font, Friz Quadrata (weight `"heading"`: read from `GameFontNormal`, so a Russian
   client gets `FRIZQT___CYR.TTF`; it ships with the client and is not ours to bundle). Headings
   are the window's wordmark and page title, the sidebar's area names, section and settings
-  titles, the bug report's title, the news card's heading and the welcome page's titles; the
+  titles, the bug report's title and the titles of the welcome and news pages; the
   chronicle keeps its storybook font (`UI.SetDisplayFont`). Friz has one weight and lacks Polish
   letters, so headings are a reason more why Polish stays unoffered. On koKR/zhCN/zhTW clients the
   game font stays for everything. The three Commissioner files are Google Fonts' static

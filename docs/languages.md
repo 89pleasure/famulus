@@ -58,6 +58,17 @@ the index there says which file it is in.
     ("%s osiąga poziom %d"), one's own as a noun or impersonal ("Osiągnięto poziom %d",
     "Décès : %s"). Ukrainian addresses the player with "ви" (its past tense has no gender),
     French with "vous", Spanish, Italian and Polish informally.
+  - A path through the window (a breadcrumb) is written in braces with " » " between its
+    steps and no quotes, `{Settings » Appearance}`, with the names the window shows in that
+    language; `UI.Breadcrumbs` shows it in the accent without the braces (the owner, 2026-12-02:
+    paths always in the accent; before, quoted with " › " or written as "the Settings tab").
+    `ns.L` and `ns.Plural` do it for every text they read, so it reaches the window, the chat and
+    tooltips alike; the accent is the one of the moment the text is read. A path has at least two
+    letters (`c_date`'s `{y}` stays as it is). A single page is a path too (`{Settings}`,
+    `{%s}` for "About"). Where the grammar needs a case, a word before it takes it ("w sekcji
+    {Ustawienia}", "у розділі {Налаштування}"). The test counts the paths of every text against
+    English. A text sent to other players must hold no braces: a raid marker such as `{rt2}`
+    would turn into a colour code, so the code that sends it adds the marker (`GroupChat.lua`).
   - Names and zones are inserted as they are (nominative): phrase so that they fit (subject,
     colon, a preposition before a foreign name).
   - Game terms as the client of that language names them (French, Spanish, Italian); in Polish

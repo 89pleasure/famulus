@@ -203,3 +203,42 @@ SCENES.readiness = {
             on and Shared.SecondsText() or L.ui_preview_feed_off)
     end,
 }
+
+-- Who uses Famulus: rows of Campfire › Readiness as the tab draws them
+-- (UI.NearbyList), the logo before the whisper lit for whoever's Famulus
+-- answered and faint for who did not, framed in the accent. Shown by the
+-- news page (Core/NewsService.lua).
+local USERS_W = 520
+
+local function Nothing() end
+
+SCENES.famulus = {
+    Build = function(scene)
+        Shared.Ground(scene)
+        scene.holder = CreateFrame("Frame", nil, scene)
+        scene.list = UI.NearbyList(scene.holder)
+        scene.list:SetPoint("TOPLEFT")
+        scene.outline = Shared.Outline(scene.holder)
+    end,
+
+    Fill = function(scene)
+        local people, zone = {}, nil
+        for index, from in ipairs({ "friend", "guild", "battlenet" }) do
+            local person = ns.FellowService.SamplePerson(index)
+            zone = zone or person.zone
+            people[index] = {
+                name = person.name, class = person.class, sub = L["ui_near_from_" .. from],
+                level = tostring(person.level), place = zone, here = true,
+                famulus = index < 3 and { tip = L.ui_near_famulus_release:format(ns.NewsService.RELEASE) }
+                    or { tip = L.ui_near_famulus_off, off = true },
+            }
+        end
+        local height = scene.list:SetModel({
+            sections = { { title = L.ui_near_section_here:format(zone), note = tostring(#people), people = people } },
+            onWhisper = Nothing, onInterest = Nothing, onChoose = Nothing,
+        }, USERS_W)
+        Shared.Fit(scene, scene.holder, USERS_W, height)
+        local rows = scene.list.rows
+        Shared.Frame(scene.outline, rows[1].famulus, rows[#people].famulus, 6, 8)
+    end,
+}

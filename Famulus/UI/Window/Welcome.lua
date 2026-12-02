@@ -9,7 +9,8 @@
 -- It lies over the window below its head, on a ground of its own, and covers
 -- sidebar and content; UI/Window/Options.lua decides when. Built the first time it
 -- is shown. Three views: the start, a step, the end; start and step share
--- one build (a column at the left, a picture at the right, buttons at the foot).
+-- one build (a column at the left, a picture at the right, buttons at the foot),
+-- the splash frame the news page shares too (UI/Window/Splash.lua).
 
 local _, ns = ...
 local L = ns.L
@@ -113,16 +114,12 @@ end
 ---------------------------------------------------------------------------
 
 local COLUMN = 960 -- width of the end's title
-local LOGO = 36 -- the start's logo, beside its eyebrow
-local ROW_PAD, BADGE = 12, 30 -- the start's rows of the four areas
-local ROW_TEXT = ROW_PAD + 2 + BADGE + 14 -- where a row's text begins
 local BIG_H = 46 -- the end's large button
 local CHOICE_H = 34 -- the row to choose the look and its colours in (a chip's height)
-local SIDE = 48 -- room left and right of start and step
-local TEXT_W = 440 -- a step's text, and the start's column
-local STAGE_GAP, STAGE_H = 40, 340 -- the picture right of it
-local START_TOP, STEP_TOP = 40, 64 -- where column and picture begin
-local FOOT_H, FOOT_BUTTON = 76, 40 -- the row of buttons at the foot of start and step
+local Splash = UI.Splash
+local SIDE, TEXT_W = Splash.SIDE, Splash.TEXT_W
+local START_TOP, STEP_TOP = Splash.START_TOP, Splash.STEP_TOP
+local FOOT_H, FOOT_BUTTON = Splash.FOOT_H, Splash.FOOT_BUTTON
 local DONE_W, DONE_ROW = 720, 48 -- the end's list
 
 -- The start's rows: the four things Famulus does, as on the website. on():
@@ -143,51 +140,16 @@ local AREAS = {
     end },
 }
 
--- A row of the start, as an entry of a settings tab: the chosen one lies on
--- a card with the accent mark at its left. Pointing at it chooses it.
-local function CreateRow(parent, choose)
-    local row = CreateFrame("Button", nil, parent)
-    row:SetWidth(TEXT_W)
-    row.ground = UI.Surface(row, "card")
-    row.mark = row:CreateTexture(nil, "BORDER")
-    row.mark:SetPoint("TOPLEFT", 0, -ROW_PAD)
-    row.mark:SetPoint("BOTTOMLEFT", 0, ROW_PAD)
-    row.mark:SetWidth(2)
-    UI.Paint(row.mark, "accent")
-
-    local badge = CreateFrame("Frame", nil, row)
-    badge:SetSize(BADGE, BADGE)
-    badge:SetPoint("TOPLEFT", ROW_PAD + 2, -ROW_PAD)
-    row.badge = UI.Rect(badge, "control")
-    row.icon = UI.Icon(badge, "flag", 16, "textMuted")
-    row.icon:SetPoint("CENTER")
-    row.pill = UI.Pill(row)
-    row.pill:SetPoint("TOPRIGHT", -ROW_PAD, -ROW_PAD)
-
-    row.name = UI.Text(row, 14, "text", "heading")
-    row.name:SetPoint("TOPLEFT", ROW_TEXT, -ROW_PAD - 2)
-    row.line = UI.Text(row, 12, "textDim")
-    row.line:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -4)
-    row.line:SetWidth(TEXT_W - ROW_TEXT - ROW_PAD)
-    row.line:SetSpacing(3)
-    row:SetScript("OnEnter", choose)
-    row:SetScript("OnClick", choose)
-    return row
-end
-
--- Fills a row and sets its height.
+-- Fills a row of the start: one of the four areas, "Already on" on what runs.
 local function FillArea(row, area)
     local on = area.on()
-    row.badge:SetColor(on and "accentSoft" or "control")
-    row.icon:SetTexture(UI.media[area.icon])
-    UI.Tint(row.icon, on and "accent" or "textMuted")
-    row.pill:SetShown(on)
-    row.pill:Set(L.ui_welcome_on, true)
-    row.name:SetWidth(TEXT_W - ROW_TEXT - ROW_PAD - (on and row.pill:GetWidth() + 8 or 0))
-    row.name:SetText(area.name and L[area.name] or L["area_" .. area.key])
-    row.line:SetText(L["ui_welcome_" .. area.key])
-    local height = ROW_PAD + 2 + row.name:GetStringHeight() + 4 + row.line:GetStringHeight() + ROW_PAD
-    row:SetHeight(math.max(height, ROW_PAD * 2 + BADGE))
+    Splash.FillRow(row, {
+        icon = area.icon,
+        name = area.name and L[area.name] or L["area_" .. area.key],
+        line = L["ui_welcome_" .. area.key],
+        lit = on,
+        pill = on and L.ui_welcome_on or nil,
+    })
 end
 
 -- A large button: the page's main actions.
@@ -237,41 +199,8 @@ end
 -- page.embers are its sparks, to play while it is shown.
 function Welcome.Build(window, size, actions)
     local pixel = UI.Pixel(window)
-    local width = size.width - pixel * 2
-    local height = size.height - size.head - pixel * 2
-
-    local page = CreateFrame("Frame", nil, window)
-    page:SetPoint("TOPLEFT", window, "TOPLEFT", pixel, -(size.head + pixel))
-    page:SetSize(width, height)
-    -- Above everything the window holds below its head.
-    page:SetFrameLevel(window:GetFrameLevel() + 100)
-    page:EnableMouse(true)
-    page:EnableMouseWheel(true)
-    page:SetScript("OnMouseWheel", function() end)
-    -- Dragging it moves the window, as dragging the window does.
-    page:RegisterForDrag("LeftButton")
-    page:SetScript("OnDragStart", function()
-        window:StartMoving()
-    end)
-    page:SetScript("OnDragStop", function()
-        local stop = window:GetScript("OnDragStop")
-        if stop then
-            stop(window)
-        else
-            window:StopMovingOrSizing()
-        end
-    end)
-    page:Hide()
-
-    -- The window's ground, square at the top where the head joins: darker
-    -- towards the bottom, a glow behind the logo and sparks rising through it
-    -- all. The window's grain lies over the page.
-    UI.Rect(page, "window")
-    local dusk = page:CreateTexture(nil, "BACKGROUND", nil, 3)
-    dusk:SetPoint("TOPLEFT", page, "TOPLEFT", 3, -math.floor(size.height * 0.45 - size.head))
-    dusk:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -3, 3)
-    UI.Shade(dusk, "VERTICAL", "clear", "dusk")
-    page.embers = UI.Embers(page, 16, 0, width, height, 37)
+    local page = Splash.Build(window, size)
+    local width, height = page.width, page.height
 
     -- view: "start", "done" or the number of the step shown. switched: the
     -- features the steps switched on (id -> true), counted for the one line
@@ -298,24 +227,9 @@ function Welcome.Build(window, size, actions)
 
     -- The picture of start and step, at the right; one stage for both, placed
     -- by each. It shows what a feature would do, before it is on.
-    local stage = UI.Previews.Stage(page, width - SIDE * 2 - TEXT_W - STAGE_GAP, STAGE_H)
-    stage.lit = true
-    page.stage = stage
-    local function PlaceStage(top)
-        stage:ClearAllPoints()
-        stage:SetPoint("TOPLEFT", page, "TOPLEFT", SIDE + TEXT_W + STAGE_GAP, -top)
-    end
-
-    -- The line above the buttons at the foot of start and step.
-    local foot = UI.Line(page, "divider")
-    foot:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, FOOT_H)
-    foot:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, FOOT_H)
-    local function FootButton(parent, onClick, variant, padding)
-        local button = UI.Button(parent, onClick, variant)
-        button:SetHeight(FOOT_BUTTON)
-        button.padding = padding
-        return button
-    end
+    local stage = page.stage
+    local foot = page.foot
+    local FootButton = Splash.FootButton
 
     -----------------------------------------------------------------------
     -- Start: built like a step. At the left what Famulus is and its four
@@ -327,50 +241,32 @@ function Welcome.Build(window, size, actions)
     page.start = start
     page.area = "chronicle"
 
-    local logo = start:CreateTexture(nil, "ARTWORK")
-    logo:SetTexture(UI.media.logo)
-    logo:SetSize(LOGO, LOGO)
-    logo:SetPoint("TOPLEFT", SIDE, -START_TOP)
-    UI.Halo(start, logo, LOGO * 3.4, "accentHaze")
-    local eyebrow = UI.Text(start, 12, "accent", "semibold")
-    eyebrow:SetPoint("LEFT", logo, "RIGHT", 12, 0)
-    local title = UI.Text(start, 30, "text", "heading")
-    title:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -16)
-    title:SetWidth(TEXT_W)
-    title:SetJustifyH("LEFT")
-    local lede = UI.Text(start, 14, "textDim")
-    lede:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
-    lede:SetWidth(TEXT_W)
-    lede:SetJustifyH("LEFT")
-    lede:SetSpacing(4)
+    local head = Splash.Head(start)
+    local eyebrow, title, lede = head.eyebrow, head.title, head.lede
     page.eyebrow, page.title, page.lede = eyebrow, title, lede
 
     -- The chosen area: its row on a card, its picture on the stage.
     local rows
     local function ShowArea()
-        for index, row in ipairs(rows) do
-            local chosen = AREAS[index].key == page.area
-            row.ground:Set(not chosen and "none" or nil)
-            row.mark:SetShown(chosen)
-        end
         local area
-        for _, candidate in ipairs(AREAS) do
+        for index, candidate in ipairs(AREAS) do
             if candidate.key == page.area then
                 area = candidate
+                Splash.Choose(rows, index)
             end
         end
         local feature = ns.features[area.preview]
-        PlaceStage(START_TOP)
+        page:PlaceStage(START_TOP)
         UI.Previews.Show(stage, feature and feature.preview)
     end
     rows = {}
     for index = 1, #AREAS do
-        rows[index] = CreateRow(start, function()
+        rows[index] = Splash.Row(start, function()
             if page.area ~= AREAS[index].key then
                 page.area = AREAS[index].key
                 ShowArea()
             end
-        end)
+        end, true)
     end
     page.areas = rows
 
@@ -680,7 +576,7 @@ function Welcome.Build(window, size, actions)
             option:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -20)
         end
 
-        PlaceStage(STEP_TOP)
+        page:PlaceStage(STEP_TOP)
         UI.Previews.Show(stage, feature.preview)
         page.back:SetLabel(L.ui_welcome_back)
         page.on:SetLabel(on and L.ui_welcome_continue or (index == #steps and L.ui_welcome_last or L.ui_welcome_next))

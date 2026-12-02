@@ -362,9 +362,11 @@ SCENES.accent = {
 local LOOK_W, LOOK_H, LOOK_GAP = 190, 112, 56
 
 SCENES.skin = {
-    Build = function(scene, width)
+    Build = function(scene, width, height)
         Shared.Ground(scene)
         scene.looks = {}
+        -- In the middle of a taller stage (the news page), with the names below.
+        local top = math.max(34, math.floor((height - LOOK_H - 26) / 2))
         local ids = {}
         for _, id in ipairs(UI.SKINS) do
             if UI.SkinAvailable(id) then
@@ -378,7 +380,7 @@ SCENES.skin = {
             local drawers = UI.skins[id]
             local window = CreateFrame("Frame", nil, scene)
             window:SetSize(w, LOOK_H)
-            window:SetPoint("TOPLEFT", left + (index - 1) * (w + LOOK_GAP), -34)
+            window:SetPoint("TOPLEFT", left + (index - 1) * (w + LOOK_GAP), -top)
             drawers.window.Draw(window, {})
             local tab = CreateFrame("Frame", nil, window)
             tab:SetSize(64, 30)

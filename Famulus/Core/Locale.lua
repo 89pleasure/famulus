@@ -26,6 +26,16 @@ function ns:NewLocale(code)
     return strings
 end
 
+-- A path through the window ({Settings » Appearance}) in the accent, wherever
+-- the text goes (UI.Breadcrumbs, UI/Theme.lua). Never in a text sent to other
+-- players: a raid marker ({rt2}) is added by the code that sends it.
+local function Paths(text)
+    if ns.UI and ns.UI.Breadcrumbs and string.find(text, "{", 1, true) then
+        return ns.UI.Breadcrumbs(text)
+    end
+    return text
+end
+
 ns.L = setmetatable({}, {
     __index = function(_, key)
         local text = active and active[key]
@@ -36,7 +46,7 @@ ns.L = setmetatable({}, {
         if text == nil then
             return key
         end
-        return text
+        return Paths(text)
     end,
     __newindex = function()
         error("ns.L is read-only; add strings in Locales/*.lua", 2)
@@ -186,7 +196,7 @@ function ns.Plural(key, n)
     if text == nil then
         return key
     end
-    return text
+    return Paths(text)
 end
 
 -- Names as a sentence lists them: "Mira", "Mira and Borin", "Mira, Borin and

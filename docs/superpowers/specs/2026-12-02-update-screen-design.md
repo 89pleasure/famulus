@@ -47,13 +47,18 @@ of the welcome page, and wants both pages to share layout and structure.
   chooser) and builds start and step views from `UI.Splash`.
 - **`UI/Window/NewsPage.lua` (`UI.NewsPage`)**: one view. Eyebrow "NEW IN 0.6.0"
   (`ui_news_title`), heading "What changed" (`ui_news_heading`), a short lead, a row per piece
-  of news, the stage with the chosen row's picture. Only the chosen row shows its text, the
-  others their title (all three texts open do not fit above the foot); a click chooses, pointing
-  does not, so rows do not jump under the mouse. Foot: one primary button that closes the screen
+  of news, the stage with the chosen row's picture. After the first look in game (2026-12-02) every row shows its kind as a pill, its title and
+  a short line; the whole text stands at the right below the picture, or in its place when
+  there is none. A click chooses the row, pointing does not. Foot: one primary button that closes the screen
   and leaves the window on the page it shows.
 - **`Core/NewsService.lua`**: `News.ICONS` becomes `News.ITEMS = { { icon = "help", preview =
-  "feed" }, { icon = "sparkle", preview = "skin" }, { icon = "people", preview = "nearby" } }`
-  (`preview` optional: a row without one leaves the stage empty or shows the logo). `Model()`
+  "feed", focus = "death" }, { icon = "sparkle", preview = "skin" }, { icon = "people", preview = "famulus" } }`
+  (`preview` and `focus` optional; a row without a picture hides the stage). Corrected in review:
+  `feed` alone shows a level and a boss card, not the help offer (pointed at `death` it does);
+  `nearby` shows the cards of "Nearby", not the logo in "Readiness"; after the first look in
+  game (2026-12-02: a row without a picture leaves the right half empty) the scene `famulus`
+  shows it, so all three have one.
+  The pictures are chosen anew with each release's texts. `Model()`
   passes `preview` on. The news card's button keeps calling `ns:ShowNews()`, which now opens
   the news page instead of About; the card of a
   **newer release** (`UpdateStory`) keeps opening About, where the row "Updates" names CurseForge
@@ -69,8 +74,7 @@ of the welcome page, and wants both pages to share layout and structure.
   reserved for a newer release (`ui_update_card`, `UpdateStory`).
 - **Docs**: `docs/window.md` (welcome page, what is new), `docs/release.md` ("Course of a
   release" names `ICONS`; it becomes `ITEMS` with icon and picture).
-- Built on `main` after #190–#192 (campfire, `friends`); the pictures `feed`, `skin` and `nearby`
-  exist there.
+- Built on `main` after #190–#192 (campfire, `friends`).
 
 ## The assistant's calls
 
@@ -84,4 +88,4 @@ of the welcome page, and wants both pages to share layout and structure.
 
 - The exact API of `UI.Splash` (what is a parameter, what the page fills itself).
 - The update screen's text wording in the seven languages.
-- The tests in `tests/run.lua` for the new page and the moved code; the feature count stays 12.
+- The tests in `tests/run.lua` for the new page and the moved code; the feature count stays 13.

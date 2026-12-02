@@ -15,10 +15,6 @@ local AreaOn = O.AreaOn
 -- or the search while there is one.
 local function RefreshNav()
     local searching = O.searchText ~= ""
-    -- Whoever has the About page in front of them has seen the news.
-    if not searching and O.currentPage == "about" then
-        ns.NewsService.MarkRead()
-    end
     for _, id in ipairs(pageOrder) do
         local button, page = navButtons[id], pages[id]
         local selected = not searching and id == O.currentPage
