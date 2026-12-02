@@ -135,8 +135,7 @@ the index there says which file it is in.
   sidebar, the continuous background of header and sidebar. Visible on a screenshot from
   2026-11-24 (sample data): ring with progress and class icon (warrior) on the crest
   in a person's story.
-- **Clear line between chronicle and fellows (2026-11-24):** see "Chronicle and
-  fellows". Seen in game with the sample data (screenshots from the owner, 2026-11-24):
+- **Friends, stats and "Your story" (2026-11-24):** Seen in game with the sample data (screenshots from the owner, 2026-11-24):
   tab and rail "Friends", the stats cards, the filter row with "Show all" and "Your
   story" on one line, on the person's card "Set alias" and "In the chronicle"
   side by side, bosses with names as cards of their own, no entries from the chronicle in "Your

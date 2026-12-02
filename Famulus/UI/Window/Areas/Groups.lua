@@ -1,4 +1,5 @@
--- The campfire's tab "Groups": every group you were in, as a book, and the week beside it.
+-- The chronicle's tab "Groups": every group you were in, as a book, and the week beside it.
+-- It reads the campfire's record (FellowService), so it belongs to the campfire's main switch.
 
 local _, ns = ...
 local L = ns.L
@@ -12,7 +13,7 @@ local Duration, Span, SessionChapters, ShowStoryOf = O.Duration, O.Span, O.Sessi
 -- The tab "Groups": every group you were in, the newest first, as a book. A
 -- card per group (where, when, who, and how often the same people came
 -- together again), the people you met and the bond tiers you reached. It
--- tells only who was together with whom; what happened is the chronicle's.
+-- tells who was together with whom, when and where.
 -- The rail beside it sums up the week.
 ---------------------------------------------------------------------------
 

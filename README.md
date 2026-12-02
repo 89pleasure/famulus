@@ -20,7 +20,8 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 - **Chronicle:** tells what happened as a picture book, one chapter per session of play: level-ups,
   deaths, bosses, challenges, discovered zones, professions, abilities and special items. It can
   share this with friends and guild members who use Famulus too, and shows their news live as a
-  card on screen. A click on a friend's card celebrates it with them, or mourns a death.
+  card on screen. A click on a friend's card celebrates it with them, or mourns a death. Its tab Groups tells
+  who you were out with and when.
 - **Campfire:** remembers who you grouped with: when, where, how often, for how long, and
   which bosses you beat together. Your closest fellows and your bond with them, from Encounter to
   Inseparable. Optionally friends and guild only. Shows who of your friends and guild is in your

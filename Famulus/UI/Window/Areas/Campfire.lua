@@ -586,7 +586,6 @@ function layouts.campfire()
     end
     return {
         FellowsTab(),
-        O.GroupsTab(),
         O.ReadinessTab(),
     }, record
 end

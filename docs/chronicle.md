@@ -12,7 +12,8 @@ picture-book look are built and checked against the mock only.
 - **Structure:** area and category `chronicle`, data via `ns.ChronicleService`
   (`Modules/Chronicle/ChronicleService.lua`) in `FamulusDB.chronicle` (account-wide, outside the
   profiles, at most 2000 entries, kind and values instead of text; see "Limit" below). Tabs "Everyone", "My journey",
-  "Friends" (until 2026-11-24 "Companions", see "Chronicle and campfire") and "Settings"
+  "Friends" (until 2026-11-24 "Companions"), "Groups" (since 2026-12-02, see "Groups" in
+  docs/campfire.md) and "Settings"
   (until 2026-11-23 "Recording") (`layouts.chronicle`). In the project notes from before then, the
   chronicle's people are often still called "companions"; in the window and, since 2026-12-01, in
   the code they are "Friends" (`friends`).
@@ -1081,8 +1082,7 @@ picture-book look are built and checked against the mock only.
     characters enter their class with every own entry and at login (only if the
     chronicle already exists). The sample data have classes as with the fellows (Mira
     mage, Borin warrior, Lysa priest). Only stored for people with an entry or stats; the
-    rest drops out on loading. The fellows' data are deliberately not read (see
-    "Chronicle and campfire": each area stands on its own).
+    rest drops out on loading. The fellows' data are not read.
   - **Guild roster and friends list as a source (the owner's request, 2026-11-24, separate PR;
     checked against the mock only):** When the window shows the chronicle's "Everyone" or
     "Friends", it looks once into the friends list and guild roster (`SocialService.Classes`,
