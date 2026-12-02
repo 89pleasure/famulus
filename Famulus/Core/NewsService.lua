@@ -1,9 +1,10 @@
 -- What is new: no window after an update. Once per account a card in the
--- live feed says that there is news (its button opens it), and until the
--- player has looked, a dot on the minimap button and on "About" in the window.
--- The news itself is a card at the top of the About page (UI/Window/News.lua).
+-- live feed says that there is news (its button opens the news page over the
+-- window, UI/Window/NewsPage.lua), and until the player has looked, a dot on
+-- the minimap button and on "About" in the window, whose row "What's new"
+-- opens the news page again.
 --
--- The texts (ui_news_<n>_t, ui_news_<n>) and their ICONS are written anew for
+-- The texts (ui_news_<n>_t, ui_news_<n>) and their ITEMS are written anew for
 -- a release that brings news, and RELEASE names it; a release without news leaves them, and
 -- whoever already looked sees nothing. Saved account-wide in FamulusDB.news:
 -- { card = release, read = release }. A new install has seen it all (the
@@ -15,9 +16,17 @@ local News = {}
 ns.NewsService = News
 
 News.RELEASE = "0.6.0"
--- One per piece of news, its icon (a name from UI.media): ui_news_1 … ui_news_<n>.
-News.ICONS = { "help", "sparkle", "people" }
-News.COUNT = #News.ICONS
+-- One per piece of news: its kind (new, improved, fixed: ui_news_kind_<kind>),
+-- its icon (a name from UI.media) and the picture the news page shows for it
+-- (a scene of UI/Previews/, pointed at focus; without one the page shows only
+-- the text). Its texts: the title ui_news_<n>_t, a short line ui_news_<n>_s
+-- for the news page's rows, the whole text ui_news_<n>.
+News.ITEMS = {
+    { kind = "new", icon = "help", preview = "feed", focus = "death" },
+    { kind = "new", icon = "sparkle", preview = "skin" },
+    { kind = "new", icon = "people", preview = "famulus" },
+}
+News.COUNT = #News.ITEMS
 local DELAY = 8 -- seconds after login, so the card does not go under in the loading screen
 local SECONDS = 12 -- the card stays as long as the feed's longest
 
@@ -40,11 +49,13 @@ function News.MarkRead()
     end
 end
 
--- What the card on About shows (UI.NewsCard), in the language of the moment.
+-- What the news page and the card on About show, in the language of the moment.
 function News.Model()
     local L, items = ns.L, {}
-    for index, icon in ipairs(News.ICONS) do
-        items[index] = { icon = icon, title = L["ui_news_" .. index .. "_t"], text = L["ui_news_" .. index] }
+    for index, item in ipairs(News.ITEMS) do
+        items[index] = { icon = item.icon, preview = item.preview, focus = item.focus,
+            kind = L["ui_news_kind_" .. item.kind], title = L["ui_news_" .. index .. "_t"],
+            short = L["ui_news_" .. index .. "_s"], text = L["ui_news_" .. index] }
     end
     return { release = News.RELEASE, items = items }
 end
@@ -54,25 +65,24 @@ local function NotGiven()
 end
 
 -- A card of Famulus itself: whose (Famulus and the release) and what. Its
--- button opens the window on About; it is never "given", so the card stays.
-local function Card(release, title, detail)
+-- button, if any, calls open; it is never "given", so the card stays.
+local function Card(release, title, detail, open)
     return {
         kind = "news",
         texture = ns.UI.media.logoRound,
         chip = { text = "Famulus " .. release },
         title = title,
         detail = detail,
-        reaction = { icon = "info", label = ns.L.ui_news_view, given = NotGiven, give = function()
-            ns:ShowNews()
-        end },
+        reaction = open and { icon = "info", label = ns.L.ui_news_view, given = NotGiven, give = open } or nil,
     }
 end
 
--- The news card: how many, and where to find them.
+-- The news card: how many; its button opens the news page.
 function News.Story()
-    local L = ns.L
-    return Card(News.RELEASE, ns.Plural("ui_news_card", News.COUNT):format(News.COUNT),
-        L.ui_news_card_detail:format(L.cat_about))
+    return Card(News.RELEASE, ns.Plural("ui_news_card", News.COUNT):format(News.COUNT), ns.L.ui_news_card_detail,
+        function()
+            ns:ShowNews()
+        end)
 end
 
 -- Shows the card (also /fam news), or story, even with the live feed off:
@@ -157,10 +167,10 @@ local function Told(release)
     return told ~= nil and not News.IsNewer(release, told)
 end
 
--- The card of a newer release; About says where to get it.
+-- The card of a newer release: it says itself where to get it, without a button.
 function News.UpdateStory(release)
     local L = ns.L
-    return Card(release, L.ui_update_card, L.ui_update_card_detail:format(ns.version, L.cat_about))
+    return Card(release, L.ui_update_card, L.ui_update_card_detail:format(ns.version))
 end
 
 -- Shows the newest release told often enough, not the one whose timer

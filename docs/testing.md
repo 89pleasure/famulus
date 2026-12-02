@@ -119,6 +119,9 @@ the index there says which file it is in.
   game's statistics" under "Chronicle". `/fam test` found all 22 statistics; a real milestone
   (25 quests given up) was written and shared. Open: the money milestones with the coin letters
   (check "coins G S K" and the numbers in "milestone statistics"), an emote milestone.
+- **News page (2026-12-02, checked against the mock only, not yet in game):** see "What is new"
+  in `docs/window.md`. In game: `/run FamulusDB.news.read = nil`, then `/fam news` and its button
+  "View"; open: how the pictures look there, whether a row's click and "Got it" behave.
 - **Welcome page (2026-11-26, checked against the mock only, not yet in game):** see "Welcome
   page" in `docs/window.md`. To see it again in game: "About" › "Show welcome page"; as a new
   player would, with `/run FamulusDB.welcome = nil` and the four main features off.

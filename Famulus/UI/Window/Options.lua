@@ -44,6 +44,8 @@ local resetArmed, resetToken = false, 0
 -- The welcome page (UI/Window/Welcome.lua): whether it is shown, and the page once built.
 -- holdWelcome: the window opens for something asked for (an alias), not for it.
 local welcoming, holdWelcome, welcomePage = false, false, nil
+-- The news page (UI/Window/NewsPage.lua): whether it is shown, and the page once built.
+local newsShown, newsPage = false, nil
 local Render, PlayEmbers, SelectPage, RefreshState, OpenWelcome -- forward declarations
 
 local function AddPage(page)
@@ -90,17 +92,35 @@ local function BuildPages()
         InfoItem("version", function()
             return ns.version
         end),
-        -- Where to get an update; a newer release friends told of is named (Core/NewsService.lua).
-        InfoItem("update", function()
-            local release = ns.NewsService.Available()
-            return release and L.about_update_newer:format(release) or L.about_update_value
-        end),
         InfoItem("commands", function()
             return L.about_commands_value
         end),
-        InfoItem("idea", function()
-            return L.about_idea_value
-        end),
+        -- The news page once more (UI/Window/NewsPage.lua), as the news card's button opens it.
+        {
+            kind = "action",
+            id = "news",
+            label = function()
+                return L.about_news
+            end,
+            desc = function()
+                return L.about_news_value:format(ns.NewsService.RELEASE)
+            end,
+            button = function()
+                return L.about_news_button
+            end,
+            confirm = function()
+                return L.about_news_button
+            end,
+            armed = function()
+                return false
+            end,
+            usable = function()
+                return true
+            end,
+            click = function()
+                ns:ShowNews()
+            end,
+        },
         -- The welcome page once more, to switch the main features on later.
         {
             kind = "action",
@@ -158,7 +178,7 @@ local function BuildPages()
         id = "about",
         icon = "info",
         bottom = true,
-        dot = ns.NewsService.Unread, -- until the news has been seen
+        dot = ns.NewsService.Unread, -- until the news page has been seen; its button is here
         title = function()
             return L.cat_about
         end,
@@ -169,8 +189,6 @@ local function BuildPages()
                 blocks = function()
                     return { { items = about } }
                 end,
-                -- What is new in this release, as a card above the rest (UI/Window/News.lua).
-                news = ns.NewsService.Model,
             },
         },
     })
@@ -200,7 +218,7 @@ local function SearchBlocks(query)
                             -- An item whose help text changes (a list of names) says what to search in.
                             local text = item.find and item.find() or (item.label() .. " " .. item.desc())
                             -- A person is found by their own row, not by the name of the page:
-                            -- "o" would find every fellow through "overview".
+                            -- "f" would find every fellow through the tab "Fellows".
                             local person = PERSON_ROWS[item.kind]
                             local haystack = person and ns.Lower(text) or (ns.Lower(text) .. " " .. context)
                             if string.find(haystack, query, 1, true) then
@@ -364,6 +382,31 @@ local function ShowWelcome()
     welcomePage:Show()
 end
 
+-- The news page lies over the window as the welcome page does; its button
+-- leaves the window on the page it showed.
+local function ShowNewsPage()
+    if not newsPage then
+        newsPage = UI.NewsPage.Build(window, {
+            width = WIDTH,
+            height = HEIGHT,
+            head = HEAD,
+        }, {
+            done = function()
+                newsShown = false
+                PlayEmbers()
+                Render()
+            end,
+        })
+        PlayEmbers()
+    end
+    window.area:Hide()
+    if welcomePage then
+        welcomePage:Hide()
+    end
+    newsPage:Refresh()
+    newsPage:Show()
+end
+
 function OpenWelcome()
     welcoming = true
     DisarmReset()
@@ -374,6 +417,14 @@ end
 
 function Render()
     window.drawn = {}
+    if newsShown then
+        UI.CloseMenu()
+        ShowNewsPage()
+        return
+    end
+    if newsPage then
+        newsPage:Hide()
+    end
     if welcoming then
         UI.CloseMenu()
         ShowWelcome()
@@ -455,17 +506,6 @@ function Render()
         y = O.ChronicleBars(content, tab)
     else
         O.ChronicleBars(nil)
-    end
-    -- What is new, above the tab's cards (About).
-    local news = not searching and not off and tab.news and tab.news() or nil
-    if news then
-        window.news = window.news or UI.NewsCard(content)
-        window.news:ClearAllPoints()
-        window.news:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-        y = y + window.news:SetModel(news, width) + BLOCK_GAP
-        window.news:Show()
-    elseif window.news then
-        window.news:Hide()
     end
     -- The player's readiness, above the campfire's people.
     local readiness = not searching and not off and tab.readiness and tab.readiness() or nil
@@ -716,15 +756,18 @@ end
 
 -- The sparks move only while the window is open and the player wants them.
 -- wanted: false to stop them regardless of the option.
--- While the welcome page lies over the window, only its own sparks move.
+-- While the welcome or the news page lies over the window, only its own sparks move.
 function PlayEmbers(wanted)
     local playing = wanted ~= false and window ~= nil and window:IsShown() and ns:GetOption("general", "embers") == true
         and not UI.skins[UI.skin].still
     for _, set in ipairs(embers) do
-        set:SetPlaying(playing and not welcoming)
+        set:SetPlaying(playing and not welcoming and not newsShown)
     end
     if welcomePage then
-        welcomePage.embers:SetPlaying(playing and welcoming)
+        welcomePage.embers:SetPlaying(playing and welcoming and not newsShown)
+    end
+    if newsPage then
+        newsPage.embers:SetPlaying(playing and newsShown)
     end
 end
 
@@ -860,6 +903,11 @@ local function Build()
     end)
     window:SetScript("OnHide", function()
         UI.CloseMenu()
+        -- The news page was asked for once; the next opening shows the window.
+        newsShown = false
+        if newsPage then
+            newsPage:Hide()
+        end
         PlayEmbers(false)
         DisarmReset()
         O.ResetViews()
@@ -879,23 +927,24 @@ function ns:ToggleOptions()
     window:SetShown(not window:IsShown())
 end
 
--- Opens the window on the About page, where the news stands
--- (Core/NewsService.lua); asked for, it wins over the welcome page.
+-- Opens the window with the news page over it (the news card's button,
+-- Core/NewsService.lua); asked for, it wins over the welcome page, which comes
+-- again at the next opening.
 function ns:ShowNews()
     if not window then
         Build()
     end
+    ns.NewsService.MarkRead()
     holdWelcome = true
     if not window:IsShown() then
         window:Show()
     end
     holdWelcome = false
-    if welcoming then
-        welcoming = false
-        PlayEmbers()
-    end
-    SelectPage("about")
-    window.scroll:ScrollToTop()
+    welcoming = false
+    newsShown = true
+    RefreshNav()
+    PlayEmbers()
+    Render()
 end
 
 -- Opens the aliases page with the character or BattleTag in the input row,
@@ -912,12 +961,11 @@ function ns:EditAlias(name)
         window:Show()
     end
     holdWelcome = false
-    local wasWelcoming = welcoming
-    welcoming = false
-    if wasWelcoming then
-        PlayEmbers()
-    end
-    if wasWelcoming or O.currentPage ~= "aliases" or O.searchText ~= "" or CurrentTab().id ~= "names" then
+    -- It wins over the news page too; either page lay over the one below.
+    local covered = welcoming or newsShown
+    welcoming, newsShown = false, false
+    PlayEmbers()
+    if covered or O.currentPage ~= "aliases" or O.searchText ~= "" or CurrentTab().id ~= "names" then
         selectedTabs.aliases = "names"
         SelectPage("aliases")
     end

@@ -62,7 +62,7 @@ local function Build()
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Famulus", UI.Color("accent"))
         if ns.NewsService.Unread() then
-            GameTooltip:AddLine(L.ui_news_minimap:format(ns.NewsService.RELEASE, L.cat_about), UI.Color("accent2"))
+            GameTooltip:AddLine(L.ui_news_minimap:format("v" .. ns.NewsService.RELEASE, L.cat_about), UI.Color("accent2"))
         end
         GameTooltip:AddLine(L.ui_minimap_hint_click, 1, 1, 1)
         GameTooltip:AddLine(L.ui_minimap_hint_drag, UI.Color("textMuted"))

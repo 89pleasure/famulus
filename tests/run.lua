@@ -86,7 +86,9 @@ local function placeholders(text)
     for spec in text:gmatch("%%[sd]") do
         found[#found + 1] = spec
     end
-    return table.concat(found, ",")
+    -- And as many paths through the window ({Settings » Appearance}) as in English.
+    local _, paths = text:gsub("{[^{}]+}", "")
+    return table.concat(found, ",") .. (paths > 0 and (" paths " .. paths) or "")
 end
 do
 -- The keys ns.Plural picks by a number, from the source: only they may have
@@ -833,10 +835,12 @@ local function pageTab(text)
     end
 end
 
--- The welcome page (UI/Window/Welcome.lua), once it has been built.
-local function welcomePage()
+-- The welcome page (UI/Window/Welcome.lua), or with news the news page on the
+-- same splash frame (UI/Window/NewsPage.lua), once it has been built. (One
+-- function for both: the main chunk is near Lua's 200 locals.)
+local function welcomePage(news)
     for _, frame in ipairs(mock.frames) do
-        if frame.setup and frame.step and frame.done then
+        if (news and frame.newsRows) or (not news and frame.setup and frame.step and frame.done) then
             return frame
         end
     end
@@ -1713,6 +1717,16 @@ do
     SlashCmdList.FAMULUS("")
     check(page:IsShown(), "the next opening shows the welcome page again")
 
+    -- The news page asked for wins as well; the welcome page comes again later.
+    SlashCmdList.FAMULUS("")
+    ns:ShowNews()
+    check(window:IsShown() and welcomePage(true) and welcomePage(true):IsShown() and not page:IsShown() and FamulusDB.welcome == nil
+        and welcomePage(true).embers.playing and not page.embers.playing and sparkGroups() == 0,
+        "the news page asked for wins over the welcome page; only its own sparks move")
+    SlashCmdList.FAMULUS("")
+    SlashCmdList.FAMULUS("")
+    check(page:IsShown() and not welcomePage(true):IsShown(), "and the welcome page comes again at the next opening")
+
     -- All at once: the four on, then what runs, then the chronicle.
     mock.reset()
     mock.Click(page.all)
@@ -1746,8 +1760,9 @@ do
     for _, line in ipairs(mock.chat) do
         lines = lines + (line:find("features switched on", 1, true) and 1 or 0)
     end
-    check(lines == 1 and mock.chat[#mock.chat]:find("4 features switched on. You can change them under Settings.", 1, true) ~= nil,
-        "one line in the chat says how many")
+    check(lines == 1 and mock.chat[#mock.chat]:find("4 features switched on. You can change them under "
+        .. ns.UI.Colored("accent", "Settings") .. ".", 1, true) ~= nil,
+        "one line in the chat says how many, the path to the settings in the accent")
     local rows = visibleRows()
     check(not page:IsShown() and window.area:IsShown() and window.area.name:GetText() == "Chronicle"
         and tabButton("Everyone") and tabButton("Everyone").selected
@@ -2783,7 +2798,8 @@ do -- telling the group: challenges and first boss victories go to party chat
     ns:SetOption("general", "chatOutput", true)
     check(#mock.said == 1 and mock.said[1].chatType == "PARTY" and mock.said[1].text == "{rt2} Famulus: Challenge completed: Wanderer",
         "in a party a challenge goes to party chat with the marker: " .. tostring(mock.said[1] and mock.said[1].text))
-    check(FamulusDB.groupChatTold == true and lastChat():find(ns.L.msg_group_chat_told:format(ns.L.f_groupChat, ns.L.cat_general), 1, true) ~= nil,
+    check(FamulusDB.groupChatTold == true and lastChat():find(ns.L.msg_group_chat_told:format(ns.L.f_groupChat, ns.L.cat_general .. " » " .. ns.L.area_chronicle), 1, true) ~= nil
+        and lastChat():find(ns.UI.Colored("accent", "Settings » Chronicle"), 1, true) ~= nil,
         "the first line tells the player once where to switch it off, even with Famulus's chat feedback off")
     local told = #mock.chat
     Chronicle.Add("boss", { name = "Hogger", first = 1, t = time() - 42, probe = true })
@@ -6849,7 +6865,8 @@ do
         enable("readiness", false)
         sharing.enabled, sharing.Tell, sharing.TellAll = real[1], real[2], real[3]
         mock.Advance(0.1)
-        check(card:IsShown() and card.text:GetText() == "Switch on “Readiness” in Settings to tell your friends what you are up for."
+        check(card:IsShown() and card.text:GetText() == "Switch on “Readiness” under " .. ns.UI.Colored("accent", "Settings » Campfire")
+            .. " to tell your friends what you are up for."
             and not card.primary:IsShown(), "switched off, the card says how to switch it on: " .. card.text:GetText())
         mock.Advance(65) -- the wait for the new texts' fonts ends
     end)()
@@ -7459,22 +7476,114 @@ do
     local about = navButton(ns.L.cat_about)
     local chronicle = navButton(ns.L.area_chronicle)
     chronicle:GetScript("OnClick")()
-    FamulusDB.news.read = nil -- (the window may have opened on About, which reads the news)
+    FamulusDB.news.read = nil
+    about:GetScript("OnClick")()
+    check(about.dot:IsShown() and News.Unread(), "the window marks About with a dot, which About alone does not take away")
     chronicle:GetScript("OnClick")()
-    check(about.dot:IsShown() and News.Unread(), "the window marks About with a dot")
     window:Hide()
     FamulusDB.news.read = nil
+    check(News.Story().detail == ns.L.ui_news_card_detail, "the card says a click shows what is new")
+    News.Story().reaction.give()
+    local page = welcomePage(true)
+    check(window:IsShown() and page and page:IsShown() and not window.area:IsShown() and not News.Unread()
+        and not FamulusMinimapButton.dot:IsShown() and not about.dot:IsShown(),
+        "the card's button opens the news page over the window, and the dots go")
+    check(page.eyebrow:GetText() == "NEW IN v" .. News.RELEASE and page.title:GetText() == ns.L.ui_news_heading
+        and #page.rows == News.COUNT and page.rows[1].name:GetText() == ns.L.ui_news_1_t
+        and page.rows[1].line:GetText() == ns.L.ui_news_1_s and page.rows[News.COUNT].line:IsShown()
+        and page.rows[1].pill:IsShown() and page.rows[1].pill.text:GetText() == ns.L["ui_news_kind_" .. News.ITEMS[1].kind]
+        and page.rows[1].mark:IsShown() and not page.rows[2].mark:IsShown()
+        and page.detail.text:GetText() == ns.L.ui_news_1 and not page.detail.title:IsShown()
+        and page.stage:IsShown() and page.stage.current == News.ITEMS[1].preview and page.stage.focus == News.ITEMS[1].focus
+        and page.done.label:GetText() == ns.L.ui_news_done,
+        "the news page: a row each with kind, title and short line; the first chosen, its picture and whole text at the right")
+    check(not page.rows[2]:GetScript("OnEnter"), "pointing at a row does not choose it")
+    mock.Click(page.rows[2])
+    check(page.chosen == 2 and page.rows[2].mark:IsShown()
+        and not page.rows[1].mark:IsShown() and page.stage.current == News.ITEMS[2].preview
+        and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_2),
+        "a click chooses another row and shows its picture and text")
+    check(not page.detail.text:GetText():find("{", 1, true)
+        and page.detail.text:GetText():find(ns.UI.Colored("accent", "Settings » Appearance"), 1, true),
+        "a path through the window stands in the accent, without its braces")
+    -- (In functions of their own: the main chunk is near Lua's 200 locals.)
+    ;(function()
+        local picture = News.ITEMS[3].preview
+        News.ITEMS[3].preview = nil
+        mock.Click(page.rows[3])
+        check(page.chosen == 3 and not page.stage:IsShown() and page.detail.title:IsShown()
+            and page.detail.title:GetText() == ns.L.ui_news_3_t and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_3),
+            "a row without a picture shows its title and text in the picture's place")
+        News.ITEMS[3].preview = picture
+        -- "Who uses Famulus": the readiness tab's rows, the logo lit for two, faint for the third.
+        mock.Click(page.rows[2])
+        mock.Click(page.rows[3])
+        local scene = page.stage.scenes.famulus
+        local rows = scene and scene.list.rows
+        check(page.stage:IsShown() and page.stage.current == "famulus" and rows and rows[1].famulus:IsShown()
+            and not rows[1].famulus.logo:IsDesaturated() and rows[3].famulus.logo:IsDesaturated(),
+            "the picture of who uses Famulus: their rows, the logo lit for whoever answered")
+    end)()
+    -- Column and text end above the foot in every language, whichever row is chosen.
+    ;(function()
+        for _, language in ipairs(ns:GetLocaleCodes()) do
+            ns:SetOption("general", "language", language)
+            mock.Advance(0.1)
+            for index = 1, News.COUNT do
+                page.chosen = index
+                page:Refresh()
+                local column = 40 + 36 + 16 + page.title:GetStringHeight() + 10 + page.lede:GetStringHeight() + 22
+                    + (News.COUNT - 1) * 4
+                for _, row in ipairs(page.rows) do
+                    column = column + row:GetHeight()
+                end
+                local right = 40 + 340 + 18 + page.detail.text:GetStringHeight()
+                check(column <= page:GetHeight() - 76 - 8 and right <= page:GetHeight() - 76 - 8,
+                    "the news page fits above its foot in " .. language .. " with row " .. index .. " chosen")
+            end
+            if language == "deDE" then
+                check(page:IsShown() and page.title:GetText() == "Was sich geändert hat", "switching the language, the page follows")
+            end
+        end
+    end)()
+    ns:SetOption("general", "language", "enUS")
+    mock.Advance(0.1)
+    mock.Click(page.done)
+    check(not page:IsShown() and window.area:IsShown() and window.area.name:GetText() == ns.L.area_chronicle
+        and sparkGroups() > 0 and not page.embers.playing,
+        "its button leaves the window on the page it showed")
     ns:ShowNews()
-    check(window:IsShown() and not News.Unread() and not FamulusMinimapButton.dot:IsShown() and not about.dot:IsShown(),
-        "the card's button opens About, and the dots go")
-    local news = window.news
-    check(news and news:IsShown() and #news.rows == News.COUNT and news.rows[1].title:GetText() == ns.L.ui_news_1_t
-        and news.eyebrow:GetText() == ns.Upper(ns.L.ui_news_title:format(News.RELEASE))
-        and not news.rows[News.COUNT].line:IsShown() and news.rows[1].line:IsShown(),
-        "About shows the news as a card of its own, a row each with its icon")
-    check(news.rows[1].title:GetWidth() <= 600, "its lines stay short enough to read")
-    navButton(ns.L.area_chronicle):GetScript("OnClick")()
-    check(not news:IsShown(), "and only there")
+    mock.Click(page.rows[2])
+    window:Hide()
+    window:Show()
+    check(not page:IsShown() and window.area:IsShown() and page.chosen == 1,
+        "closed with the window, it does not come back by itself, and starts again at the first row")
+    about:GetScript("OnClick")()
+    ;(function()
+        local again
+        for _, row in ipairs(visibleRows()) do
+            if row.item.id == "news" then
+                again = row
+            end
+        end
+        check(again ~= nil and again.label:GetText() == ns.L.about_news and again.action.label:GetText() == ns.L.about_news_button,
+            "About offers the news page again, as it offers the welcome page")
+        mock.Click(again.action)
+        check(page:IsShown() and not window.area:IsShown(), "and its button opens it")
+        mock.Click(page.done)
+        check(not page:IsShown() and window.area.name:GetText() == ns.L.cat_about, "closed, About is where it was")
+    end)()
+    window:Hide()
+    check(News.UpdateStory("9.9.9").reaction == nil and News.UpdateStory("9.9.9").detail:find("CurseForge", 1, true),
+        "the card of a newer release says itself where to get it, without a button")
+    -- Asked for while the news page shows, an alias wins over it.
+    ns:ShowNews()
+    ns:EditAlias("Thrall")
+    check(not page:IsShown() and window.area:IsShown() and window.area.name:GetText() == ns.L.area_aliases
+        and sparkGroups() > 0 and not page.embers.playing, "over the news page an alias asked for shows the aliases page")
+    ns:ShowNews()
+    ns:EditAlias("Thrall")
+    check(not page:IsShown() and window.area:IsShown(), "also when the aliases page lay below it")
     window:Hide()
     local version = ns.version
 
@@ -7501,8 +7610,8 @@ do
     mock.Advance(10)
     card = Feed.Shown()[1]
     check(card and card.head:GetText() == "Famulus 0.5.0" and card.title:GetText() == ns.L.ui_update_card
-        and card.react.count:GetText() == ns.L.ui_news_view and FamulusDB.news.update == "0.5.0" and News.Available() == "0.5.0",
-        "after combat a card tells of the release two players run; its button opens About")
+        and not card.react:IsShown() and FamulusDB.news.update == "0.5.0" and News.Available() == "0.5.0",
+        "after combat a card tells of the release two players run, without a button")
     Feed.Clear()
     News.Heard("0.5.0", "garrosh")
     News.Heard("0.4.1", "jaina")

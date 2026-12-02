@@ -92,9 +92,10 @@ UI\Previews\Chronicle.lua
 UI\Previews\Campfire.lua
 UI\Previews\Aliases.lua
 UI\Previews\Settings.lua
+UI\Window\Splash.lua
 UI\Window\Welcome.lua
 UI\Window\Report.lua
-UI\Window\News.lua
+UI\Window\NewsPage.lua
 UI\Window\Shared.lua
 UI\Window\Items.lua
 UI\Window\Rows.lua
