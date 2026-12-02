@@ -77,6 +77,19 @@ guild channel), only known fields; `|` and control characters are removed.
   Friends are still greeted one by one. That addon messages in the guild channel arrive in Forever
   is shown by Guildy (it sends there). Names: guild roster and sender can deliver
   `Firstname Lastname-Realm` (that is how Guildy reads them); the key cuts that off.
+- **A new member who joined while the player was online (since 2026-12-02; checked against the
+  mock only):** the roster Famulus reads may not name them yet. Likely cause of a case in game on
+  2026-12-02 (the trace of that time is missing): a player was invited into the guild and
+  installed Famulus. They stayed unlinked with the owner, who had been online all along, until
+  the owner reloaded. Most likely the owner's roster did not name them yet, so their greeting `P`
+  was dropped. The owner had greeted the guild before they joined, so no greeting went the
+  other way either. The server gives the guild channel only to guild
+  members, so a `P` there counts as proof: the sender is taken as a guild member (`newcomers` in
+  `Sharing.lua`, trace "… greets the guild, though the roster does not name them yet"), and
+  `C_GuildInfo.GuildRoster()` asks for a fresh roster. They stay a member through roster updates
+  that do not name them yet. Once the roster names them, it says whether they are online. An
+  empty roster (out of the guild) drops them. The newcomer's "Joined Famulus" then arrives while
+  it is fresh, so it can still appear in the live feed.
 - **Relaying (the owner's request, 2026-11-19):** News from someone who is offline
   comes through a connected friend who has it. A greeting is followed
   by up to 20 offers `1~O~<who>~<time>` (since 2026-11-25 only about people who are currently not
