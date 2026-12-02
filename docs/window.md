@@ -236,7 +236,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   off; its settings, master switch included, are still found (greyed out). On a page without a sidebar the
   hits take the full width. A person (an alias, a fellow) is found by what their own
   row says, not by the name of the page or tab ("o" found all 500 fellows through
-  "overview"), and a tab shows at most 60 of them (`FELLOW_ROWS`), the rest as "N more" at the
+  the tab "Overview", now "Fellows"), and a tab shows at most 60 of them (`FELLOW_ROWS`), the rest as "N more" at the
   card's right: rows are never freed. A tab whose content is a book has a `search` that returns
   nothing; without one the search asks for its cards and built the book with every key.
 - **Drawing again (since 2026-11-28; checked against the mock only):** data signals

@@ -200,7 +200,7 @@ local function SearchBlocks(query)
                             -- An item whose help text changes (a list of names) says what to search in.
                             local text = item.find and item.find() or (item.label() .. " " .. item.desc())
                             -- A person is found by their own row, not by the name of the page:
-                            -- "o" would find every fellow through "overview".
+                            -- "f" would find every fellow through the tab "Fellows".
                             local person = PERSON_ROWS[item.kind]
                             local haystack = person and ns.Lower(text) or (ns.Lower(text) .. " " .. context)
                             if string.find(haystack, query, 1, true) then
