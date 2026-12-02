@@ -177,6 +177,22 @@ local function KeepAlways(db)
     end
 end
 
+local function Move(t, from, to)
+    if type(t) == "table" and t[from] ~= nil then
+        t[to], t[from] = t[from], nil
+    end
+end
+
+-- Step 5's settings: the chronicle's friends' section and the campfire's master switch.
+local function RenameSections(db)
+    local profile = db.profile
+    if type(profile) ~= "table" then
+        return
+    end
+    Move(profile, "companions", "friends")
+    Move(profile.categories, "fellows", "campfire")
+end
+
 local MIGRATIONS = {
     -- 1: the journal left with the quality-of-life features (2026-11-23).
     { account = function(db) db.journal = nil end },
@@ -209,6 +225,21 @@ local MIGRATIONS = {
             db.zones[ns.PlaceKey(id)] = nil
         end
     end },
+    -- 5: the code took the window's names (2026-12-01): the fellowship is the campfire, the
+    -- fellows' runs are its groups; the chronicle's companions are friends, their profiles stats.
+    { account = function(db)
+        RenameSections(db)
+        Move(db, "fellowRuns", "groups")
+        local chronicle = db.chronicle
+        if type(chronicle) == "table" then
+            Move(chronicle, "profiles", "stats")
+            if type(chronicle.stats) == "table" then
+                for _, told in pairs(chronicle.stats) do
+                    Move(told, "stats", "numbers")
+                end
+            end
+        end
+    end, character = RenameSections },
 }
 ns.MIGRATIONS = MIGRATIONS
 ns.DATA_VERSION = #MIGRATIONS

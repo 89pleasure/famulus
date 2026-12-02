@@ -927,12 +927,12 @@ button.react:hover { color: var(--text); border-color: var(--accent-line); }
 .pic--death { background: #2a2226; border-color: #40333a; color: #c8a9b3; }
 .pic--boss { background: #2e2416; border-color: rgb(242 169 59 / 0.5); color: #f2c36a; }
 
-/* ---------- The fellow travellers ---------- */
+/* ---------- The campfire ---------- */
 
 /* As in Famulus/UI/Fellows.lua: the three closest as tiles, everyone else in
    a list, and a person's story as their card beside a book. */
-.fellows__title { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
-.fellows > .fellows__title { margin-bottom: 14px; }
+.campfire__title { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+.campfire > .campfire__title { margin-bottom: 14px; }
 
 .ftiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .ftile {
@@ -982,7 +982,7 @@ button.react:hover { color: var(--text); border-color: var(--accent-line); }
 .badge { display: inline-block; padding: 2px 10px; border-radius: 0; border: 1px solid var(--control-border); background: rgb(255 255 255 / 0.03); font-size: 11.5px; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
 .badge.is-high { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
 
-.fellows__bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 36px 0 12px; }
+.campfire__bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 36px 0 12px; }
 .fsort { height: 34px; padding: 0 8px; border-radius: 0; background: var(--control); border: 1px solid var(--control-border); font-size: 13px; color: var(--text-dim); }
 
 .flist { padding: 4px 6px 6px; border-radius: 0; background: var(--card); border: 1px solid var(--card-border); box-shadow: var(--sheen); }
@@ -999,9 +999,9 @@ button.react:hover { color: var(--text); border-color: var(--accent-line); }
 .frow__last { font-size: 13px; color: var(--text-muted); }
 
 /* A person's story: the way back, the card, and the book of your days. */
-.fellows__back { display: inline-flex; align-items: center; gap: 6px; height: 34px; margin-bottom: 22px; padding: 0 14px 0 8px; border-radius: 0; border: 1px solid var(--control-border); background: rgb(255 255 255 / 0.03); font-size: 13.5px; font-weight: 500; color: var(--text-dim); transition: color 0.2s, background-color 0.2s; }
-.fellows__back:hover { color: var(--text); background-color: rgb(255 255 255 / 0.07); }
-.fellows__back .icon { transform: rotate(90deg); }
+.campfire__back { display: inline-flex; align-items: center; gap: 6px; height: 34px; margin-bottom: 22px; padding: 0 14px 0 8px; border-radius: 0; border: 1px solid var(--control-border); background: rgb(255 255 255 / 0.03); font-size: 13.5px; font-weight: 500; color: var(--text-dim); transition: color 0.2s, background-color 0.2s; }
+.campfire__back:hover { color: var(--text); background-color: rgb(255 255 255 / 0.07); }
+.campfire__back .icon { transform: rotate(90deg); }
 .fstory { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 36px; align-items: start; }
 .fstory__book .chapter:first-child { margin-top: 0; }
 .fprofile {
@@ -1021,10 +1021,10 @@ button.react:hover { color: var(--text); border-color: var(--accent-line); }
 .fprofile__first { margin-top: 14px; font-size: 13px; color: var(--text-dim); }
 .fprofile__buttons { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 18px; }
 
-/* The tabs Overview and Nearby above the fellow travellers. */
-.fellows__tabs { margin-bottom: 24px; }
-.fellows > .fellows__bar:first-child { margin-top: 0; }
-.fellows__note { margin-left: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+/* The tabs Fellows and Readiness above the campfire. */
+.campfire__tabs { margin-bottom: 24px; }
+.campfire > .campfire__bar:first-child { margin-top: 0; }
+.campfire__note { margin-left: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 
 /* The speech bubble that opens a whisper, beside a tile or a row (a button
    cannot hold another), and as the main button of a person's card. */
@@ -1040,7 +1040,7 @@ button.react:hover { color: var(--text); border-color: var(--accent-line); }
 .frow-box > .whisper { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
 .flist__heads { padding-right: 52px; }
 
-/* A row of "Nearby": level and how far from yours, the zone, the bond. */
+/* A row of "Readiness": level and how far from yours, the zone, the bond. */
 .nrow { grid-template-columns: 38px minmax(0, 1fr) 120px 130px 120px; }
 div.nrow:hover { background-color: transparent; }
 .nrow__level { font-size: 13px; font-weight: 500; color: var(--text-dim); white-space: nowrap; }

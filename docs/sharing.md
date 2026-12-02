@@ -41,7 +41,7 @@ guild channel), only known fields; `|` and control characters are removed.
   the sender during a boss fight): if what comes does not move the mark (a kind this version
   does not know, an entry from the future), entries are taken as they come, so two clients
   never ask each other in a circle. An entry that was passed on first (`via`) and then arrives
-  from the companion themselves counts as theirs from then on (`ToldAgain` in
+  from the friend themselves counts as theirs from then on (`ToldAgain` in
   `ChronicleService.lua` drops the `via`): the mark moves with it. Before, it stayed behind
   every passed-on entry, so each hello brought them all again, and the gap check asked for them
   once more on top.
@@ -78,7 +78,7 @@ guild channel), only known fields; `|` and control characters are removed.
   is shown by Guildy (it sends there). Names: guild roster and sender can deliver
   `Firstname Lastname-Realm` (that is how Guildy reads them); the key cuts that off.
 - **Relaying (the owner's request, 2026-11-19):** News from someone who is offline
-  comes through a connected companion who has it. A greeting is followed
+  comes through a connected friend who has it. A greeting is followed
   by up to 20 offers `1~O~<who>~<time>` (since 2026-11-25 only about people who are currently not
   online); whoever expects something new from them asks with `1~W~<who>~<since>` and gets
   the entries as `1~R~<who>~<time>~<kind>~…`, oldest first and in rounds of 20 like the own
@@ -87,22 +87,22 @@ guild channel), only known fields; `|` and control characters are removed.
   guild members and for people whose addon has answered directly in the last 30 days
   (`FamulusDB.chronicle.links`; a direct answer only comes from someone who has the player on
   the friends list or in the guild, which proves friendship on both sides). So nothing arrives
-  about strangers. Per person only one companion is asked per session, and `R` is only
+  about strangers. Per person only one friend is asked per session, and `R` is only
   accepted from them. Relayed entries carry `via` (shown as "via <Name>") and do not move
   the read pointer for the direct greeting (`NewestFrom(who)` without `withRelayed`), otherwise
   a lasting gap would appear if the relayer had missed something themselves. Limits:
-  a companion could fake entries about others, and a modified addon could ask about anyone;
+  a friend could fake entries about others, and a modified addon could ask about anyone;
   the answering side does not check this. Acceptable for levels, deaths and bosses. If someone
   removes the player from the friends list, they still count as connected for up to 30 days.
 - Messages, fields separated by `~`: `1~H~<time>` (greeting: "I have your news up to
   <time>"), `1~E~<time>~<kind>~k=v;k=v` (an entry), `1~S~<level>~id=n;id=n~<class>`
   (statistics and, since 2026-11-24, the class, e.g. `MAGE`; older versions do not send it
   and skip the field on receipt), `1~X~<time>~<kind>~<reaction>~k=v` (a reaction, see
-  "Reactions" below), `1~G` (up for a group, see "Up for a group" in docs/fellows.md; since
+  "Reactions" below), `1~G` (up for a group, see "Up for a group" in docs/campfire.md; since
   2026-11-30, older versions skip the letter), `1~B~<seconds>~<kinds>~<dungeon>~<when>` and
-  `1~I` (a readiness and an interest in one, see "Readiness" in docs/fellows.md; since
+  `1~I` (a readiness and an interest in one, see "Readiness" in docs/campfire.md; since
   2026-12-01, older versions skip the letters).
-- **Readiness (since 2026-12-01; checked against the mock only):** the fellowship's feature
+- **Readiness (since 2026-12-01; checked against the mock only):** the campfire's feature
   sends through `sharing.Tell(name, text)` (one friend whose Famulus answered, at once) and
   `sharing.TellAll(text)` (everyone who answered); the transport stays here. Received,
   `handlers.B` decodes (`Codec.DecodeReadiness`: seconds left as digits, a day at most; up to
@@ -125,7 +125,7 @@ guild channel), only known fields; `|` and control characters are removed.
   The receiver hands it to `NewsService.Heard`, which tells of a newer release (see "What is
   new" in docs/window.md), and keeps a hello's plain release per person for the session
   (`releases`, cleared with `linked`); `sharing.Famulus(name)` gives whether their Famulus
-  answered and that release, for the logo in "Nearby" (see docs/fellows.md). Both greetings together reach friends (hello by whisper) and the
+  answered and that release, for the logo in "Nearby" (see docs/campfire.md). Both greetings together reach friends (hello by whisper) and the
   guild (`P`) without a message of their own (the owner's decision, 2026-11-29).
 - **Reactions (the owner's request, 2026-11-25; checked against the mock only, not yet in
   game):** A click on a friend's card in the chronicle, or on the button of their card in the
@@ -168,7 +168,7 @@ guild channel), only known fields; `|` and control characters are removed.
   mock only.
 - Shared statistics (game IDs): 60 deaths, 107 creatures killed, 98 quests, 932 dungeons
   entered. They appear as "Stats" per person in the rail of the tab "Friends"
-  (`FamulusDB.chronicle.profiles`; in the code they are still called `profile`). Since
+  (`FamulusDB.chronicle.stats[<name>] = { level, numbers, t }`, `ChronicleService.Stats`). Since
   2026-11-25 the list is in `ChronicleService.STATISTICS` (before that on the feature, and the
   window reached into `ns.features.sharing` for it). Reading them walks every statistic the
   game keeps, so the answers to hellos that come within 30 seconds share one reading
@@ -217,7 +217,7 @@ guild channel), only known fields; `|` and control characters are removed.
   - **Two lanes:** at the front one's own entries (live and caught up, in chronological order),
     greetings, questions `W` and the stats after a live entry; at the back the stats in an answer,
     offers and relayed entries. One's own entries are at the front and in order on purpose:
-    the state at the companion's end ("I have your news up to …") must never
+    the state at the friend's end ("I have your news up to …") must never
     skip an entry they do not have, otherwise they would never get it. A live entry therefore
     waits behind the catching up. One's own entries are never turned away. For the rest there are
     100 (front) and 200 (back) slots; greetings are never turned away, otherwise a first contact
@@ -226,20 +226,20 @@ guild channel), only known fields; `|` and control characters are removed.
     oldest 20 own entries that are missing, plus the rest of their last second
     (`ChronicleService.OwnSince`; before that the newest 20, and anything missed beyond that was
     gone for good). Once the last of a full round is out, the next follows (`CatchUp`, marker
-    `more`). A round takes one's own entries for this companion out of the queue that are still
+    `more`). A round takes one's own entries for this friend out of the queue that are still
     waiting and newer than their state, and queues them again in chronological order (`skip`).
     That way a live entry that was already in the queue before the greeting does not go out before
-    the older ones. Known limit (already so before): the state is a second; if the companion has
+    the older ones. Known limit (already so before): the state is a second; if the friend has
     only one of two entries from the same second, they miss the other.
   - **Double greeting:** Both sides usually greet twice (on coming online and on first
     contact). The state in the greeting is only read when it is sent, at most one greeting waits
     per person, and a second greeting replaces the entries still waiting instead of doubling them.
     So the second greeting usually costs only itself and one stats message.
   - **Offers** are only about people who are currently not online (who say so themselves), and
-    not again while earlier ones to the same companion are waiting or they are less than 60
+    not again while earlier ones to the same friend are waiting or they are less than 60
     seconds ago (`OFFER_GAP`; since whispers go faster, the answer to the first
     greeting is usually already out when the second comes on first contact). A greeting after a
-    `/reload` by the companion therefore gets them again (before: once per session; a friend does
+    `/reload` by the friend therefore gets them again (before: once per session; a friend does
     not greet via `P` and got none after their `/reload`). A question `W` only counts as
     asked once it is in the queue; if the person asked goes offline or the client reports
     `TargetOffline`, the person is free again and is asked about at the next offer (`Unask`).
@@ -255,12 +255,12 @@ guild channel), only known fields; `|` and control characters are removed.
   numbers for "After" assume that whispers also count 10 plus 1):** A client logs in, N
   guild members with Famulus are online, ten more offline, the others have their
   news up to yesterday; 30 seconds after login they level up. Throttling is rebuilt as in the
-  wiki. The simulation is a script outside the repo; the companions in it
+  wiki. The simulation is a script outside the repo; the friends in it
   answer without throttling of their own, so the numbers are rather too favourable.
   - **Before:** Famulus sent two messages per second and did not evaluate the return value;
     whatever the client refused was gone. Lost at login: at N = 1 13 of 46 messages, at
     3 55 of 128, from 10 the queue (200 slots) also overflowed. The level-up reached two at
-    3, two at 5, eight at 10, five companions at 20, the last after up to 169 seconds.
+    3, two at 5, eight at 10, five friends at 20, the last after up to 169 seconds.
     Offers made up two thirds of the traffic at N = 10.
   - **After:** Nothing is lost through throttling. The level-up reaches everyone: at 5
     after 7, at 10 after 42, at 20 after 112, at 40 after 252 seconds. From 20 the back
@@ -271,7 +271,7 @@ guild channel), only known fields; `|` and control characters are removed.
     once to the guild; open are older versions and the order). Closed as "not planned" on
     2026-11-25 (the owner's decision after the assistant's check): its numbers assumed that
     whispers count 10 plus 1; with the budget by bytes a live entry to 40 members takes about
-    four seconds, the wait at login is the catching up, which goes to each companion
+    four seconds, the wait at login is the catching up, which goes to each friend
     separately anyway, and offers to the guild would reach every member on every login over
     the slower channel. Worth reopening if the `devLog` in game shows "whisper throttled".
     The limit for others' entries the issue also raised is in place (see "Limit" under
@@ -328,7 +328,7 @@ guild channel), only known fields; `|` and control characters are removed.
   not saved; two tables of columns filled in place, so reading the roster leaves no garbage.
   Everyone who reads the roster benefits: sharing (a `P` received then is answered, not taken
   as from a stranger; the trace says `guild roster came empty, keeping the last one: …`),
-  `SocialService.Circle` (no waiting, so the fellow travellers' cleanup does not stop at "still
+  `SocialService.Circle` (no waiting, so the fellows' cleanup does not stop at "still
   loading"), `Online`, `Classes` and "Who is nearby". The kept roster's online states and zones
   are those of when it came. Whether this was the cause of "Mel not linked" is not proven.
 - **Not checked in game:** whether whispered addon messages arrive the way name and sender

@@ -23,12 +23,12 @@
 -- day; a raid only counts them in `b`, so that forty people do not each
 -- keep every boss of the evening.
 --
--- Beside the people, the groups themselves, for the timeline: who was
+-- Beside the people, the groups themselves, for the tab "Groups": who was
 -- together with whom, when and where. One run lasts while anyone counts in
 -- the group; it goes on after a short break with one of the same people
 -- (a /reload, a disconnect), as a new "time together" would not begin.
 --
---   FamulusDB.fellowRuns = { {             -- oldest first, MAX_DAYS at most
+--   FamulusDB.groups = { {             -- oldest first, MAX_DAYS at most
 --       f = <start>, l = <end>,
 --       z = { "<zone>", ... },             -- where, in the order of time
 --       b = <bosses>,
@@ -41,7 +41,7 @@
 -- tidying up does not take them for a stranger. It is kept when someone
 -- stops being a friend; then it simply no longer matches.
 --
--- Modules/Fellows/RememberFellows.lua does the counting; the window reads.
+-- Modules/Campfire/RememberFellows.lua does the counting; the window reads.
 -- Changes are announced with the internal message FELLOWS_CHANGED. None of
 -- this needs the chronicle: what you did together is kept here.
 
@@ -56,7 +56,7 @@ local MAX_PEOPLE = 500 -- beyond this, whoever was seen longest ago is forgotten
 local MEET_GAP = 30 * 60 -- apart for this long, the next group is a new time together
 local MAX_DAYS = 30 -- days kept per person in the day log
 local MAX_KILLS = 12 -- bosses named per person and day
-local MAX_RUNS = 400 -- groups kept, whatever their age
+local MAX_GROUPS = 400 -- groups kept, whatever their age
 local MAX_ZONES = 6 -- zones a group keeps; the oldest give way
 
 -- Bond tiers: the time together (seconds) at which tier 1..4 starts.
@@ -165,18 +165,18 @@ local function Tally(person, guid, now, zone)
     person.zone = zone or person.zone
 end
 
-local function RunStore(create)
+local function GroupStore(create)
     local global = ns.global
     if not global then
         return nil
     end
-    local runs = global.fellowRuns
+    local runs = global.groups
     if type(runs) ~= "table" then
         if not create then
             return nil
         end
         runs = {}
-        global.fellowRuns = runs
+        global.groups = runs
     end
     return runs
 end
@@ -190,9 +190,9 @@ local function AddZone(run, zone)
     end
 end
 
--- Groups older than the day log go, and beyond MAX_RUNS the oldest.
-local function PruneRuns(runs, now)
-    while #runs > 0 and runs[1] ~= openRun and (#runs > MAX_RUNS or (runs[1].l or 0) < now - MAX_DAYS * 86400) do
+-- Groups older than the day log go, and beyond MAX_GROUPS the oldest.
+local function PruneGroups(runs, now)
+    while #runs > 0 and runs[1] ~= openRun and (#runs > MAX_GROUPS or (runs[1].l or 0) < now - MAX_DAYS * 86400) do
         table.remove(runs, 1)
     end
 end
@@ -203,7 +203,7 @@ local function RunFor(members, now, raid)
     if openRun then
         return openRun
     end
-    local runs = RunStore(true)
+    local runs = GroupStore(true)
     local last = runs[#runs]
     if last and not last.demo and now - (last.l or 0) < MEET_GAP then
         local shared = last.raid and raid or false
@@ -215,7 +215,7 @@ local function RunFor(members, now, raid)
             return last
         end
     end
-    PruneRuns(runs, now)
+    PruneGroups(runs, now)
     openRun = { f = now, l = now, z = {}, b = 0 }
     runs[#runs + 1] = openRun
     return openRun
@@ -223,8 +223,8 @@ end
 
 -- Takes people out of the groups (forgotten, tidied away); a group left
 -- with nobody in it goes too. gone: guid -> true.
-local function LeaveRuns(gone)
-    local runs = RunStore()
+local function LeaveGroups(gone)
+    local runs = GroupStore()
     if not runs then
         return
     end
@@ -326,8 +326,8 @@ end
 
 -- The groups of the last days, oldest first, and the one going on now (or
 -- nil). The tables are shared; callers must not change them.
-function FellowService.Runs()
-    return RunStore() or {}, openRun
+function FellowService.Groups()
+    return GroupStore() or {}, openRun
 end
 
 -- Ends every stretch in the group (logging out, switching off).
@@ -375,7 +375,7 @@ function FellowService.Forget(guid)
     end
     fellows[guid] = nil
     together[guid] = nil
-    LeaveRuns({ [guid] = true })
+    LeaveGroups({ [guid] = true })
     ns:Fire("FELLOWS_CHANGED")
     return person.name
 end
@@ -447,7 +447,7 @@ function FellowService.RemoveOutsiders(check, only)
         end
     end
     if removed > 0 then
-        LeaveRuns(gone)
+        LeaveGroups(gone)
         ns:Fire("FELLOWS_CHANGED")
     end
     return removed
@@ -538,11 +538,11 @@ function FellowService.Milestones(guid, person, now)
     return reached
 end
 
--- Sample people and their evenings, to look at the list and the timeline
+-- Sample people and their evenings, to look at the list and the groups
 -- without grouping for days: /fam fellows demo writes them, /fam fellows
 -- demo clear removes them. They carry `demo` and a GUID no real player has.
 -- Returns how many people were written or removed. They speak the addon's
--- language, not the client's; Mira, Borin and Lysa are the companions of
+-- language, not the client's; Mira, Borin and Lysa are the friends of
 -- ChronicleService.Demo.
 -- Their zones, the bosses of two of them and the people per language:
 -- Data/Samples.lua.
@@ -551,7 +551,7 @@ local DEMO_CLASSES = { { "MAGE", 40 }, { "WARRIOR", 38 }, { "PRIEST", 39 }, { "H
 
 -- One of the sample people (1 Mira ... 6 Ena) as a stored person looks,
 -- with hours, groups and bosses of their own; never stored. For the
--- pictures of the settings (UI/Previews/Fellows.lua).
+-- pictures of the settings (UI/Previews/Campfire.lua).
 local SAMPLE_TIMES = { -- { hours together, groups, bosses, last seen (hours ago), zone }
     { 26, 14, 34, 2, 2 }, { 19, 11, 21, 26, 4 }, { 8, 5, 9, 70, 3 },
     { 2, 2, 1, 120, 1 }, { 1, 1, 0, 200, 5 }, { 1, 1, 2, 300, 6 },
@@ -579,7 +579,7 @@ end
 -- ends the next day), the zones (DEMO_ZONES) and who was there (DEMO_PEOPLE,
 -- both in Data/Samples.lua), the whole time or as long as `part` says. Bosses fall in
 -- the first zone, with names in the two dungeons.
-local DEMO_RUNS = {
+local DEMO_GROUPS = {
     { -21, "19:00", "23:00", { 5 }, { 1 } },
     { -20, "18:00", "22:00", { 5 }, { 1, 2 } },
     { -17, "19:30", "23:30", { 1 }, { 1 } },
@@ -608,7 +608,7 @@ function FellowService.ClearDemo()
             end
         end
     end
-    local runs = RunStore()
+    local runs = GroupStore()
     if runs then
         for index = #runs, 1, -1 do
             if runs[index].demo then
@@ -623,7 +623,7 @@ function FellowService.ClearDemo()
 end
 
 function FellowService.Demo()
-    local fellows, runs = Store(true), RunStore(true)
+    local fellows, runs = Store(true), GroupStore(true)
     if not fellows or not runs then
         return 0
     end
@@ -652,7 +652,7 @@ function FellowService.Demo()
         people[index] = { name = name, class = DEMO_CLASSES[index][1], level = DEMO_CLASSES[index][2],
             firstLevel = 28 + index, times = 0, seconds = 0, bosses = 0, days = {}, demo = true }
     end
-    for _, sample in ipairs(DEMO_RUNS) do
+    for _, sample in ipairs(DEMO_GROUPS) do
         local from = At(sample[1], sample[2])
         local to = At(sample[1], sample[3], from)
         local run = { f = from, l = to, z = {}, b = sample.bosses or 0, who = {}, demo = true }
@@ -732,7 +732,7 @@ local function RunIsGood(run)
 end
 
 ns:On("DATABASE_READY", function()
-    local runs = RunStore()
+    local runs = GroupStore()
     if runs then
         for index = #runs, 1, -1 do
             if not RunIsGood(runs[index]) then
@@ -742,8 +742,8 @@ ns:On("DATABASE_READY", function()
         table.sort(runs, function(a, b)
             return a.f < b.f
         end)
-    elseif ns.global and ns.global.fellowRuns ~= nil then
-        ns.global.fellowRuns = nil
+    elseif ns.global and ns.global.groups ~= nil then
+        ns.global.groups = nil
     end
     local fellows = Store()
     if not fellows then

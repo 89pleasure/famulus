@@ -11,9 +11,9 @@ local Fellows = ns.FellowService
 
 local rememberFellows = ns:NewFeature({
     id = "rememberFellows",
-    category = "fellows",
+    category = "campfire",
     icon = "people", -- its entry in the settings (UI.media)
-    preview = "fellows", -- its picture there (UI/Previews/Fellows.lua)
+    preview = "fellows", -- its picture there (UI/Previews/Campfire.lua)
     default = false,
     requires = { "GetNumGroupMembers", "UnitGUID", "UnitName" },
     options = {

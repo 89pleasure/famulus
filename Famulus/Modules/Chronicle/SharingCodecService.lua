@@ -20,7 +20,7 @@
 --                         tells two entries of one second apart
 --   1~G                   up for a group (who is nearby)
 --   1~B~<seconds>~<kinds>~<dungeon>~<when>   the sender's readiness
---                         (Modules/Fellows/Readiness.lua): seconds left,
+--                         (Modules/Campfire/Readiness.lua): seconds left,
 --                         kinds "dungeon,quest", a dungeon's map ID or
 --                         empty, "now", "evening" or "day"; 0 and no kinds:
 --                         ended
@@ -114,7 +114,7 @@ function Codec.EncodeEntry(entry, who, before)
     return text
 end
 
--- The player's reaction to a companion's entry, as it is now, as "1~X~...".
+-- The player's reaction to a friend's entry, as it is now, as "1~X~...".
 function Codec.EncodeReaction(entry)
     return table.concat({ VERSION, "X", string.format("%d", entry.t), entry.k, entry.mine or "",
         EncodeFields(entry, Chronicle.MARKS) }, "~")
@@ -247,5 +247,5 @@ function Codec.DecodeStatistics(level, fields)
             stats[id] = value
         end
     end
-    return { level = Codec.Int(level) or 0, stats = stats }
+    return { level = Codec.Int(level) or 0, numbers = stats }
 end

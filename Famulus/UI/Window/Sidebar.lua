@@ -230,16 +230,16 @@ local function BuildSidebar()
     line:SetPoint("BOTTOMRIGHT", -20, bottom + 6)
 
     -- Who of friends and guild is playing right now, in the room the areas
-    -- leave; a click opens Fellowship › Nearby. Only while the fellowship's
+    -- leave; a click opens Campfire › Nearby. Only while the campfire's
     -- area is on; the lists are read only while "Nearby" is.
     local online = UI.OnlineNow(sidebar, SIDEBAR - 24, function()
-        selectedTabs.fellows = "nearby"
-        O.SelectPage("fellows")
+        selectedTabs.campfire = "readiness"
+        O.SelectPage("campfire")
     end)
     online:SetPoint("TOPLEFT", 12, -(top + 8))
     local look -- one reading of the lists per moment, however often the sidebar is drawn
     function online:Refresh()
-        self:SetShown(ns:IsCategoryEnabled("fellows"))
+        self:SetShown(ns:IsCategoryEnabled("campfire"))
         local feature = ns.features.nearbyFriends
         if not self:IsShown() or not (feature and feature.enabled) then
             look = nil

@@ -1,6 +1,6 @@
 -- Readiness: what the player is up for today ("The Deadmines, Questing, this
 -- evening"), shown to friends and guild members with Famulus at the campfire
--- (the fellowship's tab), and theirs to the player. Whoever would like to
+-- (the campfire's tab), and theirs to the player. Whoever would like to
 -- come along says so with a click. The live feed shows a friend's new
 -- readiness and an interest in the player's (LiveFeed.lua).
 --
@@ -22,9 +22,9 @@ local _, ns = ...
 
 local readiness = ns:NewFeature({
     id = "readiness",
-    category = "fellows",
+    category = "campfire",
     icon = "fire", -- its entry in the settings (UI.media)
-    preview = "readiness", -- its picture there (UI/Previews/Fellows.lua)
+    preview = "readiness", -- its picture there (UI/Previews/Campfire.lua)
     default = false,
     requires = { "C_ChatInfo.SendAddonMessage" },
 })

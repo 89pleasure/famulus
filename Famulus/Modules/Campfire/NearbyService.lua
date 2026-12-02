@@ -21,7 +21,7 @@
 --   NearbyService.Here() -> zone, level
 --       The player's own zone and level, without looking at the lists.
 --   NearbyService.Bond(person, now) -> tier, progress, seconds, guid or nil
---       If the person is a fellow traveller: the bond's tier, the way to
+--       If the person is a fellow: the bond's tier, the way to
 --       the next one (0..1), the time together and their GUID on the list.
 --   NearbyService.Ask()
 --       Asks the client for a fresh friends list and guild roster, at most

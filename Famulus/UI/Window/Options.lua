@@ -57,7 +57,7 @@ local function BuildPages()
         chronicle = function()
             return #ns.ChronicleService.Entries()
         end,
-        fellows = ns.FellowService.Count,
+        campfire = ns.FellowService.Count,
         aliases = ns.AliasService.Count,
     }
     local areaTabs = {}
@@ -200,7 +200,7 @@ local function SearchBlocks(query)
                             -- An item whose help text changes (a list of names) says what to search in.
                             local text = item.find and item.find() or (item.label() .. " " .. item.desc())
                             -- A person is found by their own row, not by the name of the page:
-                            -- "o" would find every fellow traveller through "overview".
+                            -- "o" would find every fellow through "overview".
                             local person = PERSON_ROWS[item.kind]
                             local haystack = person and ns.Lower(text) or (ns.Lower(text) .. " " .. context)
                             if string.find(haystack, query, 1, true) then
@@ -230,7 +230,7 @@ local function SearchBlocks(query)
 end
 
 -- The chosen page's tabs at the top of the content, left to right, with
--- Reset at the right end. In a fellow traveller's story the way back stands
+-- Reset at the right end. In a fellow's story the way back stands
 -- there instead; while searching there are none. A page with a single tab
 -- shows none.
 local function RefreshTabs()
@@ -419,9 +419,9 @@ function Render()
         UI.CloseMenu()
     end
 
-    -- A fellow traveller's story, if one is open and the person still there.
+    -- A fellow's story, if one is open and the person still there.
     local storyPerson, storyChapters
-    if not searching and not off and tab.overview and O.fellowStory then
+    if not searching and not off and tab.fellows and O.fellowStory then
         storyPerson, storyChapters = O.FellowStory(O.fellowStory)
         O.fellowStory = storyPerson and O.fellowStory or nil
     end
@@ -440,7 +440,7 @@ function Render()
 
     -- A tab with a rail leaves it the right part of the content.
     local railCards = not searching and not off and tab.rail and tab.rail() or nil
-    local overview = not searching and not off and not storyPerson and tab.overview and tab.overview() or nil
+    local overview = not searching and not off and not storyPerson and tab.fellows and tab.fellows() or nil
     local nearby = not searching and not off and tab.nearby and tab.nearby() or nil
     local aside = railCards and RAIL_GAP + RAIL_W or 0
     local width = railCards and BOOK_W or contentWidth
@@ -476,12 +476,12 @@ function Render()
     elseif window.readiness then
         window.readiness:Hide()
     end
-    -- Who is at the campfire, above the fellowship's overview.
+    -- Who is at the campfire, above the tab "Fellows".
     local strip = not searching and not off and not storyPerson and tab.strip and tab.strip() or nil
     if strip then
-        window.strip = window.strip or UI.CampfireStrip(content, function()
+        window.strip = window.strip or UI.ReadinessStrip(content, function()
             O.ResetViews()
-            selectedTabs.fellows = "nearby"
+            selectedTabs.campfire = "readiness"
             Render()
         end)
         window.strip:ClearAllPoints()
@@ -552,7 +552,7 @@ function Render()
         window.book:Hide()
     end
 
-    -- A fellow traveller's story or the overview of them all.
+    -- A fellow's story or the overview of them all.
     y = O.DrawFellows(content, y, width, top, storyPerson, storyChapters, overview)
 
     if nearby then
@@ -698,7 +698,7 @@ local function CreateContentTabs()
         return button
     end
 
-    -- In a fellow traveller's story: the way back to the overview.
+    -- In a fellow's story: the way back to the overview.
     bar.back = UI.Button(bar, function()
         O.fellowStory = nil
         Render()
@@ -986,7 +986,7 @@ end)
 ns:On("LOCALE_CHANGED", function()
     RequestRefresh("layout")
 end)
--- Data changed (an entry, an alias, a fellow traveller; the guild roster came,
+-- Data changed (an entry, an alias, a fellow; the guild roster came,
 -- so tidying up can count again). Only what shows it is laid out anew: an
 -- area's page, a settings tab that counts data (`live`) or the search. Other
 -- tabs only refresh their numbers and keep what is open on them.
@@ -1001,8 +1001,8 @@ end
 -- are drawn again (the campfire, the overview's strip), and the sidebar's
 -- "Online now".
 ns:On("NEARBY_CHANGED", function()
-    local shown = window and window:IsShown() and O.searchText == "" and O.currentPage == "fellows" and CurrentTab().id
-    if shown == "nearby" or (shown == "overview" and not O.fellowStory) then
+    local shown = window and window:IsShown() and O.searchText == "" and O.currentPage == "campfire" and CurrentTab().id
+    if shown == "readiness" or (shown == "fellows" and not O.fellowStory) then
         RequestRefresh("layout")
     elseif window and window:IsShown() then
         RequestRefresh("state")

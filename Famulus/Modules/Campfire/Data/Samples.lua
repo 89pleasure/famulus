@@ -1,7 +1,7 @@
--- Data of the fellow travellers: the samples' zones, the bosses of two of
+-- Data of the fellows: the samples' zones, the bosses of two of
 -- them and the people per language (/fam fellows demo, the settings'
 -- pictures). Read by FellowService at run time. Mira, Borin and Lysa are the
--- companions of the chronicle's samples (Modules/Chronicle/Data/Samples.lua).
+-- friends of the chronicle's samples (Modules/Chronicle/Data/Samples.lua).
 
 local _, ns = ...
 local FellowService = ns.FellowService

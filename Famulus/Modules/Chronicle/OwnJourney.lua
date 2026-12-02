@@ -272,7 +272,7 @@ function journey:PLAYER_LEVEL_UP(_, level)
 end
 
 -- Who was there goes into an entry: the names in a party, in a raid only
--- how many. Neither is shared with companions (Modules/Chronicle/Sharing.lua).
+-- how many. Neither is shared with friends (Modules/Chronicle/Sharing.lua).
 local function WithGroup(entry)
     local members = ns.GroupService.Members(true)
     if #members > 0 and ns.GroupService.InRaid() then

@@ -1,4 +1,4 @@
--- Previews for the fellowship and nearby friends.
+-- Previews for the campfire and nearby friends.
 
 local _, ns = ...
 local UI = ns.UI
@@ -74,7 +74,7 @@ local function List(scene, count)
     return list
 end
 
--- Remember fellow travellers: the closest companions' tiles, as in the
+-- Remember fellows: the closest fellows' tiles, as in the
 -- overview. Pointed at "raids": which groups count; at "friendsOnly":
 -- whom it remembers.
 local TILE_W, TILE_GAP = 200, 12

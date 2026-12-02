@@ -15,7 +15,7 @@ itself to, the following:
 1. **Modern, clear layout.** Polestar is the owner's favourite so far.
 2. **Playing together at the centre (the owner's decision, 2026-11-23).** Famulus is to improve,
    ease or extend playing among friends and in the community. The features are the
-   **chronicle**, the **fellow travellers** (shown as "Fellowship", see docs/fellows.md) and the **aliases** (since 2026-11-23). No unit frames,
+   **chronicle**, the **fellows** (shown as "Campfire", see docs/campfire.md) and the **aliases** (since 2026-11-23). No unit frames,
    action bars, guides, damage meters or the like.
    - **Order (the owner's decision, 2026-11-24):** The aliases come last of the three everywhere,
      in the addon (sidebar, master switches) as on the website (navigation, sections, texts) and
@@ -57,9 +57,9 @@ in `docs/`; read the matching file before you work in that area, and only then.
 | File | Content | Read when … |
 |---|---|---|
 | [docs/window.md](docs/window.md) | The window: layout (header, sidebar, tabs), areas, master switches, reset, search, colours and colour schemes, no light mode, accents and effects, background (grain, embers), cards, shape, fonts (Commissioner, Friz Quadrata for headings, how the client loads them) | you work on the window, widgets, colours, effects or fonts |
-| [docs/chronicle.md](docs/chronicle.md) | Chronicle: book with rail, chapter as a play session (route), picture book, weighting and layout of the cards, pictures, `ownJourney` (zones, professions, abilities, special items), sample entries, `companions`, live feed (`liveFeed`), class and name, what the client offers | you work on the chronicle, the books (`UI.ZigzagBook`, `UI.SingleRowBook`) or the live feed |
+| [docs/chronicle.md](docs/chronicle.md) | Chronicle: book with rail, chapter as a play session (route), picture book, weighting and layout of the cards, pictures, `ownJourney` (zones, professions, abilities, special items), sample entries, `friends`, live feed (`liveFeed`), class and name, what the client offers | you work on the chronicle, the books (`UI.ZigzagBook`, `UI.SingleRowBook`) or the live feed |
 | [docs/sharing.md](docs/sharing.md) | Sharing between players: protocol, guild, relaying, statistics, queue and throttling, catching up in rounds, analysis "Many users" | you work on addon messages or `Sharing.lua` |
-| [docs/fellows.md](docs/fellows.md) | Fellow travellers: data, counting, friends and guild only, cleanup, secret values, window (overview, "Your story", profile card), groups, bond, daily log, sample data, nearby (friends and guild in your zone) | you work on the fellow travellers |
+| [docs/campfire.md](docs/campfire.md) | Campfire: fellows (data, counting, friends and guild only, cleanup, secret values, tab "Fellows" with "Your story" and the person's card), groups, bond, daily log, sample data, nearby (friends and guild in your zone), readiness | you work on the campfire |
 | [docs/languages.md](docs/languages.md) | Languages: which ones and how they are chosen, clients without a language of their own, plural forms (`ns.Plural`), upper and lower case, fonts, how the translations are written, samples per language | you add or change texts, add a language or work on `Core/Locale.lua` |
 | [docs/aliases.md](docs/aliases.md) | Aliases: data, key, `chatAliases`, `tooltipAliases`, `aliasMenu`, other addons and `guildyAliases`, alias for a Battle.net account | you work on the aliases or on support for other addons |
 | [docs/testing.md](docs/testing.md) | Tests against the mock, state of checks in game (self-tests, bug 2026-11-24), testing in game (paths, `/fam test`, `/fam dev`, Lua errors, BugSack) | you test in game, hunt a bug from the game, work on the mock or want to know what is already confirmed in game |
@@ -72,9 +72,9 @@ in `docs/`; read the matching file before you work in that area, and only then.
 
 - **Loaded automatically:** A `CLAUDE.md` in a subfolder imports the matching file
   (`@…/docs/<file>.md`); Claude Code loads it as soon as a file there is read:
-  `Famulus/Modules/Chronicle/` (chronicle, sharing), `Famulus/Modules/Fellows/`,
+  `Famulus/Modules/Chronicle/` (chronicle, sharing), `Famulus/Modules/Campfire/`,
   `Famulus/Modules/Aliases/`, `Famulus/Locales/` (languages), `Famulus/UI/` (window; it also names which UI files belong to the
-  chronicle and to the fellow travellers), `tests/` (testing), `website/`, `.github/` (release).
+  chronicle and to the fellows), `tests/` (testing), `website/`, `.github/` (release).
   If you work outside these folders (for example `Core/`, `tools/`), read up yourself. A new
   `CLAUDE.md` under `Famulus/` is kept out of the zip by `.pkgmeta`, `website/CLAUDE.md` is removed
   by the workflow before publishing; anywhere else, check whether it would be published.
@@ -136,40 +136,40 @@ Researched facts (as of 2026-11-16, the game is patched often):
 | ~90 options, inconsistent defaults, a chat message per action | Few features, one rule for defaults, one summary line per action |
 | FlareUI without German; Polestar languages as extra addons | All languages built in and checked for parity by the test |
 
-## Chronicle and fellow travellers
+## Chronicle and campfire
 
 On 2026-11-24 the owner asked whether it makes sense to keep the two apart. The assistant's
 assessment: keep them apart, because they differ in their basis. The chronicle lives on your own
-events and on what friends with Famulus send (friends list and guild, shares data); the fellow
-travellers on the group roster (anyone from a group, strangers too, nothing is sent, up to 500
+events and on what friends with Famulus send (friends list and guild, shares data); the fellows
+on the group roster (anyone from a group, strangers too, nothing is sent, up to 500
 people; since 2026-11-24 on request friends and guild only). But they had grown into each other in
 four places: the same word "companions" for two circles of people, two "profiles", two books per
-person with partly the same cards, and the fellow travellers' boss names came from the chronicle.
-Of three variants (clear line; fellow travellers as the only place for people; merge), the owner
+person with partly the same cards, and the fellows' boss names came from the chronicle.
+Of three variants (clear line; fellows as the only place for people; merge), the owner
 chose **"clear line"**. The rule since then:
 
-- **The chronicle tells what happened; the fellow travellers show who you play with and how close
+- **The chronicle tells what happened; the fellows show who you play with and how close
   you are.** Nothing one area shows is repeated in the other; they refer to each other.
-- **Names:** The people of the chronicle are called "Friends" in the window (tab, rail, feature
-  "Follow my friends", texts of the live feed); "companions" now appears only with the fellow
-  travellers ("Closest companions"). The shared numbers are called "Stats" (German "Bilanz"), no
-  longer "profile". In the code `companions`, `ui_tab_companions`, `c_profiles` etc. stay.
+- **Names:** The window and the code use the same names (since 2026-12-01): the chronicle's
+  people are "Friends" (`friends`), their shared numbers "Stats" (German "Bilanz", `stats`); the
+  second area is the "Campfire" (`campfire`), its people the "Fellows" (`fellows`; German "Gefährten"; not "Companions", the word for
+  pets in WoW).
 - **Two books per person with different questions:** Chronicle › Friends, filtered to one person,
-  shows their own journey; "Your story" with the fellow travellers only what you share (days
+  shows their own journey; "Your story" with the fellows only what you share (days
   together, shared bosses, bond, first meeting). The entries "from <name>'s chronicle" there are
   gone. References: "In the chronicle" on the person's card, "Your story" above the filtered book
   of the chronicle; both only if the other area is switched on and knows the person.
-- **Each area stands on its own:** The fellow travellers remember the names of shared bosses
+- **Each area stands on its own:** The fellows remember the names of shared bosses
   themselves (`k` in the daily log) and read the chronicle only for the reference.
 - Implementation and terms are the assistant's decisions within the variant ("Friends", "Bilanz",
   "Stats", "In the chronicle", bosses with names only in groups). Checked against the mock only,
   not yet seen in game. The website follows since 2026-11-27 (tab "Friends", see docs/website.md).
-- **Ideas only the fellow travellers can do:** Regular groups (who is in a group together again
-  and again) are in the tab "Groups" since 2026-11-24 (see "Fellow travellers"); shared dungeons
+- **Ideas only the fellows can do:** Regular groups (who is in a group together again
+  and again) are in the tab "Groups" since 2026-11-24 (see "Fellows"); shared dungeons
   per person are proposed, not commissioned. The groups keep to the rule as well: they show who
   was out with whom and when, not what happened (no deaths, no own levels, bosses only as a
-  number). Since 2026-11-25 the fellow travellers also show who of the friends and guild is
-  nearby (tab "Nearby", see "Nearby" in docs/fellows.md): who you could play with right now,
+  number). Since 2026-11-25 the fellows also show who of the friends and guild is
+  nearby (tab "Readiness", see "Nearby" in docs/campfire.md): who you could play with right now,
   read from the friends list, Battle.net and the guild roster, nothing sent.
 
 ## Rules for new code

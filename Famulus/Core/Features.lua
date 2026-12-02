@@ -1,7 +1,7 @@
 -- Feature registry. A feature is the unit the player switches on or off.
 --
 --   local feature = ns:NewFeature({
---       id = "companions",            -- settings section and locale key
+--       id = "friends",            -- settings section and locale key
 --       category = "chronicle",       -- page in the settings window
 --       default = false,              -- enabled on a fresh install?
 --       requires = { "C_FriendList.GetNumFriends" },  -- client API the feature needs
@@ -36,7 +36,7 @@
 local _, ns = ...
 local L = ns.L
 
-ns.categories = { "chronicle", "fellows", "aliases" }
+ns.categories = { "chronicle", "campfire", "aliases" }
 
 -- Main features ("areas") each get an entry in the window's sidebar and a
 -- page layout of their own (UI/Window/Areas/). Every category belongs to
@@ -44,7 +44,7 @@ ns.categories = { "chronicle", "fellows", "aliases" }
 -- first. The aliases come last: they serve the other two.
 ns.areas = {
     { id = "chronicle", categories = { "chronicle" } },
-    { id = "fellows", categories = { "fellows" } },
+    { id = "campfire", categories = { "campfire" } },
     { id = "aliases", categories = { "aliases" } },
 }
 

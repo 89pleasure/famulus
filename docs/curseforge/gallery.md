@@ -15,7 +15,7 @@ The first picture shows real friends' names (the owner allowed them on the websi
 | File | Title | Description |
 |---|---|---|
 | `01-window-lemon.jpg` | The chronicle | Your friends' journeys as a picture book, one chapter per play session, with their stats beside it. |
-| `02-fellows.jpg` | Fellowship | Your closest companions and everyone you grouped with. |
+| `02-fellows.jpg` | Campfire | Your closest fellows and everyone you grouped with. |
 | `03-story.jpg` | Your story | Your bond with Mira, your numbers and every session together. |
 | `04-groups.jpg` | Groups | Who was out with whom, and who you play with most often. |
 | `05-feed.jpg` | Live feed | The newest card on top, older ones as rows. |

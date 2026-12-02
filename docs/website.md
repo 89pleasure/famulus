@@ -88,12 +88,12 @@ owner.
   are CSS animations. `prefers-reduced-motion` switches off all motion.
 - **Structure (since 2026-11-24, aliases last, see "Requirements"):** header (landscape, live
   feed cards beside the title) → the addon's window as a screenshot (see "Window in the header") →
-  01 Chronicle (the picture book with the tabs Everyone, My journey, Companions) →
-  02 Fellow travellers → 03 Live feed (can be triggered, position can be moved) → 04 Aliases (the
+  01 Chronicle (the picture book with the tabs Everyone, My journey, Friends) →
+  02 Campfire → 03 Live feed (can be triggered, position can be moved) → 04 Aliases (the
   window rebuilt and usable, below it chat and tooltip "in game") → 05 Screenshots ("What Famulus
   looks like in the game", since 2026-11-27, see "Gallery") → 06 Installation → 07 Help (see
   "Help") → footer (see "Footer and legal page"). A tinted background (`section--tinted`:
-  Fellowship, Aliases, Screenshots, Installation) alternates with the plain ground; the
+  Campfire, Aliases, Screenshots, Installation) alternates with the plain ground; the
   screenshots are tinted since 2026-12-01 (the owner: it needs a change of ground and the
   light like the others), so they and the installation follow each other tinted, which works
   because a tinted ground runs out into the plain one at 70 %. Since 2026-11-30 (the
@@ -109,14 +109,14 @@ owner.
   `#scene-foot`) stands behind the last section, since 2026-11-27 the help instead of the
   installation. The skip link and "What it does" lead to the chronicle (the arrow in the
   header has been gone since the window in the header).
-  Before: 01 Aliases, 02 Chronicle, 03 Fellow travellers, 04 Live feed. The demos show invented
+  Before: 01 Aliases, 02 Chronicle, 03 Fellows, 04 Live feed. The demos show invented
   people and the samples from `/fam chronicle demo`, with our own drawings instead of
   game icons. An alias from the aliases demo also appears in the picture book, in the
-  live feed banners and in the fellow travellers.
-- **Fellow travellers (2026-11-24, the owner's request; structure, texts and data decided by the
-  assistant, not yet seen by the owner):** Like the overview in the addon
+  live feed banners and in the fellows.
+- **Campfire section (2026-11-24, the owner's request; structure, texts and data decided by the
+  assistant, not yet seen by the owner):** Like the tab "Fellows" in the addon
   (`UI/Fellows.lua`), but without a window frame, so that the section does not depend on the
-  rebuilt window: three tiles "Closest companions" (rank, crest with ring, name in the
+  rebuilt window: three tiles "Closest fellows" (rank, crest with ring, name in the
   book font, bond, numbers, footer), below them "Everyone else" with a choice of
   sort order and a list. A click opens "Your story": on the left the profile card with the ladder
   of the bond, on the right the book of the days together ("Together on the road", bosses, "You
@@ -131,7 +131,7 @@ owner.
 - **Adapted to the new window structure (2026-11-24, the owner's request; the details of the
   implementation were decided by the assistant, not yet seen by the owner):**
   - **Window:** as in the addon, a header with the logo, the three areas as tabs with a counter
-    (Chronicle, Fellow travellers, Aliases; only Aliases usable), "Settings" and "About" on the
+    (Chronicle, Campfire, Aliases; only Aliases usable), "Settings" and "About" on the
     right; sidebar with search, name and description of the aliases, master switch, the
     sub-areas "Names" and "Settings" and "x of 10 active"; in the content the title of the
     sub-area and "Reset" with a confirmation (only on "Settings"). Because the header needs width,
@@ -147,8 +147,8 @@ owner.
     below.
   - **Chronicle:** chapter head on one line, repetitions bundled (for that, yesterday's sample
     data has three deaths in Uldaman and two levels for Borin), beside it the rail as in the
-    addon (Everyone: week and companions; My journey: week and professions; Companions:
-    profiles). A click on a companion filters the book, in one column as in the addon (`.is-single`); My journey and "Your story" read in one column too (since 2026-11-29). Below 980 px the rail sits between the
+    addon (Everyone: week and friends; My journey: week and professions; Friends:
+    stats). A click on a friend filters the book, in one column as in the addon (`.is-single`); My journey and "Your story" read in one column too (since 2026-11-29). Below 980 px the rail sits between the
     tabs and the book. The chapter head is built as in the addon (`TitleChapter`) from the shown
     events (`chapterHead` in `main.js`): zone of the most events, levels only from your own.
 - **Review 2026-11-24** (a pass in the browser and in the code, released by the owner to be
@@ -431,7 +431,7 @@ owner.
   aliases and the installation, two columns (one below 760 px), each picture a link to its
   large version in a new tab, a caption below (`sh_<name>`) and its own alt text
   (`sh_<name>_alt`). Pictures (`assets/shots/<name>-<width>.webp`, cut with
-  `tools/make_shot.js` from the same screenshots): `fellows` (Overview, 15.35.04), `story`
+  `tools/make_shot.js` from the same screenshots): `fellows` (tab "Fellows", 15.35.04), `story`
   (Mira, 15.35.17), `groups` (15.36.03), `feed` (`/fam feed test` over the game world, 15.44.25,
   2233 × 1380 at x 1418, y 60, the window's shape and about the same scale as the window shots;
   the first crop, 1110 × 687 at x 1980, y 230, was blown up past its size in the slider and the
@@ -572,7 +572,7 @@ owner.
   - Checked at 1440, 1024, 768 and 375 px in all five languages: the hero's title on two lines,
     the aliases' title on one line from 768 px up, the fact chips in one row at 1440 px, no
     horizontal scrolling; text cut with "…" only where English cuts it too (the slim live feed
-    rows, the fellow travellers' list), plus the Spanish and French boss row in the header's
+    rows, the fellows' list), plus the Spanish and French boss row in the header's
     feed ("Victoria sobre Archaedas"). After the scenes of #92 again at 1440, 1024 and 375 px:
     the navigation with both dropdowns keeps room (at least 161 px between links and buttons at
     1024 px, French); the language menu switches all five; the scene names translated; the legal
@@ -668,13 +668,13 @@ owner.
   German and English, no messages in the console; colour schemes not this time. After the
   review (2026-11-24): window header re-measured at 375 to 1081 px in both languages, tabs via
   keyboard, focus, reading aloud and moving checked by script. "Reduced motion" could not be
-  switched on in the app's browser and is still unchecked. The fellow travellers (2026-11-24) at
+  switched on in the app's browser and is still unchecked. The fellows (2026-11-24) at
   1440, 1024, 768 and 375 px in both languages: tiles, list, sort order, opening
   and closing the story (focus returns), "Set alias", "In the chronicle"; no messages in the
   console, no horizontal scrolling.
 - **Texts brought up to date (2026-11-27, issue #50, first step; the owner chose "texts first"):**
   the chronicle's people are "Friends" (tab, rail, texts), a chapter is a play session, reactions
-  in the chronicle and the live feed, "Who is nearby" and whispering in the fellow travellers' lead,
+  in the chronicle and the live feed, "Who is nearby" and whispering in the fellows' lead,
   the welcome page in step 3 of the installation. The release box no longer says "alpha" or "beta"
   (the owner's choice: a wording true before and after `v0.1.0`, because the page goes live with
   every merge) and points to `/fam report` and the GitHub issues. Still behind the addon then:
@@ -688,7 +688,7 @@ owner.
   at 1440 px); chronicle point 1 "Shared with your friends" instead of "Famulus talks to
   Famulus", with friends without Famulus showing up via "Follow my friends"; point 2 says that a
   mutual friend's Famulus passes on news of a friend who is offline (as `docs/sharing.md`); point 3
-  ends on privacy instead of aliases; the fellow travellers' second point is "Who is nearby"
+  ends on privacy instead of aliases; the fellows' second point is "Who is nearby"
   (the old "Your story together" repeated the lead); the aliases open with a scene ("Grimtusk"
   is Tom); "Famulus adds to Blizzard's interface without replacing anything" instead of
   "Blizzard's interface stays untouched"; installation names the CurseForge app first (the
@@ -710,7 +710,7 @@ owner.
     its right. Weights as `WEIGHT` in `UI/ChronicleEntries.lua` (`weightOf`): light 80 %, medium 90 %,
     heavy 100 % of the column, a narrower card hangs on the line; picture 40/48/56 px; square
     dots of 5/7/9 px instead of icons on the line, only a heavy one glowing, a light one muted
-    (in the fellow travellers' book too). The
+    (in the fellows' book too). The
     sentences have no place (`c_death_nowhere`, `c_deaths_nowhere`), except a zone discovered,
     which names itself in the book and the rail (`c_zone`, a run `c_zones`; the feed keeps
     `c_zone_nowhere`), as in the addon since 2026-11-29.
@@ -745,10 +745,10 @@ owner.
     one but the whisper lights up and lets the card go. The section's autoplay shows the new cards too;
     the hero keeps its six events (its death gets the help button). Checked at 800 and 375 px, English and German, no
     horizontal scrolling, no console messages.
-  - **Fellow travellers:** tabs "Overview" and "Nearby" above the demo (`#fellows-tabs`). Nearby
+  - **Campfire:** tabs "Fellows" and "Readiness" above the demo (`#campfire-tabs`). Readiness
     as `UI.NearbyList`: "Here in Tanaris", "Similar level" (up to 5 apart) and "Also online",
     rows with crest, name and below it name, class and where from, level with the difference to
-    yours (40), zone (yours in the accent), bond, whisper; a fellow traveller's row opens the
+    yours (40), zone (yours in the accent), bond, whisper; a fellow's row opens the
     story. A new person only there: Garrick Stonehand, guild, level 22 in Westfall. Speech
     bubbles (`i-chat`, from `tools/make_media.py`) on the tiles, the rows and the person's card;
     on the page a click says in the hint below the demo what the game would do (`#fw-said`).
@@ -759,7 +759,7 @@ owner.
     duration, as in the addon). A day of the log is one session, as in the addon. Not built:
     "Forget", the card of Nearby (only in the live feed's demo since 2026-12-01), "Where your people are", the tab "Groups".
   - **Class colours (2026-11-27, the owner's request after the addon's #83):** a class named in
-    the fellow travellers' tiles, list, the person's card and the rows of Nearby stands in the
+    the fellows' tiles, list, the person's card and the rows of Nearby stands in the
     addon's muted colour (`.cls--<class>` in `styles.css`, the values of `class<FILE>` in
     `UI/Theme.lua`; `classWord`, `levelClass` and `joined` in `main.js` build the line as nodes).
     The game's tooltip below the aliases window keeps the game's look. The page has nobody out of
@@ -775,12 +775,12 @@ owner.
   across the top (logo and name, then the chosen page's name, without a line below it since
   2026-11-30 as in the addon, close), a sidebar that is the same on every page (search, the three
   areas as cards with a tile, the name and a muted
-  number at the right: Chronicle 18 and Fellowship 6 as the page's demos have them, Aliases the
+  number at the right: Chronicle 18 and Campfire 6 as the page's demos have them, Aliases the
   live count, `#alias-count`, "Off" while its main switch is off; below a line Settings and About
   as rows). The Aliases card and the Settings row are buttons (`data-tab`, the chosen one with
-  `aria-current`, the fading accent and the glowing bar); Chronicle, Fellowship and About do
+  `aria-current`, the fading accent and the glowing bar); Chronicle, Campfire and About do
   nothing. Aliases shows the list alone. Settings shows the Settings page's tabs (General,
-  Chronicle, Fellowship, Aliases, Appearance, Language & time; only Aliases is chosen, the others
+  Chronicle, Campfire, Aliases, Appearance, Language & time; only Aliases is chosen, the others
   are pictures) with "Reset" at their right end, asking first, and below them Settings › Aliases:
   a list of the entries (`ALIAS_FEATURES` in `main.js`: the main switch `master`, chosen first as
   in the addon, then chat, tooltip, menu, Battle.net characters and Guildy, as if Guildy were

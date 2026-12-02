@@ -8,7 +8,7 @@ local SCENES = Previews.scenes
 local Shared = Previews.Shared
 local TextWidth = UI.TextWidth
 
-local AREA_ICONS = { chronicle = "flag", fellows = "people", aliases = "tag" }
+local AREA_ICONS = { chronicle = "flag", campfire = "people", aliases = "tag" }
 local NAV_ROW = 36
 
 -- The master switches: the main features in the sidebar, as the window

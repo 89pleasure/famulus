@@ -441,6 +441,26 @@ do
     check(not marked.zones["Moonglade"] and not marked.zones["m1450"] and not marked.zones["Alterac Mountains"]
         and not marked.zones["m1416"] and marked.zones["Westfall"] and marked.zones["m102"],
         "step 4 forgets the two zones every character had pre-marked, by name and key, and keeps the rest")
+
+    -- Step 5: the code took the window's names.
+    local renamed = { dataVersion = 4,
+        profile = { companions = { enabled = false }, rememberFellows = { raids = true }, categories = { fellows = false } },
+        fellows = { ["Player-1"] = { name = "Mira" } }, fellowRuns = { { f = 1 } },
+        chronicle = { profiles = { Mira = { level = 40, stats = { [60] = 14 } } } } }
+    local charRenamed = { dataVersion = 4, profile = { companions = { enabled = true }, categories = { fellows = true } } }
+    ns.MigrateSaved(renamed, "account")
+    ns.MigrateSaved(charRenamed, "character")
+    ns.MigrateSaved({ dataVersion = 4, profile = "broken", chronicle = { profiles = { x = 1 } } }, "account")
+    local p = renamed.profile
+    check(p.friends.enabled == false and p.companions == nil and p.rememberFellows.raids == true
+        and p.categories.campfire == false and p.categories.fellows == nil,
+        "step 5 moves the friends' settings and the campfire's master switch to their new names")
+    check(renamed.fellows["Player-1"].name == "Mira" and renamed.groups[1].f == 1
+        and renamed.fellowRuns == nil and renamed.chronicle.stats.Mira.numbers[60] == 14
+        and renamed.chronicle.stats.Mira.stats == nil and renamed.chronicle.profiles == nil,
+        "the fellows stay; their groups and the friends' stats move")
+    check(charRenamed.profile.friends.enabled == true and charRenamed.profile.categories.campfire == true,
+        "a character's own settings as well")
 end
 mock.Fire("PLAYER_LOGIN")
 check(FamulusDB.newcomer == true, "Famulus new on the account is remembered at the first login")
@@ -877,7 +897,7 @@ do
         "back to the window's own look: the scheme is offered again, the sparks rise")
     mock.Click(page.setup)
     check(page.step:IsShown() and not page.start:IsShown() and page.count:GetText() == "Step 1 of 5"
-        and page.name:GetText() == ns.L.f_companions and page.tag.text:GetText() == "Only for you"
+        and page.name:GetText() == ns.L.f_friends and page.tag.text:GetText() == "Only for you"
         and not page.option:IsShown() and page.stage:IsShown() and page.stage.current == "friends"
         and page.skip:IsShown() and page.on.label:GetText() == "Switch on and continue",
         "\"Set up now\" starts with the first step: what it does, an example, switch on or skip")
@@ -894,16 +914,16 @@ do
         "\"Later\" is a choice: the page goes and nothing is switched on")
 end
 
-check(ns.areas[1].id == "chronicle" and ns.areas[2].id == "fellows" and ns.areas[3].id == "aliases"
+check(ns.areas[1].id == "chronicle" and ns.areas[2].id == "campfire" and ns.areas[3].id == "aliases"
     and ns.categories[1] == "chronicle" and ns.categories[3] == "aliases",
-    "the main features in order: chronicle, fellow travellers, aliases last")
+    "the main features in order: chronicle, fellows, aliases last")
 check(tabButton("Everyone") and tabButton("Everyone").selected
     and window.area.name:GetText() == "Chronicle" and window.area.desc:GetText() == "",
     "the first page is the chronicle: named in the head without a line below it, the content headed by its first tab")
-check(navButton("Chronicle") and navButton("Fellowship") and navButton("Aliases") and navButton("Settings") and navButton("About"),
+check(navButton("Chronicle") and navButton("Campfire") and navButton("Aliases") and navButton("Settings") and navButton("About"),
     "the head lists the main features and the addon's own pages")
-check(not navButton("Chronicle").icon:IsDesaturated() and navButton("Fellowship").icon:IsDesaturated()
-    and navButton("Aliases").icon:IsDesaturated() and ns.UI.gameIcons.area_fellows ~= nil,
+check(not navButton("Chronicle").icon:IsDesaturated() and navButton("Campfire").icon:IsDesaturated()
+    and navButton("Aliases").icon:IsDesaturated() and ns.UI.gameIcons.area_campfire ~= nil,
     "each area has an icon of the game on its tile, in colour while chosen, grey otherwise")
 mock.Click(navButton("Aliases"))
 check(not tabButton("Names") and not tabButton("Settings") and window.area.name:GetText() == "Aliases"
@@ -935,7 +955,7 @@ do
             labels[#labels + 1] = button.label:GetText()
         end
     end
-    check(table.concat(labels, ", ") == "General, Chronicle, Fellowship, Aliases, Appearance, Language & time",
+    check(table.concat(labels, ", ") == "General, Chronicle, Campfire, Aliases, Appearance, Language & time",
         "the Settings page holds every setting: general, one tab per main feature, appearance, language: " .. table.concat(labels, ", "))
     mock.Click(tabButton("Aliases"))
 end
@@ -1158,9 +1178,9 @@ for _, language in ipairs({ "enUS", "esES", "frFR", "itIT", "deDE" }) do
                 check(#visibleRows() > 0, "page " .. page .. " has rows")
             end
             for _, tab in ipairs(tabs) do
-                -- Left out like the fellowship's page: its tidy entry would ask for the
-                -- friends list, which the fellowship's own tests expect not to have come.
-                if tab.label:GetText() ~= ns.L.area_fellows then
+                -- Left out like the campfire's page: its tidy entry would ask for the
+                -- friends list, which the campfire's own tests expect not to have come.
+                if tab.label:GetText() ~= ns.L.area_campfire then
                     mock.Click(tab)
                     check(#visibleRows() > 0 or (#visibleEntries() > 0 and detail.title:GetText() ~= ""),
                         "tab " .. tab.label:GetText() .. " of " .. page .. " has rows or entries")
@@ -1267,7 +1287,7 @@ for _, entry in ipairs(generalItems) do
 end
 check(#generalItems == 3 and not switchOnGeneral, "settings › general keeps the addon's own settings, no master switches")
 -- Each main feature's tab starts with its switch (checked for Settings › Chronicle and
--- Fellowship with their own tests: the latter would ask for the friends list here).
+-- Campfire with their own tests: the latter would ask for the friends list here).
 mock.Click(tabButton("Aliases"))
 local switch = visibleEntries()[1]
 mock.Click(switch.switch)
@@ -1759,7 +1779,7 @@ do
     mock.reset()
     mock.Click(page.setup)
     mock.Click(page.on)
-    check(ns.features.companions.enabled and page.count:GetText() == "Step 2 of 5" and page.name:GetText() == ns.L.f_sharing
+    check(ns.features.friends.enabled and page.count:GetText() == "Step 2 of 5" and page.name:GetText() == ns.L.f_sharing
         and page.tag.text:GetText() == "Goes to friends and guild members who use Famulus" and page.stage.current == "share"
         and not page.option:IsShown() and page.skip:IsShown() and page.skip.label:GetText() == "Skip"
         and page.stage.lit and page.stage.scenes.share.pills[1]:IsShown(),
@@ -1791,14 +1811,14 @@ do
     check(page.count:GetText() == "Step 5 of 5", "back from the end is the last step")
     mock.Click(page.skip)
     mock.Click(page.open)
-    check(FamulusDB.welcome == true and ns.features.companions.enabled and ns.features.rememberFellows.enabled
+    check(FamulusDB.welcome == true and ns.features.friends.enabled and ns.features.rememberFellows.enabled
         and ns.features.liveFeed.enabled and not ns.features.sharing.enabled and not ns.features.nearbyFriends.enabled
         and mock.chat[#mock.chat]:find("3 features switched on", 1, true) ~= nil and not page:IsShown(),
         "finished: what was switched on runs, what was skipped does not, one line in the chat")
 
-    -- The fellowship's tile says that it runs, as the others do.
+    -- The campfire's tile says that it runs, as the others do.
     openAgain()
-    check(page.start:IsShown() and page.areas[2].pill:IsShown(), "the fellowship's row says so once one of its features runs")
+    check(page.start:IsShown() and page.areas[2].pill:IsShown(), "the campfire's row says so once one of its features runs")
 
     -- The line at the end counts what the steps left switched on.
     local function toTheEnd() -- (from sharing on: skip what is off, keep what is on)
@@ -1807,12 +1827,12 @@ do
         mock.Click(page.on)
         mock.Click(page.skip)
     end
-    enable("companions", false)
+    enable("friends", false)
     mock.Click(page.setup)
     mock.Click(page.on)
     mock.Click(page.back)
     mock.Click(page.skip)
-    check(not ns.features.companions.enabled and page.name:GetText() == ns.L.f_sharing, "switched on in a step, then off again")
+    check(not ns.features.friends.enabled and page.name:GetText() == ns.L.f_sharing, "switched on in a step, then off again")
     toTheEnd()
     local lines = #mock.chat
     mock.Click(page.open)
@@ -1825,7 +1845,7 @@ do
     SlashCmdList.FAMULUS("")
     openAgain()
     mock.Click(page.setup)
-    check(ns.features.companions.enabled and page.on.label:GetText() == "Continue", "closed half-way, the feature stays on")
+    check(ns.features.friends.enabled and page.on.label:GetText() == "Continue", "closed half-way, the feature stays on")
     mock.Click(page.on)
     toTheEnd()
     lines = #mock.chat
@@ -1925,7 +1945,7 @@ section("Chronicle")
 
 local Chronicle = ns.ChronicleService
 local stateBeforeChronicle = mock.state
-check(ns.features.ownJourney.enabled and not ns.features.companions.enabled and #Chronicle.Entries() == 0,
+check(ns.features.ownJourney.enabled and not ns.features.friends.enabled and #Chronicle.Entries() == 0,
     "the journey runs from the start; nothing has happened yet")
 enable("ownJourney", false)
 local eventsBeforeChronicle = ns:CountRegisteredEvents()
@@ -2505,7 +2525,7 @@ do -- abilities, recognised by their spell
         "a spell another race learns instead counts as the same ability")
     check(Chronicle.Text({ k = "ability", ability = "riding", who = "Jaina Proudmoore" }) == "Jaina Proudmoore learns to ride"
         and Chronicle.Text({ k = "ability", ability = "fromLater", name = "Swimming", who = "Jaina Proudmoore" }) == "Jaina Proudmoore learns Swimming",
-        "a companion's ability reads as a sentence, even one this version does not know")
+        "a friend's ability reads as a sentence, even one this version does not know")
     -- A character that can do it already when the chronicle begins tells nothing.
     mock.state.playerClass = "DRUID"
     mock.state.spells = { [5487] = true }
@@ -2542,7 +2562,7 @@ do -- special items, recognised by their ID
         "a special item is written down the first time it is in the bags")
     mock.state.itemNames = nil
     check(Chronicle.Text({ k = "item", item = 211527, name = "Kuscheliger Schlafsack", who = "Jaina Proudmoore" })
-        == "Jaina Proudmoore receives: Kuscheliger Schlafsack", "a companion's item is named as they named it, if this client cannot")
+        == "Jaina Proudmoore receives: Kuscheliger Schlafsack", "a friend's item is named as they named it, if this client cannot")
     -- What the character owns when the chronicle begins tells nothing.
     enable("ownJourney", false)
     FamulusCharDB.items = nil
@@ -2590,7 +2610,7 @@ do -- the live feed: what was just written down appears on screen for a while
     local heard = sounds()
     -- (Two events of a kind within a second count as one; hence the times.)
     Chronicle.Add("ability", { ability = "riding", level = 14, t = time() - 18, probe = true })
-    check(#Feed.Shown() == 0, "from the start the feed is about companions: the player's own events stay off screen")
+    check(#Feed.Shown() == 0, "from the start the feed is about friends: the player's own events stay off screen")
     ns:SetOption("liveFeed", "own", true)
     Chronicle.Add("level", { level = 14, t = time() - 19, probe = true })
     check(#Feed.Shown() == 0, "the player's own level-up is not shown: the game announces it itself")
@@ -2626,7 +2646,7 @@ do -- the live feed: what was just written down appears on screen for a while
     check(#Feed.Shown() == 2 and #Feed.Waiting() == 0 and not Feed.deck.count:IsShown()
         and Feed.Shown()[1].head:GetText() == "Jaina Proudmoore" and Feed.Shown()[1].head:IsShown()
         and Feed.Shown()[1].title:GetText() == "Received: Cozy Sleeping Bag" and Feed.Shown()[1].photo:IsShown(),
-        "a companion's event appears above the older card, whose it is in its head: "
+        "a friend's event appears above the older card, whose it is in its head: "
         .. Feed.Shown()[1].head:GetText() .. " / " .. Feed.Shown()[1].title:GetText())
     check(not Feed.Shown()[2].head:IsShown() and not Feed.Shown()[2].headDot:IsShown() and not Feed.Shown()[2].headDot.glow:IsShown()
         and Feed.Shown()[1].headDot:IsShown(),
@@ -2634,7 +2654,7 @@ do -- the live feed: what was just written down appears on screen for a while
     check(not Feed.Shown()[1].react:IsShown() and not Feed.Shown()[2].react:IsShown() and not Feed.Shown()[1].mouseEnabled,
         "without sharing there is no button to react, and the cards let the mouse through")
     check(Feed.Shown()[1]:GetWidth() > Feed.Shown()[2]:GetWidth() and Feed.Shown()[1].shape.border.token == "cardBorder",
-        "a band is as wide as its text needs; a companion's event is no milestone")
+        "a band is as wide as its text needs; a friend's event is no milestone")
     check(sounds() == heard + 1, "cards that come together bring one sound")
     for skill = 1, 3 do
         Chronicle.Add("skill", { skill = skill, name = "Craft " .. skill, rank = 75, probe = true })
@@ -2660,7 +2680,7 @@ do -- the live feed: what was just written down appears on screen for a while
     check(#Feed.Shown() == 0 and not newest:IsShown() and not newest.barGroup:IsPlaying(), "then it fades out and is gone")
     Chronicle.Add("level", { level = 15, who = "Jaina Proudmoore", t = time() - 23, probe = true })
     check(#Feed.Shown() == 1 and Feed.Shown()[1].number:IsShown() and Feed.Shown()[1].number:GetText() == "15",
-        "a companion's level-up appears with its number")
+        "a friend's level-up appears with its number")
     check(sounds() == heard + 2, "a card some time later brings its own sound")
     Feed.Clear()
     mock.Advance(3)
@@ -2936,19 +2956,19 @@ do -- sample entries for looking at the book
             end
         end
         return true
-    end)(), "sample entries are not passed on to companions")
-    Chronicle.Profile("Real Friend", { level = 12, stats = { [60] = 1 } })
-    local profiles = Chronicle.ProfileNames()
-    local mira = Chronicle.Profile("Mira Stormfeather")
-    check(#profiles >= 4 and mira and mira.demo and mira.level == 40 and mira.stats[60] ~= nil,
-        "the companions have sample profiles with their numbers")
+    end)(), "sample entries are not passed on to friends")
+    Chronicle.Stats("Real Friend", { level = 12, numbers = { [60] = 1 } })
+    local profiles = Chronicle.StatsNames()
+    local mira = Chronicle.Stats("Mira Stormfeather")
+    check(#profiles >= 4 and mira and mira.demo and mira.level == 40 and mira.numbers[60] ~= nil,
+        "the friends have sample stats with their numbers")
     local lysa = 0
     for _, entry in ipairs(Chronicle.Entries()) do
         lysa = lysa + (entry.who == "Lysa Morningdew" and 1 or 0)
     end
-    check(lysa >= 3, "and a third companion tells some of the story")
+    check(lysa >= 3, "and a third friend tells some of the story")
     check(Chronicle.Class("Mira Stormfeather") == "MAGE" and Chronicle.Class("Borin Ironbeard") == "WARRIOR"
-        and Chronicle.Class("Lysa Morningdew") == "PRIEST", "the sample companions come with their classes")
+        and Chronicle.Class("Lysa Morningdew") == "PRIEST", "the sample friends come with their classes")
     local received, given = 0, nil
     for _, entry in ipairs(Chronicle.Entries()) do
         received = received + #Chronicle.Reactions(entry)
@@ -2959,17 +2979,17 @@ do -- sample entries for looking at the book
     SlashCmdList.FAMULUS("chronicle demo clear")
     check(#Chronicle.Entries() == count, "/fam chronicle demo clear removes them and nothing else")
     check(Chronicle.Class("Mira Stormfeather") == nil, "and their classes")
-    check(#Chronicle.ProfileNames() == 1 and Chronicle.Profile("Real Friend"), "and only the sample profiles")
-    FamulusDB.chronicle.profiles = nil
+    check(#Chronicle.StatsNames() == 1 and Chronicle.Stats("Real Friend"), "and only the sample stats")
+    FamulusDB.chronicle.stats = nil
 end
 enable("ownJourney", false)
 mock.Fire("PLAYER_LEVEL_UP", 14)
 check(#Chronicle.Entries() == 5 and ns:CountRegisteredEvents() == eventsBeforeChronicle, "switched off, it hears nothing")
 
--- Companions: level-ups seen on the friends list.
+-- Friends: level-ups seen on the friends list.
 local friend = { name = "Jaina Proudmoore", level = 19, area = "Duskwood", guid = "Player-1-FRIEND", connected = true, className = "Mage" }
 setState({ friends = { friend } })
-enable("companions")
+enable("friends")
 mock.Fire("FRIENDLIST_UPDATE")
 check(#Chronicle.Entries() == 5 and Chronicle.FriendLevel("Player-1-FRIEND") == 19, "a friend seen for the first time is only remembered")
 friend.level = 20
@@ -2986,7 +3006,7 @@ check(#Chronicle.Entries() == 6 and Chronicle.FriendLevel("Player-1-FRIEND") == 
 ns.AliasService.Set("Jaina Proudmoore", "Anna")
 check(Chronicle.Text(friendEntry) == "Anna (Jaina Proudmoore) reaches level 20" and select(2, Chronicle.Text(friendEntry)) == "in Duskwood"
     and Chronicle.Label(friendEntry) == "Anna (Jaina Proudmoore)",
-    "a companion appears under the alias, the character name in brackets behind it")
+    "a friend appears under the alias, the character name in brackets behind it")
 ns:SetOption("general", "chronicleNames", false)
 check(Chronicle.Text(friendEntry) == "Anna reaches level 20" and select(2, Chronicle.Text(friendEntry)) == "in Duskwood"
     and Chronicle.Label(friendEntry) == "Anna", "switched off, the alias stands alone")
@@ -2995,7 +3015,7 @@ ns.AliasService.Set("Jaina Proudmoore", "jaina")
 check(Chronicle.Label(friendEntry) == "Jaina Proudmoore", "an alias that is the first name does not stand twice: " .. Chronicle.Label(friendEntry))
 ns.AliasService.Set("Jaina Proudmoore", nil)
 check(Chronicle.Label(friendEntry) == "Jaina Proudmoore", "without an alias, the name alone")
-enable("companions", false)
+enable("friends", false)
 local chronicleBeforeSharing = {}
 for i, entry in ipairs(Chronicle.Entries()) do
     chronicleBeforeSharing[i] = entry
@@ -3025,12 +3045,12 @@ mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. sharedNow .. "~death~level=20;z
 local theirs = Chronicle.Entries()[1]
 check(theirs and theirs.who == "Jaina Proudmoore" and theirs.k == "death" and theirs.level == 20 and theirs.gold == nil
     and not theirs.zone:find("|", 1, true), "a friend's entry is taken in: known fields only, escape codes removed")
-check(Chronicle.Text(theirs):find("Jaina Proudmoore has fallen in", 1, true) ~= nil, "and names the companion")
+check(Chronicle.Text(theirs):find("Jaina Proudmoore has fallen in", 1, true) ~= nil, "and names the friend")
 do
     local card = ns.UI.Feed.Shown()[1]
     check(card and card:IsShown() and card.head:GetText() == "Jaina Proudmoore" and card.title:GetText() == "Fallen"
         and card.detail:GetText() == theirs.zone .. "  ·  at level 20" and card:GetHeight() == 76,
-        "fresh news of a companion appears as a card on screen: who above, what, and where below, in a band of three rows: "
+        "fresh news of a friend appears as a card on screen: who above, what, and where below, in a band of three rows: "
         .. tostring(card and card.title:GetText()) .. " / " .. tostring(card and card.detail:GetText()))
 end
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. sharedNow .. "~death~level=20;zone=Duskwood", "WHISPER", "Jaina Proudmoore")
@@ -3038,12 +3058,12 @@ check(#Chronicle.Entries() == 1, "the same news twice is written once")
 mock.Advance(1)
 check(#mock.sent == 1 and mock.sent[1].text == "1~H~" .. sharedNow, "a first contact is greeted back, with how far their news reaches")
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~S~20~60=12;107=3456;bad=1~PRIEST", "WHISPER", "Jaina Proudmoore")
-local profile = Chronicle.Profile("Jaina Proudmoore")
-check(profile and profile.level == 20 and profile.stats[60] == 12 and profile.stats[107] == 3456, "their statistics become a profile")
+local told = Chronicle.Stats("Jaina Proudmoore")
+check(told and told.level == 20 and told.numbers[60] == 12 and told.numbers[107] == 3456, "their statistics become their stats")
 check(Chronicle.Class("Jaina Proudmoore") == "PRIEST", "and their class is remembered")
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~S~20~60=12~Mage|cff", "WHISPER", "Jaina Proudmoore")
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~S~20~60=12", "WHISPER", "Jaina Proudmoore")
-check(Chronicle.Class("Jaina Proudmoore") == "PRIEST" and Chronicle.Profile("Jaina Proudmoore").level == 20,
+check(Chronicle.Class("Jaina Proudmoore") == "PRIEST" and Chronicle.Stats("Jaina Proudmoore").level == 20,
     "a class that is none, or none at all from an older version, changes nothing")
 
 -- Own milestones go out to linked friends; a greeting is answered.
@@ -3278,7 +3298,7 @@ jaina.connected = true
 -- the future is not taken, a number is digits only, and a level-up is told once.
 do
     local Feed = ns.UI.Feed
-    local entriesBefore, profileBefore = FamulusDB.chronicle.entries, Chronicle.Profile("Jaina Proudmoore")
+    local entriesBefore, statsBefore = FamulusDB.chronicle.entries, Chronicle.Stats("Jaina Proudmoore")
     FamulusDB.chronicle.entries = {}
     Feed.Clear()
     local function tell(text)
@@ -3325,18 +3345,18 @@ do
     check(#entries == 4 and entries[3].t == now - 60 and entries[3].zone == "Westfall" and entries[3].level == nil,
         "a field that is not plain digits is left out")
     tell("1~S~1e999~60=12;107=99999999999")
-    local profile = Chronicle.Profile("Jaina Proudmoore")
-    check(profile.level == 0 and profile.stats[60] == 12 and profile.stats[107] == nil, "and so it is in the statistics")
+    local told = Chronicle.Stats("Jaina Proudmoore")
+    check(told.level == 0 and told.numbers[60] == 12 and told.numbers[107] == nil, "and so it is in the statistics")
     tell("1~S~20~60=12.5;107=3456;98=3,5;932=0")
-    profile = Chronicle.Profile("Jaina Proudmoore")
-    check(profile.stats[60] == nil and profile.stats[98] == nil and profile.stats[107] == 3456 and profile.stats[932] == 0,
+    told = Chronicle.Stats("Jaina Proudmoore")
+    check(told.numbers[60] == nil and told.numbers[98] == nil and told.numbers[107] == 3456 and told.numbers[932] == 0,
         "statistics drop decimal values and keep the whole numbers beside them")
-    FamulusDB.chronicle.profiles["Jaina Proudmoore"] = profileBefore
+    FamulusDB.chronicle.stats["Jaina Proudmoore"] = statsBefore
 
     -- "Follow my friends" and sharing both on: the friends list shows the
     -- level-up she tells of herself.
     FamulusDB.chronicle.entries = {}
-    enable("companions")
+    enable("friends")
     local at = time() - 30
     tell("1~E~" .. at .. "~level~level=21;zone=Duskwood")
     jaina.level = 21
@@ -3355,7 +3375,7 @@ do
     entries = Chronicle.Entries()
     check(#entries == 2 and entries[2].k == "level" and entries[2].t == at + 10 and cards() == 0,
         "her own account of it then takes its place, and is no news a second time")
-    enable("companions", false)
+    enable("friends", false)
     jaina.level = 20
     Chronicle.FriendLevel("Player-1-FRIEND", 20)
 
@@ -3884,7 +3904,7 @@ do
     mock.sent = {}
 end
 
--- Passing on: news of someone offline comes from a companion who has it, only
+-- Passing on: news of someone offline comes from a friend who has it, only
 -- about guild members or people whose addon answered directly.
 check(sharing.Key("Jaina Proudmoore-Realm") == sharing.Key("Jaina-Proudmoore"), "a name with the client's realm suffix is the same person")
 enable("sharing", false)
@@ -3931,7 +3951,7 @@ check(Chronicle.NewestFrom("Varian Wrynn") == 0 and Chronicle.NewestFrom("Varian
     "a passed-on entry does not move the mark the person answers to")
 local before = #Chronicle.Entries()
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~R~Varian Wrynn~" .. (relayedAt + 1) .. "~level~level=31", "WHISPER", "Jaina Proudmoore")
-check(#Chronicle.Entries() == before, "passed-on news is taken only from the companion asked")
+check(#Chronicle.Entries() == before, "passed-on news is taken only from the friend asked")
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. relayedAt .. "~death~level=30;zone=Duskwood", "WHISPER", "Varian Wrynn-Forever")
 check(#Chronicle.Entries() == before, "the same news told later by the person themselves is written once")
 -- Jaina answered directly earlier: she is vouched for while she is offline.
@@ -3943,7 +3963,7 @@ check(Chronicle.Link(sharing.Key("Jaina Proudmoore")) ~= nil, "a direct answer i
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~O~Jaina Proudmoore~" .. (time() + 1), "WHISPER", "Thrall Hellscream")
 mock.Advance(1)
 check(#mock.sent == 1 and mock.sent[1].text:find("^1~W~Jaina Proudmoore~%d+$") ~= nil, "news of a friend whose addon answered before is asked for")
--- Asked by a companion: what is known of someone else goes out, passed on.
+-- Asked by a friend: what is known of someone else goes out, passed on.
 mock.sent = {}
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~W~Varian Wrynn~0", "WHISPER", "Thrall Hellscream")
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~W~Thrall Hellscream~0", "WHISPER", "Thrall Hellscream")
@@ -4214,7 +4234,7 @@ mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~O~Jaina Proudmoore~" .. (time() + 5), 
 mock.state.lockdown = false
 mock.Advance(5)
 check(sentTo("Mira Stormfeather") and sentTo("Mira Stormfeather").text:find("^1~W~Jaina Proudmoore~") ~= nil and not sentTo("Tom Greywind"),
-    "a question to a companion who went offline before it went out is asked of the next one")
+    "a question to a friend who went offline before it went out is asked of the next one")
 -- A full first lane does not turn away the hello back to a first contact.
 local many = {}
 for i = 1, 110 do
@@ -4446,7 +4466,7 @@ check(not events[1].number:IsShown() and not events[1].icon:IsShown()
     and events[1].photo:IsShown() and not events[1].dim:IsShown() and events[1].story.texture == ns.UI.gameIcons.level20
     and events[1].story.weight == "high" and events[1].bar:IsShown()
     and events[1].bar:GetHeight() == 22 and events[1].bar.mockPoint[1] == "TOPLEFT" and events[1].bar.mockPoint[3] == -6,
-    "level 20 shows its own icon of the game, the number in it; a companion's weighs high too, its mark short at the top")
+    "level 20 shows its own icon of the game, the number in it; a friend's weighs high too, its mark short at the top")
 check(events[6].story.weight == "high" and events[6].bar:IsShown() and events[6].number:GetText() == "13"
     and events[3].story.kind == "boss" and events[3].story.weight == "high" and events[3].bar:IsShown()
     and events[2].story.weight == "medium" and not events[2].bar:IsShown()
@@ -4588,7 +4608,7 @@ check(window.scroll.content:GetHeight() >= window.book:GetHeight() and window.bo
     "the page is as long as its book")
 check(heads[1].small:IsShown() and heads[1].sub:IsShown() and heads[1].left:IsShown() and heads[1].right:IsShown()
     and heads[1].height < 80, "a chapter's heading is one line between two lines, and the route below it")
--- Beside the book a rail that stays put: the week in numbers and the companions.
+-- Beside the book a rail that stays put: the week in numbers and the friends.
 local rail = window.rail
 local function railCard(kind)
     for _, card in ipairs(rail.cards) do
@@ -4598,19 +4618,19 @@ local function railCard(kind)
     end
 end
 check(window.book.width == 600 and window.railScroll:IsShown() and railCard("stats") and railCard("people"),
-    "the book leaves room for a rail with the week and the companions")
+    "the book leaves room for a rail with the week and the friends")
 local week = railCard("stats").spec.stats
 check(week[1].plus == "+1" and week[2].value == "1" and week[3].value == "1" and week[4].value == "0",
     "the week in numbers: a level gained, a death, a new zone, no profession")
 local people = railCard("people")
 check(#people.spec.people == 1 and people.spec.people[1].name == "Jaina Proudmoore" and people.spec.people[1].level == "Level 20"
     and people.spec.people[1].line:find("^%d%d:%d%d  ·  Reached level 20") ~= nil and not people.spec.people[1].online,
-    "a companion with their level and latest event, the time first, offline")
-do -- a click on a companion narrows the book to them, a second one widens it again
+    "a friend with their level and latest event, the time first, offline")
+do -- a click on a friend narrows the book to them, a second one widens it again
     mock.Click(people.rows[1])
     check(#bookFrames("story") == 1 and bookFrames("story")[1].story.chip and window.bookFilter:IsVisible()
         and window.bookFilter.text:GetText() == "Only events of Jaina Proudmoore" and people.rows[1].selected,
-        "a click on a companion shows only their events, and says so above the book")
+        "a click on a friend shows only their events, and says so above the book")
     local only = window.book.events[1]
     local cardFrames = #window.book.events
     check(only.card:GetWidth() == 400 and only.onLeft == nil
@@ -4652,7 +4672,7 @@ do -- a click on a companion narrows the book to them, a second one widens it ag
     mock.Click(tabButton("Everyone"))
     check(#bookFrames("story") == 6, "another tab forgets the choice")
 end
-do -- the class beside a companion's name in the rail, and the character name behind an alias
+do -- the class beside a friend's name in the rail, and the character name behind an alias
     local first = bookFrames("story")[1]
     check(first.chipClass == nil and first.chipText.mockPoint[4] == ns.UI.BookPad
         and people.rows[1].initial:IsShown() and not people.rows[1].class:IsShown(),
@@ -4730,7 +4750,7 @@ do -- what repeats right away shares a card
         "deaths in one place: one card, how often in the corner, from the first time to the last in the strip")
     check(levels and levels.story.title == "Reached levels 21 to 22" and levels.number:GetText() == "22"
         and not levels.badge:IsShown() and levels.story.chip.text == "Jaina Proudmoore",
-        "a companion's levels in a row: one card from the first to the last")
+        "a friend's levels in a row: one card from the first to the last")
     local entries = Chronicle.Entries()
     for index = #entries, 1, -1 do
         if entries[index].t <= now - 50 and entries[index].t >= now - 54 then
@@ -4852,17 +4872,17 @@ do -- my journey: the week and the professions
         "my journey: the week, and the character's professions with their points")
     mock.state.professions = nil
 end
-do -- companions: one profile each; who is online stands in the sidebar only
-    Chronicle.Profile("Jaina Proudmoore", { level = 21, stats = { [60] = 12, [107] = 3456 } })
+do -- friends: their stats each; who is online stands in the sidebar only
+    Chronicle.Stats("Jaina Proudmoore", { level = 21, numbers = { [60] = 12, [107] = 3456 } })
     mock.state.friends = { { name = "Jaina Proudmoore", guid = "Player-1-JAINA", connected = true, level = 21 } }
     mock.Click(tabButton("Friends"))
     local brief = railCard("brief")
     check(brief and brief.spec.level == "Level 21" and brief.spec.online == nil and brief.spec.stats[1].value == "12"
         and brief.spec.stats[1].label == "Deaths" and brief.spec.stats[3].value == "-",
-        "companions: a profile with their numbers, without online or offline")
+        "friends: their stats with their numbers, without online or offline")
     mock.Click(brief.rows[1])
-    check(#bookFrames("story") == 1 and window.bookFilter:IsVisible(), "a profile narrows the book as well")
-    FamulusDB.chronicle.profiles = nil
+    check(#bookFrames("story") == 1 and window.bookFilter:IsVisible(), "their stats narrow the book as well")
+    FamulusDB.chronicle.stats = nil
     mock.state.friends = {}
     mock.Click(tabButton("Everyone"))
 end
@@ -4874,7 +4894,7 @@ check(#events == 5 and events[1].story.title == "Challenge completed: Challenge 
     "my journey: only my own")
 mock.Click(tabButton("Friends"))
 mock.Advance(0.1)
-check(#bookFrames("story") == 1 and #visibleRows() == 0, "companions: only theirs")
+check(#bookFrames("story") == 1 and #visibleRows() == 0, "friends: only theirs")
 do -- an item is shown with the game's icon of it, in its own colours
     Chronicle.Add("item", { item = 211527, name = "Cozy Sleeping Bag", who = "Jaina Proudmoore" })
     local function itemEvent()
@@ -4948,11 +4968,11 @@ do -- an item is shown with the game's icon of it, in its own colours
     mine.card.scripts.OnMouseUp(mine.card, "LeftButton")
     check(mock.opened and #mock.opened == 1 and mock.opened[1] == 197 and mine.card.mouseEnabled
         and plain.card.mouseEnabled == false, "a click on an own profession opens it; other cards do nothing")
-    -- A companion's recipe book opens from a link built for them, while they are online.
+    -- A friend's recipe book opens from a link built for them, while they are online.
     local friendsBefore, guildBefore = mock.state.friends, mock.state.guild
     mock.state.friends, mock.state.guild, mock.links = {}, nil, nil
     theirs.card.scripts.OnMouseUp(theirs.card, "LeftButton")
-    check(theirs.card.mouseEnabled and mock.links == nil, "a companion who is not online has no recipe book to show")
+    check(theirs.card.mouseEnabled and mock.links == nil, "a friend who is not online has no recipe book to show")
     mock.state.friends = { { name = "Jaina Proudmoore", guid = "Player-1-JAINA", connected = true, level = 20 } }
     theirs.card.scripts.OnMouseUp(theirs.card, "LeftButton")
     mock.state.friends = {}
@@ -5368,11 +5388,11 @@ do
 end
 
 ---------------------------------------------------------------------------
-section("Fellow travellers")
+section("Fellows")
 ---------------------------------------------------------------------------
 
 local Fellows = ns.FellowService
-local fellows = ns.features.rememberFellows
+local remember = ns.features.rememberFellows
 local stateBeforeFellows, eventsBeforeFellows, realTime = mock.state, ns:CountRegisteredEvents(), time
 local timersBeforeFellows = mock.ActiveTimers()
 local clock = 1800000000
@@ -5387,10 +5407,10 @@ check(Fellows.Tier(3600) == 2 and Fellows.Tier(36000) == 3 and Fellows.Tier(1440
 check(select(2, Fellows.Tier(200000)) == 1 and select(3, Fellows.Tier(200000)) == nil, "the top tier is full and has no next step")
 check(select(3, Fellows.Tier(3000)) == 600, "and below it, the time to the next tier")
 
-check(not fellows.enabled and FamulusDB.fellows == nil, "nobody is remembered until the feature is switched on")
+check(not remember.enabled and FamulusDB.fellows == nil, "nobody is remembered until the feature is switched on")
 setState({ zone = "Westfall", level = 18 })
 enable("rememberFellows")
-check(fellows.enabled and fellows.events.GROUP_ROSTER_UPDATE and fellows.events.PLAYER_LOGOUT and fellows.OnBoss,
+check(remember.enabled and remember.events.GROUP_ROSTER_UPDATE and remember.events.PLAYER_LOGOUT and remember.OnBoss,
     "switched on, it listens to the group, and to the bosses through the boss service")
 check(FamulusDB.fellows == nil, "outside a group nothing is written")
 
@@ -5403,9 +5423,9 @@ check(Fellows.Count() == 2 and miraData and miraData.name == "Mira Sturmfeder" a
     and miraData.class == "MAGE" and miraData.times == 1 and miraData.firstZone == "The Deadmines"
     and Fellows.IsTogether("Player-1-MIRA"), "a party member is remembered: name, level, class, where you met")
 check(FamulusDB.fellows["Player-1-SELF"] == nil, "the player is not their own fellow")
-local fellowRuns = FamulusDB.fellowRuns
-check(fellowRuns and #fellowRuns == 1 and fellowRuns[1].z[1] == "The Deadmines" and fellowRuns[1].who["Player-1-MIRA"]
-    and fellowRuns[1].who["Player-1-TOM"] and select(2, Fellows.Runs()) == fellowRuns[1],
+local groups = FamulusDB.groups
+check(groups and #groups == 1 and groups[1].z[1] == "The Deadmines" and groups[1].who["Player-1-MIRA"]
+    and groups[1].who["Player-1-TOM"] and select(2, Fellows.Groups()) == groups[1],
     "the group itself is written down too: where, and who is in it")
 check(mock.ActiveTimers() == timersBeforeFellows, "counting the time together needs no timer")
 
@@ -5419,8 +5439,8 @@ mock.state.group = { members = { mira } }
 mock.Fire("GROUP_ROSTER_UPDATE")
 check(not Fellows.IsTogether("Player-1-TOM") and tomData.seconds == 3600 and tomData.zone == "The Deadmines",
     "whoever leaves has their time together counted")
-check(fellowRuns[1].b == 1 and fellowRuns[1].who["Player-1-TOM"].l == clock and fellowRuns[1].who["Player-1-TOM"].f == clock - 3600
-    and fellowRuns[1].l == clock, "the group counts its bosses, and from when to when each one was in it")
+check(groups[1].b == 1 and groups[1].who["Player-1-TOM"].l == clock and groups[1].who["Player-1-TOM"].f == clock - 3600
+    and groups[1].l == clock, "the group counts its bosses, and from when to when each one was in it")
 local tomDay = tomData.days and tomData.days[Fellows.DayKey(clock)]
 check(tomDay and tomDay.s == 3600 and tomDay.z == "The Deadmines" and tomDay.b == 1 and tomDay.f == clock - 3600 and tomDay.l == clock,
     "a day records time, zone, bosses, first and last moment")
@@ -5436,7 +5456,7 @@ check(miraData.seconds == 4200 and not Fellows.IsTogether("Player-1-MIRA"), "log
 clock = clock + 60
 mock.Fire("PLAYER_ENTERING_WORLD")
 check(Fellows.IsTogether("Player-1-MIRA") and miraData.times == 1, "the same group right after a reload is no new time together")
-check(#fellowRuns == 1 and select(2, Fellows.Runs()) == fellowRuns[1], "and its run goes on")
+check(#groups == 1 and select(2, Fellows.Groups()) == groups[1], "and its run goes on")
 
 -- Offline members, unknown names and battlegrounds do not count.
 mira.offline = true
@@ -5451,7 +5471,7 @@ mock.state.group.members[2] = nil
 mock.state.instanceType = "pvp"
 mock.Fire("PLAYER_ENTERING_WORLD")
 check(not Fellows.IsTogether("Player-1-MIRA"), "battlegrounds do not count")
-check(select(2, Fellows.Runs()) == nil, "with nobody counted, the group's run is over")
+check(select(2, Fellows.Groups()) == nil, "with nobody counted, the group's run is over")
 mock.state.instanceType = nil
 
 -- Hours later they meet again.
@@ -5459,19 +5479,19 @@ clock = clock + 3 * 3600
 mock.state.zone = "Westfall"
 mock.Fire("GROUP_ROSTER_UPDATE")
 check(miraData.times == 2 and Fellows.IsTogether("Player-1-MIRA"), "after a while apart, the next group is a new time together")
-check(#fellowRuns == 2 and fellowRuns[2].z[1] == "Westfall" and fellowRuns[2].who["Player-1-TOM"] == nil,
+check(#groups == 2 and groups[2].z[1] == "Westfall" and groups[2].who["Player-1-TOM"] == nil,
     "and a new run, with only who is in it now")
 mock.state.zone = "Elwynn Forest"
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 mock.state.zone = "Westfall"
 mock.Fire("ZONE_CHANGED_NEW_AREA")
-check(table.concat(fellowRuns[2].z, ", ") == "Westfall, Elwynn Forest, Westfall", "the run keeps where it went, also coming back")
+check(table.concat(groups[2].z, ", ") == "Westfall, Elwynn Forest, Westfall", "the run keeps where it went, also coming back")
 
 -- Raids count unless switched off.
 mock.state.group = { raid = true, members = { mira, tom } }
 mock.Fire("GROUP_ROSTER_UPDATE")
 check(Fellows.IsTogether("Player-1-TOM") and tomData.times == 2, "raid members count by default")
-check(fellowRuns[2].raid and fellowRuns[2].n == 2 and fellowRuns[2].who["Player-1-TOM"] == nil,
+check(groups[2].raid and groups[2].n == 2 and groups[2].who["Player-1-TOM"] == nil,
     "a raid's run keeps only how many were in it")
 ns:SetOption("rememberFellows", "raids", false)
 check(not Fellows.IsTogether("Player-1-TOM") and not Fellows.IsTogether("Player-1-MIRA"),
@@ -5493,10 +5513,10 @@ check(mock.count("C_FriendList.IsFriend") == 0, "without the option it asks only
 mock.state.group = { members = { tom, mira } }
 mock.Fire("GROUP_ROSTER_UPDATE")
 FamulusDB.fellows["Player-1-ENA"], FamulusDB.fellows["Player-1-KAEL"] = nil, nil
-check(not fellows.events.FRIENDLIST_UPDATE, "the friends list does not matter while everyone counts")
+check(not remember.events.FRIENDLIST_UPDATE, "the friends list does not matter while everyone counts")
 ns:SetOption("rememberFellows", "friendsOnly", true)
-check(fellows.events.FRIENDLIST_UPDATE and fellows.events.PLAYER_GUILD_UPDATE and fellows.events.BN_FRIEND_LIST_SIZE_CHANGED
-    and fellows.events.BN_CONNECTED and not fellows.events.BN_FRIEND_INFO_CHANGED,
+check(remember.events.FRIENDLIST_UPDATE and remember.events.PLAYER_GUILD_UPDATE and remember.events.BN_FRIEND_LIST_SIZE_CHANGED
+    and remember.events.BN_CONNECTED and not remember.events.BN_FRIEND_INFO_CHANGED,
     "only friends: it listens to the friends list, the guild and Battle.net as well, but not to every status change")
 mock.state.group = { members = { tom, mira, ena, kael } }
 mock.Fire("GROUP_ROSTER_UPDATE")
@@ -5576,20 +5596,20 @@ check(Fellows.RemoveOutsiders((ns.SocialService.Circle())) == 1 and FamulusDB.fe
 FamulusDB.fellows["Player-1-ENA"] = nil
 mock.state.friends, mock.state.guild = nil, nil
 ns:SetOption("rememberFellows", "friendsOnly", false)
-check(not fellows.events.FRIENDLIST_UPDATE and not fellows.events.PLAYER_GUILD_UPDATE and not fellows.events.BN_FRIEND_LIST_SIZE_CHANGED
-    and not fellows.events.BN_CONNECTED, "back to everyone, it stops listening to the friends list, the guild and Battle.net")
+check(not remember.events.FRIENDLIST_UPDATE and not remember.events.PLAYER_GUILD_UPDATE and not remember.events.BN_FRIEND_LIST_SIZE_CHANGED
+    and not remember.events.BN_CONNECTED, "back to everyone, it stops listening to the friends list, the guild and Battle.net")
 
 -- The page.
 SlashCmdList.FAMULUS("")
-mock.Click(navButton("Fellowship"))
+mock.Click(navButton("Campfire"))
 mock.Advance(0.1)
-check(window.sidebar:IsShown() and window.area.name:GetText() == "Fellowship" and window.area.desc:GetText() == ""
-    and pageTab("Overview") and pageTab("Overview").selected and not pageTab("Settings") and not pageTab("Most often"),
-    "fellow travellers: the sidebar as everywhere, the name in the head, its views as tabs")
+check(window.sidebar:IsShown() and window.area.name:GetText() == "Campfire" and window.area.desc:GetText() == ""
+    and pageTab("Fellows") and pageTab("Fellows").selected and not pageTab("Settings") and not pageTab("Most often"),
+    "fellows: the sidebar as everywhere, the name in the head, its views as tabs")
 check(window.fellows:GetHeight() > 200, "the overview has a height, so the client can place what is in it")
 check(window.fellows:GetWidth() == 1180 - 224 - 2 * 28 and not window.fellows.card:IsShown(),
     "the overview takes the content's width; no card beside it")
-check(navButton("Fellowship").count:GetText() == tostring(ns.FellowService.Count()), "the sidebar card counts the fellow travellers: " .. tostring(navButton("Fellowship").count:GetText()))
+check(navButton("Campfire").count:GetText() == tostring(ns.FellowService.Count()), "the sidebar card counts the fellows: " .. tostring(navButton("Campfire").count:GetText()))
 local overview = window.fellows
 check(overview and overview:IsShown() and overview.tiles[1].guid == "Player-1-MIRA" and overview.tiles[2].guid == "Player-1-TOM"
     and not (overview.tiles[3] and overview.tiles[3]:IsShown()) and not overview.list:IsShown(),
@@ -5636,7 +5656,7 @@ end
 mock.Click(overview.tiles[2])
 mock.Advance(0.1)
 check(overview.card:IsShown() and overview.card.name:GetText() == "Tom Hartwig" and overview.card.status:GetText() == "In your group now"
-    and not overview:IsShown() and window.tabs.back:IsShown() and not pageTab("Overview"),
+    and not overview:IsShown() and window.tabs.back:IsShown() and not pageTab("Fellows"),
     "a click on a tile opens the story, the way back instead of the tabs")
 mock.Click(window.tabs.back)
 mock.Click(overview.tiles[1])
@@ -5688,17 +5708,17 @@ do -- the card: its buttons as icons in one row, each named by a tooltip
     mock.Advance(0.1)
 end
 mock.Click(window.tabs.back)
-openSettings("Fellowship")
+openSettings("Campfire")
 local fellowEntries = visibleEntries()
-check(fellowEntries[1].entry.item.section == "categories" and fellowEntries[1].entry.item.key == "fellows",
-    "Settings › Fellowship starts with its master switch")
+check(fellowEntries[1].entry.item.section == "categories" and fellowEntries[1].entry.item.key == "campfire",
+    "Settings › Campfire starts with its master switch")
 table.remove(fellowEntries, 1)
 mock.Click(fellowEntries[1])
 check(#fellowEntries == 4 and fellowEntries[1].toggle:IsShown() and fellowEntries[1].sub:GetText():find("2 options", 1, true)
     and #visibleRows() == 2 and fellowEntries[2].label:GetText() == "Nearby" and fellowEntries[2].sub:GetText() == "Off  ·  3 options"
     and fellowEntries[3].label:GetText() == "Readiness" and fellowEntries[3].toggle:IsShown()
     and fellowEntries[4].entry.item.kind == "action" and fellowEntries[4].entry.title == "Tidy up"
-    and pageTab("Fellowship").selected and window.resetButton:IsShown() and not overview:IsShown() and not overview.card:IsShown(),
+    and pageTab("Campfire").selected and window.resetButton:IsShown() and not overview:IsShown() and not overview.card:IsShown(),
     "settings: the three switches with their options, then tidying up, with reset beside the tabs; no overview")
 table.remove(fellowEntries, 3) -- the readiness has a test of its own
 mock.Click(fellowEntries[3])
@@ -5718,7 +5738,7 @@ do -- tidying up: whoever is neither a friend nor in the guild goes, after askin
     mock.state.friends = { { name = "Mira Sturmfeder", guid = "Player-1-MIRA", connected = false } }
     ns:Fire("FELLOWS_CHANGED")
     row = tidy()
-    check(row.desc:GetText() == "Everyone in your fellowship is on your friends list or in your guild." and row.action.disabled,
+    check(row.desc:GetText() == "All your fellows are on your friends list or in your guild." and row.action.disabled,
         "with everyone a friend, there is nothing to tidy up")
     mock.state.friends = nil
     -- In a guild whose roster has not come yet, it waits rather than take members for strangers.
@@ -5787,15 +5807,15 @@ do -- tidying up: whoever is neither a friend nor in the guild goes, after askin
     ns:Fire("FELLOWS_CHANGED")
     mock.Advance(0.1)
 end
-mock.Click(navButton("Fellowship"))
+mock.Click(navButton("Campfire"))
 mock.Click(pageTab("Groups"))
 mock.Click(navButton("Chronicle"))
 check(window.area.name:GetText() == "Chronicle" and pageTab("Everyone"), "another page from the sidebar, with its own tabs")
-mock.Click(navButton("Fellowship"))
+mock.Click(navButton("Campfire"))
 check(pageTab("Groups").selected, "the page remembers its tab")
 
 -- The card gives someone an alias; the overview then shows it.
-mock.Click(pageTab("Overview"))
+mock.Click(pageTab("Fellows"))
 mock.Advance(0.1)
 mock.Click(overview.tiles[2])
 mock.Click(overview.card.alias)
@@ -5803,7 +5823,7 @@ mock.Advance(0.1)
 check(window.area.name:GetText() == "Aliases" and editor:IsVisible() and editor.name.edit:GetText() == "Tom Hartwig",
     "the alias button opens the alias input with the name")
 ns.AliasService.Set("Tom Hartwig", "Tommy")
-mock.Click(navButton("Fellowship"))
+mock.Click(navButton("Campfire"))
 mock.Advance(0.1)
 check(overview.tiles[2].name:GetText() == "Tommy", "under an alias, the tile shows it")
 mock.Click(overview.tiles[2])
@@ -5879,7 +5899,7 @@ mock.Advance(0.1)
 check(Fellows.Count() == 1 and FamulusDB.fellows["Player-1-MIRA"] == nil and lastChat():find("Mira Sturmfeder removed", 1, true)
     and overview:IsShown() and not overview.card:IsShown(), "forget removes the person, says so, and goes back to the overview")
 
--- The story of one fellow traveller: what you did together, as a book.
+-- The story of one fellow: what you did together, as a book.
 local storyDay, olderDay = Fellows.DayKey(clock - 3600), Fellows.DayKey(clock - 2 * 86400)
 FamulusDB.fellows["Player-1-STORY"] = {
     name = "Lysa Morgentau", class = "PRIEST", level = 30, first = clock - 5 * 86400, firstZone = "Westfall", firstLevel = 25,
@@ -5901,7 +5921,7 @@ check(overview.tiles[1].guid == "Player-1-STORY", "the one with the most time to
 mock.Click(overview.tiles[1])
 mock.Advance(0.1)
 check(overview.card:IsShown() and overview.card.name:GetText() == "Lysa Morgentau"
-    and overview.card.alias:IsShown() and window.tabs.back:IsShown() and not pageTab("Overview") and not overview:IsShown(),
+    and overview.card.alias:IsShown() and window.tabs.back:IsShown() and not pageTab("Fellows") and not overview:IsShown(),
     "the story keeps the person's card on the left and a way back instead of the tabs")
 check(window.fellowBook:IsShown() and window.fellowBook.width == 1180 - 224 - 2 * 28 - 320 - 20,
     "the book fills the rest of the width beside the card")
@@ -5952,7 +5972,7 @@ check(spans == 2 and found["On the road in Uldaman"] and found["On the road in B
     "a stretch together says where and when")
 check(found["Archaedas defeated"] and found["Archaedas defeated"].kind == "boss" and found["Archaedas defeated"].detail == "in Uldaman"
     and not found["Archaedas defeated"].big and found["Archaedas defeated"].weight == nil
-    and found["Archaedas defeated"].chip == nil, "bosses defeated together, from the fellow travellers' own day log")
+    and found["Archaedas defeated"].chip == nil, "bosses defeated together, from the fellows' own day log")
 check(raidLine and partyLine, "bosses without a name (a raid) are counted on the day's line, named ones are not")
 check(partyLine and partyLine:match("^%d%d:%d%d to %d%d:%d%d$") and raidLine:match("^%d%d:%d%d to %d%d:%d%d  ·  2 bosses$"),
     "the line says from when to when; how long, the chapter's heading says: " .. tostring(partyLine))
@@ -6000,7 +6020,7 @@ check(window.bookFilter.toStory:IsShown() and window.bookFilter.toStory.label:Ge
     "above her events, the way to your story with her")
 mock.Click(window.bookFilter.toStory)
 mock.Advance(0.1)
-check(window.area.name:GetText() == "Fellowship" and overview.card:IsShown() and overview.card.name:GetText() == "Lysa Morgentau"
+check(window.area.name:GetText() == "Campfire" and overview.card:IsShown() and overview.card.name:GetText() == "Lysa Morgentau"
     and window.fellowBook:IsShown() and window.tabs.back:IsShown(), "and back to her story")
 ns:SetOption("categories", "chronicle", false)
 mock.Advance(0.1)
@@ -6009,21 +6029,21 @@ ns:SetOption("categories", "chronicle", true)
 mock.Advance(0.1)
 mock.Click(window.tabs.back)
 mock.Advance(0.1)
-check(overview:IsShown() and not overview.card:IsShown() and pageTab("Overview")
+check(overview:IsShown() and not overview.card:IsShown() and pageTab("Fellows")
     and #bookFrames("chapter") == 0, "back leads to the overview")
 mock.Click(overview.tiles[1])
 local lysa = FamulusDB.fellows["Player-1-STORY"]
 FamulusDB.fellows["Player-1-STORY"] = nil
 ns:Fire("FELLOWS_CHANGED")
 mock.Advance(0.1)
-check(overview:IsShown() and pageTab("Overview") and not window.tabs.back:IsShown(), "a story whose person is gone falls back to the overview")
+check(overview:IsShown() and pageTab("Fellows") and not window.tabs.back:IsShown(), "a story whose person is gone falls back to the overview")
 FamulusDB.fellows["Player-1-STORY"] = lysa
 ns:Fire("FELLOWS_CHANGED")
 mock.Advance(0.1)
 mock.Click(overview.tiles[1])
 mock.Click(navButton("Aliases"))
-mock.Click(navButton("Fellowship"))
-check(not window.fellowBook:IsShown() and overview:IsShown() and pageTab("Overview"), "leaving the page closes the story")
+mock.Click(navButton("Campfire"))
+check(not window.fellowBook:IsShown() and overview:IsShown() and pageTab("Fellows"), "leaving the page closes the story")
 -- Someone from before the day log: just the first meeting.
 FamulusDB.fellows["Player-1-OLD"] = { name = "Old Friend", first = clock - 40 * 86400, firstZone = "Duskwood",
     last = clock - 39 * 86400, times = 1, seconds = 600, bosses = 0 }
@@ -6127,12 +6147,12 @@ FamulusDB.fellows["Player-1-BAD"] = { name = "Bad", last = clock, times = 1, fir
         [20261121] = { s = 60, f = "abc" }, [20261120] = { s = 60, z = {} }, [20261119] = { s = 60, b = "2" },
         [20261118] = { s = 60, k = { { t = 1, n = "Ok" }, { t = "x", n = "Bad time" }, { t = 2, n = {} }, "z", { t = 3, n = "Z", z = 4 } } },
         [20261117] = { s = 60, k = "no list" }, [20261116] = { s = 60, k = { { t = 1 } } } } }
-local runsBefore = #FamulusDB.fellowRuns
-table.insert(FamulusDB.fellowRuns, { f = "x", l = 2 })
-table.insert(FamulusDB.fellowRuns, { f = 5, l = 3 })
-table.insert(FamulusDB.fellowRuns, { f = 1, l = 2, z = { "Ok", 5 }, b = "3" })
-table.insert(FamulusDB.fellowRuns, "no run")
-table.insert(FamulusDB.fellowRuns, { f = 1, l = 2, z = { "Ok", 5 }, who = { ["Player-1-G"] = { f = 1, l = 2 }, ["Player-1-H"] = "bad" } })
+local runsBefore = #FamulusDB.groups
+table.insert(FamulusDB.groups, { f = "x", l = 2 })
+table.insert(FamulusDB.groups, { f = 5, l = 3 })
+table.insert(FamulusDB.groups, { f = 1, l = 2, z = { "Ok", 5 }, b = "3" })
+table.insert(FamulusDB.groups, "no run")
+table.insert(FamulusDB.groups, { f = 1, l = 2, z = { "Ok", 5 }, who = { ["Player-1-G"] = { f = 1, l = 2 }, ["Player-1-H"] = "bad" } })
 -- (the same loading tidies the chronicle's links and stats, checked below)
 mock.chronicleBeforeLoad = FamulusDB.chronicle
 FamulusDB.chronicle = {
@@ -6143,24 +6163,24 @@ FamulusDB.chronicle = {
         ["new-friend"] = { name = "New Friend", t = time() - 86400 },
         broken = "x",
     },
-    profiles = {
-        ["Old Friend"] = { level = 20, stats = {} },
-        ["New Friend"] = { level = 21, stats = {} },
-        ["Mira Stormfeather"] = { level = 30, stats = {} },
+    stats = {
+        ["Old Friend"] = { level = 20, numbers = {} },
+        ["New Friend"] = { level = 21, numbers = {} },
+        ["Mira Stormfeather"] = { level = 30, numbers = {} },
     },
 }
 ns:Fire("DATABASE_READY")
 check(FamulusDB.chronicle.links["old-friend"] == nil and FamulusDB.chronicle.links.broken == nil
     and FamulusDB.chronicle.links["new-friend"] ~= nil,
     "a link older than thirty days, or a broken one, is dropped when the saved data loads")
-check(FamulusDB.chronicle.profiles["Old Friend"] == nil and FamulusDB.chronicle.profiles["New Friend"] ~= nil
-    and FamulusDB.chronicle.profiles["Mira Stormfeather"] ~= nil,
+check(FamulusDB.chronicle.stats["Old Friend"] == nil and FamulusDB.chronicle.stats["New Friend"] ~= nil
+    and FamulusDB.chronicle.stats["Mira Stormfeather"] ~= nil,
     "stats are kept of the people the chronicle tells of or still hears from, and of nobody else")
 FamulusDB.chronicle, mock.chronicleBeforeLoad = mock.chronicleBeforeLoad, nil
-check(#FamulusDB.fellowRuns == runsBefore + 1 and FamulusDB.fellowRuns[1].f == 1 and FamulusDB.fellowRuns[1].b == 0
-    and table.concat(FamulusDB.fellowRuns[1].z, ",") == "Ok" and FamulusDB.fellowRuns[1].who["Player-1-G"]
-    and FamulusDB.fellowRuns[1].who["Player-1-H"] == nil, "broken runs are dropped, the good one keeps what is good in it, oldest first")
-table.remove(FamulusDB.fellowRuns, 1)
+check(#FamulusDB.groups == runsBefore + 1 and FamulusDB.groups[1].f == 1 and FamulusDB.groups[1].b == 0
+    and table.concat(FamulusDB.groups[1].z, ",") == "Ok" and FamulusDB.groups[1].who["Player-1-G"]
+    and FamulusDB.groups[1].who["Player-1-H"] == nil, "broken runs are dropped, the good one keeps what is good in it, oldest first")
+table.remove(FamulusDB.groups, 1)
 local bad = FamulusDB.fellows["Player-1-BAD"]
 check(#bad.days[20261118].k == 1 and bad.days[20261118].k[1].n == "Ok" and bad.days[20261117].k == nil
     and bad.days[20261116] and bad.days[20261116].k == nil, "broken bosses of a day are dropped, the day stays")
@@ -6193,15 +6213,15 @@ for _, day in ipairs(Fellows.Days(FamulusDB.fellows["Player-0-FAMDEMO02"])) do
 end
 check(demoKills > 1 and not demoRepeat, "and bosses with names, from the dungeons they were in, each visit going on from the last")
 do -- the samples' days are told from their evenings, so both agree
-    local demoRuns, miraTime = 0, 0
-    for _, run in ipairs(FamulusDB.fellowRuns) do
+    local demoGroups, miraTime = 0, 0
+    for _, run in ipairs(FamulusDB.groups) do
         if run.demo then
-            demoRuns = demoRuns + 1
+            demoGroups = demoGroups + 1
             local seen = run.who["Player-0-FAMDEMO01"]
             miraTime = miraTime + (seen and seen.l - seen.f or 0)
         end
     end
-    check(demoRuns == 11 and miraTime == demoMira.seconds and miraTime == demoSum, "the samples have their evenings, and the days add up to them")
+    check(demoGroups == 11 and miraTime == demoMira.seconds and miraTime == demoSum, "the samples have their evenings, and the days add up to them")
 end
 
 do -- the search: a person by their own row, no more rows of people than the list shows, and no books
@@ -6221,7 +6241,7 @@ do -- the search: a person by their own row, no more rows of people than the lis
     window.search.edit:SetText("probe person")
     check(people() == 60 and window.area.desc:GetText():find("70", 1, true) ~= nil,
         "the search shows as many people as the list does and counts the rest: " .. people() .. " / " .. window.area.desc:GetText())
-    window.search.edit:SetText("fellowship")
+    window.search.edit:SetText("campfire")
     check(people() == 0, "a person is found by their own row, not by the name of the page (got " .. people() .. ")")
     local learned, learn = 0, ns.ChronicleService.LearnClasses
     ns.ChronicleService.LearnClasses = function(...)
@@ -6239,18 +6259,18 @@ do -- the search: a person by their own row, no more rows of people than the lis
     mock.Advance(0.1)
 end
 
--- The timeline: every group as a book, the week beside it.
-mock.Click(navButton("Fellowship"))
+-- The tab "Groups": every group as a book, the week beside it.
+mock.Click(navButton("Campfire"))
 mock.Advance(0.1)
-check(pageTab("Overview") and pageTab("Groups") and not pageTab("Settings"), "fellow travellers: overview, groups, no settings")
+check(pageTab("Fellows") and pageTab("Groups") and not pageTab("Settings"), "fellows: overview, groups, no settings")
 do -- (the cards, the book and the rail of one drawing share what they read)
-    local read, readRuns = 0, Fellows.Runs
-    Fellows.Runs = function(...)
+    local read, readGroups = 0, Fellows.Groups
+    Fellows.Groups = function(...)
         read = read + 1
-        return readRuns(...)
+        return readGroups(...)
     end
     mock.Click(pageTab("Groups"))
-    Fellows.Runs = readRuns
+    Fellows.Groups = readGroups
     check(read == 1, "one drawing of the groups reads them once (got " .. read .. ")")
 end
 mock.Advance(0.1)
@@ -6301,27 +6321,27 @@ mock.Click(window.tabs.back)
 mock.Advance(0.1)
 Fellows.Forget("Player-0-FAMDEMO03")
 local lysaLeft = false
-for _, run in ipairs(FamulusDB.fellowRuns) do
+for _, run in ipairs(FamulusDB.groups) do
     lysaLeft = lysaLeft or (run.who and run.who["Player-0-FAMDEMO03"] ~= nil)
 end
 check(not lysaLeft, "forgetting someone takes them out of the groups too")
 SlashCmdList.FAMULUS("fellows demo clear")
 check(Fellows.Count() == realFellows and FamulusDB.fellows["Player-1-TOM"] ~= nil, "/fam fellows demo clear removes only them")
 local demoLeft = false
-for _, run in ipairs(FamulusDB.fellowRuns) do
+for _, run in ipairs(FamulusDB.groups) do
     demoLeft = demoLeft or run.demo == true
 end
 check(not demoLeft, "and their evenings")
-do -- no group at all: the timeline says how to begin
-    local keptRuns = FamulusDB.fellowRuns
-    FamulusDB.fellowRuns = nil
-    mock.Click(navButton("Fellowship"))
+do -- no group at all: the tab "Groups" says how to begin
+    local keptGroups = FamulusDB.groups
+    FamulusDB.groups = nil
+    mock.Click(navButton("Campfire"))
     mock.Click(pageTab("Groups"))
     mock.Advance(0.1)
     check(#visibleRows() == 1 and visibleRows()[1].label:GetText() == "No groups yet" and not window.railScroll:IsShown(),
-        "without any group, the timeline says how to begin, without a rail")
-    FamulusDB.fellowRuns = keptRuns
-    mock.Click(pageTab("Overview"))
+        "without any group, the tab says how to begin, without a rail")
+    FamulusDB.groups = keptGroups
+    mock.Click(pageTab("Fellows"))
 end
 
 -- The samples speak the addon's language, not the client's (a German client
@@ -6342,13 +6362,13 @@ for _, code in ipairs(ns:GetLocaleCodes()) do
         end
     end
     check(ns:GetLocaleCode() == code and mira == case[1] and (code == "enUS" or mira ~= "Mira Stormfeather")
-        and Chronicle.SampleClass(mira) == "MAGE" and Chronicle.Profile(mira) ~= nil and zoneSeen and sameFolk
+        and Chronicle.SampleClass(mira) == "MAGE" and Chronicle.Stats(mira) ~= nil and zoneSeen and sameFolk
         and FamulusDB.fellows["Player-0-FAMDEMO01"].name == mira,
-        "sample data in " .. code .. " on a German client, the chronicle's companions among the fellow travellers: " .. mira)
+        "sample data in " .. code .. " on a German client, the chronicle's friends among the fellows: " .. mira)
     SlashCmdList.FAMULUS("chronicle demo clear")
     SlashCmdList.FAMULUS("fellows demo clear")
 end
-FamulusDB.chronicle.profiles = nil
+FamulusDB.chronicle.stats = nil
 mock.state.locale = nil
 ns:SetOption("general", "language", "auto")
 check(ns:GetLocaleCode() == "enUS", "back to the client's language")
@@ -6618,8 +6638,8 @@ do
         times = 4, seconds = 40000, bosses = 2 } }
     Aliases.Set("Kael Dornhain", "Kiki")
     SlashCmdList.FAMULUS("")
-    mock.Click(navButton("Fellowship"))
-    mock.Click(pageTab("Campfire"))
+    mock.Click(navButton("Campfire"))
+    mock.Click(pageTab("Readiness"))
     mock.Advance(0.1)
     local list = window.nearby
     check(list and list:IsShown() and window.railScroll:IsShown() and list:GetWidth() == 600,
@@ -6631,7 +6651,7 @@ do
     local rows = list.rows
     check(rows[1].name:GetText() == "Mira Sturmfeder" and rows[1].sub:GetText() == ns.UI.Colored("classMAGE", "Mage") .. "  ·  Friends list" and rows[1].level:GetText() == "41"
         and rows[1].diff:GetText() == "+1" and rows[1].place:GetText() == "Tanaris" and rows[1].badge:IsShown()
-        and rows[1].badge.text:GetText() == "Trusted", "a fellow traveller first, with the bond")
+        and rows[1].badge.text:GetText() == "Trusted", "a fellow first, with the bond")
     check(rows[2].name:GetText() == "Kiki" and rows[2].sub:GetText() == "Kael Dornhain  ·  " .. ns.UI.Colored("classROGUE", "Rogue") .. "  ·  Guild" and not rows[2].badge:IsShown(),
         "under an alias the name stands below it; no bond without a group together")
     check(rows[3].name:GetText() == "Borin Eisenbart" and rows[3].place:GetText() == "Desolace" and rows[4].name:GetText() == "Lysa Morgentau"
@@ -6654,7 +6674,7 @@ do
             end
             return false
         end
-        mock.Click(pageTab("Campfire"))
+        mock.Click(pageTab("Readiness"))
         mock.Advance(0.1)
         rows[2].famulus.scripts.OnEnter(rows[2].famulus)
         check(rows[2].famulus:IsShown() and ns.UI.tip.text:GetText() == "Uses v0.6.0" and not ns.UI.tip.note:IsShown()
@@ -6669,7 +6689,7 @@ do
         rows[1].famulus.scripts.OnLeave(rows[1].famulus)
         check(not rows[7].famulus:IsShown(), "nothing for someone out of reach: no message reaches them")
         ns.features.sharing.Famulus, ns.features.sharing.enabled = real[1], real[2]
-        mock.Click(pageTab("Campfire"))
+        mock.Click(pageTab("Readiness"))
         mock.Advance(0.1)
     end
     local places = window.rail.cards[1].places
@@ -6689,8 +6709,8 @@ do
         mock.Click(navButton("Chronicle"))
         mock.Click(online)
         mock.Advance(0.1)
-        check(navButton("Fellowship").selected and pageTab("Campfire").selected and window.nearby:IsShown(),
-            "a click on it opens Fellowship › Nearby")
+        check(navButton("Campfire").selected and pageTab("Readiness").selected and window.nearby:IsShown(),
+            "a click on it opens Campfire › Nearby")
     end
     mock.Click(rows[2].whisper)
     check(mock.count("ChatFrameUtil.SendTell") == 1 and mock.calls[#mock.calls][2] == "Kael Dornhain-Realm"
@@ -6703,9 +6723,9 @@ do
     mock.Click(rows[1])
     mock.Advance(0.1)
     check(window.fellows.card:IsShown() and window.fellows.card.name:GetText() == "Mira Sturmfeder",
-        "a click on a fellow traveller opens your story")
+        "a click on a fellow opens your story")
     mock.Click(window.tabs.back)
-    mock.Click(pageTab("Campfire"))
+    mock.Click(pageTab("Readiness"))
     -- (a function of its own: the main chunk is at Lua's 200 locals)
     ;(function() -- readiness: the player's at the top of the campfire, a friend's in a section of its own
         local readiness, sharing = ns.features.readiness, ns.features.sharing
@@ -6763,7 +6783,7 @@ do
             and card.line:GetText() == "Mira would come along.", "who would come along: in the rail and on the card")
         check(window.online.rows[2].label:GetText() == "Kiki" and window.online.rows[2].ready:IsShown()
             and not window.online.rows[1].ready:IsShown(), "the sidebar marks who is up for something with a flame")
-        mock.Click(pageTab("Overview"))
+        mock.Click(pageTab("Fellows"))
         mock.Advance(0.1)
         local strip = window.strip
         check(strip:IsShown() and strip.people[1].name:GetText() == "Kiki" and strip.people[1].what:GetText() == "PvP"
@@ -6771,7 +6791,7 @@ do
             "the overview's strip: who is up for what, and the player's own")
         mock.Click(strip)
         mock.Advance(0.1)
-        check(pageTab("Campfire").selected and window.readiness:IsShown(), "a click on it opens the campfire")
+        check(pageTab("Readiness").selected and window.readiness:IsShown(), "a click on it opens the campfire")
         mock.Click(card.second)
         mock.Advance(0.1)
         check(readiness.Own() == nil and told[#told] == "all:1~B~0~~~" and card.title:GetText() == "What are you up for today?",
@@ -6790,10 +6810,10 @@ do
     check(window.online:IsShown() and window.online.line:IsShown() and window.online.line:GetText() == 'Switch on "Nearby" to see who is playing right now.'
         and not window.online.rows[1]:IsShown() and window.online.count:GetText() == "",
         "and the sidebar's \"Online now\" says so instead of reading the lists")
-    ns:SetOption("categories", "fellows", false)
+    ns:SetOption("categories", "campfire", false)
     mock.Advance(0.1)
-    check(not window.online:IsShown(), "with the fellowship's area off it is gone")
-    ns:SetOption("categories", "fellows", true)
+    check(not window.online:IsShown(), "with the campfire's area off it is gone")
+    ns:SetOption("categories", "campfire", true)
     check(ns:CountRegisteredEvents() == eventsBefore and mock.ActiveTimers() <= timersBefore + 1,
         "switched off, it listens to nothing and its ticker stops")
 
@@ -6815,7 +6835,7 @@ mock.Advance(0.1)
 -- A function of its own: the main chunk has no room for more locals.
 ;(function()
     local stage = window.detail.stage
-    local PAGES = { "area_chronicle", "area_fellows", "area_aliases", "cat_general" }
+    local PAGES = { "area_chronicle", "area_campfire", "area_aliases", "cat_general" }
     -- Every entry of every settings tab, in every language: its picture is
     -- drawn, and nothing goes wrong on the way.
     for _, language in ipairs(ns:GetLocaleCodes()) do
@@ -6884,7 +6904,7 @@ mock.Advance(0.1)
     check(stage.current == "book" and #stories == 2 and stories[1].title == "Reached level 40" and stories[1].big
         and stories[1].content == ns.UI.ChronicleCard and stories[1].onClick == nil,
         "record my journey: the chronicle's own book, the player's level-up as its milestone, nothing to click")
-    choose("cat_general", "area_chronicle", ns.L.f_companions)
+    choose("cat_general", "area_chronicle", ns.L.f_friends)
     stories = pictureStories()
     check(stage.current == "friends" and #stories == 2 and stories[1].chip.text == "Mira Stormfeather"
         and stories[2].chip.text ~= nil, "follow my friends: their level-ups, each with the friend's name")
@@ -6911,10 +6931,10 @@ mock.Advance(0.1)
     set("sharing", "enabled", false)
     check(not feed.cards[1].react:IsShown(), "without them, none")
 
-    -- Fellow travellers: the overview's tiles; their options as lists.
-    local fellows = choose("cat_general", "area_fellows", ns.L.f_rememberFellows)
+    -- Fellows: the overview's tiles; their options as lists.
+    local fellows = choose("cat_general", "area_campfire", ns.L.f_rememberFellows)
     check(stage.current == "fellows" and fellows.tiles[1].name:GetText() == "Mira Stormfeather" and fellows.tiles[3].numeral:GetText() == "III"
-        and not fellows.list:IsShown(), "remember fellow travellers: the three closest as the overview's tiles")
+        and not fellows.list:IsShown(), "remember fellows: the three closest as the overview's tiles")
     local function optionRow(key)
         for _, row in ipairs(visibleRows()) do
             if row.item.optionKey == key then
@@ -6935,11 +6955,11 @@ mock.Advance(0.1)
         "\"friends and guild only\": a stranger from a random group is not remembered")
     only.scripts.OnLeave(only)
     set("rememberFellows", "friendsOnly", false)
-    local tidy = choose("cat_general", "area_fellows", ns.L.ui_fellow_tidy)
+    local tidy = choose("cat_general", "area_campfire", ns.L.ui_fellow_tidy)
     check(stage.current == "tidy" and not tidy.list.rows[1].out and tidy.list.rows[3].out and tidy.list.rows[4].out
         and tidy.list.rows[3].strike:IsShown(), "tidying up: who goes is struck out")
     -- Who is nearby: the feature's own cards on the feed's place.
-    local near = choose("cat_general", "area_fellows", ns.L.f_nearbyFriends)
+    local near = choose("cat_general", "area_campfire", ns.L.f_nearbyFriends)
     check(stage.current == "nearby" and near.cards[1].head:GetText() == "Kael and Mira" and near.cards[1].title:GetText() == "Also in Tanaris"
         and near.cards[2].head:GetText() == "Borin" and near.cards[2].title:GetText() == ns.L.ui_near_came:format("Tanaris")
         and near.cards[1]:GetAlpha() < 1,
@@ -6972,11 +6992,11 @@ mock.Advance(0.1)
         "a Battle.net friend under the alias")
 
     -- Settings.
-    local areas = choose("cat_general", "area_fellows", ns.L.area_fellows)
+    local areas = choose("cat_general", "area_campfire", ns.L.area_campfire)
     check(stage.current == "areas" and not areas.panel.rows[2].badge:IsShown(), "the main features in the sidebar")
-    set("categories", "fellows", false)
+    set("categories", "campfire", false)
     check(areas.panel.rows[2].badge:IsShown() and areas.panel.rows[2].badge.text:GetText() == "OFF", "a switched-off one marked OFF")
-    set("categories", "fellows", true)
+    set("categories", "campfire", true)
     local clock = choose("cat_general", "ui_tab_language", ns.L.g_timeFormat)
     check(stage.current == "time" and clock.cards[1].example:GetText() == "19:05 – 21:40" and clock.cards[2].example:GetText() == "7:05 PM – 9:40 PM"
         and clock.cards[1].shape.border.token == "accentLine" and clock.cards[2].shape.border.token == "cardBorder",
@@ -7327,24 +7347,24 @@ end
 section("Saved settings")
 ---------------------------------------------------------------------------
 
-enable("companions")
-check(FamulusDB.profile.companions and FamulusDB.profile.companions.enabled == true, "a changed option is saved")
-enable("companions", false)
-check(FamulusDB.profile.companions == nil, "an option back on default is removed from the saved file")
+enable("friends")
+check(FamulusDB.profile.friends and FamulusDB.profile.friends.enabled == true, "a changed option is saved")
+enable("friends", false)
+check(FamulusDB.profile.friends == nil, "an option back on default is removed from the saved file")
 
 -- A character profile starts as a copy of the account profile and then goes
 -- its own way; switching restarts the features with the other choices.
 local idleEvents = ns:CountRegisteredEvents()
 ns:SetUseCharacterProfile(true)
 check(ns:UsesCharacterProfile(), "the character profile can be switched on")
-enable("companions")
-check(ns.features.companions.enabled and FamulusCharDB.profile.companions.enabled == true and FamulusDB.profile.companions == nil,
+enable("friends")
+check(ns.features.friends.enabled and FamulusCharDB.profile.friends.enabled == true and FamulusDB.profile.friends == nil,
     "its changes stay out of the account profile")
 ns:SetUseCharacterProfile(false)
-check(not ns.features.companions.enabled and ns:CountRegisteredEvents() == idleEvents,
+check(not ns.features.friends.enabled and ns:CountRegisteredEvents() == idleEvents,
     "switching back stops what only the character profile ran")
 ns:SetUseCharacterProfile(true)
-check(ns.features.companions.enabled, "and switching again starts it with the kept choices")
+check(ns.features.friends.enabled, "and switching again starts it with the kept choices")
 ns:SetUseCharacterProfile(false)
 FamulusCharDB.profile = nil
 

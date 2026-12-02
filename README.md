@@ -1,7 +1,7 @@
 # Famulus
 
 An addon for **World of Warcraft: Forever** (interface 16001) about playing together: a chronicle of
-the journey you share with your friends, the fellowship of everyone you grouped with, and aliases for
+the journey you share with your friends, a campfire for everyone you grouped with, and aliases for
 other players. English, German, French, Spanish and Italian; no libraries, no dependencies.
 
 Questions, ideas or just a chat: join the [Discord server](https://discord.gg/JbrGAadyA4).
@@ -21,8 +21,8 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
   deaths, bosses, challenges, discovered zones, professions, abilities and special items. It can
   share this with friends and guild members who use Famulus too, and shows their news live as a
   card on screen. A click on a friend's card celebrates it with them, or mourns a death.
-- **Fellowship:** remembers who you grouped with: when, where, how often, for how long, and
-  which bosses you beat together. Your closest companions and your bond with them, from Encounter to
+- **Campfire:** remembers who you grouped with: when, where, how often, for how long, and
+  which bosses you beat together. Your closest fellows and your bond with them, from Encounter to
   Inseparable. Optionally friends and guild only. Shows who of your friends and guild is in your
   zone or at your level, with a card when you meet up in a zone. Nothing of this is sent anywhere.
 - **Aliases:** names of your own for other players that only you see, in chat, in the tooltip and in
@@ -36,9 +36,9 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 | Chronicle | Share with friends (addon messages between Famulus users) | off |
 | Chronicle | Show events on screen | **on** |
 | Chronicle | Tell my group in chat (challenges, cleared dungeons) | **on** |
-| Fellowship | Record my fellowship | off |
-| Fellowship | Nearby (friends and guild in your zone; the Campfire tab) | off |
-| Fellowship | Readiness (tell friends what you are up for today) | off |
+| Campfire | Record my fellows | off |
+| Campfire | Nearby (friends and guild in your zone; the Readiness tab) | off |
+| Campfire | Readiness (tell friends what you are up for today) | off |
 | Aliases | In chat, in the tooltip, in the context menu | **on** |
 | Aliases | Characters of Battle.net friends | **on** |
 | Aliases | In Guildy (only when Guildy is loaded) | **on** |

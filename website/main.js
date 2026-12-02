@@ -1,5 +1,5 @@
 // What moves and answers on the page: language, navigation, and the demos
-// (chronicle, fellow travellers, live feed, aliases). The demos rebuild
+// (chronicle, campfire, live feed, aliases). The demos rebuild
 // what the addon shows, with made-up people; nothing is sent anywhere.
 (() => {
   'use strict';
@@ -520,8 +520,8 @@
     renderWindow();
     renderChat(mark);
     renderTip();
-    renderBook(); // companions appear under their alias there too
-    renderFellows(); // and among the fellow travellers
+    renderBook(); // friends appear under their alias there too
+    renderCampfire(); // and at the campfire
   }
 
   // The switches and entries are drawn anew, so the window listens for them.
@@ -724,7 +724,7 @@
     ability: { icon: 'horseshoe', tone: 'accent' },
     death: { icon: 'skull', tone: 'death' },
     boss: { icon: 'swords', tone: 'boss' },
-    // The story of a fellow traveller: time together, and the bond's milestones.
+    // The story of a fellow: time together, and the bond's milestones.
     fellow: { icon: 'people', tone: 'plain' },
     bond: { icon: 'people', tone: 'accent' },
     // The live feed's cards of friends: help offered, nearby, up for a group.
@@ -783,9 +783,9 @@
 
   // What the friends shared: their stats (deaths, creatures defeated,
   // quests, dungeons; the game's statistics).
-  const COMPANIONS = {
-    [MIRA]: { profile: [212, 4810, 388, 41] },
-    [BORIN]: { profile: [340, 3102, 251, 27] },
+  const FRIENDS = {
+    [MIRA]: { stats: [212, 4810, 388, 41] },
+    [BORIN]: { stats: [340, 3102, 251, 27] },
   };
   const CRAFTS = [
     { name: 'n_tailoring', value: 92, max: 150 },
@@ -1031,15 +1031,15 @@
 
   // -------------------------------------------------------------------------
   // The rail beside the book, as Famulus/UI/Window/Rail.lua: Everyone shows the week
-  // and the companions, My journey the week and the professions, Companions
-  // one profile per companion.
+  // and the friends, My journey the week and the professions, Friends
+  // the stats of each friend.
   // -------------------------------------------------------------------------
 
   const ownEvents = () => CHAPTERS.flatMap(chapter => chapter.events).filter(event => !event.who);
   const number = value => value.toLocaleString(lang === 'en' ? 'en-US' : lang);
 
   // Everyone with an event in the book, the one heard from last first.
-  function companions() {
+  function friends() {
     const list = [];
     for (const chapter of CHAPTERS) {
       for (const event of chapter.events) {
@@ -1108,9 +1108,9 @@
     return card;
   }
 
-  function companionsCard() {
-    const list = companions();
-    const card = railCard(t('c_companions'), String(list.length));
+  function friendsCard() {
+    const list = friends();
+    const card = railCard(t('c_friends'), String(list.length));
     for (const { who, event, day } of list) {
       const when = day === 'c_today' ? event.time : t(day);
       card.append(personButton(who, `${when}  ·  ${tell(event, true).title}`));
@@ -1138,7 +1138,7 @@
   function briefCard(who) {
     const card = make('section', `rcard rcard--brief${bookWho === who ? ' is-picked' : ''}`);
     card.append(personButton(who, aliasOf(who) ? who : null));
-    const [deaths, creatures, quests, dungeons] = COMPANIONS[who].profile;
+    const [deaths, creatures, quests, dungeons] = FRIENDS[who].stats;
     card.append(statGrid([
       [t('c_stat_60'), number(deaths)],
       [t('c_stat_107'), number(creatures)],
@@ -1151,9 +1151,9 @@
   function renderRail() {
     const rail = $('#rail');
     rail.textContent = '';
-    if (bookTab === 'all') rail.append(weekCard(), companionsCard());
+    if (bookTab === 'all') rail.append(weekCard(), friendsCard());
     else if (bookTab === 'mine') rail.append(weekCard(), craftsCard());
-    else for (const { who } of companions()) rail.append(briefCard(who));
+    else for (const { who } of friends()) rail.append(briefCard(who));
     if (focusWho) {
       const row = $$('.person', rail).find(button => button.dataset.who === focusWho)
         || $('#book-tabs [aria-selected="true"]');
@@ -1162,7 +1162,7 @@
     }
   }
 
-  // Above the book while a companion is picked.
+  // Above the book while a friend is picked.
   function renderFilter() {
     $('#book-filter').hidden = !bookWho;
     if (bookWho) $('#book-filter-text').textContent = t('c_only_who', nameOf(bookWho));
@@ -1204,7 +1204,7 @@
   tablist($('#book-tabs'));
 
   // -------------------------------------------------------------------------
-  // 03 Fellow travellers: who you were in a group with, as in
+  // 03 Campfire: who you were in a group with, as in
   // Famulus/UI/Fellows.lua. The people are the addon's samples
   // (/fam fellows demo), with the faces this page already knows.
   // -------------------------------------------------------------------------
@@ -1282,21 +1282,21 @@
   let fellowOpen = null; // whose story is open
 
   // "2 h 10 min", "25 min".
-  const duration = minutes => (minutes < 60 ? t('fw_minutes', minutes) : t('fw_hours', Math.floor(minutes / 60), minutes % 60));
+  const duration = minutes => (minutes < 60 ? t('cf_minutes', minutes) : t('cf_hours', Math.floor(minutes / 60), minutes % 60));
   const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
   const clock = minutes => `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
   const minutesOf = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-  const when = ago => (ago === 0 ? t('fw_today') : ago === 1 ? t('fw_yesterday') : t('fw_on', dateOf(ago)));
-  const tierName = tier => t(`fw_bond_${tier}`);
-  const bossesText = count => (count === 1 ? t('fw_boss') : t('fw_bosses', count));
+  const when = ago => (ago === 0 ? t('cf_today') : ago === 1 ? t('cf_yesterday') : t('cf_on', dateOf(ago)));
+  const tierName = tier => t(`cf_bond_${tier}`);
+  const bossesText = count => (count === 1 ? t('cf_boss') : t('cf_bosses', count));
 
-  // What the overview, the list and the card show of a person.
+  // What the tiles, the list and the card show of a person.
   function fellowOf(fellow) {
     const alias = aliasOf(fellow.who);
     const person = PEOPLE[fellow.who];
     const bond = tierOf(fellow.minutes);
     const last = fellow.days[0];
-    const stats = [duration(fellow.minutes), t('fw_times_short', fellow.times)];
+    const stats = [duration(fellow.minutes), t('cf_times_short', fellow.times)];
     if (fellow.bosses) stats.push(bossesText(fellow.bosses));
     return {
       ...fellow,
@@ -1306,11 +1306,11 @@
       colour: person.colour,
       levelClass: () => levelClass(person.level, person.cls),
       lastAgo: last.ago,
-      lastText: capital(fellow.now ? t('fw_now') : t('fw_last', when(last.ago), last.zone)),
-      lastShort: fellow.now ? t('fw_now_short') : capital(last.ago < 2 ? when(last.ago) : dateOf(last.ago)),
+      lastText: capital(fellow.now ? t('cf_now') : t('cf_last', when(last.ago), last.zone)),
+      lastShort: fellow.now ? t('cf_now_short') : capital(last.ago < 2 ? when(last.ago) : dateOf(last.ago)),
       statsText: stats.join('  ·  '),
-      nextText: bond.tier < TIERS.length ? t('fw_bond_next', duration(Math.ceil(bond.left)), tierName(bond.tier + 1)) : '',
-      firstText: capital(t('fw_first', when(fellow.met.ago), fellow.met.zone)),
+      nextText: bond.tier < TIERS.length ? t('cf_bond_next', duration(Math.ceil(bond.left)), tierName(bond.tier + 1)) : '',
+      firstText: capital(t('cf_first', when(fellow.met.ago), fellow.met.zone)),
     };
   }
 
@@ -1333,11 +1333,11 @@
   function whisperButton(who, big) {
     const button = make('button', `whisper${big ? ' whisper--big' : ''}`);
     button.type = 'button';
-    button.title = t('fw_whisper_to', nameOf(who));
+    button.title = t('cf_whisper_to', nameOf(who));
     button.setAttribute('aria-label', button.title);
     button.append(icon('chat', big ? 20 : 16));
     button.addEventListener('click', () => {
-      $('#fw-said').textContent = t('fw_whisper_said', who);
+      $('#cf-said').textContent = t('cf_whisper_said', who);
     });
     return button;
   }
@@ -1377,7 +1377,7 @@
     return withWhisper(button, shown.who, 'frow-box');
   }
 
-  function overview(host) {
+  function fellowsView(host) {
     const people = FELLOWS.map(fellowOf).sort((a, b) => b.minutes - a.minutes);
     const top = people.slice(0, 3);
     const rest = people.slice(3).sort(fellowSort === 'time'
@@ -1387,29 +1387,29 @@
     const tiles = make('div', 'ftiles');
     top.forEach((shown, rank) => tiles.append(tile(shown, rank)));
 
-    const bar = make('div', 'fellows__bar');
+    const bar = make('div', 'campfire__bar');
     const sort = make('select', 'fsort');
-    sort.setAttribute('aria-label', t('fw_sort'));
+    sort.setAttribute('aria-label', t('cf_sort'));
     for (const value of ['last', 'time']) {
-      const option = make('option', '', t(`fw_sort_${value}`));
+      const option = make('option', '', t(`cf_sort_${value}`));
       option.value = value;
       option.selected = value === fellowSort;
       sort.append(option);
     }
     sort.addEventListener('change', () => {
       fellowSort = sort.value;
-      renderFellows();
-      $('#fellows-demo .fsort').focus({ preventScroll: true });
+      renderCampfire();
+      $('#campfire-demo .fsort').focus({ preventScroll: true });
     });
-    bar.append(make('h3', 'fellows__title', t('fw_others', rest.length)), sort);
+    bar.append(make('h3', 'campfire__title', t('cf_others', rest.length)), sort);
 
     const list = make('div', 'flist');
     const heads = make('div', 'flist__heads');
     heads.setAttribute('aria-hidden', 'true');
-    for (const key of ['name', 'bond', 'time', 'last']) heads.append(make('span', `flist__${key}`, t(`fw_col_${key}`)));
+    for (const key of ['name', 'bond', 'time', 'last']) heads.append(make('span', `flist__${key}`, t(`cf_col_${key}`)));
     list.append(heads, ...rest.map(row));
 
-    host.append(make('h3', 'fellows__title', t('fw_closest')), tiles, bar, list);
+    host.append(make('h3', 'campfire__title', t('cf_closest')), tiles, bar, list);
   }
 
   // The bond's four steps, the current one glowing.
@@ -1432,7 +1432,7 @@
     );
     if (shown.nextText) card.append(make('p', 'fprofile__next', shown.nextText));
     const cells = make('div', 'fprofile__cells');
-    for (const [value, label] of [[duration(shown.minutes), t('fw_col_time')], [String(shown.times), t('fw_stat_times')], [String(shown.bosses), t('fw_stat_bosses')]]) {
+    for (const [value, label] of [[duration(shown.minutes), t('cf_col_time')], [String(shown.times), t('cf_stat_times')], [String(shown.bosses), t('cf_stat_bosses')]]) {
       const cell = make('div');
       cell.append(make('b', '', value), make('span', '', label));
       cells.append(cell);
@@ -1453,8 +1453,8 @@
       button.addEventListener('click', action);
       return button;
     };
-    if (COMPANIONS[shown.who]) buttons.append(square('flag', t('fw_chronicle'), () => showChronicleOf(shown.who)));
-    buttons.append(square('tag', t('fw_alias'), () => editAlias(shown.who)), whisperButton(shown.who, true));
+    if (FRIENDS[shown.who]) buttons.append(square('flag', t('cf_chronicle'), () => showChronicleOf(shown.who)));
+    buttons.append(square('tag', t('cf_alias'), () => editAlias(shown.who)), whisperButton(shown.who, true));
     card.append(buttons);
     return card;
   }
@@ -1477,18 +1477,18 @@
       if (now > tier) reached[day.ago] = tier = now;
     }
 
-    const met = { kind: 'bond', big: true, title: t('fw_met'), detail: t('c_at_level', fellow.met.level), time: fellow.met.at, order: -1 };
+    const met = { kind: 'bond', big: true, title: t('cf_met'), detail: t('c_at_level', fellow.met.level), time: fellow.met.at, order: -1 };
     let metShown = false;
     const chapters = fellow.days.map(day => {
       const start = minutesOf(day.from);
       const end = clock(start + day.minutes);
-      const span = t('fw_span', day.from, end);
-      const events = [{ kind: 'fellow', title: t('fw_run', day.zone), detail: day.more ? `${span}  ·  ${bossesText(day.more)}` : span, sort: day.from }];
+      const span = t('cf_span', day.from, end);
+      const events = [{ kind: 'fellow', title: t('cf_run', day.zone), detail: day.more ? `${span}  ·  ${bossesText(day.more)}` : span, sort: day.from }];
       for (const [name, time] of day.kills || []) {
         events.push({ kind: 'boss', title: t('c_boss', name), detail: t('c_in', day.zone), time, sort: time });
       }
       if (reached[day.ago]) {
-        events.push({ kind: 'bond', big: true, title: t('fw_tier_up', tierName(reached[day.ago]).toLowerCase()), sort: end });
+        events.push({ kind: 'bond', big: true, title: t('cf_tier_up', tierName(reached[day.ago]).toLowerCase()), sort: end });
       }
       if (day.ago === fellow.met.ago) {
         events.push({ ...met, sort: fellow.met.at });
@@ -1498,7 +1498,7 @@
       events.sort((a, b) => (b.sort > a.sort ? 1 : b.sort < a.sort ? -1 : (b.order || 0) - (a.order || 0)));
       const from = day.ago === fellow.met.ago && fellow.met.at < day.from ? fellow.met.at : day.from;
       const head = sessionTitle(day.ago, from);
-      return { day: head.date || `${from} – ${end}`, title: head.title, sub: t('fw_day_time', duration(day.minutes)), events };
+      return { day: head.date || `${from} – ${end}`, title: head.title, sub: t('cf_day_time', duration(day.minutes)), events };
     });
     // Met before the day log: a chapter of its own.
     if (!metShown) {
@@ -1527,18 +1527,18 @@
   function story(host, who) {
     const fellow = FELLOWS.find(each => each.who === who);
     const shown = fellowOf(fellow);
-    const back = make('button', 'fellows__back');
+    const back = make('button', 'campfire__back');
     back.type = 'button';
-    back.append(icon('chevron', 14), make('span', '', t('fw_back')));
+    back.append(icon('chevron', 14), make('span', '', t('cf_back')));
     back.addEventListener('click', () => {
       fellowOpen = null;
-      renderFellows();
-      const again = $$('#fellows-demo [data-who]').find(button => button.dataset.who === who);
+      renderCampfire();
+      const again = $$('#campfire-demo [data-who]').find(button => button.dataset.who === who);
       if (again) again.focus({ preventScroll: true });
     });
 
     const book = make('div', 'book fstory__book is-single');
-    book.setAttribute('aria-label', t('fw_story_with', shown.name));
+    book.setAttribute('aria-label', t('cf_story_with', shown.name));
     for (const chapter of storyChapters(fellow)) {
       const head = make('header', 'chapter__head');
       const before = make('div', 'chapter__side');
@@ -1558,7 +1558,7 @@
     return back;
   }
 
-  // "Nearby": who of your friends and guild is online right now and where,
+  // "Readiness": who of your friends and guild is online right now and where,
   // as NearbyService reads the friends list, Battle.net and the guild
   // roster. Nothing is sent, and they need no Famulus. You are level 40 in
   // Tanaris, as the chronicle says.
@@ -1575,8 +1575,8 @@
 
   // A row as UI.NearbyList: crest with the bond's ring, alias or name, below
   // it the name, class and where you know them from; level and how far from
-  // yours; the zone, yours in the accent; the bond; the whisper. A fellow
-  // traveller's row opens your story.
+  // yours; the zone, yours in the accent; the bond; the whisper. A fellow's
+  // row opens your story.
   function nearRow(person) {
     const fellow = FELLOWS.find(each => each.who === person.who);
     const shown = fellow ? fellowOf(fellow) : null;
@@ -1584,7 +1584,7 @@
     const { level, cls, colour } = PEOPLE[person.who];
     const row = make(shown ? 'button' : 'div', 'frow nrow');
     const name = make('span', 'frow__name');
-    name.append(make('strong', '', alias || person.who), joined(make('span'), [alias && person.who, classWord(cls), t(`fw_from_${person.from}`)]));
+    name.append(make('strong', '', alias || person.who), joined(make('span'), [alias && person.who, classWord(cls), t(`cf_from_${person.from}`)]));
     const gap = level - HERE.level;
     const levelCell = make('span', 'nrow__level', t('c_p_level', level));
     levelCell.append(make('em', '', gap === 0 ? '\u00b10' : gap > 0 ? `+${gap}` : `\u2212${-gap}`));
@@ -1598,26 +1598,26 @@
     if (shown) {
       row.type = 'button';
       row.dataset.who = person.who;
-      row.title = t('fw_near_story');
+      row.title = t('cf_near_story');
       row.addEventListener('click', () => openStory(person.who));
     }
     return withWhisper(row, person.who, 'frow-box');
   }
 
-  function nearbyView(host) {
+  function readinessView(host) {
     const here = ONLINE.filter(person => person.zone === HERE.zone);
     const rest = ONLINE.filter(person => person.zone !== HERE.zone).sort((a, b) => apart(a) - apart(b));
     const similar = rest.filter(person => apart(person) <= SIMILAR);
     const others = rest.filter(person => apart(person) > SIMILAR);
     for (const [title, note, people] of [
-      [t('fw_near_here', HERE.zone), null, here],
-      [t('fw_near_similar'), t('fw_near_similar_note', SIMILAR), similar],
-      [t('fw_near_others'), null, others],
+      [t('cf_near_here', HERE.zone), null, here],
+      [t('cf_near_similar'), t('cf_near_similar_note', SIMILAR), similar],
+      [t('cf_near_others'), null, others],
     ]) {
       if (!people.length) continue;
-      const bar = make('div', 'fellows__bar');
-      const heading = make('h3', 'fellows__title', title);
-      if (note) heading.append(make('span', 'fellows__note', note));
+      const bar = make('div', 'campfire__bar');
+      const heading = make('h3', 'campfire__title', title);
+      if (note) heading.append(make('span', 'campfire__note', note));
       bar.append(heading);
       const list = make('div', 'flist');
       list.append(...people.map(nearRow));
@@ -1625,35 +1625,35 @@
     }
   }
 
-  let fellowView = 'overview'; // the tab: 'overview' or 'nearby'
+  let campfireView = 'fellows'; // the tab: 'fellows' or 'readiness'
 
-  function renderFellows() {
-    const host = $('#fellows-demo');
+  function renderCampfire() {
+    const host = $('#campfire-demo');
     host.textContent = '';
     host.classList.toggle('is-story', fellowOpen != null);
     if (fellowOpen) story(host, fellowOpen);
-    else if (fellowView === 'nearby') nearbyView(host);
-    else overview(host);
+    else if (campfireView === 'readiness') readinessView(host);
+    else fellowsView(host);
     spaceDots();
   }
 
-  for (const tab of $$('#fellows-tabs button')) {
+  for (const tab of $$('#campfire-tabs button')) {
     tab.addEventListener('click', () => {
-      fellowView = tab.dataset.view;
+      campfireView = tab.dataset.view;
       fellowOpen = null; // another tab closes a story, as in the addon
-      for (const other of $$('#fellows-tabs button')) chooseTab(other, other === tab);
-      $('#fellows-demo').setAttribute('aria-labelledby', tab.id);
-      renderFellows();
+      for (const other of $$('#campfire-tabs button')) chooseTab(other, other === tab);
+      $('#campfire-demo').setAttribute('aria-labelledby', tab.id);
+      renderCampfire();
     });
   }
-  tablist($('#fellows-tabs'));
+  tablist($('#campfire-tabs'));
 
   function openStory(who) {
     fellowOpen = who;
-    renderFellows();
-    $('#fellows-demo .fellows__back').focus({ preventScroll: true });
-    // The story starts where the overview did, also on a phone.
-    const top = $('#fellows-demo').getBoundingClientRect().top;
+    renderCampfire();
+    $('#campfire-demo .campfire__back').focus({ preventScroll: true });
+    // The story starts where the tab did, also on a phone.
+    const top = $('#campfire-demo').getBoundingClientRect().top;
     if (top < 0) scrollBy({ top: top - 90, behavior: motion.matches ? 'auto' : 'smooth' });
   }
 
@@ -1670,7 +1670,7 @@
     aliasField.select();
   }
 
-  // "In the chronicle": their own events, on the chronicle's Companions tab.
+  // "In the chronicle": their own events, on the chronicle's Friends tab.
   function showChronicleOf(who) {
     bookTab = 'theirs';
     bookWho = who;
@@ -1719,7 +1719,7 @@
     help: { tip: 'c_action_help', said: 'fd_help_said' },
     wave: { tip: 'c_action_assist', said: 'fd_offer_said' },
     invite: { tip: 'c_action_invite', said: 'fd_invite_said' },
-    chat: { tip: 'fw_whisper_to', said: 'fw_whisper_said' },
+    chat: { tip: 'cf_whisper_to', said: 'cf_whisper_said' },
   };
 
   function leave(card) {

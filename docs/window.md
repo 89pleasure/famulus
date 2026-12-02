@@ -13,7 +13,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
 
 - **Layout (since 2026-11-23, the owner's request following the example of OneForAll, confirmed
   on an HTML mockup):** The features are at the top, their sub-areas on the left.
-  - **New layout (2026-11-24, the owner's request after the first look at the fellow travellers
+  - **New layout (2026-11-24, the owner's request after the first look at the fellows
     without a sidebar):** Navigation is back in the sidebar, the same on all pages.
     In between, on the same day, there was briefly a header with tabs, search and icons and a page
     without a sidebar (`page.sidebar = false`); both are removed again.
@@ -28,7 +28,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     since 2026-11-27 at the owner's request: with three entries the rows left the sidebar
     empty): the icon on a tile (since 2026-11-30 an icon of the game instead of a line icon, the
     owner's choice from the list of what still looked generic: `UI.gameIcons.area_<id>`, a book
-    for the chronicle, the campfire for the fellowship, a note for the aliases; cut out of its
+    for the chronicle, the campfire for the campfire, a note for the aliases; cut out of its
     frame, filling the tile inside a light frame (`UI.Card`, `controlBorder`; the owner: without
     it the edge was lost), grey (`SetDesaturated`, `textDim`) until the area is chosen, then in
     its own colours, `gameArt`; checked by `/fam test`, group `media`; the settings' entries,
@@ -53,7 +53,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     "Nearby"). It reads `NearbyService.People` (at most once per moment, refreshed with the
     sidebar and on `NEARBY_CHANGED`) and only while `nearbyFriends` is on; else it says
     `ui_online_off` ("Switch on "Nearby" …"), with nobody online `ui_online_none`. Hidden while
-    the fellowship's area is off. A click anywhere opens Fellowship › Campfire (until 2026-12-01 "Nearby"). Checked against
+    the campfire's area is off. A click anywhere opens Campfire › Readiness. Checked against
     the mock only, not yet seen in game.
   - **Content:** at the very top the page's sub-areas as tabs (`window.tabs`, 48 high, stroke with
     gradient under the selected one), "Reset" at their right end. An area's tabs are its views
@@ -61,7 +61,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     From 2026-11-29 the tabs stood for a few hours as rows in the sidebar, inside the chosen
     area's card (PR #135); back in the content at the owner's request, since the sidebar moved
     too much when cards opened and closed. A page with only one sub-area (Aliases, "About")
-    shows no tabs; during a search there are none. In a fellow traveller's story the way back
+    shows no tabs; during a search there are none. In a fellow's story the way back
     (`window.tabs.back`) stands in place of the tabs. Title and
     description of the sub-area are no longer shown above the content (their texts,
     `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
@@ -78,23 +78,23 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     assistant's decisions: "About" as a tab of its own, header and sidebar on the same
     ground. The master switch in the sidebar has moved into the settings since 2026-11-24.
 - **Areas (`ns.areas`, `Core/Features.lua`):** Every category belongs to exactly one area (the
-  test checks this). Order since 2026-11-24: Chronicle, Fellow travellers, Aliases (see
+  test checks this). Order since 2026-11-24: Chronicle, Campfire, Aliases (see
   "Requirements"); `ns.categories` follows it, so that the master switches are in the same order.
   Each area has a layout of its own (`layouts.<area>` in
   `UI/Window/Areas/<Area>.lua`): it returns the page's views and its tab for the Settings page.
   `aliases`: only the list, the card "New alias" and the card "Your aliases" (avatar with
-  initial), so no tabs. `chronicle`: see "Chronicle". `fellows`: see "Fellow travellers".
+  initial), so no tabs. `chronicle`: see "Chronicle". `campfire`: see docs/campfire.md.
   The first page on opening is the first in the sidebar,
   so since 2026-11-24 the chronicle (before that the aliases).
 - **Settings page (since 2026-11-29, the owner's request: one place for all settings, instead of
   a "Settings" tab in every area and the Settings page beside them):** tabs "General" (feedback in
   chat, minimap icon, character profile), one per main feature in the sidebar's order
-  ("Chronicle", "Fellowship", "Aliases"; `CategoryTab`, tab id = category, label `area_<id>`),
+  ("Chronicle", "Campfire", "Aliases"; `CategoryTab`, tab id = category, label `area_<id>`),
   "Appearance" (colour scheme, embers, window size) and "Language & time" (German "Sprache &
   Zeit": language, time format, date format; see "Time and date format"; tab id `language`).
   Until 2026-11-29 each area had a tab "Settings" (`ui_tab_record`, `ui_tab_display`) below a
   hairline, and General held the master switches under the heading "Features" (`ui_features`).
-  A main feature's tab counts as data (`tab.live`) where it shows some (Fellowship: tidying up),
+  A main feature's tab counts as data (`tab.live`) where it shows some (Campfire: tidying up),
   so data signals lay it out anew. Checked against the mock only, not yet seen in game.
 - **Master switch** (since 2026-11-24, the owner's decision: "Only the master switches"):
   the first entry on its main feature's tab of the Settings page (`CategoryItem`, texts
@@ -110,7 +110,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   window opens on a page that says what Famulus does, in the website's words, and walks through
   the four main features that stay off by default. The rule for defaults stays as it is.
   - **When:** until the player chooses (`FamulusDB.welcome`, account-wide) and only while none of
-    the four in `Welcome.FEATURES` (companions, sharing, rememberFellows, nearbyFriends) is on;
+    the four in `Welcome.FEATURES` (friends, sharing, rememberFellows, nearbyFriends) is on;
     whoever switched one on never gets it. Closing (X, Escape) is no choice and starts it again
     from the beginning; "Later", "Switch everything on" and the end are. An alias asked for from a
     player's menu (`ns:EditAlias`) opens the aliases page instead, without choosing. Again from
@@ -130,10 +130,10 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       as wide as a step's text, the logo with glow beside "Welcome to Famulus", the website's
       title ("For everyone you play with."), a lead of its own since 2026-12-01 (one sentence
       on why to use Famulus, the owner's choice; the website keeps its longer one) and the website's four parts as rows
-      one below the other (chronicle, fellow travellers, live feed, aliases; "Already on" on
+      one below the other (chronicle, fellows, live feed, aliases; "Already on" on
       what runs). Pointing at a row (or clicking it) chooses it: it lies on a card with the
       accent mark, as an entry of a settings tab, and the stage at the right shows its picture
-      (`book`, `fellows`, `feed`, `chat`; the chronicle at first). Start and step share the
+      (`book`, `campfire`, `feed`, `chat`; the chronicle at first). Start and step share the
       one stage (`page.stage`), placed by each. Below the picture one row to choose the look
       (a chip per skin the client can draw, the owner's choice "B" on the mockup
       "Famulus Willkommen Aussehen", claude.ai artifact `FDV1DewJ2VVGQHjEaBacKe`, 2026-12-01)
@@ -150,8 +150,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     - **A step** per feature in `Welcome.STEPS` the client can run, five: the four and, after
       sharing, the live feed with the reactions (the owner's request after the first look in game,
       2026-11-27). "Step 2 of 5" with a bar per step, the area, the
-      feature's name (since 2026-11-27 in the owner's wording "Record my fellowship", German
-      "Gemeinschaft aufzeichnen", and "Nearby", German "In der Nähe"), "Only for you" or, for
+      feature's name (since 2026-11-27 in the owner's wording "Record my fellows", German
+      "Gefährten aufzeichnen", and "Nearby", German "In der Nähe"), "Only for you" or, for
       sharing, "Goes to friends and guild members who use Famulus" (`shareInk`), a lead and two points (`ui_welcome_<id>_lede`, `_p1_t`, `_p1`,
       `_p2_t`, `_p2`), and the one option worth deciding at once (`option` in `Welcome.STEPS`,
       `owner` if it belongs to another feature: the reactions are sharing's, with a shorter text
@@ -234,8 +234,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
 - **Search:** in the header, across all pages and tabs, hits grouped per tab in cards ("Settings ·
   Aliases"); no tabs in the results view. It leaves out an area's views while it is switched
   off; its settings, master switch included, are still found (greyed out). On a page without a sidebar the
-  hits take the full width. A person (an alias, a fellow traveller) is found by what their own
-  row says, not by the name of the page or tab ("o" found all 500 fellow travellers through
+  hits take the full width. A person (an alias, a fellow) is found by what their own
+  row says, not by the name of the page or tab ("o" found all 500 fellows through
   "overview"), and a tab shows at most 60 of them (`FELLOW_ROWS`), the rest as "N more" at the
   card's right: rows are never freed. A tab whose content is a book has a `search` that returns
   nothing; without one the search asks for its cards and built the book with every key.
@@ -251,8 +251,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   in parts, loaded in this order: `Shared.lua` (measures, the shared tables `pages`, `rows`,
   `cards` ..., `CurrentTab`, `AreaOn`, `ResetViews`), `Items.lua` (items and the Settings page's
   tabs), `Rows.lua` (rows and cards), `Settings.lua` (the settings tabs, list and detail), the
-  areas `Areas/Aliases.lua`, `Areas/Chronicle.lua`, `Areas/Fellows.lua` (overview, story, tidying
-  up) with the fellowship's tabs `Areas/Groups.lua` and `Areas/Nearby.lua`, `Sidebar.lua`, then
+  areas `Areas/Aliases.lua`, `Areas/Chronicle.lua`, `Areas/Campfire.lua` (overview, story, tidying
+  up) with the campfire's tabs `Areas/Groups.lua` and `Areas/Readiness.lua`, `Sidebar.lua`, then
   `Options.lua` (pages, search, `Render`, head, tabs, reset, building, keeping in sync). They share one internal table,
   `UI.Options` (`O` in each file), no global. State more than one file reads is a field of it
   (`O.window`, `O.currentPage`, `O.searchText`, `O.chronicleWho`, `O.fellowStory`,
@@ -264,8 +264,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   areas draw their own parts of `Render`: `O.ChronicleBars` (the filters above the book) and
   `O.DrawFellows` (a story or the overview). A new file goes into the `.toc` before
   `Options.lua`, after what it takes at load time; the areas take only from the files before
-  them, never from each other (each area stands on its own), except the fellowship's tabs from
-  `Areas/Fellows.lua`.
+  them, never from each other (each area stands on its own), except the campfire's tabs from
+  `Areas/Campfire.lua`.
 - **Time and date format (since 2026-11-26):** Settings › Language & time, below the language.
   The three have a tab of their own, so that General keeps how the addon
   behaves, and resetting General no longer resets the language.
@@ -274,7 +274,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `c_date`: enUS 2026-11-19, deDE 19.11.2026) or one of `ns.DATE_FORMATS` (`{y}-{m}-{d}`,
   `{d}.{m}.{y}`, `{m}/{d}/{y}`, `{d}/{m}/{y}`); an unknown saved value falls back to the language.
   The dropdowns name each choice by an example (today at 21:40, today's date). Every time and
-  date the window writes (chronicle, fellow travellers) goes through `ns.FormatTime(t)` and
+  date the window writes (chronicle, fellows) goes through `ns.FormatTime(t)` and
   `ns.FormatDate(year, month, day)` in `Core/Locale.lua`; never `date("%H:%M")` in the UI. Only the
   logs keep ISO with seconds (self-test, `devLog`, the sharing trace). A change redraws the open
   window (`RequestRefresh("layout")`). Why the clock has no "automatic": the game's clock has a
@@ -318,7 +318,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   |---|---|---|
   | `cardBorder` | 0.185 | card borders, menus |
   | `controlBorder` | 0.230 | secondary buttons, dropdowns, pictures in the book, crests in the feed |
-  | `fieldBorder` | 0.160 | text fields, search, the plates in book and fellow travellers |
+  | `fieldBorder` | 0.160 | text fields, search, the plates in book and fellows |
   | `divider` | 0.160 | the content's top and left edge, the line below the tabs and above "Settings", lines inside a card |
   | `windowBorder` | 0.054 | only the bug report's outline now |
 
@@ -373,7 +373,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   room for pictures of what an option does later. The owner's own idea was a narrow list with a
   fixed panel that follows the mouse (variant A, the assistant's recommendation); also rejected:
   C (tiles, options in a drawer) and D (a list that unfolds, explanations as tooltips). Every tab
-  with settings (`tab.split`: every tab of the Settings page: General, Chronicle, Fellowship, Aliases,
+  with settings (`tab.split`: every tab of the Settings page: General, Chronicle, Campfire, Aliases,
   Appearance and Language & time) shows, instead of cards of rows (`Render` → `RenderSplit`):
   - **On the left the entries** (`LIST_W` 296 px, scrolls on its own): one per item that is no
     option of another (features, master switches, the addon's own options, tidying up), 56 px
@@ -440,7 +440,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       player's. The older card is a slim row, as on screen (`UI.Feed.Fill(card, story, true)`);
       while cards stay (`keep`), it rests (`card.body` at `UI.Feed.REST`) and the
       caption says how long a card is new (`ui_preview_feed_keep`).
-    - **Fellow travellers:** `fellows`: the overview's tiles (`UI.FellowTile`,
+    - **Fellows:** `fellows`: the tiles of the tab "Fellows" (`UI.FellowTile`,
       `UI.FillFellowTile`, the person from `UI.FellowSample`); pointed at "raids" a list of which
       groups count, at "friendsOnly" whom it remembers. `tidy`: who stays, who goes (struck out).
       `nearby` (Who is nearby): the feature's own cards on the feed's place
@@ -506,7 +506,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   the tooltip, `button.tip`), or `UI.IconButton` with `button.tip` set by its owner. The tooltip
   goes when the mouse leaves or the button hides.
   **Every action button has a border** (since 2026-11-29, the owner's request: like the
-  reactions and the buttons on a fellow traveller's card): `UI.IconButton` draws the control's
+  reactions and the buttons on a fellow's card): `UI.IconButton` draws the control's
   card unless `bare` is given, and actions in the content use `"secondary"`, not `"ghost"`.
   Bare and ghost stay only for Reset in the head and the search's clear; Close (window and bug
   report) and the welcome page's "Later", "Back" and "Skip" are framed as well. Checked against the mock only.
@@ -548,7 +548,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   window is made of surfaces (frame, sidebar's cards and tiles, rows' cards, the settings'
   entries, detail and options box, the rail's cards, the news card, the bug report, and the
   widgets in `Base.lua`); the chronicle's cards, the live feed, the welcome page's own cards,
-  the fellow travellers and the pictures of the settings keep `UI.Card` and follow only the
+  the fellows and the pictures of the settings keep `UI.Card` and follow only the
   colours. Head and sidebar are a colour, no surface. No skins from other addons (no API, no
   global).
   **Changing the window needs no change to a skin** (the owner's aim, 2026-12-01): a skin
@@ -606,7 +606,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   it that way: nothing per texture that can be shared. Building every page makes about 3 MB of
   garbage, every picture of the settings another 4.7; the game's memory figure counts it until
   the collector runs. The tab "Groups" makes most per click (about 3.5 MB at 100 groups, 10 MB at
-  400), because `TimelineData` builds every subset of a group's people as a table (measured when
+  400), because `GroupsData` builds every subset of a group's people as a table (measured when
   it still ran three times per drawing; once since 2026-11-28, see "Drawing again"). Further lever, not done: building the rarely seen parts of a book card only when needed.
 - **Font (since 2026-11-30, the owner's request: less "code style", not playful):**
   Commissioner (OFL 1.1, `kosbarts/Commissioner`) in Regular, Medium and SemiBold for text, and

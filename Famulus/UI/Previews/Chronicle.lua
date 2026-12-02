@@ -42,7 +42,7 @@ SCENES.book = BookScene("ownJourney", function()
 end)
 
 -- Follow my friends: friends' level-ups, with their class.
-SCENES.friends = BookScene("companions", function()
+SCENES.friends = BookScene("friends", function()
     local _, borin = Shared.Samples().SamplePeople()
     local other = Ago(Shared.Samples().Sample("level"), 80)
     other.who, other.level = borin, 33

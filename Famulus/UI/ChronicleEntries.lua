@@ -26,7 +26,7 @@ local function OpenProfession(skillLine)
     end
 end
 
--- A function that opens a companion's recipe book in the game's window, or
+-- A function that opens a friend's recipe book in the game's window, or
 -- nil if the profession has none. The game shows it only while they are
 -- online; otherwise the click says so.
 local function OpenBook(entry)
@@ -40,7 +40,7 @@ local function OpenBook(entry)
         end
         local link = Chronicle.BookLink(entry.who, entry.skill)
         if not link then
-            ns:Print(L.msg_book_offline:format((Chronicle.Companion(entry))))
+            ns:Print(L.msg_book_offline:format((Chronicle.Friend(entry))))
             return
         end
         pcall(SetItemRef, link, "[" .. (entry.name or "") .. "]", "LeftButton")
@@ -88,7 +88,7 @@ local function EntryTexture(entry, kind, special)
     return UI.gameIcons[kind == "skill" and "profession" or kind]
 end
 
--- The card data shared by the chronicle, live feed and fellowship boss cards.
+-- The card data shared by the chronicle, live feed and campfire boss cards.
 function UI.ChronicleEvent(entry)
     local Chronicle = ns.ChronicleService
     -- The card says whose event it is in its head (the chip), so its
@@ -119,7 +119,7 @@ function UI.ChronicleEvent(entry)
         -- The picture is an icon of the game.
         texture = round or EntryTexture(entry, kind, special),
         -- A profession opens on a click: the player's own, or the recipe
-        -- book of a companion. Not those of the player's other characters.
+        -- book of a friend. Not those of the player's other characters.
         onClick = (kind == "profession" or kind == "skill")
             and (own and not other and OpenProfession(entry.skill) or not own and OpenBook(entry)) or nil,
         -- For the game's tooltip on the picture.
@@ -132,7 +132,7 @@ end
 
 -- Whether two entries next to each other in the book tell the same thing
 -- again: deaths in one place, zones one discovered, or levels of one
--- companion. They then share a card. The player's own level-ups stay
+-- friend. They then share a card. The player's own level-ups stay
 -- milestones of their own.
 local function SameRun(a, b)
     local kindA = a.k == "friendLevel" and "level" or a.k
@@ -172,7 +172,7 @@ function UI.FeedStory(entry)
 end
 
 -- The reaction on a card of the chronicle's book: its button at the foot's
--- right (UI/Book/ChronicleCard.lua), as on the live feed's cards. A companion's
+-- right (UI/Book/ChronicleCard.lua), as on the live feed's cards. A friend's
 -- event gets the player's with a click on the button, and loses it with
 -- another; a click on the card does what it did before (a recipe book). The
 -- player's own event shows how many reacted, and who on the mouse. For a
@@ -190,7 +190,7 @@ local function CardReaction(event, run)
             given = given or entry.mine
             untold = untold or Chronicle.ReactionUntold(entry)
         end
-        local name = (Chronicle.Companion(newest))
+        local name = (Chronicle.Friend(newest))
         local choices = Chronicle.ReactionChoices(newest)
         -- One for the run: on its newest entry, none on the others.
         local function Give(choice)
@@ -349,7 +349,7 @@ end
 
 -- One chapter per session of play (Sessions.GAP), the newest event first;
 -- what repeats right away shares a card (SameRun). The wanted(entry) filter
--- selects entries for the tab, and who optionally narrows them to one companion.
+-- selects entries for the tab, and who optionally narrows them to one friend.
 -- Returns nil for an empty book, or the chapters, a closing line if older
 -- entries were left out, and whether another page may still be shown.
 -- pages: how many pages of CHRONICLE_ROWS it shows (1).

@@ -1,4 +1,4 @@
--- The fellowship's page: the overview, a fellow traveller's story, tidying up.
+-- The campfire's page: the tab "Fellows", a fellow's story, tidying up.
 
 local _, ns = ...
 local L = ns.L
@@ -7,18 +7,18 @@ local O = UI.Options
 
 local Sessions = UI.BookSessions
 local CONTENT_W, layouts, selectedTabs, CategoryTab = O.CONTENT_W, O.layouts, O.selectedTabs, O.CategoryTab
-local fellowSort = "last" -- order of the fellow travellers' list: "last" or "time"
+local fellowSort = "last" -- order of the fellows' list: "last" or "time"
 local tidyToken = 0
 
 ---------------------------------------------------------------------------
--- Fellow travellers: the players the player was in a group with. Two tabs
+-- Fellows: the players the player was in a group with. Two tabs
 -- list them, by the last time together and by the time spent together; a
 -- third holds the switches. A click on someone gives them an alias.
 ---------------------------------------------------------------------------
 
 local FELLOW_ROWS = O.FELLOW_ROWS -- people in the list; the search finds all of them
 local FELLOW_CARD_W, FELLOW_GAP = 320, 20 -- the person's card beside their story
--- A fellow traveller's story: their card on the left, the book beside it.
+-- A fellow's story: their card on the left, the book beside it.
 local FELLOW_BOOK_W = CONTENT_W - FELLOW_CARD_W - FELLOW_GAP
 local FELLOW_ACTIONS -- the card's buttons, see below
 
@@ -218,7 +218,7 @@ local function FellowPerson(guid, person, now)
 end
 
 -- A made-up person (FellowService.SamplePerson) as the overview shows them:
--- the picture of the fellow travellers' settings (UI/Previews/).
+-- the picture of the fellows' settings (UI/Previews/).
 function UI.FellowSample(person)
     return FellowPerson("sample:" .. person.name, person, time())
 end
@@ -228,7 +228,7 @@ local function Span(from, to)
     return L.ui_fellow_span:format(ns.FormatTime(from), ns.FormatTime(to))
 end
 
--- The fellow travellers' books, one chapter per session of play as in the
+-- The fellows' books, one chapter per session of play as in the
 -- chronicle. events: the newest first, each from `from` to `t`; their
 -- `seconds` add up to the time together in the heading. Returns the
 -- chapters and true if events beyond `limit` were left out.
@@ -255,9 +255,9 @@ local function SessionChapters(events, now, limit)
     return chapters, limit ~= nil and #events > limit
 end
 
--- A fellow traveller's story as a book: one chapter per session of play,
+-- A fellow's story as a book: one chapter per session of play,
 -- the newest first, down to the first meeting. It tells only what you did
--- together, from the fellow travellers' own records; what the person did
+-- together, from the fellows' own records; what the person did
 -- on their own is the chronicle's to tell. Returns the person (as in the
 -- overview) and the chapters, or nil if they are gone.
 local function FellowStory(guid)
@@ -283,7 +283,7 @@ local function FellowStory(guid)
     end
 
     -- A stretch together per day; a session over midnight is one stretch.
-    -- shortcut: the day log keeps only a day's first and last moment, so two sessions on one day stay one; read the groups (FellowService.Runs) to tell them apart.
+    -- shortcut: the day log keeps only a day's first and last moment, so two sessions on one day stay one; read the groups (FellowService.Groups) to tell them apart.
     local stretch
     for _, day in ipairs(Fellows.Days(person)) do
         -- A boss counted before any time: noon of its day.
@@ -319,7 +319,7 @@ local function FellowStory(guid)
             local unnamed = event.unnamed
             local bosses = unnamed > 0 and ns.Plural("ui_fellow_bosses", unnamed):format(unnamed) or nil
             local span = event.timed and Span(event.from, event.t) or nil
-            event.title = event.zone and L.ui_run_title:format(event.zone) or L.ui_fellow_together
+            event.title = event.zone and L.ui_group_title:format(event.zone) or L.ui_fellow_together
             event.detail = span and bosses and (span .. "  ·  " .. bosses) or span or bosses
             event.unnamed, event.zone, event.timed = nil, nil, nil
         end
@@ -335,22 +335,22 @@ local function FellowStory(guid)
 end
 
 -- A person has two books: their own events in the chronicle, and what you
--- did together among the fellow travellers. These lead from one to the other.
+-- did together among the fellows. These lead from one to the other.
 local function ShowChronicleOf(who)
     O.SelectPage("chronicle")
-    selectedTabs.chronicle = "companions"
+    selectedTabs.chronicle = "friends"
     O.chronicleWho, O.chroniclePages = who, nil
     O.Render()
 end
 
 local function ShowStoryOf(guid)
-    O.SelectPage("fellows")
-    selectedTabs.fellows = "overview"
+    O.SelectPage("campfire")
+    selectedTabs.campfire = "fellows"
     O.fellowStory = guid
     O.Render()
 end
 
--- What the buttons on a fellow traveller's card do, in the overview and
+-- What the buttons on a fellow's card do, in the overview and
 -- beside their story.
 FELLOW_ACTIONS = {
     onChronicle = ShowChronicleOf,
@@ -427,20 +427,20 @@ local function FellowModel()
     return model
 end
 
--- The overview tab: tiles, list and card, drawn by UI.FellowOverview. The
+-- The tab "Fellows": tiles, list and card, drawn by UI.FellowOverview. The
 -- search looks through everyone as plain person rows.
-local function FellowOverviewTab()
+local function FellowsTab()
     return {
-        id = "overview",
-        category = "fellows",
+        id = "fellows",
+        category = "campfire",
         label = function()
-            return L.ui_tab_overview
+            return L.ui_tab_fellows
         end,
         settings = {},
-        overview = FellowModel,
-        -- Who is at the campfire (UI/Window/Areas/Nearby.lua), above the rest.
+        fellows = FellowModel,
+        -- Who is at the campfire (UI/Window/Areas/Readiness.lua), above the rest.
         strip = function()
-            return O.CampfireStrip()
+            return O.ReadinessStrip()
         end,
         blocks = function()
             if ns.FellowService.Count() == 0 then
@@ -570,9 +570,9 @@ local function TidyItem()
     }
 end
 
-function layouts.fellows()
-    local record = CategoryTab("fellows")
-    record.live = true -- tidying up counts the fellowship: laid out anew when it changes
+function layouts.campfire()
+    local record = CategoryTab("campfire")
+    record.live = true -- tidying up counts the campfire: laid out anew when it changes
     -- Below the switches, an entry to tidy the list up. It works on what is
     -- stored, so it stays while remembering is switched off.
     local switches = record.blocks
@@ -585,13 +585,13 @@ function layouts.fellows()
         return blocks
     end
     return {
-        FellowOverviewTab(),
-        O.FellowTimelineTab(),
-        O.FellowNearbyTab(),
+        FellowsTab(),
+        O.GroupsTab(),
+        O.ReadinessTab(),
     }, record
 end
 
--- Draws a fellow traveller's story (their card at the left of the content,
+-- Draws a fellow's story (their card at the left of the content,
 -- `top` down from the window's top, the book beside it) or the overview, or
 -- hides them. Returns where the content goes on.
 function O.DrawFellows(content, y, width, top, storyPerson, storyChapters, overview)

@@ -20,14 +20,14 @@ UI.Welcome = Welcome
 
 -- The main features that are off by default; while one is on, the page no
 -- longer opens by itself, and one click switches them all on.
-Welcome.FEATURES = { "companions", "sharing", "rememberFellows", "nearbyFriends" }
+Welcome.FEATURES = { "friends", "sharing", "rememberFellows", "nearbyFriends" }
 
 -- The steps, in the order of the sidebar: a feature each, and the option
 -- shown with it (`owner`: the feature the option belongs to, if another;
 -- `desc`: a shorter text for it than the settings' own).
 -- The live feed is on by default; its step is where the reactions are.
 Welcome.STEPS = {
-    { id = "companions" },
+    { id = "friends" },
     { id = "sharing" },
     { id = "liveFeed", option = "reactions", owner = "sharing", desc = "ui_welcome_liveFeed_option" },
     { id = "rememberFellows", option = "friendsOnly" },
@@ -131,9 +131,9 @@ local AREAS = {
     { key = "chronicle", icon = "flag", preview = "ownJourney", on = function()
         return ns.features.ownJourney and ns.features.ownJourney.enabled
     end },
-    { key = "fellows", icon = "people", preview = "rememberFellows", on = function()
-        local fellows, nearby = ns.features.rememberFellows, ns.features.nearbyFriends
-        return (fellows and fellows.enabled) or (nearby and nearby.enabled) or false
+    { key = "campfire", icon = "people", preview = "rememberFellows", on = function()
+        local remember, nearby = ns.features.rememberFellows, ns.features.nearbyFriends
+        return (remember and remember.enabled) or (nearby and nearby.enabled) or false
     end },
     { key = "feed", icon = "bell", name = "f_liveFeed", preview = "liveFeed", on = function()
         return ns.features.liveFeed and ns.features.liveFeed.enabled
@@ -648,7 +648,7 @@ function Welcome.Build(window, size, actions)
             bar.shape:SetColor(number == index and "accent" or (number < index and "accentLine" or "track"))
         end
 
-        area:SetTexture(UI.media[feature.category == "fellows" and "people" or "flag"])
+        area:SetTexture(UI.media[feature.category == "campfire" and "people" or "flag"])
         areaName:SetText(ns.Upper(L["area_" .. feature.category]))
         name:SetText(L["f_" .. current.id])
         local shares = current.id == "sharing"

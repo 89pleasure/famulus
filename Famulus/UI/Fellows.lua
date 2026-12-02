@@ -1,6 +1,6 @@
--- The fellow travellers' overview: the three closest as tiles, everyone else
+-- The fellows' overview: the three closest as tiles, everyone else
 -- in a list; a click opens the person's story, which shows their card beside
--- a book. UI/Window/Areas/Fellows.lua builds the model and places the parts.
+-- a book. UI/Window/Areas/Campfire.lua builds the model and places the parts.
 --
 --   local overview = UI.FellowOverview(content, cardParent, cardWidth)
 --   local height = overview:SetModel(model, width)
@@ -125,8 +125,8 @@ local function FillTile(tile, person, rank)
     end
 end
 
--- A tile of the closest companions on another frame, to look at only: the
--- picture of the fellow travellers' settings (UI/Previews/Fellows.lua). Its width
+-- A tile of the closest fellows on another frame, to look at only: the
+-- picture of the fellows' settings (UI/Previews/Campfire.lua). Its width
 -- is set before UI.FillFellowTile(tile, person, rank); person as in the
 -- overview's model.
 function UI.FellowTile(parent)
@@ -262,7 +262,7 @@ local function SetTime(cell, hours, minutes)
     end
 end
 
-local function CreateProfile(overview, parent, width)
+local function CreatePersonCard(overview, parent, width)
     local card = Card(parent)
     card:SetWidth(width)
     local inner = width - CARD_PAD * 2
@@ -385,7 +385,7 @@ local function PlaceButtons(card)
     ButtonLine(card, buttons, -width / 2, 1)
 end
 
-local function FillProfile(card, person)
+local function FillPersonCard(card, person)
     card.guid = person.guid
     card.crest:SetPerson(person.name, person.classFile)
     card.crest:SetProgress(person.progress)
@@ -445,13 +445,13 @@ function UI.FellowOverview(parent, cardParent, cardWidth)
     end
     overview.more = UI.Text(overview.list, 12, "textMuted")
 
-    overview.card = CreateProfile(overview, cardParent, cardWidth)
+    overview.card = CreatePersonCard(overview, cardParent, cardWidth)
     overview.card:Hide()
 
     -- Lays everything out for the model; returns the height of the left column.
     function overview:SetCard(person, actions)
         self.actions = actions
-        FillProfile(self.card, person)
+        FillPersonCard(self.card, person)
     end
 
     function overview:SetModel(model, width)
@@ -540,7 +540,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Nearby: friends and guild who are online, in sections ("Here in Tanaris",
--- "Similar level", "Also online", "Out of reach"), each a list. UI/Window/Areas/Nearby.lua builds
+-- "Similar level", "Also online", "Out of reach"), each a list. UI/Window/Areas/Readiness.lua builds
 -- the model.
 --
 --   local list = UI.NearbyList(parent)
@@ -549,7 +549,7 @@ end
 --   model = {
 --       sections = { { title = "Here in Tanaris", note = "4", more = "2 more" or nil,
 --                      people = { person, ... } }, ... },
---       onChoose(person),  -- a click on a fellow traveller's row
+--       onChoose(person),  -- a click on a fellow's row
 --       onWhisper(person), -- the button at the row's end
 --       onInterest(person), -- the button before it, for someone up for something
 --   }
@@ -557,7 +557,7 @@ end
 --              ready (sub is what they are up for, in the accent),
 --              interest = { lit } or nil (the player would come along),
 --              tier or nil, level, diff, place, here, out (drawn faint),
---              guid (a fellow traveller's) or nil,
+--              guid (a fellow's) or nil,
 --              famulus = { tip, off (greyed: no answer) } or nil (unknown) }
 ---------------------------------------------------------------------------
 
@@ -753,7 +753,7 @@ function UI.NearbyList(parent)
 end
 
 ---------------------------------------------------------------------------
--- What a card of the fellow travellers' books holds (UI/Book/Layout.lua): a
+-- What a card of the fellows' books holds (UI/Book/Layout.lua): a
 -- picture or a person's crest, the text, the people of a group as plates,
 -- and a sunken strip below that says, in the accent, what the event adds.
 --

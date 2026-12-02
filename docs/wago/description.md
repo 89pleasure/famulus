@@ -5,7 +5,7 @@
 It is not another UI suite: it adds three things for playing together and leaves the rest of your interface alone.
 
 - **Chronicle:** your and your friends' journey as a picture book, with live cards when they level or beat a boss
-- **Fellowship:** everyone you grouped with, your bond with them, and who is nearby right now
+- **Campfire:** everyone you grouped with, your bond with them, and who is nearby right now
 - **Aliases:** your own names for other players, in chat and tooltips
 
 Made for World of Warcraft: Forever. See it in action, with demos you can try in your browser, on **[famulus.camp](https://famulus.camp)**.
@@ -32,11 +32,11 @@ Famulus records what happens on your adventures and tells it as a picture book, 
 
 &nbsp;
 
-![02 Fellowship: remember who was there.](https://famulus.camp/assets/wago/head-fellows.jpg)
+![02 Campfire: remember who was there.](https://famulus.camp/assets/wago/head-fellows.jpg)
 
 Famulus remembers everyone you grouped with: when and where you met, how often, for how long, and which bosses you beat together. The more time you spend together, the stronger your bond, from *Encounter* to *Acquainted*, *Trusted* and ***Inseparable***. Optionally keep only friends and guild members; one click clears out everyone else. Battlegrounds and arenas never count. All of this stays on your computer and is never sent anywhere.
 
-![The fellowship: three tiles for the closest companions, a list of everyone else.](https://famulus.camp/assets/wago/shot-fellows.jpg)
+![The campfire: three tiles for the closest fellows, a list of everyone else.](https://famulus.camp/assets/wago/shot-fellows.jpg)
 
 Click someone to see your story together, or whisper them with one click.
 
@@ -82,7 +82,7 @@ Type **/fam** (or /famulus), click the minimap button or use the addon menu on t
 
 ## Privacy
 
-The chronicle only talks to people on your friends list or in your guild who use Famulus themselves, and only once you switch sharing on. Your fellowship and aliases never leave your computer. More in the [privacy policy](https://famulus.camp/legal.html#privacy).
+The chronicle only talks to people on your friends list or in your guild who use Famulus themselves, and only once you switch sharing on. Your fellows and aliases never leave your computer. More in the [privacy policy](https://famulus.camp/legal.html#privacy).
 
 ## Links
 

@@ -1,4 +1,4 @@
--- Dates and session headings shared by the chronicle and fellowship books.
+-- Dates and session headings shared by the chronicle and campfire books.
 
 local _, ns = ...
 local L = ns.L

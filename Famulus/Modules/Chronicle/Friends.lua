@@ -6,8 +6,8 @@
 local _, ns = ...
 local Chronicle = ns.ChronicleService
 
-local companions = ns:NewFeature({
-    id = "companions",
+local friends = ns:NewFeature({
+    id = "friends",
     category = "chronicle",
     icon = "people", -- its entry in the settings (UI.media)
     preview = "friends", -- its picture there (UI/Previews/Chronicle.lua)
@@ -15,14 +15,14 @@ local companions = ns:NewFeature({
     requires = { "C_FriendList.GetNumFriends", "C_FriendList.GetFriendInfoByIndex" },
 })
 
-function companions:OnEnable()
+function friends:OnEnable()
     self:RegisterEvent("FRIENDLIST_UPDATE")
     if C_FriendList.ShowFriends then
         C_FriendList.ShowFriends() -- asks the server for a fresh list
     end
 end
 
-function companions:FRIENDLIST_UPDATE()
+function friends:FRIENDLIST_UPDATE()
     ns.SocialService.EachFriend(function(info)
         -- An offline friend comes with level 0; that is not a change.
         if not ns.IsSecret(info.connected) and info.connected and not ns.IsSecret(info.level) and (tonumber(info.level) or 0) > 0 then
