@@ -3924,10 +3924,9 @@ check(sentTo(nil, "1~P") and sentTo(nil, "1~P").chatType == "GUILD" and sentTo("
     "switched on, it greets the guild once on its channel and whispers to friends only")
 mock.sent = {}
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~P", "GUILD", "Boris Bloom-Forever")
-mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~P", "GUILD", "Some Stranger")
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~P", "GUILD", "Thrall Hellscream-Forever")
 mock.Advance(2)
-check(#mock.sent == 1 and sentTo("Thrall Hellscream", "1~H~0"), "a guild member's greeting is answered by whisper; its own echo and strangers are not")
+check(#mock.sent == 1 and sentTo("Thrall Hellscream", "1~H~0"), "a guild member's greeting is answered by whisper; its own echo is not")
 local relayedAt = time() - 600
 mock.sent = {}
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~O~Varian Wrynn~" .. relayedAt, "WHISPER", "Thrall Hellscream")
@@ -4353,6 +4352,34 @@ do
     check(ns.SocialService.EachGuildMember(function() seen = seen + 1 end) == false and seen == 0,
         "after leaving the guild nothing is kept for the next one")
     mock.state.guild = { { name = "Boris Bloom-Forever", online = true }, { name = "Arisa Werkatz-Forever", online = true } }
+    mock.Fire("GUILD_ROSTER_UPDATE")
+    -- Someone joins the guild while the player is online, and the roster does not name
+    -- them yet: their greeting on the guild channel proves them a member.
+    local nova = sharing.Tag(sharing.Key("Nova Newcomer"))
+    local rosterAsked = mock.count("C_GuildInfo.GuildRoster")
+    mock.sent = {}
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~P", "GUILD", "Nova Newcomer-Forever")
+    mock.Advance(2)
+    check(sentTo("Nova Newcomer", "1~H~0") ~= nil and traced(nova .. " greets the guild, though the roster does not name them yet")
+        and mock.count("C_GuildInfo.GuildRoster") == rosterAsked + 1,
+        "a new member who greets the guild before the roster names them is answered, and a fresh roster is asked for")
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~0", "WHISPER", "Nova Newcomer-Forever")
+    mock.Fire("GUILD_ROSTER_UPDATE") -- still without them
+    check(sharing.Famulus("Nova Newcomer") == true, "their hello links them, and a roster without them yet does not drop them")
+    mock.state.guild[#mock.state.guild + 1] = { name = "Nova Newcomer-Forever", online = false }
+    mock.Fire("GUILD_ROSTER_UPDATE")
+    check(sharing.Famulus("Nova Newcomer") == false, "once the roster names them, it says whether they are online")
+    mock.state.guild[#mock.state.guild] = nil
+    mock.Fire("GUILD_ROSTER_UPDATE")
+    -- Out of the guild, who was taken by their greeting alone is not kept.
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~P", "GUILD", "Nova Newcomer-Forever")
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~0", "WHISPER", "Nova Newcomer-Forever")
+    check(sharing.Famulus("Nova Newcomer") == true, "greeting the guild again links them again")
+    local roster = mock.state.guild
+    mock.state.guild = nil -- the player left the guild
+    mock.Fire("GUILD_ROSTER_UPDATE")
+    check(sharing.Famulus("Nova Newcomer") == false, "out of the guild, a new member known by their greeting alone goes")
+    mock.state.guild = roster
     mock.Fire("GUILD_ROSTER_UPDATE")
 end
 ns:SetDevMode(false)

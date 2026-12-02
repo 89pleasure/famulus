@@ -123,6 +123,7 @@ local OFFER_SPAN = 60
 local friends = {} -- key -> name: friends who are online
 local guild = {} -- key -> name: guild members, online or not
 local guildOnline = {} -- key -> name: guild members who are online
+local newcomers = {} -- key -> name: greeted the guild, but the roster does not name them yet
 local online = {} -- key -> name: friends and guild members who are online
 local linked = {} -- key -> name: whose addon answered this session
 local releases = {} -- key -> the plain release their hello named ("0.6.0")
@@ -868,6 +869,17 @@ function sharing:CHAT_MSG_ADDON(_, prefix, text, channel, sender)
         Trace("ignored %s from %s: came by %s", label, Tag(key), string.match(tostring(channel), "^%u+$") or "?")
         return
     end
+    -- The server gives the guild channel to guild members only: whoever greets
+    -- there is one, though the roster may not name them yet (they joined while
+    -- the player was online). They count as one until the roster names them.
+    if channel == "GUILD" and not guild[key] then
+        Trace("%s greets the guild, though the roster does not name them yet", Tag(key))
+        newcomers[key] = Plain(sender)
+        guild[key] = newcomers[key]
+        if C_GuildInfo and C_GuildInfo.GuildRoster then
+            C_GuildInfo.GuildRoster() -- asks the server for a roster that names them
+        end
+    end
     -- A guild member who speaks is online, even if the roster does not say
     -- so yet.
     if guild[key] and not online[key] then
@@ -977,6 +989,15 @@ function sharing:GUILD_ROSTER_UPDATE()
             end
         end
     end)
+    -- Who greeted the guild stays a member until the roster names them; out
+    -- of the guild, nobody does.
+    for key, name in pairs(newcomers) do
+        if guild[key] or members == 0 then
+            newcomers[key] = nil
+        else
+            guild[key], guildOnline[key] = name, name
+        end
+    end
     local roster = members .. "/" .. present .. (keeping and "/kept" or "")
     if roster ~= tracedRoster then
         tracedRoster = roster
@@ -1047,6 +1068,7 @@ function sharing:OnDisable()
         ns:Fire("FRIEND_GONE", name)
     end
     friends, guild, guildOnline, online, linked, asked, releases = {}, {}, {}, {}, {}, {}, {}
+    newcomers = {}
     gone, helloWaiting, offeredAt = {}, {}, {}
     tracedRoster, tracedFriends, tracedLockdown = nil, nil, false
     whispersCounted = false
