@@ -455,7 +455,7 @@ mock.Advance(70) -- the fade and the wait for the fonts end
 
 do
     local active, total = ns:CountActiveFeatures()
-    check(total == 12, "12 features registered (got " .. total .. ")")
+    check(total == 13, "13 features registered (got " .. total .. ")")
     check(active == 8, "8 features on by default (got " .. active .. ")")
 end
 for _, feature in ipairs(ns.featureList) do
@@ -2719,12 +2719,16 @@ do -- the live feed: what was just written down appears on screen for a while
         "/fam feed test shows a sample card, with its sound")
     local mira, borin = ns.ChronicleService.SamplePeople()
     local waiting = Feed.Waiting()
-    check(#waiting == 6 and waiting[1].count == 2 and waiting[1].chip.text == borin:match("^%S+") .. " and " .. mira:match("^%S+")
+    check(#waiting == 8 and waiting[1].count == 2 and waiting[1].chip.text == borin:match("^%S+") .. " and " .. mira:match("^%S+")
         and waiting[4].title == "Offers help" and waiting[4].actions[1].icon == "invite" and waiting[4].actions[2].icon == "chat"
         and waiting[5].actions[1].icon == "wave" and waiting[5].actions[2].icon == "chat" and waiting[5].reaction == nil
-        and waiting[6].title == "Up for a group" and Feed.deck.count.text:GetText() == "+6",
+        and waiting[6].title == "Up for a group" and waiting[7].title == "Up for The Deadmines, Questing"
+        and waiting[7].detail == "This evening" and waiting[7].actions[1].icon == "wave"
+        and waiting[8].title == "Would come along" and waiting[8].actions[1].icon == "invite"
+        and Feed.deck.count.text:GetText() == "+8",
         "and at once the samples' friends: a boss two of them share, a death, an item, help offered "
-        .. "to the player, a friend nearby with the offer of a group, and an offer, waiting behind it: " .. tostring(waiting[1] and waiting[1].chip.text))
+        .. "to the player, a friend nearby with the offer of a group, an offer, a readiness and an interest, "
+        .. "waiting behind it: " .. tostring(waiting[7] and waiting[7].title))
     local sample = Feed.Shown()[1]
     check(sample.head:IsShown() and sample.head:GetText() == (ns.ChronicleService.Character() or "Ilsa")
         and sample.detail:GetText() == GetRealZoneText() and sample:GetHeight() == 76,
@@ -3746,6 +3750,59 @@ do
     Feed.Clear()
     mock.Advance(3)
     mock.sent = {}
+
+    do -- readiness: told to whoever answered, a friend's heard, an interest both ways
+        local readiness = ns.features.readiness
+        enable("readiness")
+        mock.sent = {}
+        check(readiness.Set({ "dungeon", "chat", "pvp", "level" }, 36, "now"), "a readiness is set")
+        mock.Advance(1)
+        local own = readiness.Own()
+        check(#own.kinds == 3 and own.untilT - time() >= 7199 and mock.sent[1] and mock.sent[1].target == "Jaina Proudmoore"
+            and mock.sent[1].text:find("^1~B~%d+~dungeon,chat,pvp~36~now$") ~= nil,
+            "at most three kinds, at least two hours, told to her at once: " .. sent())
+        mock.sent = {}
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~" .. time() .. "~0.7.0", "WHISPER", "Jaina Proudmoore")
+        mock.Advance(3)
+        local again = false
+        for _, message in ipairs(mock.sent) do
+            again = again or message.text:find("^1~B~%d+~dungeon") ~= nil
+        end
+        check(again, "her hello brings it again: " .. sent())
+        mock.sent = {}
+        Feed.Clear()
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~3600~dungeon,quest,future~36~evening", "WHISPER", "Jaina Proudmoore")
+        local theirs, card = readiness.Of("Jaina Proudmoore"), Feed.Shown()[1]
+        check(theirs and #theirs.kinds == 2 and card and card.title:GetText() == "Up for The Deadmines, Questing"
+            and card.detail:GetText() == "This evening" and card.actionButtons[1].reactionIcon == "wave",
+            "hers comes as a card, a kind this version does not know left out: " .. tostring(card and card.title:GetText()))
+        card.actionButtons[1].scripts.OnClick(card.actionButtons[1])
+        mock.Advance(1)
+        check(readiness.Interested("Jaina Proudmoore") and mock.sent[#mock.sent] and mock.sent[#mock.sent].text == "1~I",
+            "a click tells her the player would come along: " .. sent())
+        Feed.Clear()
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~3000~dungeon,quest~36~evening", "WHISPER", "Jaina Proudmoore")
+        check(#Feed.Shown() == 0 and readiness.Interested("Jaina Proudmoore"), "the same again brings no second card, and the interest stays")
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~I", "WHISPER", "Jaina Proudmoore")
+        card = Feed.Shown()[1]
+        check(card and card.title:GetText() == "Would come along" and card.head:GetText() == "Jaina Proudmoore"
+            and #readiness.Fans() == 1 and card.actionButtons[1].reactionIcon == "invite",
+            "she would come along with the player's: a card to invite her")
+        Feed.Clear()
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~I", "WHISPER", "Jaina Proudmoore")
+        check(#Feed.Shown() == 0, "once per readiness")
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~99999999999~DUNGEON~x~y", "WHISPER", "Jaina Proudmoore")
+        check(readiness.Of("Jaina Proudmoore") == nil, "what is no readiness ends hers")
+        mock.sent = {}
+        readiness.End()
+        mock.Advance(1)
+        check(readiness.Own() == nil and #readiness.Fans() == 0 and mock.sent[1] and mock.sent[1].text == "1~B~0~~~",
+            "ended, she is told: " .. sent())
+        enable("readiness", false)
+        Feed.Clear()
+        mock.Advance(3)
+        mock.sent = {}
+    end
 
     -- The sample cards show the button too; it lights up and sends nothing.
     SlashCmdList.FAMULUS("feed test")
@@ -5637,11 +5694,13 @@ check(fellowEntries[1].entry.item.section == "categories" and fellowEntries[1].e
     "Settings › Fellowship starts with its master switch")
 table.remove(fellowEntries, 1)
 mock.Click(fellowEntries[1])
-check(#fellowEntries == 3 and fellowEntries[1].toggle:IsShown() and fellowEntries[1].sub:GetText():find("2 options", 1, true)
+check(#fellowEntries == 4 and fellowEntries[1].toggle:IsShown() and fellowEntries[1].sub:GetText():find("2 options", 1, true)
     and #visibleRows() == 2 and fellowEntries[2].label:GetText() == "Nearby" and fellowEntries[2].sub:GetText() == "Off  ·  3 options"
-    and fellowEntries[3].entry.item.kind == "action" and fellowEntries[3].entry.title == "Tidy up"
+    and fellowEntries[3].label:GetText() == "Readiness" and fellowEntries[3].toggle:IsShown()
+    and fellowEntries[4].entry.item.kind == "action" and fellowEntries[4].entry.title == "Tidy up"
     and pageTab("Fellowship").selected and window.resetButton:IsShown() and not overview:IsShown() and not overview.card:IsShown(),
-    "settings: the two switches with their options, then tidying up, with reset beside the tabs; no overview")
+    "settings: the three switches with their options, then tidying up, with reset beside the tabs; no overview")
+table.remove(fellowEntries, 3) -- the readiness has a test of its own
 mock.Click(fellowEntries[3])
 do -- tidying up: whoever is neither a friend nor in the guild goes, after asking
     -- The chosen entry in full: its name, what it would do, the button.
@@ -6560,7 +6619,7 @@ do
     Aliases.Set("Kael Dornhain", "Kiki")
     SlashCmdList.FAMULUS("")
     mock.Click(navButton("Fellowship"))
-    mock.Click(pageTab("Nearby"))
+    mock.Click(pageTab("Campfire"))
     mock.Advance(0.1)
     local list = window.nearby
     check(list and list:IsShown() and window.railScroll:IsShown() and list:GetWidth() == 600,
@@ -6595,7 +6654,7 @@ do
             end
             return false
         end
-        mock.Click(pageTab("Nearby"))
+        mock.Click(pageTab("Campfire"))
         mock.Advance(0.1)
         rows[2].famulus.scripts.OnEnter(rows[2].famulus)
         check(rows[2].famulus:IsShown() and ns.UI.tip.text:GetText() == "Uses v0.6.0" and not ns.UI.tip.note:IsShown()
@@ -6610,7 +6669,7 @@ do
         rows[1].famulus.scripts.OnLeave(rows[1].famulus)
         check(not rows[7].famulus:IsShown(), "nothing for someone out of reach: no message reaches them")
         ns.features.sharing.Famulus, ns.features.sharing.enabled = real[1], real[2]
-        mock.Click(pageTab("Nearby"))
+        mock.Click(pageTab("Campfire"))
         mock.Advance(0.1)
     end
     local places = window.rail.cards[1].places
@@ -6630,7 +6689,7 @@ do
         mock.Click(navButton("Chronicle"))
         mock.Click(online)
         mock.Advance(0.1)
-        check(navButton("Fellowship").selected and pageTab("Nearby").selected and window.nearby:IsShown(),
+        check(navButton("Fellowship").selected and pageTab("Campfire").selected and window.nearby:IsShown(),
             "a click on it opens Fellowship › Nearby")
     end
     mock.Click(rows[2].whisper)
@@ -6646,7 +6705,84 @@ do
     check(window.fellows.card:IsShown() and window.fellows.card.name:GetText() == "Mira Sturmfeder",
         "a click on a fellow traveller opens your story")
     mock.Click(window.tabs.back)
-    mock.Click(pageTab("Nearby"))
+    mock.Click(pageTab("Campfire"))
+    -- (a function of its own: the main chunk is at Lua's 200 locals)
+    ;(function() -- readiness: the player's at the top of the campfire, a friend's in a section of its own
+        local readiness, sharing = ns.features.readiness, ns.features.sharing
+        local real, told = { sharing.enabled, sharing.Tell, sharing.TellAll }, {}
+        sharing.enabled = true
+        sharing.Tell = function(name, text)
+            told[#told + 1] = name .. ":" .. text
+            return true
+        end
+        sharing.TellAll = function(text)
+            told[#told + 1] = "all:" .. text
+        end
+        enable("readiness")
+        mock.Advance(0.1)
+        local card = window.readiness
+        check(card:IsShown() and card.title:GetText() == "What are you up for today?" and card.primary:IsShown()
+            and card.primary.label:GetText() == "Show readiness", "switched on, the campfire asks what the player is up for")
+        mock.Click(card.primary)
+        mock.Advance(0.1)
+        check(card.kindChips[6]:IsShown() and card.timeChips[2].on and card.primary.disabled and not card.title:IsShown(),
+            "a click opens the chips: six kinds, this evening chosen, nothing to show yet")
+        mock.Click(card.kindChips[1])
+        mock.Advance(0.1)
+        check(card.dungeonChips[1].on and card.dungeonChips[1].label:GetText() == "Any"
+            and card.dungeonChips[2].label:GetText() == "Gnomeregan" and card.dungeonChips[6]:IsShown() and not card.dungeonChips[7],
+            "a dungeon: any, or five made for about the player's level: " .. card.dungeonChips[2].label:GetText())
+        mock.Click(card.dungeonChips[2])
+        mock.Click(card.kindChips[2])
+        mock.Advance(0.1)
+        check(card.summary:GetText() == "Gnomeregan, Questing  ·  This evening" and not card.primary.disabled,
+            "what it will say stands below: " .. card.summary:GetText())
+        mock.Click(card.primary)
+        mock.Advance(0.1)
+        local own = readiness.Own()
+        check(own and own.dungeon == 90 and own.when == "evening" and told[#told]:find("^all:1~B~%d+~dungeon,quest~90~evening$") ~= nil,
+            "shown: kept for the character and told to everyone whose Famulus answered: " .. tostring(told[#told]))
+        check(card.title:GetText() == "YOU ARE UP FOR" and card.text:GetText():find("^Gnomeregan, Questing  ·  This evening") ~= nil
+            and card.second.label:GetText() == "End" and card.third.label:GetText() == "Change",
+            "then the card says what, with end and change: " .. card.text:GetText())
+        ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", ns.SharingCodecService.DecodeReadiness("3600", "pvp", "", "now"))
+        mock.Advance(0.1)
+        local rows = window.nearby.rows
+        check(window.nearby.sections[1].title:GetText() == "Up for something  ·  1  ·  who would like to meet up"
+            and rows[1].name:GetText() == "Kiki" and rows[1].sub:GetText() == "PvP  ·  Now" and rows[1].interest:IsShown()
+            and not rows[1].famulus:IsShown() and not rows[2].interest:IsShown(),
+            "a friend's readiness puts them first, what they are up for below the name: " .. rows[1].sub:GetText())
+        mock.Click(rows[1].interest)
+        mock.Advance(0.1)
+        check(told[#told] == "Kael Dornhain-Realm:1~I" and readiness.Interested("Kael Dornhain-Realm") and rows[1].interest.lit,
+            "the hand tells them the player would come along, and stays lit")
+        ns:Fire("FRIEND_INTEREST", "Mira Sturmfeder")
+        mock.Advance(0.1)
+        local fans = window.rail.cards[1]
+        check(fans.title:GetText() == "Interested in you" and fans.rows[1].name:GetText() == "Mira Sturmfeder"
+            and card.line:GetText() == "Mira would come along.", "who would come along: in the rail and on the card")
+        check(window.online.rows[2].label:GetText() == "Kiki" and window.online.rows[2].ready:IsShown()
+            and not window.online.rows[1].ready:IsShown(), "the sidebar marks who is up for something with a flame")
+        mock.Click(pageTab("Overview"))
+        mock.Advance(0.1)
+        local strip = window.strip
+        check(strip:IsShown() and strip.people[1].name:GetText() == "Kiki" and strip.people[1].what:GetText() == "PvP"
+            and strip.own:GetText() == "Gnomeregan, Questing  ·  This evening" and strip.ownLine:GetText() == "Mira would come along.",
+            "the overview's strip: who is up for what, and the player's own")
+        mock.Click(strip)
+        mock.Advance(0.1)
+        check(pageTab("Campfire").selected and window.readiness:IsShown(), "a click on it opens the campfire")
+        mock.Click(card.second)
+        mock.Advance(0.1)
+        check(readiness.Own() == nil and told[#told] == "all:1~B~0~~~" and card.title:GetText() == "What are you up for today?",
+            "ended: told, and the card asks again")
+        enable("readiness", false)
+        sharing.enabled, sharing.Tell, sharing.TellAll = real[1], real[2], real[3]
+        mock.Advance(0.1)
+        check(card:IsShown() and card.text:GetText() == "Switch on “Readiness” in Settings to tell your friends what you are up for."
+            and not card.primary:IsShown(), "switched off, the card says how to switch it on: " .. card.text:GetText())
+        mock.Advance(65) -- the wait for the new texts' fonts ends
+    end)()
     enable("nearbyFriends", false)
     mock.Advance(0.1)
     check(not window.nearby:IsShown() and not window.railScroll:IsShown() and visibleRows()[1] and visibleRows()[1].item.kind == "info",

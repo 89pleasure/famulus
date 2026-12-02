@@ -802,7 +802,11 @@ function GetStatistic(_, index)
     local id = ids[index]
     return id and mock.state.statistics[id], false, id
 end
-function GetRealZoneText()
+-- With an instance's map ID, its name, as mock.state.instanceNames gives it (else none).
+function GetRealZoneText(map)
+    if map then
+        return mock.state.instanceNames and mock.state.instanceNames[map] or ""
+    end
     return mock.state.zone or "Elwynn Forest"
 end
 function UnitLevel(unit)

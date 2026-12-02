@@ -65,9 +65,11 @@ Modules\Chronicle\LiveFeed.lua
 Modules\Chronicle\GroupChat.lua
 Modules\Fellows\FellowService.lua
 Modules\Fellows\Data\Samples.lua
+Modules\Fellows\Data\Dungeons.lua
 Modules\Fellows\RememberFellows.lua
 Modules\Fellows\NearbyService.lua
 Modules\Fellows\NearbyFriends.lua
+Modules\Fellows\Readiness.lua
 
 UI\Theme.lua
 UI\Widgets\Base.lua
@@ -76,6 +78,7 @@ UI\Skins\Bronze.lua
 UI\Widgets\Reactions.lua
 UI\Widgets\People.lua
 UI\Widgets\OnlineNow.lua
+UI\Widgets\Readiness.lua
 UI\Book\Sessions.lua
 UI\Book\Layout.lua
 UI\Book\ChronicleCard.lua

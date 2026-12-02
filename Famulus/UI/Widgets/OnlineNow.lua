@@ -4,7 +4,8 @@
 --
 --   local block = UI.OnlineNow(parent, width, onClick)
 --   block:Set({ title = "Online now", count = "4",
---       people = { { label = "Lena", class = "MAGE", place = "Duskwood", here = true } },
+--       people = { { label = "Lena", class = "MAGE", place = "Duskwood", here = true,
+--                    ready = true } },  -- ready: up for something (a flame)
 --       more = "+2 more" })
 --   block:Set({ title = "Online now", note = "Nobody is playing right now." })
 --
@@ -17,6 +18,7 @@ local TITLE = 22 -- the title's row
 local ROW = 26 -- a person
 local ICON = 18
 local PAD = 10 -- left and right inside the block
+local FIRE = 12 -- the flame of someone up for something
 UI.ONLINE_MOST = 5
 
 local function Row(block, index)
@@ -38,6 +40,9 @@ local function Row(block, index)
     row.place:SetPoint("RIGHT", -PAD, 0)
     row.place:SetJustifyH("RIGHT")
     row.place:SetWordWrap(false)
+    -- Up for something (readiness): a small flame before the place.
+    row.ready = UI.Icon(row, "fire", FIRE, "accent")
+    row.ready:SetPoint("RIGHT", row.place, "LEFT", -4, 0)
     block.rows[index] = row
     return row
 end
@@ -91,7 +96,8 @@ function UI.OnlineNow(parent, width, onClick)
                 row.place:SetWidth(0)
                 local placeWidth = math.min(UI.TextWidth(row.place), room / 2)
                 row.place:SetWidth(placeWidth)
-                row.label:SetWidth(room - placeWidth - 8)
+                row.ready:SetShown(person.ready == true)
+                row.label:SetWidth(room - placeWidth - 8 - (person.ready and FIRE + 4 or 0))
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", 0, -y)
                 row:Show()

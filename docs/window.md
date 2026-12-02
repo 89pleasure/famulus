@@ -53,7 +53,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     "Nearby"). It reads `NearbyService.People` (at most once per moment, refreshed with the
     sidebar and on `NEARBY_CHANGED`) and only while `nearbyFriends` is on; else it says
     `ui_online_off` ("Switch on "Nearby" …"), with nobody online `ui_online_none`. Hidden while
-    the fellowship's area is off. A click anywhere opens Fellowship › Nearby. Checked against
+    the fellowship's area is off. A click anywhere opens Fellowship › Campfire (until 2026-12-01 "Nearby"). Checked against
     the mock only, not yet seen in game.
   - **Content:** at the very top the page's sub-areas as tabs (`window.tabs`, 48 high, stroke with
     gradient under the selected one), "Reset" at their right end. An area's tabs are its views

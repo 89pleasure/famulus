@@ -838,8 +838,9 @@ picture-book look are built and checked against the mock only.
     in combat, when deaths and bosses happen. An entry without a zone always comes. Checked
     against the mock only.
   - Switches per event kind (`level`, `death`, `boss`, `pvpRank`, `instance`, `achievement`,
-    `ability`, `mount`, `item`, `profession`, `skill`, `milestone`, `joined`, `zone`; `joined`: see "A newcomer
-    is welcomed" in [sharing.md](sharing.md)); only `zone` is off by default (the
+    `ability`, `mount`, `item`, `profession`, `skill`, `milestone`, `joined`, `readiness`, `zone`; `joined`: see "A newcomer
+    is welcomed" in [sharing.md](sharing.md), `readiness`: a friend's readiness and an interest
+    in the player's, see "Readiness" in docs/fellows.md); only `zone` is off by default (the
     owner's requirement: zones rather not, level-ups yes). Plus `own` (own events too, default off),
     `sound` (see below), `duration` (4, 7 or 12 seconds), `keep` and `count` (whether and how many cards stay, see
     "Sliding in, waiting its turn, keeping the last three"). A kind without a switch (newer

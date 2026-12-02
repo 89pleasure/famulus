@@ -186,3 +186,20 @@ SCENES.nearby = {
         end
     end,
 }
+
+-- Readiness: its two cards on the feed's place, made by the live feed
+-- (LiveFeed.lua): a friend's readiness with the button to come along, and
+-- someone who would come along with the player's.
+SCENES.readiness = {
+    Build = Shared.FeedCards,
+
+    Fill = function(scene)
+        local feed = ns.features.liveFeed
+        local mira = NearbyPerson(1, "friend").name
+        local borin = NearbyPerson(2, "guild").name
+        local sample = { kinds = { "dungeon", "quest" }, when = "evening", untilT = time() + 3600 }
+        local on = Shared.On(scene, "readiness")
+        Shared.LayFeed(scene, { feed.ReadinessStory(mira, sample), feed.InterestStory(borin, sample) }, not on,
+            on and Shared.SecondsText() or L.ui_preview_feed_off)
+    end,
+}

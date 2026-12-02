@@ -1,4 +1,5 @@
--- The fellowship's tab "Nearby": friends and guild online right now.
+-- The fellowship's tab "Campfire" (its id stays "nearby"): friends and guild
+-- online right now, and what they and the player are up for (readiness).
 
 local _, ns = ...
 local L = ns.L
@@ -108,10 +109,27 @@ local function NearPerson(person, data)
     if person.level and data.level and person.level ~= data.level then
         diff = (person.level > data.level and "+" or "−") .. math.abs(person.level - data.level)
     end
+    -- Up for something: the line below the name says what, and a button says
+    -- the player would come along (once per readiness of theirs).
+    local readiness, ready, interest = ns.features.readiness, nil, nil
+    local r = readiness and not person.out and readiness.Of(person.full or person.name)
+    if r then
+        ready = readiness.Text(r) .. "  ·  " .. readiness.When(r)
+        local who = person.full or person.name
+        interest = {
+            lit = readiness.Interested(who),
+            give = function()
+                readiness.Interest(who)
+            end,
+        }
+        famulus = nil -- the button says it already
+    end
     return {
         name = person.name,
         label = alias or person.name,
-        sub = table.concat(parts, "  ·  "),
+        sub = ready or table.concat(parts, "  ·  "),
+        ready = ready ~= nil,
+        interest = interest,
         class = person.class,
         progress = progress or 0,
         tier = tier,
@@ -143,11 +161,13 @@ local function NearbyModel()
     if not data or #data.people == 0 then
         return nil
     end
-    local here, similar, others, out = {}, {}, {}, {}
+    local ready, here, similar, others, out = {}, {}, {}, {}, {}
     for _, person in ipairs(data.people) do
         local row = NearPerson(person, data)
         if row.out then
             out[#out + 1] = row
+        elseif row.ready then
+            ready[#ready + 1] = row
         elseif row.here then
             here[#here + 1] = row
         elseif row.apart <= NEAR_SIMILAR then
@@ -156,6 +176,7 @@ local function NearbyModel()
             others[#others + 1] = row
         end
     end
+    table.sort(ready, NearOrder)
     table.sort(here, NearOrder)
     table.sort(similar, NearOrder)
     local function ByLevel(a, b)
@@ -167,6 +188,9 @@ local function NearbyModel()
     table.sort(others, ByLevel)
     table.sort(out, ByLevel)
     local sections = {}
+    if #ready > 0 then
+        sections[#sections + 1] = { title = L.ui_near_section_ready, note = tostring(#ready) .. "  ·  " .. L.ui_near_ready_note, people = ready }
+    end
     if #here > 0 then
         sections[#sections + 1] = { title = L.ui_near_section_here:format(data.here), note = tostring(#here), people = here }
     end
@@ -200,6 +224,9 @@ local function NearbyModel()
         end,
         onWhisper = function(person)
             ns.NearbyService.Whisper(person.source)
+        end,
+        onInterest = function(person)
+            person.interest.give()
         end,
     }
 end
@@ -266,6 +293,245 @@ local function NearbyRail()
     }
 end
 
+---------------------------------------------------------------------------
+-- Readiness: the player's own at the top of the campfire, set with chips
+-- (O.readinessDraft while it is being set), and who would come along.
+---------------------------------------------------------------------------
+
+local function Readiness()
+    local readiness = ns.features.readiness
+    return readiness and readiness.enabled and readiness or nil
+end
+
+local function ReadinessLabels()
+    return {
+        what = L.ui_ready_what,
+        which = L.ui_ready_which,
+        when = L.ui_ready_when,
+        edit = L.ui_ready_edit,
+        stop = L.ui_ready_stop,
+        show = L.ui_ready_show,
+        save = L.ui_ready_show,
+        cancel = L.ui_ready_cancel,
+    }
+end
+
+-- "Borin and Kael would come along."
+local function FansLine(fans)
+    if #fans == 0 then
+        return nil
+    end
+    local names = {}
+    for index, fan in ipairs(fans) do
+        names[index] = ns.AliasService.Short(fan.name)
+    end
+    return L.ui_ready_fans_line:format(ns.NameList(names, 3, function(more)
+        return ns.Plural("ui_near_others", more):format(more)
+    end))
+end
+
+local function Has(list, value)
+    for _, each in ipairs(list) do
+        if each == value then
+            return true
+        end
+    end
+    return false
+end
+
+local function ReadinessModel()
+    local readiness = Readiness()
+    local labels = ReadinessLabels()
+    if not readiness then
+        return { mode = "note", title = L.ui_ready_empty, text = L.ui_ready_off, labels = labels }
+    end
+    local sharing = ns.features.sharing
+    if not (sharing and sharing.enabled) then
+        return { mode = "note", title = L.ui_ready_empty, text = L.ui_ready_needs_sharing, labels = labels }
+    end
+    local own, draft = readiness.Own(), O.readinessDraft
+    local function Edit()
+        local from = readiness.Own()
+        O.readinessDraft = {
+            kinds = from and { unpack(from.kinds) } or {},
+            dungeon = from and from.dungeon,
+            when = from and from.when or "evening",
+        }
+        O.Render()
+    end
+    if not draft then
+        if own then
+            local rest = math.max(1, math.floor((own.untilT - time()) / 60))
+            return {
+                mode = "view",
+                title = L.ui_ready_title,
+                text = readiness.Text(own) .. "  ·  " .. readiness.When(own) .. "  ·  " .. L.ui_ready_until:format(ns.FormatTime(own.untilT)),
+                line = FansLine(readiness.Fans()),
+                rest = rest,
+                labels = labels,
+                onEdit = Edit,
+                onStop = function()
+                    readiness.End()
+                end,
+            }
+        end
+        return { mode = "empty", title = L.ui_ready_empty, text = L.ui_ready_empty_desc, labels = labels, onEdit = Edit }
+    end
+
+    local kinds = {}
+    for index, kind in ipairs(readiness.KINDS) do
+        kinds[index] = { id = kind, label = L["ui_ready_kind_" .. kind], icon = readiness.ICONS[kind], on = Has(draft.kinds, kind) }
+    end
+    local dungeons
+    if Has(draft.kinds, "dungeon") then
+        dungeons = { { id = 0, label = L.ui_ready_any, icon = "shield", on = not draft.dungeon } }
+        local level = UnitLevel and UnitLevel("player")
+        local list = readiness.Suggested(level)
+        if draft.dungeon and not Has(list, draft.dungeon) then
+            list[#list + 1] = draft.dungeon
+        end
+        for _, map in ipairs(list) do
+            dungeons[#dungeons + 1] = { id = map, label = readiness.DungeonName(map) or tostring(map), icon = "shield", on = draft.dungeon == map }
+        end
+    end
+    local times = {}
+    for index, when in ipairs(readiness.WHEN) do
+        times[index] = { id = when, label = L["ui_ready_when_" .. when], icon = "clock", on = draft.when == when }
+    end
+    local summary = #draft.kinds > 0 and (readiness.Text(draft) .. "  ·  " .. L["ui_ready_when_" .. draft.when])
+        or L.ui_ready_pick
+    return {
+        mode = "edit",
+        kinds = kinds,
+        dungeons = dungeons,
+        times = times,
+        summary = summary,
+        canSave = #draft.kinds > 0,
+        labels = labels,
+        onKind = function(kind)
+            local list = {}
+            for _, each in ipairs(draft.kinds) do
+                if each ~= kind then
+                    list[#list + 1] = each
+                end
+            end
+            if not Has(draft.kinds, kind) then
+                list[#list + 1] = kind
+                -- The oldest choice gives way to a fourth.
+                while #list > readiness.MAX do
+                    table.remove(list, 1)
+                end
+            end
+            draft.kinds = list
+            O.Render()
+        end,
+        onDungeon = function(map)
+            draft.dungeon = map ~= 0 and map or nil
+            O.Render()
+        end,
+        onWhen = function(when)
+            draft.when = when
+            O.Render()
+        end,
+        onSave = function()
+            O.readinessDraft = nil
+            readiness.Set(draft.kinds, draft.dungeon, draft.when)
+            O.Render()
+        end,
+        onCancel = function()
+            O.readinessDraft = nil
+            O.Render()
+        end,
+    }
+end
+
+-- The rail's card of who would come along: a click invites them.
+local function FansCard()
+    local readiness = Readiness()
+    if not readiness then
+        return nil
+    end
+    if not readiness.Own() then
+        return { kind = "note", title = L.ui_ready_fans_title, text = L.ui_ready_fans_none }
+    end
+    -- Their class as the lists name it, while they are online.
+    local classes, data = {}, NearbyData()
+    for _, person in ipairs(data and data.people or {}) do
+        classes[ns.SocialService.Key(person.full or person.name)] = person.class
+    end
+    local people = {}
+    for index, fan in ipairs(readiness.Fans()) do
+        local label = ns.AliasService.Get(fan.name) or fan.name
+        people[index] = {
+            key = fan.name,
+            initial = UI.Initial(label),
+            class = classes[ns.SocialService.Key(fan.name)],
+            name = label,
+            line = L.ui_ready_fan_since:format(ns.FormatTime(fan.at)),
+        }
+    end
+    if #people == 0 then
+        return { kind = "note", title = L.ui_ready_fans_title, text = L.ui_ready_fans_wait }
+    end
+    return {
+        kind = "people",
+        title = L.ui_ready_fans_title,
+        note = tostring(#people),
+        hint = L.ui_ready_fans_hint,
+        people = people,
+        onSelect = function(name)
+            if ns.GroupService.CanInvite() then
+                ns.GroupService.Invite(name)
+            else
+                ns.ChatService.Whisper(name)
+            end
+        end,
+    }
+end
+
+-- The strip on the fellowship's overview: who is at the campfire and what
+-- they are up for. Only while "Nearby" reads the lists.
+local STRIP_PEOPLE = 3
+
+function O.CampfireStrip()
+    local data = NearbyData()
+    if not data then
+        return nil
+    end
+    local readiness, people, ready = Readiness(), {}, 0
+    local online = 0
+    for _, person in ipairs(data.people) do
+        if not person.out then
+            online = online + 1
+            local r = readiness and readiness.Of(person.full or person.name)
+            if r then
+                ready = ready + 1
+                if #people < STRIP_PEOPLE then
+                    people[#people + 1] = {
+                        name = person.name,
+                        class = person.class,
+                        label = ns.AliasService.Short(person.name),
+                        what = readiness.Text(r),
+                        when = readiness.When(r),
+                    }
+                end
+            end
+        end
+    end
+    local own = readiness and readiness.Own()
+    local fans = own and readiness.Fans() or {}
+    return {
+        title = L.ui_tab_nearby,
+        note = ns.Plural("ui_near_places_note", online):format(online),
+        people = people,
+        empty = readiness and L.ui_ready_strip_none or L.ui_ready_strip_off,
+        ownTitle = L.ui_ready_strip_own,
+        own = own and (readiness.Text(own) .. "  ·  " .. readiness.When(own)) or nil,
+        ownLine = #fans > 0 and FansLine(fans) or nil,
+        ready = ready,
+    }
+end
+
 local function FellowNearbyTab()
     return {
         id = "nearby",
@@ -285,7 +551,15 @@ local function FellowNearbyTab()
             return {}
         end,
         nearby = NearbyModel,
-        rail = NearbyRail,
+        readiness = ReadinessModel,
+        -- Who would come along first, then where the people are.
+        rail = function()
+            local cards, fans = NearbyRail() or {}, FansCard()
+            if fans then
+                table.insert(cards, 1, fans)
+            end
+            return #cards > 0 and cards or nil
+        end,
         -- The search finds the people on the overview, not here.
         search = function()
             return {}

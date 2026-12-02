@@ -245,7 +245,7 @@ window.FAMULUS_I18N.es = {
   fw_met: 'Primer encuentro',
   fw_tabs: 'Comunidad',
   fw_tab_overview: 'Resumen',
-  fw_tab_nearby: 'Cerca',
+  fw_tab_nearby: 'Hoguera',
   fw_from_friend: 'Lista de amigos',
   fw_from_bnet: 'Battle.net',
   fw_from_guild: 'Hermandad',

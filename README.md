@@ -37,7 +37,8 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 | Chronicle | Show events on screen | **on** |
 | Chronicle | Tell my group in chat (challenges, cleared dungeons) | **on** |
 | Fellowship | Record my fellowship | off |
-| Fellowship | Nearby (friends and guild in your zone) | off |
+| Fellowship | Nearby (friends and guild in your zone; the Campfire tab) | off |
+| Fellowship | Readiness (tell friends what you are up for today) | off |
 | Aliases | In chat, in the tooltip, in the context menu | **on** |
 | Aliases | Characters of Battle.net friends | **on** |
 | Aliases | In Guildy (only when Guildy is loaded) | **on** |

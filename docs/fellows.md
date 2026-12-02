@@ -458,7 +458,10 @@ without "Where your people are".
   ticker asks for both every 60 seconds (`POLL`; `NearbyService.Ask`, at most every ten seconds),
   and so does arriving and opening the tab. List events within a second lead to one look.
   `NEARBY_CHANGED` redraws the tab while it is open.
-- **Tab "Nearby"** (`FellowNearbyTab` in `UI/Window/Areas/Nearby.lua`, list `UI.NearbyList` in
+- **Tab "Campfire"** (German "Lagerfeuer"; until 2026-12-01 "Nearby": since the readiness it
+  shows who is up for what, not only who is near; the feature, the tab's id `nearby` and the
+  keys `ui_tab_nearby`, `ui_near_*` keep the old name) (`FellowNearbyTab` in
+  `UI/Window/Areas/Nearby.lua`, list `UI.NearbyList` in
   `UI/Fellows.lua`, rail card `places` in `UI/Window/Rail.lua`): sections "Here in <zone>", "Similar
   level" (up to 5 levels apart), "Also online" (40 rows, the rest counted) and "Out of reach"
   (see above). A row: crest with the
@@ -474,3 +477,52 @@ without "Where your people are".
   is refreshed every minute when asked, whether Battle.net's `areaName`, `characterLevel` and
   `className` are filled for Forever, and whether `PLAYER_CONTROL_GAINED` comes on landing.
   `/fam test` checks the functions used (group `api`).
+
+## Readiness (`readiness`)
+
+Since 2026-12-01: the player sets what they are up for now or in the course of the day; friends
+see it at the campfire and can say they would come along; the live feed shows both. The draft:
+canvas "Lagerfeuer – Entwurf" (claude.ai artifact `PYh4Mg5pTpxbs14Zrz8RRe`). Checked against the
+mock only, not yet seen in game.
+
+- **Structure:** feature `readiness` (`Modules/Fellows/Readiness.lua`, category `fellows`, off by
+  default because it sends), no options. Sharing carries it (`1~B`, `1~I`, see "Messages" in
+  docs/sharing.md): without "Share with friends" the campfire's card says so. The dungeons the
+  window suggests are `FellowService.dungeons` (`Modules/Fellows/Data/Dungeons.lua`: map ID,
+  English name, levels; the classic dungeons only, a `shortcut` for Forever's own nine).
+- **What:** up to three kinds (`readiness.KINDS`: dungeon, questing, levelling, professions, PvP,
+  company; a fourth chosen pushes the oldest out), a dungeon (any, or one of five made for about
+  the player's level, named by the client, `GetRealZoneText(map)`, else in English), and when:
+  now (two hours), this evening (until 23:00) or until the end of the day (midnight); never less
+  than two hours. It ends by itself; `FamulusCharDB.readiness = { kinds, dungeon, when, untilT }`
+  while it runs, so a `/reload` keeps it. Switching the feature off ends it for friends too.
+- **Who sees it:** everyone whose Famulus answered this session, when it is set or ended, and
+  whoever says hello later (`FRIEND_HELLO` from `handlers.H`). Nothing is passed on through
+  others and nothing of anyone else is saved: a friend's readiness lives in memory until it ends,
+  they go offline (`FRIEND_GONE`) or sharing goes off. Untrusted: three kinds of plain letters at
+  most, a day at most; a kind this version does not know is left out.
+- **Interest:** a click on the hand (row of the campfire, card in the feed) sends `1~I`, once per
+  readiness of theirs (lit afterwards; a changed readiness lets it be said again). The player sees
+  who would come along on the own card ("Mira would come along."), in the rail ("Interested in
+  you", a click invites, or whispers outside a group one may invite to) and as a card in the feed.
+  One per friend and readiness; ending one's readiness forgets them.
+- **Live feed:** a switch of its own among the kinds (`readiness`, flame, on). A friend's new
+  readiness: their name, "Up for The Deadmines, Questing", when, and the hand plus the whisper
+  (`feed.ReadinessStory`); a changed one brings no card, and one per friend per minute at most.
+  An interest: "Would come along", the player's readiness below, invite and whisper
+  (`feed.InterestStory`, the answers of "Up for a group"). Not in the feed: ending or changing it.
+  `/fam feed test` shows both with one account.
+- **Window:** on the campfire, above the people, the player's card (`UI.ReadinessCard` in
+  `UI/Widgets/Readiness.lua`): "What are you up for today?" with "Show readiness", the chips to set
+  it (what, which dungeon, when, a line of what it will say, show and cancel; `O.readinessDraft`
+  while set, forgotten with `O.ResetViews`), then "You are up for" with what and when, "End" and
+  "Change". Whoever is up for something stands in a first section "Up for something", what and
+  when in the accent below the name, the hand in the logo's place. The sidebar's "Online now"
+  marks them with a flame. The overview gets a strip above "Closest companions"
+  (`UI.CampfireStrip`, `O.CampfireStrip`): "Campfire", how many are online, up to three who are
+  up for something, the player's own and who would come along; a click opens the campfire. Left
+  out from the canvas: the closest companions' foot naming a readiness, the flame in "Everyone
+  else", the line "Questing in Westfall" (the zone does not travel), the box "announce in my
+  friends' feed" (the receiver's switch decides).
+- **Open in game:** whether `GetRealZoneText(map)` names a dungeon by its map ID in Forever, and,
+  with two accounts, a readiness and an interest arriving.

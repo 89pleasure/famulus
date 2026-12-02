@@ -438,6 +438,10 @@ local function FellowOverviewTab()
         end,
         settings = {},
         overview = FellowModel,
+        -- Who is at the campfire (UI/Window/Areas/Nearby.lua), above the rest.
+        strip = function()
+            return O.CampfireStrip()
+        end,
         blocks = function()
             if ns.FellowService.Count() == 0 then
                 return { { items = { FELLOW_EMPTY_ITEM } } }

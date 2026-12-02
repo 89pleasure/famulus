@@ -18,6 +18,13 @@
 --                         the receiver's ("cheer", "heart", ...; empty:
 --                         taken back); k=v
 --                         tells two entries of one second apart
+--   1~G                   up for a group (who is nearby)
+--   1~B~<seconds>~<kinds>~<dungeon>~<when>   the sender's readiness
+--                         (Modules/Fellows/Readiness.lua): seconds left,
+--                         kinds "dungeon,quest", a dungeon's map ID or
+--                         empty, "now", "evening" or "day"; 0 and no kinds:
+--                         ended
+--   1~I                   interest: the sender would come along
 
 local _, ns = ...
 local Chronicle = ns.ChronicleService
@@ -167,6 +174,50 @@ function Codec.EncodeStatistics(level, stats, classFile)
     end
     table.sort(parts)
     return table.concat({ VERSION, "S", string.format("%d", level), table.concat(parts, ";"), classFile }, "~")
+end
+
+local READY_MOST = 24 * 60 * 60 -- seconds a readiness may run at most
+local READY_KINDS = 3
+local READY_WHEN = { now = true, evening = true, day = true }
+
+-- A readiness as "1~B~...": seconds left, its kinds, its dungeon, when.
+-- Without kinds or time, it ended.
+function Codec.EncodeReadiness(seconds, kinds, dungeon, when)
+    seconds = math.max(0, math.floor(seconds or 0))
+    if not kinds or #kinds == 0 or seconds == 0 then
+        return table.concat({ VERSION, "B", "0", "", "", "" }, "~")
+    end
+    return table.concat({ VERSION, "B", string.format("%d", seconds), table.concat(kinds, ","),
+        dungeon and string.format("%d", dungeon) or "", when or "" }, "~")
+end
+
+-- Untrusted: only plain words of letters, three at most, and at most a day.
+-- A kind this version does not know is kept: the window names it as it can.
+-- Returns nil for a readiness that ended.
+function Codec.DecodeReadiness(seconds, kinds, dungeon, when)
+    seconds = Codec.Int(seconds)
+    if not seconds or seconds == 0 then
+        return nil
+    end
+    local list = {}
+    for kind in string.gmatch(kinds or "", "[^,]+") do
+        if #list < READY_KINDS and #kind <= 12 and string.match(kind, "^%l+$") then
+            list[#list + 1] = kind
+        end
+    end
+    if #list == 0 then
+        return nil
+    end
+    return {
+        seconds = math.min(seconds, READY_MOST),
+        kinds = list,
+        dungeon = Codec.Int(dungeon),
+        when = READY_WHEN[when or ""] and when or nil,
+    }
+end
+
+function Codec.EncodeInterest()
+    return VERSION .. "~I"
 end
 
 function Codec.DecodeEntry(kind, when, fields)

@@ -19,7 +19,9 @@ local _, ns = ...
 -- in a zone is off from the start: it happens often and is rarely news.
 -- "reaction": a friend reacted to one of the player's events (Sharing.lua).
 -- "joined": someone is new on Famulus (Sharing.lua).
-local KINDS = { "level", "death", "boss", "pvpRank", "instance", "achievement", "ability", "mount", "item", "profession", "skill", "milestone", "joined", "zone", "reaction" }
+-- "readiness": a friend's new readiness, and an interest in the player's
+-- (Modules/Fellows/Readiness.lua).
+local KINDS = { "level", "death", "boss", "pvpRank", "instance", "achievement", "ability", "mount", "item", "profession", "skill", "milestone", "joined", "readiness", "zone", "reaction" }
 local OFF_BY_DEFAULT = { zone = true }
 -- The window shows the kinds as a group of chips ("kinds"), each with the
 -- icon of its kind (a name from UI.media, as the chronicle's cards use).
@@ -37,6 +39,7 @@ local ICONS = {
     skill = "hammer",
     milestone = "sparkle",
     joined = "people",
+    readiness = "fire",
     zone = "peaks",
     reaction = "cheer",
 }
@@ -390,13 +393,86 @@ local function OnGroupOffer(who)
     end)
 end
 
+-- A friend's new readiness (Modules/Fellows/Readiness.lua): who in its head,
+-- "Up for The Deadmines" and when below, and the actions: say the player
+-- would come along (once; the card then goes, as after a reaction), or a
+-- whisper. interest: what the click does, nil for none (a sample's lights up).
+function feed.ReadinessStory(who, r, interest)
+    local readiness = ns.features.readiness
+    local story = {
+        kind = "reaction",
+        icon = "fire",
+        chip = { text = ns.ChronicleService.Label({ who = who }) },
+        title = ns.L.c_ready_offer:format(readiness.Text(r)),
+        detail = readiness.When(r),
+        actions = {},
+    }
+    local given = false
+    story.actions[1] = {
+        icon = "wave",
+        tip = "ui_ready_interest",
+        given = function()
+            return given or readiness.Interested(who)
+        end,
+        give = function()
+            given = interest == nil and true or interest(who)
+        end,
+    }
+    if ns.ChatService.CanWhisper() then
+        story.actions[2] = {
+            icon = "chat",
+            tip = "ui_near_whisper",
+            given = function()
+                return false
+            end,
+            give = function()
+                ns.ChatService.Whisper(who)
+            end,
+        }
+    end
+    return story
+end
+
+-- Someone would come along with the player's readiness: who, "Would come
+-- along", the readiness below, and the answers: invite them, or whisper.
+function feed.InterestStory(who, r)
+    local story = {
+        kind = "reaction",
+        icon = "wave",
+        chip = { text = ns.ChronicleService.Label({ who = who }) },
+        title = ns.L.c_ready_interest,
+        detail = r and ns.features.readiness.Text(r) or nil,
+    }
+    story.actions = Answers(who)
+    return story
+end
+
+local function OnReadinessNew(who, r)
+    if not feed.enabled or feed:Get("readiness") ~= true or not ns.ChatService.IsPlainText(who) then
+        return
+    end
+    Show("readiness", function()
+        return feed.ReadinessStory(who, r, ns.features.readiness.Interest)
+    end)
+end
+
+local function OnReadinessInterest(who)
+    if not feed.enabled or feed:Get("readiness") ~= true or not ns.ChatService.IsPlainText(who) then
+        return
+    end
+    Show("readiness", function()
+        return feed.InterestStory(who, ns.features.readiness.Own())
+    end)
+end
+
 -- /fam feed test: a burst of sample cards, to see place, look, timing and
 -- sound with one account. First the player's own level with all three rows
 -- (the player's name and zone; its button lights up and sends nothing), then
 -- at the same moment the samples' friends: a boss two of them defeated (one
 -- card for both), a death (with the button to offer help) and an item,
 -- Mira's offer of help after a death of the player's, Mira arriving nearby
--- (with the offer of a group) and Borin's offer of a group to the player.
+-- (with the offer of a group), Borin's offer of a group to the player,
+-- Mira's readiness and Borin's interest in the player's.
 -- They wait as a stack behind the first,
 -- come in one after another, and the older ones shrink to rows; with "keep"
 -- they stay. Nothing is stored or sent, and the switches of the kinds do not
@@ -450,6 +526,11 @@ function feed.Test()
         end } or nil },
     }, seconds)
     Feed.Show(feed.GroupOfferStory(borin), seconds)
+    -- Mira's readiness (its button only lights up), and Borin would come
+    -- along with the player's.
+    local sample = { kinds = { "dungeon", "quest" }, dungeon = 36, when = "evening", untilT = time() + 3600 }
+    Feed.Show(feed.ReadinessStory(mira, sample), seconds)
+    Feed.Show(feed.InterestStory(borin, sample), seconds)
     feed:Chime()
 end
 
@@ -459,6 +540,8 @@ function feed:OnEnable()
         ns:On("CHRONICLE_CHANGED", OnChronicleChanged)
         ns:On("CHRONICLE_REACTION", OnReaction)
         ns:On("FRIEND_GROUP_OFFER", OnGroupOffer)
+        ns:On("READINESS_NEW", OnReadinessNew)
+        ns:On("READINESS_INTEREST", OnReadinessInterest)
     end
     self:Keep()
     -- In the game's Edit Mode the feed shows where it appears and can be
