@@ -126,6 +126,7 @@ window.FAMULUS_I18N.de = {
 
   c_level: 'Stufe %d erreicht',
   c_boss: '%s bezwungen',
+  c_boss_first: '%s zum ersten Mal bezwungen',
   c_achievement: '%s gemeistert',
   c_ability_riding: 'Reiten gelernt',
   c_item: '%s erhalten',

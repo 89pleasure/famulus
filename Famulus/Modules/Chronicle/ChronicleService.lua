@@ -1119,7 +1119,7 @@ function ChronicleService.Sample(kind, own)
     local samples = {
         level = { level = 40, zone = zone[3], who = mira },
         death = { zone = zone[1], level = 31, who = borin },
-        boss = { id = 1, name = name.boss, zone = zone[2], who = borin, with = { mira } },
+        boss = { id = 1, name = name.boss, first = 1, zone = zone[2], who = borin, with = { mira } },
         achievement = { id = 1, name = name.challenge, who = lysa },
         ability = { ability = "riding", level = 40, who = mira },
         item = { item = 211527, name = name.bag, zone = zone[4], who = mira },

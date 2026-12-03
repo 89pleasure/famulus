@@ -356,6 +356,8 @@ function journey:OnBoss(encounterID, name)
         local kills = Chronicle.BossKills(final)
         if kills and kills <= 1 then
             entry.firstEver = 1
+        elseif kills then
+            entry.first = nil -- killed before Famulus ran: no first for the live feed, here or at friends'
         end
         Chronicle.Add("boss", entry)
     end)
