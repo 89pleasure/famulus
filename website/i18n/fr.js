@@ -126,6 +126,7 @@ window.FAMULUS_I18N.fr = {
 
   c_level: 'Niveau %d atteint',
   c_boss: 'Victoire sur %s',
+  c_boss_first: 'Première victoire sur %s',
   c_achievement: 'Défi accompli\u00a0: %s',
   c_ability_riding: 'Monte apprise',
   c_item: 'Reçu\u00a0: %s',

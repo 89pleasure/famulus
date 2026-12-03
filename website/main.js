@@ -801,7 +801,7 @@
     switch (event.kind) {
       case 'level': return { title: t('c_level', event.number) };
       case 'death': return { title: t('c_death_nowhere'), detail: level };
-      case 'boss': return { title: t('c_boss', 'Archaedas') };
+      case 'boss': return { title: t(event.first ? 'c_boss_first' : 'c_boss', 'Archaedas') };
       case 'zone': return { title: named ? t('c_zone', event.zone) : t('c_zone_nowhere'), detail: level };
       case 'ability': return { title: t('c_ability_riding'), detail: level };
       case 'item': return { title: t('c_item', t('n_bag')) };
@@ -1693,7 +1693,7 @@
   // Elwynn, as the section's title says; the zone has a name per language.
   const FEED = {
     level: { kind: 'level', number: 39, who: KAELRIC, zone: 'Desolace' },
-    boss: { kind: 'boss', who: BORIN, zone: 'Uldaman' },
+    boss: { kind: 'boss', who: BORIN, zone: 'Uldaman', first: true }, // the addon's feed shows only first kills by default
     death: { kind: 'death', who: BORIN, zone: 'Feralas', level: 31 },
     ability: { kind: 'ability', who: YORICK, zoneKey: 'fd_elwynn', level: 40, big: true },
     skill: { kind: 'skill', number: 150, who: MIRA, zone: 'Tanaris' },

@@ -2135,8 +2135,8 @@ do -- bosses no encounter event tells: by the dead unit's GUID, by looting it
     bosses = Bosses()
     check(#bosses == 3 and bosses[3].id == 2940, "a boss told already is no new one when looted; a boss with two rows is named by its last")
     -- (the test kills him in the Deadmines' zone, so the instance is named after it)
-    check(bosses[3].first == 1 and bosses[3].firstEver == nil and Chronicle.Text(bosses[3]) == "The Deadmines cleared",
-        "first since Famulus, but the server counted earlier kills: no first clear")
+    check(bosses[3].first == nil and bosses[3].firstEver == nil and Chronicle.Text(bosses[3]) == "The Deadmines cleared",
+        "first since Famulus, but the server counted earlier kills: no first, no first clear")
     mock.state.statistics = { [Chronicle.finalBosses[2747]] = "--" }
     check(Chronicle.BossKills(Chronicle.finalBosses[2747]) == 0 and Chronicle.BossKills(Chronicle.finalBosses[2940]) == nil,
         "a count the game prints as -- is none; one the client does not list is unknown")
@@ -2959,6 +2959,16 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     Chronicle.Add("boss", { id = 8, name = "Edwin VanCleef", instance = "The Deadmines", firstEver = 1, t = time() - 75, probe = true })
     ns:SetOption("liveFeed", "own", false)
     check(#Feed.Shown() == 1, "a first clear the server counted comes")
+    Feed.Clear()
+    ns:SetOption("liveFeed", "bosses", "cleared")
+    Chronicle.Add("boss", { id = 9, name = "Mr. Smite", first = 1, who = "Varian Wrynn", t = time() - 76, probe = true })
+    Chronicle.Add("boss", { id = 8, name = "Edwin VanCleef", instance = "The Deadmines", who = "Thrall Doomhammer", t = time() - 77, probe = true })
+    check(#Feed.Shown() == 1 and #Feed.Waiting() == 0, "set to clears, only the last boss of an instance comes, a first or not")
+    Feed.Clear()
+    ns:SetOption("liveFeed", "bosses", "all")
+    Chronicle.Add("boss", { id = 9, name = "Mr. Smite", who = "Varian Wrynn", t = time() - 78, probe = true })
+    check(#Feed.Shown() == 1, "set to every kill, a boss defeated again comes too")
+    ns:SetOption("liveFeed", "bosses", "first")
     Feed.Clear()
     forgetProbes()
 end
@@ -5247,9 +5257,9 @@ do
     local kinds = chips()
     -- Every kind is a chip; all are on but the zones, the last two are the zones and the reactions.
     local n = #ns.features.liveFeed.KINDS
-    check(recording[4].sub:GetText() == "On  ·  7 options" and #visibleRows() == 6 and #kinds == n
+    check(recording[4].sub:GetText() == "On  ·  8 options" and #visibleRows() == 7 and #kinds == n
         and detail.chipsTitle:GetText() == "Kinds of events" and detail.chipsCount:GetText() == (n - 1) .. " of " .. n .. " on",
-        "the live feed: duration, keeping cards, how many, sound, own events and group members as rows, every kind as a chip, all but one on; the chips count as one option")
+        "the live feed: duration, keeping cards, how many, sound, own events, group members and bosses as rows, every kind as a chip, all but one on; the chips count as one option")
     local boxes = detail.boxes
     check(boxes[1].title:GetText() == "Display" and boxes[2].title:GetText() == "Whose events"
         and boxes[1].frame:IsShown() and boxes[2].frame:IsShown() and #boxes[1].rows == 4 and #boxes[2].rows == 2,

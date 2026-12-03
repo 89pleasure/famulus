@@ -51,6 +51,7 @@ local options = {
     { key = "sound", type = "toggle", default = true, heading = "look" },
     { key = "own", type = "toggle", default = false, heading = "whose" },
     { key = "group", type = "select", default = "away", values = { "show", "away", "hide" }, heading = "whose" },
+    { key = "bosses", type = "select", default = "first", values = { "first", "all", "cleared" }, heading = "which" },
 }
 for _, kind in ipairs(KINDS) do
     options[#options + 1] = { key = kind, type = "toggle", default = not OFF_BY_DEFAULT[kind], group = "kinds", icon = ICONS[kind] }
@@ -282,8 +283,10 @@ local function OnChronicleChanged(entry)
     if feed:Get(kind) ~= true then
         return
     end
-    -- Every kill on screen was too much (the guild, 2026-12-03): only a first one; the book keeps them all.
-    if kind == "boss" and not (entry.first or entry.firstEver) then
+    -- Every kill on screen was too much (the guild, 2026-12-03): by default only a first one,
+    -- or only the last boss of an instance; the book keeps them all.
+    local bosses = kind == "boss" and feed:Get("bosses")
+    if bosses == "first" and not (entry.first or entry.firstEver) or bosses == "cleared" and not entry.instance then
         return
     end
     if not entry.who and not feed:Get("own") then
