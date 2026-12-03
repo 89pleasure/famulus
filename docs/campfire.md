@@ -509,7 +509,7 @@ mock only, not yet seen in game.
   or `/reload`. No end while the player stays online. Switching the
   feature off ends it for friends too.
 - **Who sees it:** everyone whose Famulus answered this session, when it is set or ended, and
-  whoever says hello later (`FRIEND_HELLO` from `handlers.H`). Nothing is passed on through
+  whoever says hello later (`FRIEND_HELLO` from `handlers.H`), also that none runs: an end lost in the queue (a `/reload` during a boss fight) would else stay with them until the player goes offline. Nothing is passed on through
   others and nothing of anyone else is saved: a friend's readiness lives in memory until it ends,
   they go offline (`FRIEND_GONE`) or sharing goes off. Untrusted: three kinds of plain letters at
   most; a kind this version does not know is left out.

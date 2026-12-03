@@ -121,7 +121,7 @@ guild channel), only known fields; `|` and control characters are removed.
   `handlers.B` decodes (`Codec.DecodeReadiness`: up to three kinds of lower-case letters; a map
   ID; no kind: ended) and fires `FRIEND_READINESS`, `handlers.I` fires `FRIEND_INTEREST`; the feature decides
   what to keep and show. Sharing also tells it `FRIEND_HELLO` after answering a hello (it sends
-  the player's readiness again) and `FRIEND_GONE` when a linked friend leaves the lists or sharing
+  the player's readiness again, or that none runs) and `FRIEND_GONE` when a linked friend leaves the lists or sharing
   goes off. No time travels since 2026-12-03 (until then the seconds left and `now`, `evening`
   or `day`; unreleased, so no older version sends them): a friend's readiness lasts until they
   end it or leave.

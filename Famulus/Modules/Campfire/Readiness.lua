@@ -142,17 +142,6 @@ function readiness.Of(name)
     return readiness.enabled and name and others[Key(name)] or nil
 end
 
--- Every friend whose readiness runs, as { name = r }.
-function readiness.Others()
-    local list = {}
-    if readiness.enabled then
-        for _, r in pairs(others) do
-            list[r.name] = r
-        end
-    end
-    return list
-end
-
 function readiness.Interested(name)
     return name ~= nil and interested[Key(name)] == true
 end
@@ -282,11 +271,13 @@ local function OnInterest(name)
     Changed()
 end
 
--- A friend said hello: they get the player's readiness, if one runs.
+-- A friend said hello: they get the player's readiness, or that none runs,
+-- since an end lost in the queue (a /reload during a boss fight) would
+-- otherwise stay with them until the player goes offline.
 local function OnHello(name)
-    local sharing, own = Sharing(), readiness.Own()
-    if readiness.enabled and own and sharing and name then
-        sharing.Tell(name, Message(own))
+    local sharing = Sharing()
+    if readiness.enabled and sharing and name then
+        sharing.Tell(name, Message(readiness.Own()))
     end
 end
 

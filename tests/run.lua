@@ -3865,6 +3865,14 @@ do
         mock.Advance(1)
         check(readiness.Own() == nil and #readiness.Fans() == 0 and mock.sent[1] and mock.sent[1].text == "1~B~~",
             "ended, she is told: " .. sent())
+        mock.sent = {}
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~" .. time() .. "~0.7.0", "WHISPER", "Jaina Proudmoore")
+        mock.Advance(3)
+        local ended = false
+        for _, message in ipairs(mock.sent) do
+            ended = ended or message.text == "1~B~~"
+        end
+        check(ended, "her hello hears it ended too, in case the end was lost in the queue: " .. sent())
         enable("readiness", false)
         Feed.Clear()
         mock.Advance(3)
