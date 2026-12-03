@@ -250,12 +250,17 @@ end
 -- The chosen page's tabs at the top of the content, left to right, with
 -- Reset at the right end. In a fellow's story the way back stands
 -- there instead; while searching there are none. A page with a single tab
--- shows none.
+-- (Aliases, About) shows none, nor the line below them: its content moves up.
+local function Bare(page)
+    return O.searchText == "" and #page.tabs == 1
+end
+
 local function RefreshTabs()
     local bar = window.tabs
     local page = pages[O.currentPage]
     local searching = O.searchText ~= ""
     local story = not searching and O.fellowStory ~= nil
+    bar.line:SetShown(not Bare(page))
     bar.back:SetShown(story)
     if story then
         bar.back:SetLabel(L.ui_fellow_back)
@@ -480,7 +485,7 @@ function Render()
     end
 
     -- A story keeps the person's card on the left; the book scrolls beside it.
-    local left, contentWidth, top = SIDEBAR + PAD, CONTENT_W, HEAD + HEADER
+    local left, contentWidth, top = SIDEBAR + PAD, CONTENT_W, HEAD + (Bare(page) and PAD or HEADER)
     if storyPerson then
         left, contentWidth = left + O.FELLOW_ASIDE, contentWidth - O.FELLOW_ASIDE
     end
@@ -751,6 +756,7 @@ local function CreateContentTabs()
 
     window.resetButton = UI.Button(bar, ResetClicked, "ghost", "reset")
     window.resetButton:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
+    bar.line = line
     window.tabs = bar
 end
 
