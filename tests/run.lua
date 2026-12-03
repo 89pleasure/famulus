@@ -2651,7 +2651,7 @@ do -- the live feed: what was just written down appears on screen for a while
     Chronicle.Add("death", { zone = "Nowhere", who = "Jaina Proudmoore", t = time() - 3600, probe = true })
     check(#Feed.Shown() == 1, "a kind that is switched off and old news stay off screen")
     ns:SetOption("liveFeed", "own", false)
-    Chronicle.Add("boss", { name = "Hogger", t = time() - 22, probe = true })
+    Chronicle.Add("boss", { name = "Hogger", first = 1, t = time() - 22, probe = true })
     check(#Feed.Shown() == 1 and #Feed.Waiting() == 0, "switched off again, the player's own events stay off screen")
     ns:SetOption("liveFeed", "own", true)
     Chronicle.Add("item", { item = 211527, name = "Cozy Sleeping Bag", who = "Jaina Proudmoore", probe = true })
@@ -2926,7 +2926,7 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     -- The same event of several friends at once shares a card.
     local friends = { "Jaina Proudmoore", "Thrall Doomhammer", "Varian Wrynn", "Tyrande Whisperwind", "Malfurion Stormrage" }
     for index, who in ipairs(friends) do
-        Chronicle.Add("boss", { id = 7, name = "Hogger", zone = "Elwynn Forest", who = who, t = time() - 50 - index, probe = true })
+        Chronicle.Add("boss", { id = 7, name = "Hogger", first = 1, zone = "Elwynn Forest", who = who, t = time() - 50 - index, probe = true })
     end
     local bundle = Feed.Shown()[1]
     check(#Feed.Shown() == 1 and #Feed.Waiting() == 0 and bundle.badge:IsShown() and bundle.badgeText:GetText() == "5"
@@ -2947,10 +2947,18 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     ns:SetOption("liveFeed", "own", false)
     Feed.Clear()
     mock.Advance(3)
-    Chronicle.Add("boss", { id = 8, name = "Edwin VanCleef", who = "Jaina Proudmoore", t = time() - 70, probe = true })
+    Chronicle.Add("boss", { id = 8, name = "Edwin VanCleef", first = 1, who = "Jaina Proudmoore", t = time() - 70, probe = true })
     mock.Advance(6.2)
-    Chronicle.Add("boss", { id = 8, name = "Edwin VanCleef", who = "Thrall Doomhammer", t = time() - 71, probe = true })
+    Chronicle.Add("boss", { id = 8, name = "Edwin VanCleef", first = 1, who = "Thrall Doomhammer", t = time() - 71, probe = true })
     check(#Feed.Shown() == 2 and not Feed.Shown()[1].badge:IsShown(), "seconds later, the same event is news of its own")
+    Feed.Clear()
+    Chronicle.Add("boss", { id = 8, name = "Edwin VanCleef", instance = "The Deadmines", who = "Varian Wrynn", t = time() - 72, probe = true })
+    Chronicle.Add("boss", { id = 9, name = "Mr. Smite", who = "Varian Wrynn", t = time() - 73, probe = true })
+    check(#Feed.Shown() == 0 and #Feed.Waiting() == 0, "a boss defeated again, a clear too, stays in the book and off screen")
+    ns:SetOption("liveFeed", "own", true)
+    Chronicle.Add("boss", { id = 8, name = "Edwin VanCleef", instance = "The Deadmines", firstEver = 1, t = time() - 75, probe = true })
+    ns:SetOption("liveFeed", "own", false)
+    check(#Feed.Shown() == 1, "a first clear the server counted comes")
     Feed.Clear()
     forgetProbes()
 end
@@ -3531,7 +3539,7 @@ do
         end
     end
     local at = time() - 1
-    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~boss~id=7;name=Hogger;zone=Elwynn Forest", "WHISPER", "Jaina Proudmoore")
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~boss~id=7;name=Hogger;first=1;zone=Elwynn Forest", "WHISPER", "Jaina Proudmoore")
     local boss = find("boss", at)
     local card = Feed.Shown()[1]
     local button = card and card.react

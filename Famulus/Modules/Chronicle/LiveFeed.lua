@@ -282,6 +282,10 @@ local function OnChronicleChanged(entry)
     if feed:Get(kind) ~= true then
         return
     end
+    -- Every kill on screen was too much (the guild, 2026-12-03): only a first one; the book keeps them all.
+    if kind == "boss" and not (entry.first or entry.firstEver) then
+        return
+    end
     if not entry.who and not feed:Get("own") then
         return
     end

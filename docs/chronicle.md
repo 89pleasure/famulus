@@ -847,7 +847,8 @@ picture-book look are built and checked against the mock only.
     `sound` (see below), `duration` (4, 7 or 12 seconds), `keep` and `count` (whether and how many cards stay, see
     "Sliding in, waiting its turn, keeping the last three"). A kind without a switch (newer
     version at the friend's end) stays invisible. A new kind needs an entry in `KINDS` and its
-    two texts.
+    two texts. **Bosses only the first time (since 2026-12-03, the guild found every kill too
+    much):** a boss gets a card only with `first` or `firstEver`; the book keeps every kill.
   - **Sound (the owner's request, 2026-11-25: "a simple 2-click sound"):** A card comes with a
     soft double click, `Media/click.ogg` (`UI.Feed.Chime` in `UI/Feed.lua`, which the fellow
     travellers' cards use too; `feed:Chime` in `LiveFeed.lua` plays it if the option is on, also for
