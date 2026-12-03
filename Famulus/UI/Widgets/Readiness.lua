@@ -7,18 +7,18 @@
 --   model = {
 --       mode = "note" | "empty" | "view" | "edit",
 --       title, text, line,  -- note and empty: a title and a text; view: the
---                           -- title in the accent, what and when, who would come along
+--                           -- title in the accent, what, who would come along
 --       kinds = { { id, label, icon, on } }, dungeons = { { id, label, on } } or nil,
---       times = { { id, label, on } }, summary, canSave,   -- edit
---       labels = { what, which, when, edit, stop, show, save, cancel },
---       onEdit(), onStop(), onKind(id), onDungeon(id), onWhen(id), onSave(), onCancel(),
+--       summary, canSave,   -- edit
+--       labels = { what, which, edit, stop, show, save, cancel },
+--       onEdit(), onStop(), onKind(id), onDungeon(id), onSave(), onCancel(),
 --   }
 --
 --   local strip = UI.ReadinessStrip(parent, onClick)
 --   local height = strip:SetModel(model, width)
 --   model = {
 --       title, note,                                   -- "Campfire", "7 online"
---       people = { { name, class, label, what, when } }, -- up for something, three at most
+--       people = { { name, class, label, what } },     -- up for something, three at most
 --       empty,                                         -- when nobody is
 --       ownTitle, own, ownLine,                        -- the player's, nil without
 --   }
@@ -94,7 +94,7 @@ function UI.ReadinessCard(parent)
     card.divider = UI.Line(card, "divider")
     card.summary = UI.Text(card, 12, "textDim")
     card.summary:SetWordWrap(false)
-    card.headings, card.kindChips, card.dungeonChips, card.timeChips = {}, {}, {}, {}
+    card.headings, card.kindChips, card.dungeonChips = {}, {}, {}
     -- The main step in the accent, the others outlined.
     local function Click(self)
         self.click()
@@ -131,7 +131,7 @@ function UI.ReadinessCard(parent)
         local mode = model.mode
         local labels = model.labels or {}
         self.shape:Set(mode == "view" and "chosen" or nil)
-        for _, list in ipairs({ self.headings, self.kindChips, self.dungeonChips, self.timeChips }) do
+        for _, list in ipairs({ self.headings, self.kindChips, self.dungeonChips }) do
             for _, part in ipairs(list) do
                 part:Hide()
             end
@@ -187,7 +187,7 @@ function UI.ReadinessCard(parent)
             return y
         end
 
-        -- The editor: what, which dungeon, when; below, what it says and the buttons.
+        -- The editor: what, which dungeon; below, what it says and the buttons.
         local y = PAD
         y = Heading(self, 1, labels.what, y)
         y = LayChips(self, self.kindChips, model.kinds, y, width, model.onKind) + 16
@@ -195,8 +195,6 @@ function UI.ReadinessCard(parent)
             y = Heading(self, 2, labels.which, y)
             y = LayChips(self, self.dungeonChips, model.dungeons, y, width, model.onDungeon) + 16
         end
-        y = Heading(self, 3, labels.when, y)
-        y = LayChips(self, self.timeChips, model.times, y, width, model.onWhen) + 16
         self.divider:ClearAllPoints()
         self.divider:SetPoint("TOPLEFT", self, "TOPLEFT", PAD, -y)
         self.divider:SetPoint("TOPRIGHT", self, "TOPRIGHT", -PAD, -y)
@@ -278,14 +276,11 @@ function UI.ReadinessStrip(parent, onClick)
         person.crest = UI.Crest(person, CREST)
         person.crest:SetPoint("LEFT", 0, 0)
         person.name = UI.Text(person, 12, "text", "medium")
-        person.name:SetPoint("TOPLEFT", person.crest, "TOPRIGHT", 9, 4)
+        person.name:SetPoint("BOTTOMLEFT", person.crest, "RIGHT", 9, 1)
         person.name:SetWordWrap(false)
         person.what = UI.Text(person, 11, "accent")
         person.what:SetPoint("TOPLEFT", person.name, "BOTTOMLEFT", 0, -2)
         person.what:SetWordWrap(false)
-        person.when = UI.Text(person, 10, "textMuted")
-        person.when:SetPoint("TOPLEFT", person.what, "BOTTOMLEFT", 0, -2)
-        person.when:SetWordWrap(false)
         strip.people[index] = person
         return person
     end
@@ -325,12 +320,11 @@ function UI.ReadinessStrip(parent, onClick)
                 person:SetWidth(each)
                 person.crest:SetPerson(spec.name, spec.class)
                 person.crest:SetProgress(0)
-                for _, text in ipairs({ person.name, person.what, person.when }) do
+                for _, text in ipairs({ person.name, person.what }) do
                     text:SetWidth(math.max(1, each - CREST - 9))
                 end
                 person.name:SetText(spec.label or spec.name)
                 person.what:SetText(spec.what or "")
-                person.when:SetText(spec.when or "")
                 person:ClearAllPoints()
                 person:SetPoint("LEFT", self, "LEFT", LEFT_W + PAD + (index - 1) * (each + 12), 0)
                 person:Show()

@@ -197,7 +197,7 @@ SCENES.readiness = {
         local feed = ns.features.liveFeed
         local mira = NearbyPerson(1, "friend").name
         local borin = NearbyPerson(2, "guild").name
-        local sample = { kinds = { "dungeon", "quest" }, when = "evening", untilT = time() + 3600 }
+        local sample = { kinds = { "dungeon", "quest" } }
         local on = Shared.On(scene, "readiness")
         Shared.LayFeed(scene, { feed.ReadinessStory(mira, sample), feed.InterestStory(borin, sample) }, not on,
             on and Shared.SecondsText() or L.ui_preview_feed_off)

@@ -112,18 +112,19 @@ guild channel), only known fields; `|` and control characters are removed.
   (statistics and, since 2026-11-24, the class, e.g. `MAGE`; older versions do not send it
   and skip the field on receipt), `1~X~<time>~<kind>~<reaction>~k=v` (a reaction, see
   "Reactions" below), `1~G` (up for a group, see "Up for a group" in docs/campfire.md; since
-  2026-11-30, older versions skip the letter), `1~B~<seconds>~<kinds>~<dungeon>~<when>` and
+  2026-11-30, older versions skip the letter), `1~B~<kinds>~<dungeon>` and
   `1~I` (a readiness and an interest in one, see "Readiness" in docs/campfire.md; since
   2026-12-01, older versions skip the letters).
 - **Readiness (since 2026-12-01; checked against the mock only):** the campfire's feature
   sends through `sharing.Tell(name, text)` (one friend whose Famulus answered, at once) and
   `sharing.TellAll(text)` (everyone who answered); the transport stays here. Received,
-  `handlers.B` decodes (`Codec.DecodeReadiness`: seconds left as digits, a day at most; up to
-  three kinds of lower-case letters; a map ID; `now`, `evening` or `day`; no time or no kind:
-  ended) and fires `FRIEND_READINESS`, `handlers.I` fires `FRIEND_INTEREST`; the feature decides
+  `handlers.B` decodes (`Codec.DecodeReadiness`: up to three kinds of lower-case letters; a map
+  ID; no kind: ended) and fires `FRIEND_READINESS`, `handlers.I` fires `FRIEND_INTEREST`; the feature decides
   what to keep and show. Sharing also tells it `FRIEND_HELLO` after answering a hello (it sends
-  the player's readiness again) and `FRIEND_GONE` when a linked friend leaves the lists or sharing
-  goes off. Seconds left instead of a time: the two clocks need not agree.
+  the player's readiness again, or that none runs) and `FRIEND_GONE` when a linked friend leaves the lists or sharing
+  goes off. No time travels since 2026-12-03 (until then the seconds left and `now`, `evening`
+  or `day`; unreleased, so no older version sends them): a friend's readiness lasts until they
+  end it or leave.
 - **Up for a group (since 2026-11-30; checked against the mock only):** `sharing.CanOffer(name)`
   (linked this session, `reactions` on) and `sharing.OfferGroup(name)` (sent at once, never kept
   for a later hello: an offer is for now) are what "Nearby" calls; the transport stays with
