@@ -114,7 +114,7 @@ local function NearPerson(person, data)
     local readiness, ready, interest = ns.features.readiness, nil, nil
     local r = readiness and not person.out and readiness.Of(person.full or person.name)
     if r then
-        ready = readiness.Text(r) .. "  ·  " .. readiness.When(r)
+        ready = readiness.Text(r)
         local who = person.full or person.name
         interest = {
             lit = readiness.Interested(who),
@@ -307,7 +307,6 @@ local function ReadinessLabels()
     return {
         what = L.ui_ready_what,
         which = L.ui_ready_which,
-        when = L.ui_ready_when,
         edit = L.ui_ready_edit,
         stop = L.ui_ready_stop,
         show = L.ui_ready_show,
@@ -355,19 +354,16 @@ local function ReadinessModel()
         O.readinessDraft = {
             kinds = from and { unpack(from.kinds) } or {},
             dungeon = from and from.dungeon,
-            when = from and from.when or "evening",
         }
         O.Render()
     end
     if not draft then
         if own then
-            local rest = math.max(1, math.floor((own.untilT - time()) / 60))
             return {
                 mode = "view",
                 title = L.ui_ready_title,
-                text = readiness.Text(own) .. "  ·  " .. readiness.When(own) .. "  ·  " .. L.ui_ready_until:format(ns.FormatTime(own.untilT)),
+                text = readiness.Text(own),
                 line = FansLine(readiness.Fans()),
-                rest = rest,
                 labels = labels,
                 onEdit = Edit,
                 onStop = function()
@@ -394,18 +390,11 @@ local function ReadinessModel()
             dungeons[#dungeons + 1] = { id = map, label = readiness.DungeonName(map) or tostring(map), icon = "shield", on = draft.dungeon == map }
         end
     end
-    local times = {}
-    for index, when in ipairs(readiness.WHEN) do
-        times[index] = { id = when, label = L["ui_ready_when_" .. when], icon = "clock", on = draft.when == when }
-    end
-    local summary = #draft.kinds > 0 and (readiness.Text(draft) .. "  ·  " .. L["ui_ready_when_" .. draft.when])
-        or L.ui_ready_pick
     return {
         mode = "edit",
         kinds = kinds,
         dungeons = dungeons,
-        times = times,
-        summary = summary,
+        summary = #draft.kinds > 0 and readiness.Text(draft) or L.ui_ready_pick,
         canSave = #draft.kinds > 0,
         labels = labels,
         onKind = function(kind)
@@ -429,13 +418,9 @@ local function ReadinessModel()
             draft.dungeon = map ~= 0 and map or nil
             O.Render()
         end,
-        onWhen = function(when)
-            draft.when = when
-            O.Render()
-        end,
         onSave = function()
             O.readinessDraft = nil
-            readiness.Set(draft.kinds, draft.dungeon, draft.when)
+            readiness.Set(draft.kinds, draft.dungeon)
             O.Render()
         end,
         onCancel = function()
@@ -512,7 +497,6 @@ function O.ReadinessStrip()
                         class = person.class,
                         label = ns.AliasService.Short(person.name),
                         what = readiness.Text(r),
-                        when = readiness.When(r),
                     }
                 end
             end
@@ -526,7 +510,7 @@ function O.ReadinessStrip()
         people = people,
         empty = readiness and L.ui_ready_strip_none or L.ui_ready_strip_off,
         ownTitle = L.ui_ready_strip_own,
-        own = own and (readiness.Text(own) .. "  ·  " .. readiness.When(own)) or nil,
+        own = own and readiness.Text(own) or nil,
         ownLine = #fans > 0 and FansLine(fans) or nil,
         ready = ready,
     }
