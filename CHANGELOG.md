@@ -5,15 +5,15 @@ That section becomes the changelog of the file on CurseForge and Wago.
 
 ## 0.7.0
 
-Still a beta. The big news: readiness. Tell friends and guild what you are up for today, and
+Still a beta. The big news: readiness. Tell friends and guild what you are up for right now, and
 whoever has Famulus can say they would come along. Besides that, the second area is now the
 Campfire, the groups moved into the chronicle, the live feed brings far fewer boss cards, and
 after an update a page shows what is new.
 
 ### New: readiness
-- Under Campfire › Readiness you say what you are up for: a dungeon (any or a chosen one),
-  questing, levelling, professions, PvP or company, and until when: now, this evening or the
-  rest of the day. It ends by itself.
+- Under Campfire › Readiness you say what you are up for right now: a dungeon (any or a chosen
+  one), questing, levelling, professions, PvP or company. It runs until you end it, or until you
+  have been logged out for more than an hour.
 - Friends and guild members with Famulus see it at the campfire and in the live feed, and say
   "I'd come along" with one click. You see who would come along and invite them with a click.
 - Off at first: switch it on under Settings › Campfire. It needs "Share with friends".
