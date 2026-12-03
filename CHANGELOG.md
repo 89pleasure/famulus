@@ -3,6 +3,44 @@
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
 That section becomes the changelog of the file on CurseForge and Wago.
 
+## 0.7.0
+
+Still a beta. The big news: readiness. Tell friends and guild what you are up for today, and
+whoever has Famulus can say they would come along. Besides that, the second area is now the
+Campfire, the groups moved into the chronicle, the live feed brings far fewer boss cards, and
+after an update a page shows what is new.
+
+### New: readiness
+- Under Campfire › Readiness you say what you are up for: a dungeon (any or a chosen one),
+  questing, levelling, professions, PvP or company, and until when: now, this evening or the
+  rest of the day. It ends by itself.
+- Friends and guild members with Famulus see it at the campfire and in the live feed, and say
+  "I'd come along" with one click. You see who would come along and invite them with a click.
+- Off at first: switch it on under Settings › Campfire. It needs "Share with friends".
+
+### Campfire and chronicle
+- The area "Fellowship" is now the Campfire, with the tabs Fellows (before: Overview) and
+  Readiness (before: Nearby). It shows who you play with and who is up for something now.
+- The groups moved into the chronicle, which tells what was: Chronicle › Everyone · My journey ·
+  Friends · Groups.
+- Your saved data and settings move along by themselves.
+
+### Live feed
+- A boss brings a card only at its first kill, no longer on every run of a dungeon. "Bosses"
+  under the feed's "Which events" chooses: first kills only, every kill, or instances cleared
+  only. The chronicle still keeps every kill.
+
+### What's new
+- After an update, the card in the live feed opens a page with each piece of news, its picture
+  and its text. About › What's new opens it again.
+- Paths through the window in Famulus's texts, such as Settings › Appearance, stand in the accent
+  colour.
+- Aliases and About no longer keep the room of an empty tab bar.
+
+### Guild
+- A player who joins the guild while others are online is linked at once when they greet the
+  guild. Before, they stayed unlinked until someone reloaded.
+
 ## 0.6.0
 
 Still a beta. The big news: you can offer a friend help after a death and tell friends nearby

@@ -15,16 +15,16 @@ local _, ns = ...
 local News = {}
 ns.NewsService = News
 
-News.RELEASE = "0.6.0"
+News.RELEASE = "0.7.0"
 -- One per piece of news: its kind (new, improved, fixed: ui_news_kind_<kind>),
 -- its icon (a name from UI.media) and the picture the news page shows for it
 -- (a scene of UI/Previews/, pointed at focus; without one the page shows only
 -- the text). Its texts: the title ui_news_<n>_t, a short line ui_news_<n>_s
 -- for the news page's rows, the whole text ui_news_<n>.
 News.ITEMS = {
-    { kind = "new", icon = "help", preview = "feed", focus = "death" },
-    { kind = "new", icon = "sparkle", preview = "skin" },
-    { kind = "new", icon = "people", preview = "famulus" },
+    { kind = "new", icon = "fire", preview = "readiness" },
+    { kind = "improved", icon = "bell", preview = "feed", focus = "boss" },
+    { kind = "improved", icon = "people" },
 }
 News.COUNT = #News.ITEMS
 local DELAY = 8 -- seconds after login, so the card does not go under in the loading screen
