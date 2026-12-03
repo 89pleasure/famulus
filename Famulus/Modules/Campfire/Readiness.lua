@@ -1,5 +1,5 @@
--- Readiness: what the player is up for today ("The Deadmines, Questing, this
--- evening"), shown to friends and guild members with Famulus at the campfire
+-- Readiness: what the player is up for right now ("The Deadmines,
+-- Questing"), shown to friends and guild members with Famulus at the campfire
 -- (the campfire's tab), and theirs to the player. Whoever would like to
 -- come along says so with a click. The live feed shows a friend's new
 -- readiness and an interest in the player's (LiveFeed.lua).
@@ -7,16 +7,21 @@
 -- Sharing carries it (Sharing.lua, "1~B" and "1~I"): to everyone whose
 -- Famulus answered this session when it is set or ended, and to whoever says
 -- hello later. Nothing is passed on through others, and nothing is kept of
--- anyone else: a readiness is for today, and ends by itself.
+-- anyone else: a friend's readiness lasts until they end it or go offline.
 --
---   readiness.Own() -> { kinds = { "dungeon", ... }, dungeon, when, untilT } or nil
---   readiness.Set(kinds, dungeon, when) / readiness.End()
---   readiness.Of(name) -> a friend's readiness, still running, or nil
+-- It has no time: it runs until the player ends it, or until they were
+-- logged out for longer than AWAY (players forget to end it; a /reload or
+-- another character keeps it).
+--
+--   readiness.Own() -> { kinds = { "dungeon", ... }, dungeon } or nil
+--   readiness.Set(kinds, dungeon) / readiness.End()
+--   readiness.Of(name) -> a friend's readiness, or nil
 --   readiness.Interest(name) -> whether it went out; readiness.Interested(name)
 --   readiness.Fans() -> { { name, at } }: interested in the player's
---   readiness.Text(r) -> "The Deadmines, Questing"; readiness.When(r) -> "This evening"
+--   readiness.Text(r) -> "The Deadmines, Questing"
 --
--- Saved: FamulusCharDB.readiness = { kinds, dungeon, when, untilT } while it runs.
+-- Saved account-wide: FamulusDB.readiness = { kinds, dungeon, leftAt } while
+-- it runs; leftAt is when the player logged out.
 
 local _, ns = ...
 
@@ -31,19 +36,17 @@ local readiness = ns:NewFeature({
 
 readiness.KINDS = { "dungeon", "quest", "level", "craft", "pvp", "chat" }
 readiness.ICONS = { dungeon = "shield", quest = "flag", level = "star", craft = "hammer", pvp = "swords", chat = "chat" }
-readiness.WHEN = { "now", "evening", "day" }
 readiness.MAX = 3 -- kinds at once
 readiness.SUGGEST = 5 -- dungeons the window suggests besides "any"
+readiness.AWAY = 60 * 60 -- seconds logged out after which the player's readiness ends
 
-local SPAN = 2 * 60 * 60 -- "now", and the least any readiness lasts
-local EVENING = 23 -- o'clock "this evening" ends
 local CARD_SPAN = 60 -- seconds: one card per friend at most in this
 local KNOWN = {}
 for _, kind in ipairs(readiness.KINDS) do
     KNOWN[kind] = true
 end
 
-local others = {} -- key -> { name, kinds, dungeon, when, untilT }
+local others = {} -- key -> { name, kinds, dungeon }
 local interested = {} -- key -> true: the player said they would come along
 local fans = {} -- key -> { name, at }: who would come along with the player
 local shownAt = {} -- key -> GetTime() of their last card
@@ -59,35 +62,36 @@ local function Changed()
     ns:Fire("NEARBY_CHANGED")
 end
 
--- When a readiness set now ends: "now" in SPAN, "this evening" at EVENING
--- o'clock, "until the end of the day" at midnight; never sooner than SPAN.
-function readiness.Until(when, now)
-    local day = date("*t", now)
-    local at = 0
-    if when == "evening" then
-        at = time({ year = day.year, month = day.month, day = day.day, hour = EVENING, min = 0, sec = 0 })
-    elseif when == "day" then
-        at = time({ year = day.year, month = day.month, day = day.day + 1, hour = 0, min = 0, sec = 0 })
-    end
-    return math.max(at, now + SPAN)
-end
-
-local function Running(r)
-    return r ~= nil and type(r.untilT) == "number" and r.untilT > time() and #r.kinds > 0
-end
-
-function readiness.Own()
-    local saved = type(FamulusCharDB) == "table" and FamulusCharDB.readiness or nil
-    if type(saved) ~= "table" or type(saved.kinds) ~= "table" or not Running(saved) then
+local function Saved()
+    local saved = type(FamulusDB) == "table" and FamulusDB.readiness or nil
+    if type(saved) ~= "table" or type(saved.kinds) ~= "table" or #saved.kinds == 0 then
         return nil
     end
     return saved
 end
 
+-- Still marked as logged out (before OnEnable settled it): not running.
+function readiness.Own()
+    local saved = Saved()
+    return saved and not saved.leftAt and saved or nil
+end
+
+-- Back after a logout: logged out for longer than AWAY, the readiness ended;
+-- sooner (a /reload, another character), it runs on.
+local function Back()
+    local saved = Saved()
+    if saved and saved.leftAt then
+        if time() - saved.leftAt > readiness.AWAY then
+            FamulusDB.readiness = nil
+        else
+            saved.leftAt = nil
+        end
+    end
+end
+
 -- The message of the player's readiness; ended without one.
 local function Message(own)
-    return ns.SharingCodecService.EncodeReadiness(own and own.untilT - time() or 0, own and own.kinds,
-        own and own.dungeon, own and own.when)
+    return ns.SharingCodecService.EncodeReadiness(own and own.kinds, own and own.dungeon)
 end
 
 local function TellAll()
@@ -98,9 +102,9 @@ local function TellAll()
 end
 
 -- kinds: up to MAX of KINDS; dungeon: a map ID of FellowService.dungeons or
--- nil (any); when: one of WHEN.
-function readiness.Set(kinds, dungeon, when)
-    if not readiness.enabled or type(FamulusCharDB) ~= "table" then
+-- nil (any).
+function readiness.Set(kinds, dungeon)
+    if not readiness.enabled or type(FamulusDB) ~= "table" then
         return false
     end
     local list = {}
@@ -116,12 +120,9 @@ function readiness.Set(kinds, dungeon, when)
     for _, kind in ipairs(list) do
         hasDungeon = hasDungeon or kind == "dungeon"
     end
-    when = (when == "now" or when == "day") and when or "evening"
-    FamulusCharDB.readiness = {
+    FamulusDB.readiness = {
         kinds = list,
         dungeon = hasDungeon and tonumber(dungeon) or nil,
-        when = when,
-        untilT = readiness.Until(when, time()),
     }
     TellAll()
     Changed()
@@ -129,8 +130,8 @@ function readiness.Set(kinds, dungeon, when)
 end
 
 function readiness.End()
-    if type(FamulusCharDB) == "table" and FamulusCharDB.readiness then
-        FamulusCharDB.readiness = nil
+    if type(FamulusDB) == "table" and FamulusDB.readiness then
+        FamulusDB.readiness = nil
         TellAll()
     end
     fans = {}
@@ -138,21 +139,15 @@ function readiness.End()
 end
 
 function readiness.Of(name)
-    local r = name and others[Key(name)]
-    if not (readiness.enabled and Running(r)) then
-        return nil
-    end
-    return r
+    return readiness.enabled and name and others[Key(name)] or nil
 end
 
 -- Every friend whose readiness runs, as { name = r }.
 function readiness.Others()
     local list = {}
-    for key, r in pairs(others) do
-        if readiness.enabled and Running(r) then
+    if readiness.enabled then
+        for _, r in pairs(others) do
             list[r.name] = r
-        else
-            others[key] = nil
         end
     end
     return list
@@ -216,15 +211,6 @@ function readiness.Text(r)
     return table.concat(parts, ", ")
 end
 
--- "This evening", or for a friend's of a newer version "until 23:00".
-function readiness.When(r)
-    local L = ns.L
-    if r.when then
-        return L["ui_ready_when_" .. r.when]
-    end
-    return L.ui_ready_until:format(ns.FormatTime(r.untilT))
-end
-
 -- The dungeons the window suggests: those made for about the player's level.
 function readiness.Suggested(level)
     local list = {}
@@ -266,7 +252,6 @@ local function OnReadiness(name, r)
     if r then
         r.kinds = known
         r.name = name
-        r.untilT = time() + r.seconds
         others[key] = r
     else
         others[key] = nil
@@ -275,7 +260,7 @@ local function OnReadiness(name, r)
         interested[key] = nil
     end
     local now = GetTime()
-    if r and not (Running(before) and Same(before, r)) and not (shownAt[key] and now - shownAt[key] < CARD_SPAN) then
+    if r and not Same(before, r) and not (shownAt[key] and now - shownAt[key] < CARD_SPAN) then
         shownAt[key] = now
         ns:Fire("READINESS_NEW", name, r)
     end
@@ -323,13 +308,24 @@ function readiness:OnEnable()
         ns:On("FRIEND_HELLO", OnHello)
         ns:On("FRIEND_GONE", OnGone)
     end
+    self:RegisterEvent("PLAYER_LOGOUT")
+    Back()
     Changed()
+end
+
+-- The saved data is written after this event: the readiness keeps when the
+-- player left, so that the next login knows how long they were away.
+function readiness:PLAYER_LOGOUT()
+    local saved = Saved()
+    if saved then
+        saved.leftAt = time()
+    end
 end
 
 -- Switched off, the player's readiness ends for their friends too.
 function readiness:OnDisable()
-    if type(FamulusCharDB) == "table" and FamulusCharDB.readiness then
-        FamulusCharDB.readiness = nil
+    if type(FamulusDB) == "table" and FamulusDB.readiness then
+        FamulusDB.readiness = nil
         TellAll()
     end
     others, interested, fans, shownAt = {}, {}, {}, {}

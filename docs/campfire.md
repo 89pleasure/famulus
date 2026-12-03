@@ -499,32 +499,37 @@ mock only, not yet seen in game.
   English name, levels; the classic dungeons only, a `shortcut` for Forever's own nine).
 - **What:** up to three kinds (`readiness.KINDS`: dungeon, questing, levelling, professions, PvP,
   company; a fourth chosen pushes the oldest out), a dungeon (any, or one of five made for about
-  the player's level, named by the client, `GetRealZoneText(map)`, else in English), and when:
-  now (two hours), this evening (until 23:00) or until the end of the day (midnight); never less
-  than two hours. It ends by itself; `FamulusCharDB.readiness = { kinds, dungeon, when, untilT }`
-  while it runs, so a `/reload` keeps it. Switching the feature off ends it for friends too.
+  the player's level, named by the client, `GetRealZoneText(map)`, else in English). No time
+  (until 2026-12-03 now, this evening or until the end of the day): it runs until the player
+  ends it, or until they were logged out for more than an hour (`readiness.AWAY`: players forget
+  to end it, and a relog or another character must not end it). Saved account-wide,
+  `FamulusDB.readiness = { kinds, dungeon, leftAt }`; `PLAYER_LOGOUT` writes `leftAt`, and
+  `OnEnable` at the next login drops the readiness or clears the mark. Until then `Own()` is
+  nil. After a crash the client writes nothing, so the file keeps the state of the last logout
+  or `/reload`. No end while the player stays online. Switching the
+  feature off ends it for friends too.
 - **Who sees it:** everyone whose Famulus answered this session, when it is set or ended, and
   whoever says hello later (`FRIEND_HELLO` from `handlers.H`). Nothing is passed on through
   others and nothing of anyone else is saved: a friend's readiness lives in memory until it ends,
   they go offline (`FRIEND_GONE`) or sharing goes off. Untrusted: three kinds of plain letters at
-  most, a day at most; a kind this version does not know is left out.
+  most; a kind this version does not know is left out.
 - **Interest:** a click on the hand (row of the campfire, card in the feed) sends `1~I`, once per
   readiness of theirs (lit afterwards; a changed readiness lets it be said again). The player sees
   who would come along on the own card ("Mira would come along."), in the rail ("Interested in
   you", a click invites, or whispers outside a group one may invite to) and as a card in the feed.
   One per friend and readiness; ending one's readiness forgets them.
 - **Live feed:** a switch of its own among the kinds (`readiness`, flame, on). A friend's new
-  readiness: their name, "Up for The Deadmines, Questing", when, and the hand plus the whisper
+  readiness: their name, "Up for The Deadmines, Questing" and the hand plus the whisper
   (`feed.ReadinessStory`); a changed one brings no card, and one per friend per minute at most.
   An interest: "Would come along", the player's readiness below, invite and whisper
   (`feed.InterestStory`, the answers of "Up for a group"). Not in the feed: ending or changing it.
   `/fam feed test` shows both with one account.
 - **Window:** on the tab "Readiness", above the people, the player's card (`UI.ReadinessCard` in
-  `UI/Widgets/Readiness.lua`): "What are you up for today?" with "Show readiness", the chips to set
-  it (what, which dungeon, when, a line of what it will say, show and cancel; `O.readinessDraft`
-  while set, forgotten with `O.ResetViews`), then "You are up for" with what and when, "End" and
-  "Change". Whoever is up for something stands in a first section "Up for something", what and
-  when in the accent below the name, the hand in the logo's place. The sidebar's "Online now"
+  `UI/Widgets/Readiness.lua`): "What are you up for right now?" with "Show readiness", the chips to set
+  it (what, which dungeon, a line of what it will say, show and cancel; `O.readinessDraft`
+  while set, forgotten with `O.ResetViews`), then "You are up for" with what, "End" and
+  "Change". Whoever is up for something stands in a first section "Up for something", what
+  in the accent below the name, the hand in the logo's place. The sidebar's "Online now"
   marks them with a flame. The tab "Fellows" gets a strip above "Closest fellows"
   (`UI.ReadinessStrip`, `O.ReadinessStrip`): "Readiness", how many are online, up to three who are
   up for something, the player's own and who would come along; a click opens the tab "Readiness". Left

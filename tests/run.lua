@@ -2758,7 +2758,7 @@ do -- the live feed: what was just written down appears on screen for a while
         and waiting[4].title == "Offers help" and waiting[4].actions[1].icon == "invite" and waiting[4].actions[2].icon == "chat"
         and waiting[5].actions[1].icon == "wave" and waiting[5].actions[2].icon == "chat" and waiting[5].reaction == nil
         and waiting[6].title == "Up for a group" and waiting[7].title == "Up for The Deadmines, Questing"
-        and waiting[7].detail == "This evening" and waiting[7].actions[1].icon == "wave"
+        and waiting[7].detail == nil and waiting[7].actions[1].icon == "wave"
         and waiting[8].title == "Would come along" and waiting[8].actions[1].icon == "invite"
         and Feed.deck.count.text:GetText() == "+8",
         "and at once the samples' friends: a boss two of them share, a death, an item, help offered "
@@ -3809,33 +3809,46 @@ do
         local readiness = ns.features.readiness
         enable("readiness")
         mock.sent = {}
-        check(readiness.Set({ "dungeon", "chat", "pvp", "level" }, 36, "now"), "a readiness is set")
+        check(readiness.Set({ "dungeon", "chat", "pvp", "level" }, 36), "a readiness is set")
         mock.Advance(1)
         local own = readiness.Own()
-        check(#own.kinds == 3 and own.untilT - time() >= 7199 and mock.sent[1] and mock.sent[1].target == "Jaina Proudmoore"
-            and mock.sent[1].text:find("^1~B~%d+~dungeon,chat,pvp~36~now$") ~= nil,
-            "at most three kinds, at least two hours, told to her at once: " .. sent())
+        check(#own.kinds == 3 and FamulusDB.readiness == own and mock.sent[1] and mock.sent[1].target == "Jaina Proudmoore"
+            and mock.sent[1].text == "1~B~dungeon,chat,pvp~36",
+            "at most three kinds, kept account-wide, told to her at once: " .. sent())
+        -- A logout keeps when the player left: back within the hour (a /reload,
+        -- another character) it runs on, after more than an hour it ended.
+        mock.Fire("PLAYER_LOGOUT")
+        check(type(own.leftAt) == "number" and readiness.Own() == nil, "a logout marks when the player left")
+        own.leftAt = time() - 30 * 60
+        readiness:OnEnable()
+        check(readiness.Own() == own and own.leftAt == nil, "back after half an hour, it runs on")
+        mock.Fire("PLAYER_LOGOUT")
+        own.leftAt = time() - readiness.AWAY - 1
+        readiness:OnEnable()
+        check(readiness.Own() == nil and FamulusDB.readiness == nil, "back after more than an hour, it ended")
+        readiness.Set({ "dungeon", "chat", "pvp" }, 36)
+        mock.Advance(1)
         mock.sent = {}
         mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~" .. time() .. "~0.7.0", "WHISPER", "Jaina Proudmoore")
         mock.Advance(3)
         local again = false
         for _, message in ipairs(mock.sent) do
-            again = again or message.text:find("^1~B~%d+~dungeon") ~= nil
+            again = again or message.text:find("^1~B~dungeon") ~= nil
         end
         check(again, "her hello brings it again: " .. sent())
         mock.sent = {}
         Feed.Clear()
-        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~3600~dungeon,quest,future~36~evening", "WHISPER", "Jaina Proudmoore")
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~dungeon,quest,future~36", "WHISPER", "Jaina Proudmoore")
         local theirs, card = readiness.Of("Jaina Proudmoore"), Feed.Shown()[1]
         check(theirs and #theirs.kinds == 2 and card and card.title:GetText() == "Up for The Deadmines, Questing"
-            and card.detail:GetText() == "This evening" and card.actionButtons[1].reactionIcon == "wave",
+            and card.actionButtons[1].reactionIcon == "wave",
             "hers comes as a card, a kind this version does not know left out: " .. tostring(card and card.title:GetText()))
         card.actionButtons[1].scripts.OnClick(card.actionButtons[1])
         mock.Advance(1)
         check(readiness.Interested("Jaina Proudmoore") and mock.sent[#mock.sent] and mock.sent[#mock.sent].text == "1~I",
             "a click tells her the player would come along: " .. sent())
         Feed.Clear()
-        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~3000~dungeon,quest~36~evening", "WHISPER", "Jaina Proudmoore")
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~dungeon,quest~36", "WHISPER", "Jaina Proudmoore")
         check(#Feed.Shown() == 0 and readiness.Interested("Jaina Proudmoore"), "the same again brings no second card, and the interest stays")
         mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~I", "WHISPER", "Jaina Proudmoore")
         card = Feed.Shown()[1]
@@ -3845,12 +3858,12 @@ do
         Feed.Clear()
         mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~I", "WHISPER", "Jaina Proudmoore")
         check(#Feed.Shown() == 0, "once per readiness")
-        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~99999999999~DUNGEON~x~y", "WHISPER", "Jaina Proudmoore")
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~DUNGEON~x", "WHISPER", "Jaina Proudmoore")
         check(readiness.Of("Jaina Proudmoore") == nil, "what is no readiness ends hers")
         mock.sent = {}
         readiness.End()
         mock.Advance(1)
-        check(readiness.Own() == nil and #readiness.Fans() == 0 and mock.sent[1] and mock.sent[1].text == "1~B~0~~~",
+        check(readiness.Own() == nil and #readiness.Fans() == 0 and mock.sent[1] and mock.sent[1].text == "1~B~~",
             "ended, she is told: " .. sent())
         enable("readiness", false)
         Feed.Clear()
@@ -6825,12 +6838,12 @@ do
         enable("readiness")
         mock.Advance(0.1)
         local card = window.readiness
-        check(card:IsShown() and card.title:GetText() == "What are you up for today?" and card.primary:IsShown()
+        check(card:IsShown() and card.title:GetText() == "What are you up for right now?" and card.primary:IsShown()
             and card.primary.label:GetText() == "Show readiness", "switched on, the campfire asks what the player is up for")
         mock.Click(card.primary)
         mock.Advance(0.1)
-        check(card.kindChips[6]:IsShown() and card.timeChips[2].on and card.primary.disabled and not card.title:IsShown(),
-            "a click opens the chips: six kinds, this evening chosen, nothing to show yet")
+        check(card.kindChips[6]:IsShown() and card.primary.disabled and not card.title:IsShown(),
+            "a click opens the chips: six kinds, nothing to show yet")
         mock.Click(card.kindChips[1])
         mock.Advance(0.1)
         check(card.dungeonChips[1].on and card.dungeonChips[1].label:GetText() == "Any"
@@ -6839,21 +6852,21 @@ do
         mock.Click(card.dungeonChips[2])
         mock.Click(card.kindChips[2])
         mock.Advance(0.1)
-        check(card.summary:GetText() == "Gnomeregan, Questing  ·  This evening" and not card.primary.disabled,
+        check(card.summary:GetText() == "Gnomeregan, Questing" and not card.primary.disabled,
             "what it will say stands below: " .. card.summary:GetText())
         mock.Click(card.primary)
         mock.Advance(0.1)
         local own = readiness.Own()
-        check(own and own.dungeon == 90 and own.when == "evening" and told[#told]:find("^all:1~B~%d+~dungeon,quest~90~evening$") ~= nil,
-            "shown: kept for the character and told to everyone whose Famulus answered: " .. tostring(told[#told]))
-        check(card.title:GetText() == "YOU ARE UP FOR" and card.text:GetText():find("^Gnomeregan, Questing  ·  This evening") ~= nil
+        check(own and own.dungeon == 90 and told[#told] == "all:1~B~dungeon,quest~90",
+            "shown: kept and told to everyone whose Famulus answered: " .. tostring(told[#told]))
+        check(card.title:GetText() == "YOU ARE UP FOR" and card.text:GetText() == "Gnomeregan, Questing"
             and card.second.label:GetText() == "End" and card.third.label:GetText() == "Change",
             "then the card says what, with end and change: " .. card.text:GetText())
-        ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", ns.SharingCodecService.DecodeReadiness("3600", "pvp", "", "now"))
+        ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", ns.SharingCodecService.DecodeReadiness("pvp", ""))
         mock.Advance(0.1)
         local rows = window.nearby.rows
         check(window.nearby.sections[1].title:GetText() == "Up for something  ·  1  ·  who would like to meet up"
-            and rows[1].name:GetText() == "Kiki" and rows[1].sub:GetText() == "PvP  ·  Now" and rows[1].interest:IsShown()
+            and rows[1].name:GetText() == "Kiki" and rows[1].sub:GetText() == "PvP" and rows[1].interest:IsShown()
             and not rows[1].famulus:IsShown() and not rows[2].interest:IsShown(),
             "a friend's readiness puts them first, what they are up for below the name: " .. rows[1].sub:GetText())
         mock.Click(rows[1].interest)
@@ -6871,14 +6884,14 @@ do
         mock.Advance(0.1)
         local strip = window.strip
         check(strip:IsShown() and strip.people[1].name:GetText() == "Kiki" and strip.people[1].what:GetText() == "PvP"
-            and strip.own:GetText() == "Gnomeregan, Questing  ·  This evening" and strip.ownLine:GetText() == "Mira would come along.",
+            and strip.own:GetText() == "Gnomeregan, Questing" and strip.ownLine:GetText() == "Mira would come along.",
             "the overview's strip: who is up for what, and the player's own")
         mock.Click(strip)
         mock.Advance(0.1)
         check(pageTab("Readiness").selected and window.readiness:IsShown(), "a click on it opens the campfire")
         mock.Click(card.second)
         mock.Advance(0.1)
-        check(readiness.Own() == nil and told[#told] == "all:1~B~0~~~" and card.title:GetText() == "What are you up for today?",
+        check(readiness.Own() == nil and told[#told] == "all:1~B~~" and card.title:GetText() == "What are you up for right now?",
             "ended: told, and the card asks again")
         enable("readiness", false)
         sharing.enabled, sharing.Tell, sharing.TellAll = real[1], real[2], real[3]

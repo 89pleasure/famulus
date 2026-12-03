@@ -401,7 +401,7 @@ local function OnGroupOffer(who)
 end
 
 -- A friend's new readiness (Modules/Campfire/Readiness.lua): who in its head,
--- "Up for The Deadmines" and when below, and the actions: say the player
+-- "Up for The Deadmines", and the actions: say the player
 -- would come along (once; the card then goes, as after a reaction), or a
 -- whisper. interest: what the click does, nil for none (a sample's lights up).
 function feed.ReadinessStory(who, r, interest)
@@ -411,7 +411,6 @@ function feed.ReadinessStory(who, r, interest)
         icon = "fire",
         chip = { text = ns.ChronicleService.Label({ who = who }) },
         title = ns.L.c_ready_offer:format(readiness.Text(r)),
-        detail = readiness.When(r),
         actions = {},
     }
     local given = false
@@ -535,7 +534,7 @@ function feed.Test()
     Feed.Show(feed.GroupOfferStory(borin), seconds)
     -- Mira's readiness (its button only lights up), and Borin would come
     -- along with the player's.
-    local sample = { kinds = { "dungeon", "quest" }, dungeon = 36, when = "evening", untilT = time() + 3600 }
+    local sample = { kinds = { "dungeon", "quest" }, dungeon = 36 }
     Feed.Show(feed.ReadinessStory(mira, sample), seconds)
     Feed.Show(feed.InterestStory(borin, sample), seconds)
     feed:Chime()

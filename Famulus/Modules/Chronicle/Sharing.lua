@@ -718,8 +718,8 @@ end
 
 -- A friend's readiness ("1~B~...", Modules/Campfire/Readiness.lua), nil when
 -- it ended; the feature decides what to show.
-function handlers.B(key, seconds, kinds, dungeon, when)
-    ns:Fire("FRIEND_READINESS", online[key], Codec.DecodeReadiness(seconds, kinds, dungeon, when))
+function handlers.B(key, kinds, dungeon)
+    ns:Fire("FRIEND_READINESS", online[key], Codec.DecodeReadiness(kinds, dungeon))
 end
 
 -- A friend would come along with the player's readiness ("1~I").
