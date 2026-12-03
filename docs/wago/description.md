@@ -64,9 +64,9 @@ Whispers, invites and links keep using the real name.
 
 ## Getting started
 
-Type **/fam** (or /famulus), click the minimap button or use the addon menu on the minimap. The first time, a welcome page walks you through the main features one at a time, each with an example, or switches them all on with one click. The search finds every setting. Five colour schemes; English, German, French, Spanish and Italian.
+Type **/fam** (or /famulus), click the minimap button or use the addon menu on the minimap. The first time, the welcome page shows examples and lets you choose whether to share milestones and character stats with friends and guildmates. The search finds every setting. Five colour schemes; English, German, French, Spanish and Italian.
 
-![The welcome page: one click switches on the main features.](https://famulus.camp/assets/wago/shot-welcome.jpg)
+![The welcome page with a preview of the chronicle.](https://famulus.camp/assets/wago/shot-welcome.jpg)
 
 **Forever bronze:** prefer the game's own look? Under Settings › Appearance, the window wears the bronze frame, gold headings and red buttons of WoW Forever's own windows.
 

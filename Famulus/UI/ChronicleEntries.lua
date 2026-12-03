@@ -295,7 +295,8 @@ end
 -- through the zones, in the order of time.
 local function TitleChapter(chapter, now)
     local entries = chapter.entries -- the newest first
-    local low, high
+    local low, high, character
+    local playing = ns.ChronicleService.Character()
     local route = {}
     -- Sample entries do not name a chapter that has real ones.
     local real = false
@@ -305,6 +306,13 @@ local function TitleChapter(chapter, now)
     for index = #entries, 1, -1 do
         local entry = entries[index]
         if not (real and entry.demo) and ns.ChronicleService.IsOwn(entry) then
+            local who = entry.c or playing or false
+            if character ~= nil and character ~= who then
+                -- Two characters cannot share a route or a level progression.
+                low, high, route = nil, nil, {}
+                break
+            end
+            character = who
             local zone = entry.zone
             if type(zone) == "string" and zone ~= "" and route[#route] ~= zone then
                 route[#route + 1] = zone

@@ -358,11 +358,11 @@ end
 -- The welcome page lies over sidebar and content; the head keeps only logo,
 -- name and close. What lies below is left as it was and laid out again once
 -- the page is gone.
-local function EndWelcome(page, tab)
+local function EndWelcome()
     welcoming = false
     PlayEmbers()
-    selectedTabs[page] = tab
-    SelectPage(page)
+    selectedTabs.chronicle = nil
+    SelectPage("chronicle")
 end
 
 local function ShowWelcome()
@@ -371,15 +371,7 @@ local function ShowWelcome()
             width = WIDTH,
             height = HEIGHT,
             head = HEAD,
-        }, {
-            -- Set up (step by step or all at once): then the chronicle.
-            finish = function()
-                EndWelcome("chronicle")
-            end,
-            later = function()
-                EndWelcome("chronicle")
-            end,
-        })
+        }, EndWelcome)
         PlayEmbers()
     end
     window.area:Hide()
@@ -1024,7 +1016,7 @@ ns:On("OPTION_CHANGED", function(section, key)
     -- chronicle names people anew, or shows reactions or not; times and dates
     -- are written anew.
     local feature = ns.features[section]
-    if (key == "enabled" and feature and #feature.options > 0) or section == "categories"
+    if (key == "enabled" and feature and (welcoming or #feature.options > 0)) or section == "categories"
         or (section == "general" and (key == "chronicleNames" or key == "timeFormat" or key == "dateFormat"
             or key == "skin")) -- another skin's fonts are wider or narrower
         or (section == "sharing" and key == "reactions") then

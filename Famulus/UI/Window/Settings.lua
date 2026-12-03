@@ -216,7 +216,8 @@ local function DetailPills(detail)
     second:Hide()
     if item.kind == "toggle" then
         local on = item.get() == true
-        first:Set(on and L.ui_state_on or L.ui_state_off, on and not IsDisabled(item))
+        local running = on and not IsDisabled(item)
+        first:Set(running and L.ui_state_on or (on and L.ui_saved_on or L.ui_state_off), running)
         second:Set(default and L.ui_default_on or L.ui_default_off, false)
         first:Show()
         second:Show()

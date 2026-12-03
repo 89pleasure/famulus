@@ -67,6 +67,8 @@ local function FeatureItem(feature)
                 return L.ui_unavailable
             elseif feature.failed then
                 return L.ui_failed
+            elseif not ns:IsCategoryEnabled(feature.category) and ns:GetOption(feature.id, "enabled") then
+                return L.ui_paused_category:format(L["area_" .. feature.category])
             end
         end,
         disabled = function()

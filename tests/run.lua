@@ -865,16 +865,17 @@ do
     check(page.stage.current == "feed" and page.areas[3].mark:IsShown() and not page.areas[1].mark:IsShown(),
         "pointing at another part shows its picture")
     mock.Click(page.areas[1])
-    check(page.setup.label:GetText() == "Set up now" and page.all.label:GetText() == "Switch everything on"
-        and page.note:GetText():find("also switches on sharing", 1, true) ~= nil,
-        "set up step by step or all at once; the note says that all at once shares too")
-    check(page.laterNote:IsShown() and page.laterNote:GetText() == "Your chronicle keeps recording for you. Sharing stays off.",
-        "below \"Later\": the chronicle keeps recording, sharing stays off")
+    check(page.setup.label:GetText() == ns.L.ui_welcome_setup and page.chronicle.label:GetText() == "Open chronicle"
+        and page.channels:GetText() == "Famulus sharing: Off\nParty chat announcements: On",
+        "opening the book and setting up are separate; both channels give their actual state")
+    ns:SetOption("groupChat", "enabled", false)
+    mock.Advance(0.1)
+    check(page.channels:GetText() == "Famulus sharing: Off\nParty chat announcements: Off", "the open start follows a party chat change alone")
     ns:SetOption("sharing", "enabled", true)
-    page:Refresh()
-    check(page.laterNote:GetText() == "Your chronicle keeps recording for you. Sharing stays on.",
-        "with sharing on, the note says it stays on")
+    mock.Advance(0.1)
+    check(page.channels:GetText() == "Famulus sharing: On\nParty chat announcements: Off", "the two channels are independent")
     ns:SetOption("sharing", "enabled", false)
+    ns:SetOption("groupChat", "enabled", true)
     page:Refresh()
     check(page.embers.playing, "the page's own sparks rise")
     local dots = page.scheme.swatches.dots
@@ -901,21 +902,22 @@ do
         "back to the window's own look: the scheme is offered again, the sparks rise")
     mock.Click(page.setup)
     check(page.step:IsShown() and not page.start:IsShown() and page.count:GetText() == "Step 1 of 5"
-        and page.name:GetText() == ns.L.f_friends and page.tag.text:GetText() == "Only for you"
-        and not page.option:IsShown() and page.stage:IsShown() and page.stage.current == "friends"
-        and page.skip:IsShown() and page.on.label:GetText() == "Switch on and continue",
-        "\"Set up now\" starts with the first step: what it does, an example, switch on or skip")
+        and page.name:GetText() == ns.L.f_sharing and page.tag.text:GetText() == ns.L.ui_welcome_shares
+        and page.consent:IsVisible() and page.consent:GetText() == ns.L.ui_welcome_consent
+        and not page.option:IsShown() and page.stage:IsShown() and page.stage.current == "share"
+        and page.skip.label:GetText() == ns.L.ui_welcome_without_sharing and page.on.label:GetText() == ns.L.ui_welcome_share
+        and not ns.features.sharing.enabled, "setup explains what will be shared before it switches anything on")
     SlashCmdList.FAMULUS("")
     check(not window:IsShown() and FamulusDB.welcome == nil and not page.embers.playing, "closing the window is no choice")
     SlashCmdList.FAMULUS("")
     check(page:IsShown() and page.start:IsShown(), "so the next opening shows the page again, from the start")
-    mock.Click(page.later)
+    mock.Click(page.chronicle)
     local off = true
     for _, id in ipairs(ns.UI.Welcome.FEATURES) do
         off = off and not ns:GetOption(id, "enabled")
     end
     check(FamulusDB.welcome == true and not page:IsShown() and window.area:IsShown() and off and not page.embers.playing,
-        "\"Later\" is a choice: the page goes and nothing is switched on")
+        "opening the chronicle accepts the existing choices")
 end
 
 check(ns.areas[1].id == "chronicle" and ns.areas[2].id == "campfire" and ns.areas[3].id == "aliases"
@@ -1090,6 +1092,12 @@ check(ns:GetOption("tooltipAliases", "enabled") == true and ns:GetOption("chatAl
 check(not window.offNotice:IsShown() and #visibleEntries() == 6 and detail:IsVisible() and not master.toggle.on
     and tabButton("Aliases").label:GetAlpha() == 1, "its tab in the settings stays whole, so it can be switched on again there")
 check(FamulusDB.profile.categories.aliases == false, "the switch is saved")
+mock.Click(entries[2])
+check(entries[2].sub:GetText() == ns.L.ui_paused_category:format(ns.L.area_aliases)
+    and detail.desc:GetText() == entries[2].sub:GetText() and detail.pills[1].text:GetText() == ns.L.ui_saved_on,
+    "a saved-on feature tells why it is paused in the list and the detail")
+check(entries[1].sub:GetText() == "Off  ·  1 option", "a feature switched off by choice stays off")
+mock.Click(entries[1])
 enable("chatAliases")
 check(not ns.features.chatAliases.enabled, "a feature cannot be started while its category is off")
 enable("chatAliases", false)
@@ -1691,8 +1699,7 @@ do -- The bronze look: the game's art, its colours and font, no effects; back wi
     check(closeAt(-12, -(ns.UI.Options.HEAD - 28) / 2, 28), "and the close button where the window puts it")
 end
 
--- The welcome page again: all at once, step by step and in every language
--- (UI/Window/Welcome.lua). The opening above chose "Later"; here nothing is chosen yet.
+-- The welcome page again: opt in, skip and reopen in every language.
 do
     local Welcome = ns.UI.Welcome
     local page = welcomePage()
@@ -1727,14 +1734,27 @@ do
     SlashCmdList.FAMULUS("")
     check(page:IsShown() and not welcomePage(true):IsShown(), "and the welcome page comes again at the next opening")
 
-    -- All at once: the four on, then what runs, then the chronicle.
+    -- Accept each step, then see what runs and open the chronicle.
     mock.reset()
-    mock.Click(page.all)
+    mock.Click(page.setup)
+    for _, step in ipairs(Welcome.Steps()) do
+        check(page.current.id == step.id, "setup visits " .. step.id)
+        if step.id == "liveFeed" then
+            check(page.tag.text:GetText() == ns.L.ui_welcome_reactions_tag and page.option.toggle.on,
+                "reactions identify their recipient once sharing is active")
+            mock.Click(page.option)
+            mock.Advance(0.1)
+            check(not ns.features.sharing:Get("reactions") and not page.option.toggle.on and page.tag.text:GetText() == ns.L.ui_welcome_local,
+                "reactions can be turned off here and the recipient tag follows")
+            mock.Click(page.option)
+        end
+        mock.Click(page.on)
+    end
     local running = true
     for _, id in ipairs(Welcome.FEATURES) do
         running = running and ns:GetOption(id, "enabled") == true and ns.features[id].enabled
     end
-    check(running and FamulusDB.welcome == true, "one click switches the four on, and they run")
+    check(running and ns.features.sharing.enabled, "the four accepted features run")
     local function shownRows()
         local list = {}
         for _, row in ipairs(page.rows) do
@@ -1746,8 +1766,8 @@ do
     end
     local done = shownRows()
     check(page.done:IsShown() and #done == 7 and done[1].name:GetText() == ns.L.f_ownJourney
-        and done[1].note:GetText() == "From the start" and done[3].name:GetText() == ns.L.f_sharing
-        and done[3].note:GetText() == "" and done[3].name:GetText() == ns.L.f_sharing and done[4].name:GetText() == ns.L.f_liveFeed
+        and done[1].note:GetText() == "From the start" and done[2].name:GetText() == ns.L.f_sharing
+        and done[2].note:GetText() == "" and done[3].name:GetText() == ns.L.f_friends and done[4].name:GetText() == ns.L.f_liveFeed
         and done[7].name:GetText() == "Aliases" and done[7].note:GetText() == "Already running",
         "the end lists what runs now: the journey from the start, the steps, and the aliases that ran already")
     local roomy = true
@@ -1793,20 +1813,18 @@ do
     -- Step by step.
     mock.reset()
     mock.Click(page.setup)
-    mock.Click(page.on)
-    check(ns.features.friends.enabled and page.count:GetText() == "Step 2 of 5" and page.name:GetText() == ns.L.f_sharing
-        and page.tag.text:GetText() == "Goes to friends and guild members who use Famulus" and page.stage.current == "share"
-        and not page.option:IsShown() and page.skip:IsShown() and page.skip.label:GetText() == "Skip"
-        and page.stage.lit and page.stage.scenes.share.pills[1]:IsShown(),
-        "\"Switch on and continue\" switches the feature on and goes on to sharing, drawn as if it were on")
     mock.Click(page.skip)
+    check(not ns.features.sharing.enabled and page.count:GetText() == "Step 2 of 5" and page.name:GetText() == ns.L.f_friends
+        and page.tag.text:GetText() == ns.L.ui_welcome_local and not page.consent:IsShown(),
+        "continuing without sharing leads to the local friend feature")
+    mock.Click(page.on)
     check(not ns.features.sharing.enabled and page.name:GetText() == ns.L.f_liveFeed and page.stage.current == "feed"
-        and page.option:IsShown() and page.option.name:GetText() == "Reactions" and page.option.toggle.on == true
+        and page.option:IsShown() and page.option.name:GetText() == "Reactions" and not page.option.toggle.on
+        and page.option.desc:GetText() == ns.L.ui_welcome_reactions_off
         and page.on.label:GetText() == "Continue" and page.skip.label:GetText() == "Switch off and continue",
         "skipped stays off; the live feed is on already, with the reactions beside it")
     mock.Click(page.option)
-    check(ns.features.sharing:Get("reactions") == false and page.option.toggle.on == false, "the option switches here")
-    mock.Click(page.option)
+    check(ns.features.sharing:Get("reactions") and not ns.features.sharing.enabled, "a disabled reaction choice leaves both preferences intact")
     mock.Click(page.skip)
     check(not ns.features.liveFeed.enabled and page.name:GetText() == ns.L.f_rememberFellows, "\"Switch off and continue\" switches it off")
     mock.Click(page.back)
@@ -1819,7 +1837,7 @@ do
         "the last step finishes")
     mock.Click(page.skip)
     done = shownRows()
-    check(page.done:IsShown() and done[2].note:GetText() == "" and done[3].note:GetText() == "Skipped"
+    check(page.done:IsShown() and done[3].note:GetText() == "" and done[2].note:GetText() == "Skipped"
         and done[4].note:GetText() == "" and done[6].note:GetText() == "Skipped" and not done[6].check:IsShown(),
         "the end says what was skipped")
     mock.Click(page.again)
@@ -1836,18 +1854,18 @@ do
     check(page.start:IsShown() and page.areas[2].pill:IsShown(), "the campfire's row says so once one of its features runs")
 
     -- The line at the end counts what the steps left switched on.
-    local function toTheEnd() -- (from sharing on: skip what is off, keep what is on)
-        mock.Click(page.skip)
+    local function toTheEnd() -- From the feed on, keep what is running.
         mock.Click(page.on)
         mock.Click(page.on)
         mock.Click(page.skip)
     end
     enable("friends", false)
     mock.Click(page.setup)
+    mock.Click(page.skip)
     mock.Click(page.on)
     mock.Click(page.back)
     mock.Click(page.skip)
-    check(not ns.features.friends.enabled and page.name:GetText() == ns.L.f_sharing, "switched on in a step, then off again")
+    check(not ns.features.friends.enabled and page.name:GetText() == ns.L.f_liveFeed, "switched on in a step, then off again")
     toTheEnd()
     local lines = #mock.chat
     mock.Click(page.open)
@@ -1855,11 +1873,13 @@ do
         "what was switched off again is not counted: no line in the chat")
     openAgain()
     mock.Click(page.setup)
+    mock.Click(page.skip)
     mock.Click(page.on)
     window:Hide()
     SlashCmdList.FAMULUS("")
     openAgain()
     mock.Click(page.setup)
+    mock.Click(page.skip)
     check(ns.features.friends.enabled and page.on.label:GetText() == "Continue", "closed half-way, the feature stays on")
     mock.Click(page.on)
     toTheEnd()
@@ -1870,10 +1890,18 @@ do
     -- A feature whose own switch is on but whose area is off does not run:
     -- its step says what its buttons do.
     ns:SetOption("categories", "chronicle", false)
+    ns:SetOption("sharing", "enabled", true)
     openAgain()
     mock.Click(page.setup)
+    check(page.body:GetText():find(ns.L.ui_welcome_resume_chat, 1, true) and not ns.features.groupChat.enabled,
+        "a step that resumes the chronicle discloses the saved party chat announcements")
     mock.Click(page.skip)
-    mock.Click(page.skip)
+    check(not ns:GetOption("sharing", "enabled") and not ns:IsCategoryEnabled("chronicle"),
+        "declining sharing clears a paused sharing choice without starting the area")
+    mock.Click(page.on)
+    check(ns.features.friends.enabled and not ns.features.sharing.enabled, "resuming the area for friends honours the sharing decision")
+    ns:SetOption("categories", "chronicle", false)
+    page:Refresh()
     check(page.name:GetText() == ns.L.f_liveFeed and ns:GetOption("liveFeed", "enabled") == true and not ns.features.liveFeed.enabled
         and page.on.label:GetText() == "Switch on and continue" and page.skip.label:GetText() == "Skip",
         "a feature whose area is switched off is offered to be switched on, not to be switched off")
@@ -1890,20 +1918,19 @@ do
         mock.Advance(0.1)
         openAgain()
         -- The start: the column (logo 36 from 40, gaps 16, 10, 22 and 4) and
-        -- the picture (340 from 40, the look 16 below, the note 12 below) end
-        -- above the foot; its buttons and the note beside "Later" fit in it.
+        -- the picture with the look below fit above the foot.
         local column = 40 + 36 + 16 + page.title:GetStringHeight() + 10 + page.lede:GetStringHeight() + 22 + 3 * 4
         for _, row in ipairs(page.areas) do
             column = column + row:GetHeight()
         end
-        local picture = 40 + 340 + 16 + page.choice:GetHeight() + 12 + page.note:GetStringHeight()
+        local picture = 40 + 340 + 16 + page.choice:GetHeight()
         local fits = page.start:IsShown() and page.title:GetText() == ns.L.ui_welcome_title
             and column <= PAGE_H - 76 - 8 and picture <= PAGE_H - 76 - 8
             and page.choice:GetWidth() <= page.stage:GetWidth()
-            and page.laterNote:GetWidth() >= 160 and page.laterNote:GetStringHeight() <= 76 - 16
+            and page.channels:GetWidth() >= 160 and page.channels:GetStringHeight() <= 76 - 16
         if not fits then
             print(language, "start: column " .. column .. ", picture " .. picture .. ", look " .. page.choice:GetWidth()
-                .. " of " .. page.stage:GetWidth() .. ", beside Later " .. page.laterNote:GetWidth())
+                .. " of " .. page.stage:GetWidth() .. ", channels " .. page.channels:GetWidth())
         end
         mock.Click(page.setup)
         local tallest = 0
@@ -1918,6 +1945,7 @@ do
             tallest = math.max(tallest, bottom)
             fits = fits and page.name:GetText() == ns.L["f_" .. current.id] and page.count:GetText():find(tostring(number), 1, true) ~= nil
                 and page.body:GetText() ~= nil
+                and (not page.consent:IsShown() or (page.consent:GetWidth() >= 160 and page.consent:GetStringHeight() <= 76 - 16))
                 and page.back:GetWidth() + page.skip:GetWidth() + page.on:GetWidth() + 40 <= page:GetWidth() - 96
             mock.Click(page.skip)
         end
@@ -4636,12 +4664,17 @@ do -- My journey with other characters: the one playing, another chosen in the r
     ns.ChronicleService.Character = function()
         return me
     end
-    FamulusDB.chronicle = { entries = { { k = "level", t = time() - 200, level = 20, c = me } }, friends = {} }
+    FamulusDB.chronicle = { entries = { { k = "level", t = time() - 200, level = 20, c = me, zone = "Westfall" } }, friends = {} }
+    local oldProfessions = mock.state.professions
+    mock.state.professions = { { name = "Mining", rank = 140, id = 186 } }
     mock.Click(tabButton("My journey"))
     check(window.rail.cards[1].spec.kind ~= "select" and not (window.journeyFilter and window.journeyFilter:IsVisible()),
         "one character: no choice of characters")
-    table.insert(FamulusDB.chronicle.entries, 1, { k = "death", t = time() - 300, c = "Twink Alt" })
+    table.insert(FamulusDB.chronicle.entries, 1, { k = "death", t = time() - 300, level = 41, c = "Twink Alt", zone = "Tanaris" })
     mock.Click(tabButton("Everyone"))
+    local chapter = bookFrames("chapter")[1].chapter
+    check(chapter.route == nil and chapter.sub == ns.Plural("c_ch_events", 2):format(2),
+        "two characters in the same session have no shared route or level range")
     mock.Click(tabButton("My journey"))
     local choice = window.rail.cards[1]
     check(choice.spec.kind == "select" and choice.select.dropdown.text:GetText() == me
@@ -4651,19 +4684,38 @@ do -- My journey with other characters: the one playing, another chosen in the r
         and window.journeyFilter.all.label:GetText() == "All characters",
         "two characters: the one playing chosen and first, its events alone, the filter above the book")
     mock.Click(window.journeyFilter.all)
-    check(#bookFrames("story") == 2, "All characters shows both")
+    local cards = window.rail.cards
+    local week = cards[2].spec
+    check(#bookFrames("story") == 2 and choice.select.dropdown.text:GetText() == ns.L.c_all_characters
+        and week.note == ns.L.c_all_characters and week.stats[1].label == ns.L.o_liveFeed_level
+        and week.stats[1].value == "1" and week.stats[2].value == "1" and not cards[3]:IsVisible(),
+        "All characters counts both characters' recorded events without a current level or professions")
     -- An own entry from before characters were noted.
     table.insert(FamulusDB.chronicle.entries, { k = "level", t = time() - 100, level = 21 })
     choice.spec.onSelect("Twink Alt")
     check(#bookFrames("story") == 1 and choice.select.dropdown.text:GetText() == "Twink Alt"
         and window.journeyFilter.only.label:GetText() == "Only Twink Alt",
         "another character chosen in the rail: its events alone")
+    week, chapter = cards[2].spec, bookFrames("chapter")[1].chapter
+    check(week.note == "Twink" and week.stats[1].value == "0" and week.stats[2].value == "1"
+        and not cards[3]:IsVisible() and table.concat(chapter.route or {}, ",") == "Tanaris"
+        and chapter.sub:find(ns.L.c_ch_level:format(41), 1, true), "the alt's week, level and route tell only its own story")
     choice.spec.onSelect(me)
-    check(#bookFrames("story") == 2, "an own entry without a character counts as the one playing")
+    week = cards[2].spec
+    check(#bookFrames("story") == 2 and week.stats[1].plus == "+2" and week.stats[2].value == "0"
+        and cards[3]:IsVisible() and cards[3].spec.bars[1].label == "Mining",
+        "legacy entries count for the current character in both book and rail, with their live professions")
     mock.Click(tabButton("Everyone"))
     mock.Click(tabButton("My journey"))
     check(window.rail.cards[1].select.dropdown.text:GetText() == me, "another tab forgets the choice")
+    me = nil
+    mock.Click(tabButton("Everyone"))
+    mock.Click(tabButton("My journey"))
+    check(cards[1].spec.current == "Kip Hollow" and #bookFrames("story") == 1
+        and cards[2].spec.stats[1].label == ns.L.o_liveFeed_level and not cards[3]:IsVisible(),
+        "without a player name, the picker and book agree on the latest named character and omit live values")
     FamulusDB.chronicle, ns.ChronicleService.Character = saved, Character
+    mock.state.professions = oldProfessions
     mock.Click(tabButton("Everyone"))
 end
 do -- a text taller than the picture: the foot adds its line, without a place there is none
@@ -4711,7 +4763,8 @@ check(#people.spec.people == 1 and people.spec.people[1].name == "Jaina Proudmoo
 do -- a click on a friend narrows the book to them, a second one widens it again
     mock.Click(people.rows[1])
     check(#bookFrames("story") == 1 and bookFrames("story")[1].story.chip and window.bookFilter:IsVisible()
-        and window.bookFilter.text:GetText() == "Only events of Jaina Proudmoore" and people.rows[1].selected,
+        and window.bookFilter.text:GetText() == "Only events of Jaina Proudmoore" and railCard("people").rows[1].selected
+        and not railCard("stats"),
         "a click on a friend shows only their events, and says so above the book")
     local only = window.book.events[1]
     local cardFrames = #window.book.events
@@ -4747,7 +4800,7 @@ do -- a click on a friend narrows the book to them, a second one widens it again
     local zigzagTrail = zigzag.trails[1]
     check(not zigzagTrail.above:IsShown() and not zigzagTrail.below:IsShown() and zigzag.events[1].dot.mockPoint[4] == lineMiddle,
         "in the zigzag the line ends at its cards, and each dot sits on its middle too")
-    mock.Click(people.rows[1])
+    mock.Click(railCard("people").rows[1])
     mock.Click(tabButton("My journey"))
     check(window.book:IsShown() and window.book.events[1].card:GetWidth() == 400 and not window.book.events[1].tick:IsShown(),
         "my journey is one person's book as well: one column")

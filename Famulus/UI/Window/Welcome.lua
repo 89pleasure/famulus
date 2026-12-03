@@ -1,10 +1,6 @@
 -- The welcome page: what the window shows when it opens for the first time.
--- The journey records from the start; everything else that listens to the
--- game or sends to others is off. So the page says what Famulus does, in
--- the words of the website, and walks the player through the main features
--- one at a time: what each does, an example drawn live (the settings'
--- pictures, UI/Previews/), the one option worth deciding at once, switch
--- on or skip. One click switches the four that are off by default on instead.
+-- The start shows which channels are active. Setup lets the player choose
+-- sharing before another feature can turn the chronicle's master switch on.
 --
 -- It lies over the window below its head, on a ground of its own, and covers
 -- sidebar and content; UI/Window/Options.lua decides when. Built the first time it
@@ -20,7 +16,7 @@ local Welcome = {}
 UI.Welcome = Welcome
 
 -- The main features that are off by default; while one is on, the page no
--- longer opens by itself, and one click switches them all on.
+-- longer opens by itself.
 Welcome.FEATURES = { "friends", "sharing", "rememberFellows", "nearbyFriends" }
 
 -- The steps, in the order of the sidebar: a feature each, and the option
@@ -28,8 +24,8 @@ Welcome.FEATURES = { "friends", "sharing", "rememberFellows", "nearbyFriends" }
 -- `desc`: a shorter text for it than the settings' own).
 -- The live feed is on by default; its step is where the reactions are.
 Welcome.STEPS = {
-    { id = "friends" },
     { id = "sharing" },
+    { id = "friends" },
     { id = "liveFeed", option = "reactions", owner = "sharing", desc = "ui_welcome_liveFeed_option" },
     { id = "rememberFellows", option = "friendsOnly" },
     { id = "nearbyFriends", option = "guild" },
@@ -59,18 +55,6 @@ function Welcome.Wanted()
     return true
 end
 
--- The ones the click switches on: those the client can run that are not on yet.
-function Welcome.Pending()
-    local list = {}
-    for _, id in ipairs(Welcome.FEATURES) do
-        local feature = ns.features[id]
-        if Usable(feature) and not ns:GetOption(id, "enabled") then
-            list[#list + 1] = feature
-        end
-    end
-    return list
-end
-
 -- The steps the client can run.
 function Welcome.Steps()
     local list = {}
@@ -93,20 +77,6 @@ end
 function Welcome.Enable(feature)
     ns:SetOption("categories", feature.category, true)
     ns:SetOption(feature.id, "enabled", true)
-end
-
--- Switches on what is pending. One line in the chat says how much. Returns
--- the number.
-function Welcome.SwitchOn()
-    local pending = Welcome.Pending()
-    for _, feature in ipairs(pending) do
-        Welcome.Enable(feature)
-    end
-    Welcome.Decide()
-    if #pending > 0 then
-        ns:Notify(ns.Plural("msg_welcome_on", #pending):format(#pending))
-    end
-    return #pending
 end
 
 ---------------------------------------------------------------------------
@@ -194,10 +164,10 @@ local function SumHeight(parts)
 end
 
 -- Builds the page over `window`. size: { width, height, head,
--- grain } of the window. actions: finish() (the chronicle opens), later().
+-- grain } of the window. finish() opens the chronicle.
 -- Returns the page; page:Refresh() lays it out anew (language, state);
 -- page.embers are its sparks, to play while it is shown.
-function Welcome.Build(window, size, actions)
+function Welcome.Build(window, size, finish)
     local pixel = UI.Pixel(window)
     local page = Splash.Build(window, size)
     local width, height = page.width, page.height
@@ -222,7 +192,7 @@ function Welcome.Build(window, size, actions)
             ns:Notify(ns.Plural("msg_welcome_on", count):format(count))
         end
         page.switched = {}
-        actions.finish()
+        finish()
     end
 
     -- The picture of start and step, at the right; one stage for both, placed
@@ -295,37 +265,19 @@ function Welcome.Build(window, size, actions)
     scheme.swatches:SetPoint("LEFT", scheme.label, "RIGHT", 10, 0)
     page.scheme = scheme
 
-    local note = UI.Text(start, 12, "textMuted")
-    note:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -12)
-    note:SetWidth(stage.width)
-    note:SetJustifyH("LEFT")
-    note:SetSpacing(3)
-    page.note = note
-
     local footY = (FOOT_H - FOOT_BUTTON) / 2
     page.setup = FootButton(start, function()
         page.via = "start"
         Go(Welcome.Steps()[1] and 1 or "done")
     end, "primary", 48)
     page.setup:SetPoint("BOTTOMRIGHT", -SIDE, footY)
-    page.all = FootButton(start, function()
-        page.switched = {}
-        Welcome.SwitchOn()
-        page.via = "start"
-        Go("done")
-    end, "secondary", 32)
-    page.all:SetPoint("RIGHT", page.setup, "LEFT", -8, 0)
-    page.later = FootButton(start, function()
-        Welcome.Decide()
-        actions.later()
-    end, "secondary", 32)
-    page.later:SetPoint("BOTTOMLEFT", SIDE, footY)
-    -- What "Later" leaves running, said before the click, beside it.
-    local laterNote = UI.Text(start, 11, "textMuted")
-    laterNote:SetPoint("LEFT", page.later, "RIGHT", 14, 0)
-    laterNote:SetJustifyH("LEFT")
-    laterNote:SetSpacing(2)
-    page.laterNote = laterNote
+    page.chronicle = FootButton(start, Finish, "secondary", 32)
+    page.chronicle:SetPoint("BOTTOMLEFT", SIDE, footY)
+    local channels = UI.Text(start, 12, "textDim")
+    channels:SetPoint("LEFT", page.chronicle, "RIGHT", 14, 0)
+    channels:SetJustifyH("LEFT")
+    channels:SetSpacing(2)
+    page.channels = channels
 
     local function RefreshStart()
         eyebrow:SetText(ns.Upper(L.ui_welcome_eyebrow))
@@ -383,16 +335,10 @@ function Welcome.Build(window, size, actions)
         local looksWidth = looks:IsShown() and looks:GetWidth() or 0
         choice:SetWidth(math.max(1, looksWidth, scheme:IsShown() and before + scheme:GetWidth() or 0))
         page.setup:SetLabel(L.ui_welcome_setup)
-        page.all:SetLabel(L.ui_welcome_all)
-        note:SetText(L.ui_welcome_note)
-        page.later:SetLabel(L.ui_welcome_later)
-        local recording = ns.features.ownJourney and ns.features.ownJourney.enabled
-        local sharing = ns.features.sharing and ns.features.sharing.enabled
-        laterNote:SetShown(recording and true or false)
-        -- The room between "Later" and the two buttons; it wraps beyond.
-        laterNote:SetWidth(math.max(1, width - SIDE * 2 - page.later:GetWidth() - 14 - 24
-            - page.all:GetWidth() - 8 - page.setup:GetWidth()))
-        laterNote:SetText(sharing and L.ui_welcome_later_on or L.ui_welcome_later_off)
+        page.chronicle:SetLabel(L.ui_welcome_open)
+        channels:SetWidth(width - 2 * SIDE - page.chronicle:GetWidth() - page.setup:GetWidth() - 28)
+        channels:SetText(L.ui_welcome_channels:format(ns.features.sharing.enabled and L.ui_state_on or L.ui_state_off,
+            ns.features.groupChat.enabled and L.ui_state_on or L.ui_state_off))
     end
 
     -----------------------------------------------------------------------
@@ -477,6 +423,9 @@ function Welcome.Build(window, size, actions)
     option:SetScript("OnClick", function(self)
         local current = page.current
         local owner = OptionOwner(current)
+        if current.owner and not owner.enabled then
+            return
+        end
         ns:SetOption(owner.id, current.option, not owner:Get(current.option))
         self.toggle:Set(owner:Get(current.option), true)
         UI.Previews.Refresh(stage)
@@ -513,7 +462,8 @@ function Welcome.Build(window, size, actions)
     -- Skip: the feature stays off; one that is on already is switched off.
     page.skip = UI.Button(step, function()
         local feature = ns.features[page.current.id]
-        if feature.enabled then
+        -- A later step may resume the area and with it a saved sharing preference.
+        if feature.enabled or (feature.id == "sharing" and feature:Get("enabled")) then
             ns:SetOption(feature.id, "enabled", false)
         end
         page.switched[feature.id] = nil
@@ -522,6 +472,11 @@ function Welcome.Build(window, size, actions)
     end, "secondary")
     page.skip:SetHeight(40)
     page.skip:SetPoint("RIGHT", page.on, "LEFT", -8, 0)
+
+    local consent = UI.Text(step, 12, "textDim")
+    consent:SetPoint("LEFT", page.back, "RIGHT", 16, 0)
+    consent:SetJustifyH("LEFT")
+    page.consent = consent
 
     local function RefreshStep()
         local steps = Welcome.Steps()
@@ -548,12 +503,19 @@ function Welcome.Build(window, size, actions)
         areaName:SetText(ns.Upper(L["area_" .. feature.category]))
         name:SetText(L["f_" .. current.id])
         local shares = current.id == "sharing"
-        tag.icon:SetTexture(UI.media[shares and "share" or "person"])
-        UI.Tint(tag.icon, shares and "shareInk" or "textDim")
-        UI.Ink(tag.text, shares and "shareInk" or "textDim")
-        tag.text:SetText(shares and L.ui_welcome_shares or L.ui_welcome_local)
+        local reacts = current.owner == "sharing" and ns.ChronicleService.ReactionsOn()
+        local sends = shares or reacts
+        tag.icon:SetTexture(UI.media[sends and "share" or "person"])
+        UI.Tint(tag.icon, sends and "shareInk" or "textDim")
+        UI.Ink(tag.text, sends and "shareInk" or "textDim")
+        tag.text:SetText(shares and L.ui_welcome_shares or (reacts and L.ui_welcome_reactions_tag or L.ui_welcome_local))
         tag:SetWidth(math.floor(10 + 12 + 6 + tag.text:GetStringWidth() + 12.5))
-        body:SetText(L["ui_welcome_" .. current.id .. "_lede"])
+        local lede = L["ui_welcome_" .. current.id .. "_lede"]
+        local chat = ns.features.groupChat
+        if feature.category == "chronicle" and not ns:IsCategoryEnabled("chronicle") and Usable(chat) and chat:Get("enabled") then
+            lede = lede .. "\n" .. L.ui_welcome_resume_chat
+        end
+        body:SetText(lede)
 
         local anchor, gap = body, 20
         for number, point in ipairs(points) do
@@ -568,10 +530,14 @@ function Welcome.Build(window, size, actions)
         option:SetShown(current.option ~= nil)
         if current.option then
             local owner = OptionOwner(current)
+            local editable = not current.owner or owner.enabled == true
             option.name:SetText(L["o_" .. owner.id .. "_" .. current.option])
-            option.desc:SetText(L[current.desc or ("o_" .. owner.id .. "_" .. current.option .. "_desc")])
+            option.desc:SetText(editable and L[current.desc or ("o_" .. owner.id .. "_" .. current.option .. "_desc")]
+                or L.ui_welcome_reactions_off)
             option:SetHeight(12 + option.name:GetStringHeight() + 4 + option.desc:GetStringHeight() + 12)
-            option.toggle:Set(owner:Get(current.option))
+            option.toggle:Set(editable and owner:Get(current.option))
+            option.toggle:SetAlpha(editable and 1 or 0.45)
+            option:EnableMouse(editable)
             option:ClearAllPoints()
             option:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -20)
         end
@@ -579,8 +545,14 @@ function Welcome.Build(window, size, actions)
         page:PlaceStage(STEP_TOP)
         UI.Previews.Show(stage, feature.preview)
         page.back:SetLabel(L.ui_welcome_back)
-        page.on:SetLabel(on and L.ui_welcome_continue or (index == #steps and L.ui_welcome_last or L.ui_welcome_next))
-        page.skip:SetLabel(on and L.ui_welcome_off or L.ui_welcome_skip)
+        local enableLabel = index == #steps and L.ui_welcome_last or L.ui_welcome_next
+        page.on:SetLabel(on and L.ui_welcome_continue or (shares and L.ui_welcome_share or enableLabel))
+        page.skip:SetLabel(on and L.ui_welcome_off or (shares and L.ui_welcome_without_sharing or L.ui_welcome_skip))
+        consent:SetShown(shares)
+        if shares then
+            consent:SetText(L.ui_welcome_consent)
+            consent:SetWidth(width - 2 * SIDE - page.back:GetWidth() - page.skip:GetWidth() - page.on:GetWidth() - 40)
+        end
     end
 
     -----------------------------------------------------------------------
