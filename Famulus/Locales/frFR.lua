@@ -472,7 +472,7 @@ L.ui_news_1 = "Dites à vos amis et à votre guilde ce qui vous tente aujourd'hu
 L.ui_news_2_t = "Moins de cartes de boss"
 L.ui_news_2 = "Refaire un donjon ne remplit plus l'écran : un boss n'apporte une carte qu'à sa première victoire. Pour toutes les victoires ou seulement les instances terminées, changez « Boss » dans {Paramètres » Chronique}. La chronique les garde toutes."
 L.ui_news_3_t = "Les groupes passent dans la chronique"
-L.ui_news_3 = "Vos groupes sont désormais dans {Chronique » Groupes}, avec tout ce qui s'est passé. Le feu de camp garde {Feu de camp » Compagnons} et {Feu de camp » Disponibilité} : avec qui vous jouez et qui est partant maintenant."
+L.ui_news_3 = "Vos groupes sont désormais dans {Chronique » Groupes}, et non plus au feu de camp. Il garde {Feu de camp » Compagnons} et {Feu de camp » Disponibilité} : avec qui vous jouez et qui a envie de partir ensemble maintenant."
 
 -- Campfire
 L.area_campfire = "Feu de camp"

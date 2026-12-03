@@ -487,7 +487,7 @@ L.ui_news_1 = "Powiedz znajomym i gildii, na co masz dziś ochotę: loch, zadani
 L.ui_news_2_t = "Mniej kart bossów"
 L.ui_news_2 = "Powtórka lochu nie zapełnia już ekranu: boss daje kartę tylko przy pierwszym zabiciu. Aby widzieć każde zabicie lub tylko ukończone instancje, zmień „Bossowie” w {Ustawienia » Kronika}. Kronika zachowuje wszystkie."
 L.ui_news_3_t = "Grupy trafiają do kroniki"
-L.ui_news_3 = "Twoje grupy są teraz w {Kronika » Grupy}, obok wszystkiego, co się wydarzyło. Ognisko zachowuje {Ognisko » Towarzysze} i {Ognisko » Gotowość}: z kim grasz i kto ma teraz na coś ochotę."
+L.ui_news_3 = "Twoje grupy są teraz w {Kronika » Grupy}, a nie przy ognisku. Tam zostają {Ognisko » Towarzysze} i {Ognisko » Gotowość}: z kim grasz i kto ma teraz ochotę wyruszyć razem."
 
 -- Campfire
 L.area_campfire = "Ognisko"

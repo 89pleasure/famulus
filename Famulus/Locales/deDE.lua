@@ -469,7 +469,7 @@ L.ui_news_1 = "Sag Freunden und Gilde, wofür du heute offen bist: Dungeon, Ques
 L.ui_news_2_t = "Weniger Boss-Karten"
 L.ui_news_2 = "Wiederholte Dungeons füllen den Live-Feed nicht mehr: Ein Boss bringt nur beim ersten Kill eine Karte. Für jeden Kill oder nur geschaffte Instanzen stell „Bosse“ unter {Einstellungen » Chronik} um. Die Chronik behält jeden Kill."
 L.ui_news_3_t = "Gruppen jetzt in der Chronik"
-L.ui_news_3 = "Deine Gruppen findest du jetzt unter {Chronik » Gruppen}, bei allem anderen, was passiert ist. Das Lagerfeuer behält {Lagerfeuer » Gefährten} und {Lagerfeuer » Bereitschaft}: mit wem du spielst und wer gerade Lust auf etwas hat."
+L.ui_news_3 = "Deine Gruppen findest du jetzt unter {Chronik » Gruppen} statt am Lagerfeuer. Dort bleiben {Lagerfeuer » Gefährten} und {Lagerfeuer » Bereitschaft}: mit wem du spielst und wer gerade Lust hat, gemeinsam loszuziehen."
 
 -- Campfire
 L.area_campfire = "Lagerfeuer"

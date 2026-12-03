@@ -474,7 +474,7 @@ L.ui_news_1 = "Di a tus amigos y a tu hermandad para qué estás disponible hoy:
 L.ui_news_2_t = "Menos tarjetas de jefes"
 L.ui_news_2 = "Repetir una mazmorra ya no llena la pantalla: un jefe solo trae tarjeta la primera vez que cae. Para ver todas las muertes o solo instancias completadas, cambia «Jefes» en {Ajustes » Crónica}. La crónica las guarda todas."
 L.ui_news_3_t = "Los grupos pasan a la crónica"
-L.ui_news_3 = "Tus grupos están ahora en {Crónica » Grupos}, junto a todo lo que pasó. La hoguera conserva {Hoguera » Compañeros} y {Hoguera » Disponibilidad}: con quién juegas y quién se apunta a algo ahora."
+L.ui_news_3 = "Tus grupos están ahora en {Crónica » Grupos} y ya no en la hoguera. Allí quedan {Hoguera » Compañeros} y {Hoguera » Disponibilidad}: con quién juegas y quién quiere salir a la aventura contigo ahora."
 
 -- Campfire
 L.area_campfire = "Hoguera"

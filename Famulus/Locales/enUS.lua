@@ -475,7 +475,7 @@ L.ui_news_1 = "Tell friends and guild what you're up for today: a dungeon, quest
 L.ui_news_2_t = "Fewer boss cards"
 L.ui_news_2 = "Running a dungeon again no longer fills the live feed: a boss brings a card only at its first kill. To see every kill or only cleared instances, change “Bosses” under {Settings » Chronicle}. The chronicle still keeps every kill."
 L.ui_news_3_t = "Groups moved to the chronicle"
-L.ui_news_3 = "Your groups are now under {Chronicle » Groups}, next to everything else that happened. The campfire keeps {Campfire » Fellows} and {Campfire » Readiness}: who you play with and who's up for something now."
+L.ui_news_3 = "Your groups are now under {Chronicle » Groups} instead of at the campfire. The campfire keeps {Campfire » Fellows} and {Campfire » Readiness}: who you play with and who's up for heading out together now."
 
 -- Campfire
 L.area_campfire = "Campfire"

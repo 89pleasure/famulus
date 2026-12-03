@@ -476,7 +476,7 @@ L.ui_news_1 = "Di' ad amici e gilda per cosa sei disponibile oggi: spedizione, m
 L.ui_news_2_t = "Meno schede dei boss"
 L.ui_news_2 = "Rifare una spedizione non riempie più lo schermo: un boss porta una scheda solo alla prima uccisione. Per tutte le uccisioni o solo le istanze completate, cambia «Boss» in {Impostazioni » Cronaca}. La cronaca le conserva tutte."
 L.ui_news_3_t = "I gruppi passano alla cronaca"
-L.ui_news_3 = "I tuoi gruppi ora sono in {Cronaca » Gruppi}, accanto a tutto ciò che è successo. Il falò tiene {Falò » Compagni} e {Falò » Disponibilità}: con chi giochi e chi ha voglia di qualcosa adesso."
+L.ui_news_3 = "I tuoi gruppi ora sono in {Cronaca » Gruppi} e non più al falò. Lì restano {Falò » Compagni} e {Falò » Disponibilità}: con chi giochi e chi ha voglia di partire insieme adesso."
 
 -- Campfire
 L.area_campfire = "Falò"
