@@ -866,7 +866,7 @@ do
         "pointing at another part shows its picture")
     mock.Click(page.areas[1])
     check(page.setup.label:GetText() == "Set up now" and page.all.label:GetText() == "Switch everything on"
-        and page.note:GetText():find("also switches on sharing", 1, true) ~= nil,
+        and page.note:GetText():find("also shares your milestones, including past ones, and character stats", 1, true) ~= nil,
         "set up step by step or all at once; the note says that all at once shares too")
     check(page.laterNote:IsShown() and page.laterNote:GetText() == "Your chronicle keeps recording for you. Sharing stays off.",
         "below \"Later\": the chronicle keeps recording, sharing stays off")
@@ -2577,7 +2577,7 @@ do -- special items, recognised by their ID
         "a special item is written down the first time it is in the bags")
     mock.state.itemNames = nil
     check(Chronicle.Text({ k = "item", item = 211527, name = "Kuscheliger Schlafsack", who = "Jaina Proudmoore" })
-        == "Jaina Proudmoore receives: Kuscheliger Schlafsack", "a friend's item is named as they named it, if this client cannot")
+        == "Jaina Proudmoore receives Kuscheliger Schlafsack", "a friend's item is named as they named it, if this client cannot")
     -- What the character owns when the chronicle begins tells nothing.
     enable("ownJourney", false)
     FamulusCharDB.items = nil
@@ -5858,7 +5858,7 @@ do -- tidying up: whoever is neither a friend nor in the guild goes, after askin
     mock.Click(row.action)
     row = tidy()
     check(FamulusDB.fellows["Player-1-MIRA"] ~= nil and row.action.disabled
-        and row.desc:GetText() == "Battle.net is not connected right now, so your Battle.net friends cannot be checked.",
+        and row.desc:GetText() == ns.L.ui_fellow_tidy_wait_battlenet,
         "if Battle.net went away before the second click, nobody goes, and the row says why: " .. row.desc:GetText())
     mock.state.bnOffline = nil
     mock.Fire("BN_CONNECTED")
@@ -5881,7 +5881,7 @@ do -- tidying up: whoever is neither a friend nor in the guild goes, after askin
     row = tidy()
     check(FamulusDB.fellows["Player-1-MIRA"] == nil and FamulusDB.fellows["Player-1-TOM"] ~= nil
         and FamulusDB.fellows["Player-1-NEW"] ~= nil and row.desc:GetText():find("Neu Ling", 1, true) ~= nil
-        and lastChat():find("removed 1 who is neither a friend nor in your guild", 1, true),
+        and lastChat():find("Removed 1 player from your fellows list.", 1, true),
         "the second click removes whom the row counted, says how many, and leaves who came later: " .. lastChat())
     FamulusDB.fellows["Player-1-NEW"] = nil
     FamulusDB.fellows["Player-1-MIRA"] = miraData
@@ -6867,7 +6867,7 @@ do
         local own = readiness.Own()
         check(own and own.dungeon == 90 and told[#told] == "all:1~B~dungeon,quest~90",
             "shown: kept and told to everyone whose Famulus answered: " .. tostring(told[#told]))
-        check(card.title:GetText() == "YOU ARE UP FOR" and card.text:GetText() == "Gnomeregan, Questing"
+        check(card.title:GetText() == ns.Upper(ns.L.ui_ready_title) and card.text:GetText() == "Gnomeregan, Questing"
             and card.second.label:GetText() == "End" and card.third.label:GetText() == "Change",
             "then the card says what, with end and change: " .. card.text:GetText())
         ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", ns.SharingCodecService.DecodeReadiness("pvp", ""))
@@ -6884,15 +6884,15 @@ do
         ns:Fire("FRIEND_INTEREST", "Mira Sturmfeder")
         mock.Advance(0.1)
         local fans = window.rail.cards[1]
-        check(fans.title:GetText() == "Interested in you" and fans.rows[1].name:GetText() == "Mira Sturmfeder"
-            and card.line:GetText() == "Mira would come along.", "who would come along: in the rail and on the card")
+        check(fans.title:GetText() == ns.L.ui_ready_fans_title and fans.rows[1].name:GetText() == "Mira Sturmfeder"
+            and card.line:GetText() == "Mira would like to join.", "who would come along: in the rail and on the card")
         check(window.online.rows[2].label:GetText() == "Kiki" and window.online.rows[2].ready:IsShown()
             and not window.online.rows[1].ready:IsShown(), "the sidebar marks who is up for something with a flame")
         mock.Click(pageTab("Fellows"))
         mock.Advance(0.1)
         local strip = window.strip
         check(strip:IsShown() and strip.people[1].name:GetText() == "Kiki" and strip.people[1].what:GetText() == "PvP"
-            and strip.own:GetText() == "Gnomeregan, Questing" and strip.ownLine:GetText() == "Mira would come along.",
+            and strip.own:GetText() == "Gnomeregan, Questing" and strip.ownLine:GetText() == "Mira would like to join.",
             "the overview's strip: who is up for what, and the player's own")
         mock.Click(strip)
         mock.Advance(0.1)
@@ -6904,8 +6904,8 @@ do
         enable("readiness", false)
         sharing.enabled, sharing.Tell, sharing.TellAll = real[1], real[2], real[3]
         mock.Advance(0.1)
-        check(card:IsShown() and card.text:GetText() == "Switch on “Readiness” under " .. ns.UI.Colored("accent", "Settings » Campfire")
-            .. " to tell your friends what you are up for."
+        check(card:IsShown() and card.text:GetText() == "Turn on “Readiness” in " .. ns.UI.Colored("accent", "Settings » Campfire")
+            .. " to let friends know what you’d like to do."
             and not card.primary:IsShown(), "switched off, the card says how to switch it on: " .. card.text:GetText())
         mock.Advance(65) -- the wait for the new texts' fonts ends
     end)()

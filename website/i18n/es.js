@@ -344,7 +344,7 @@ window.FAMULUS_I18N.es = {
   hp_q_send: '¿Qué envía Famulus y a quién?',
   hp_a_send: 'Si activas «Compartir con amigos», Famulus envía tus logros, algunas estadísticas del personaje y tus reacciones a las personas de tu lista de amigos y de tu hermandad que también usan el addon. Los datos de la hoguera y los alias se guardan en tu equipo.',
   hp_q_chat: '¿Famulus escribe en el chat de grupo?',
-  hp_a_chat: 'Sí, cuando estás en grupo. «Avisar a mi grupo en el chat» publica tus desafíos y las mazmorras que terminas y, al terminar una mazmorra, da las gracias al grupo por su nombre. Está activado desde el principio. Puedes desactivarlo en los ajustes de la Crónica.',
+  hp_a_chat: 'Sí. Por defecto, Famulus anuncia los desafíos que completas en el chat de grupo. Cuando termináis una mazmorra, da las gracias a tus compañeros por su nombre. Puedes desactivar «Anuncios en el chat de grupo» en los ajustes de la Crónica.',
   hp_q_alias: '¿Pueden otros jugadores ver los alias que pongo?',
   hp_a_alias: 'Los alias solo aparecen en tu pantalla. Si compartes una captura o estás en directo, se podrán ver cuando muestres el chat o el cuadro de información del personaje.',
   hp_q_feed: '¿Cómo muevo los eventos en pantalla?',

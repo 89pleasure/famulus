@@ -1,11 +1,11 @@
 ## Interface: 16001
 ## Title: Famulus
-## Notes: Play together: a chronicle of your shared journey, a campfire for your fellows and aliases for your friends.
-## Notes-deDE: Gemeinsam spielen: eine Chronik eurer gemeinsamen Reise, ein Lagerfeuer für deine Gefährten und Aliase für deine Freunde.
-## Notes-esES: Juega en compañía: una crónica de tu viaje compartido, una hoguera para tus compañeros y alias para tus amigos.
-## Notes-esMX: Juega en compañía: una crónica de tu viaje compartido, una hoguera para tus compañeros y alias para tus amigos.
-## Notes-frFR: Jouer ensemble : une chronique de votre voyage commun, un feu de camp pour vos compagnons et des alias pour vos amis.
-## Notes-itIT: Gioca insieme: una cronaca del vostro viaggio comune, un falò per i tuoi compagni e alias per i tuoi amici.
+## Notes: Keep a chronicle of your adventures, find friends to play with at the campfire and give them your own nicknames.
+## Notes-deDE: Halte deine Abenteuer in der Chronik fest, finde am Lagerfeuer Freunde zum Mitspielen und gib ihnen eigene Spitznamen.
+## Notes-esES: Guarda tus aventuras en la crónica, descubre en la hoguera quién se apunta a jugar y ponles apodos a tus amigos.
+## Notes-esMX: Guarda tus aventuras en la crónica, descubre en la hoguera quién se apunta a jugar y ponles apodos a tus amigos.
+## Notes-frFR: Gardez une trace de vos aventures dans la chronique, retrouvez vos amis au feu de camp pour jouer ensemble et donnez-leur des surnoms.
+## Notes-itIT: Raccogli le tue avventure nella cronaca, ritrova gli amici al falò per giocare insieme e scegli un soprannome per ciascuno.
 ## Author: 89pleasure
 #@debug@
 ## Version: dev

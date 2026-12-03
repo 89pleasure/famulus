@@ -344,7 +344,7 @@ window.FAMULUS_I18N.de = {
   hp_q_send: 'Was verschickt Famulus und an wen?',
   hp_a_send: 'Wenn du „Mit Freunden teilen“ einschaltest, sendet Famulus Meilensteine, ausgewählte Charakterstatistiken und deine Reaktionen. Empfänger sind Freunde auf deiner Freundesliste und Gildenmitglieder, die ebenfalls Famulus nutzen. Lagerfeuer und Aliase speichern ihre Daten lokal.',
   hp_q_chat: 'Schreibt Famulus in den Gruppenchat?',
-  hp_a_chat: 'Ja, in einer Gruppe. „Meiner Gruppe im Chat erzählen“ schreibt deine Herausforderungen und geschafften Dungeons in den Gruppenchat und bedankt sich nach einem Dungeon bei der Gruppe mit Namen. Das ist von Anfang an eingeschaltet. Abschalten kannst du es in den Chronik-Einstellungen.',
+  hp_a_chat: 'Ja. Famulus kündigt gemeisterte Herausforderungen standardmäßig im Gruppenchat an. Schließt ihr einen Dungeon ab, bedankt es sich dort bei deinen Mitspielern mit Namen. Unter „Erfolge im Gruppenchat“ in den Chronik-Einstellungen kannst du das ausschalten.',
   hp_q_alias: 'Sehen andere die Aliase, die ich vergebe?',
   hp_a_alias: 'Aliase erscheinen nur bei dir. In einem Stream oder auf einem Screenshot können andere sie sehen, wenn dort dein Chat oder Tooltip zu sehen ist.',
   hp_q_feed: 'Wie verschiebe ich die Live-Einblendung?',
