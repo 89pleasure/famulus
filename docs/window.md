@@ -61,7 +61,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     From 2026-11-29 the tabs stood for a few hours as rows in the sidebar, inside the chosen
     area's card (PR #135); back in the content at the owner's request, since the sidebar moved
     too much when cards opened and closed. A page with only one sub-area (Aliases, "About")
-    shows no tabs; during a search there are none. In a fellow's story the way back
+    shows no tabs and, since 2026-12-02 (the owner's request: more room for the content), no line
+    below them either; its content starts `PAD` below the head. During a search there are no tabs. In a fellow's story the way back
     (`window.tabs.back`) stands in place of the tabs. Title and
     description of the sub-area are no longer shown above the content (their texts,
     `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
