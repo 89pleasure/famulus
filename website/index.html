@@ -155,7 +155,7 @@
       <div class="hero__copy">
         <p class="eyebrow reveal" style="--i:0"><span class="eyebrow__mark"></span><span data-i18n="hero_eyebrow">An addon for World of Warcraft: Forever</span></p>
         <h1 class="reveal" style="--i:1" data-i18n="hero_title">For everyone <br>you <em>play with.</em></h1>
-        <p class="lead reveal" style="--i:2" data-i18n="hero_lead">One quick dungeon, you said. Hours later, you’re still talking around the campfire. Famulus is for those nights in Azeroth.</p>
+        <p class="lead reveal" style="--i:2" data-i18n="hero_lead">Find out who in your guild is up for another dungeon and keep a chronicle of what you did together.</p>
         <div class="hero__cta reveal" style="--i:3">
           <a class="btn btn--primary" href="#chronicle"><span data-i18n="hero_cta">See what it does</span><svg class="icon" width="18" height="18"><use href="#i-arrow"/></svg></a>
           <a class="btn btn--ghost" href="#install" data-i18n="hero_cta2">Download</a>
@@ -229,9 +229,9 @@
         </div>
 
         <ul class="points">
-          <li><h3 data-i18n="ch_p1_t">See your friends’ milestones</h3><p data-i18n="ch_p1_d">When friends and guildmates share their milestones, you can see them in your chronicle and react right there. Turn on “Follow my friends” to see level-ups from friends who don’t use Famulus.</p></li>
+          <li><h3 data-i18n="ch_p1_t">See your guildmates’ milestones</h3><p data-i18n="ch_p1_d">See and react to milestones shared by guildmates and WoW friends. “Follow my friends” can also record level-ups from your WoW friends list when those friends don’t use Famulus.</p></li>
           <li><h3 data-i18n="ch_p2_t">Catch up after you log in</h3><p data-i18n="ch_p2_d">Even if a friend has logged off, a mutual friend’s Famulus can pass along the entries you missed.</p></li>
-          <li><h3 data-i18n="ch_p3_t">You choose when to share</h3><p data-i18n="ch_p3_d">Famulus records your own journey from the start. Turn on “Share with friends” to share your milestones with friends and guildmates who also use Famulus.</p></li>
+          <li><h3 data-i18n="ch_p3_t">You choose when to share</h3><p data-i18n="ch_p3_d">Famulus records your own journey from the start. Turn on “Share events” to share milestones with guildmates and WoW friends who use Famulus.</p></li>
         </ul>
       </div>
     </section>
@@ -241,23 +241,22 @@
       <div class="wrap">
         <header class="section__head">
           <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-people"/></svg></span><span data-i18n="cf_eyebrow">Campfire</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="cf_title">Nine bosses with Lena, seven with Jonas.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="cf_lead">Who was in your group for that last dungeon? The campfire shows who you played with and how much time you spent together. Open “Your story” to see where you first met and which bosses you took down together.</p>
+          <h2 class="reveal" style="--i:1" data-i18n="cf_title">Who’s up for another dungeon?</h2>
+          <p class="lead reveal" style="--i:2" data-i18n="cf_lead">See who’s online in Nearby, find guildmates who want to play in Readiness, and revisit your past adventures in Fellows. In game, Nearby and Readiness work as lists or tiles.</p>
         </header>
 
-        <!-- As in the addon: the three closest as tiles, everyone else in a
-             list; a click opens your story with that person. -->
         <div class="booktabs campfire__tabs" role="tablist" id="campfire-tabs" aria-label="Campfire" data-i18n-attr="aria-label:cf_tabs">
-          <button type="button" role="tab" id="campfire-tab-fellows" aria-controls="campfire-demo" aria-selected="true" data-view="fellows" data-i18n="cf_tab_fellows">Fellows</button>
+          <button type="button" role="tab" id="campfire-tab-nearby" aria-controls="campfire-demo" aria-selected="true" data-view="nearby" data-i18n="cf_tab_nearby">Nearby</button>
           <button type="button" role="tab" id="campfire-tab-readiness" aria-controls="campfire-demo" aria-selected="false" tabindex="-1" data-view="readiness" data-i18n="cf_tab_readiness">Readiness</button>
+          <button type="button" role="tab" id="campfire-tab-fellows" aria-controls="campfire-demo" aria-selected="false" tabindex="-1" data-view="fellows" data-i18n="cf_tab_fellows">Fellows</button>
         </div>
-        <div class="campfire" id="campfire-demo" role="tabpanel" aria-labelledby="campfire-tab-fellows"></div>
+        <div class="campfire" id="campfire-demo" role="tabpanel" aria-labelledby="campfire-tab-nearby"></div>
         <p class="hint" id="cf-said" aria-live="polite" data-i18n="cf_hint">Pick a player to open your story with them. Try the speech bubble to see how whispering works.</p>
 
         <ul class="points">
           <li><h3 data-i18n="cf_p1_t">A bond that grows</h3><p data-i18n="cf_p1_d">Your bond grows as you spend time together. The bond ring around the crest shows your progress towards the next tier.</p></li>
-          <li><h3 data-i18n="cf_p2_t">Nearby</h3><p data-i18n="cf_p2_d">See which friends and guildmates are in your zone and whisper them directly. Whispers work even if they don’t use Famulus.</p></li>
-          <li><h3 data-i18n="cf_p3_t">Your group history stays on your computer</h3><p data-i18n="cf_p3_d">Nothing is sent to anyone. Famulus starts recording groups once you turn on “Record my fellows”. Battlegrounds and arenas don’t count.</p></li>
+          <li><h3 data-i18n="cf_p2_t">Find a group</h3><p data-i18n="cf_p2_d">Turn on “Readiness” and “Share events” to post your plans. Guildmates and WoW friends who share events can tell you they’d like to join.</p></li>
+          <li><h3 data-i18n="cf_p3_t">Your group history stays on your computer</h3><p data-i18n="cf_p3_d">Famulus starts recording groups once you turn on “Record my fellows”. Battlegrounds and arenas don’t count. Find past groups under Chronicle › Groups.</p></li>
         </ul>
       </div>
     </section>
@@ -268,7 +267,7 @@
         <header class="section__head section__head--split">
           <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-bell"/></svg></span><span data-i18n="fd_eyebrow">Live feed</span></p>
           <h2 class="reveal" style="--i:1" data-i18n="fd_title">A friend just learned to ride in Elwynn Forest.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="fd_lead">When a friend takes down a boss or learns to ride, a card pops up in-game. You can react with one click, offer help after a death or offer a group to friends nearby. In Settings, choose where the cards appear, how long they stay and whether to include your own events.</p>
+          <p class="lead reveal" style="--i:2" data-i18n="fd_lead">See shared milestones from guildmates and WoW friends in-game. Boss cards appear on first kills by default. Choose which kills to show under “Bosses”, and adjust where the cards appear and how long they stay.</p>
         </header>
 
         <div class="view view--wide" id="feed-view">
@@ -552,11 +551,11 @@
               <div class="faq">
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_friends">Do my friends need Famulus too?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_friends">No. You can record your own journey and use the campfire, Nearby and aliases on your own. When you and your friends turn on sharing, their milestones can appear in your chronicle and you can react to them in the live feed.</p></div>
+                  <div class="faq__a"><p data-i18n="hp_a_friends">You can record your journey and group history, see who’s nearby and use aliases on your own. Exchanging milestones, reactions and plans through Famulus requires sharing on both sides.</p></div>
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_send">What does Famulus send and to whom?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_send">If you turn on “Share with friends”, Famulus sends milestones, selected character stats and your reactions to friends on your friends list and guildmates who also use Famulus. The campfire and aliases keep their data on your computer.</p></div>
+                  <div class="faq__a"><p data-i18n="hp_a_send">“Share events” sends milestones, selected character stats and reactions to guildmates and WoW friends who use Famulus. Outside the guild, you need to be on each other’s WoW friends lists, even if you’re already friends on Battle.net. Readiness shares your plans when you use it. Aliases stay on your computer.</p></div>
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_chat">Does Famulus post in party chat?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>

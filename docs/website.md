@@ -392,6 +392,10 @@ owner.
     `welcome`, its alt text `sh_welcome_alt` rewritten in all five languages, and only
     `shot-welcome` redrawn for CurseForge and Wago (`make_curseforge_art.js <dir> shot-welcome`;
     the banner comes out a little different on every run, so it is left alone).
+    **Updated on 2026-12-04:** `WoWScrnShot_120426_154915` (English, Lemon, Modern, Chronicle
+    preview) shows the guild introduction and the separate channel statuses and actions.
+    Crop: 1770 × 1095 at x 826, y 306. Checked the 1180 and 1593 website variants in Chrome
+    and regenerated `shot-welcome` for CurseForge and Wago.
     **Forever bronze (2026-12-01, the window's second look, see "Skins" in docs/window.md; the
     owner chose the chronicle over the welcome page):** `WoWScrnShot_120126_181201` (English,
     Chronicle › Everyone, real friends and their German zone names as their clients wrote
@@ -745,13 +749,15 @@ owner.
     one but the whisper lights up and lets the card go. The section's autoplay shows the new cards too;
     the hero keeps its six events (its death gets the help button). Checked at 800 and 375 px, English and German, no
     horizontal scrolling, no console messages.
-  - **Campfire:** tabs "Fellows" and "Readiness" above the demo (`#campfire-tabs`). Readiness
-    as `UI.NearbyList`: "Here in Tanaris", "Similar level" (up to 5 apart) and "Also online",
+  - **Campfire:** tabs "Nearby", "Readiness" and "Fellows" above the demo (`#campfire-tabs`).
+    Nearby opens first. Readiness shows sample plans and lets the visitor try showing interest.
+    The confirmation explains what would happen in game. Nearby uses the same groups as
+    `UI.NearbyList`: "Here in Tanaris", "Similar level" (up to 5 apart) and "Also online",
     rows with crest, name and below it name, class and where from, level with the difference to
     yours (40), zone (yours in the accent), bond, whisper; a fellow's row opens the
     story. A new person only there: Garrick Stonehand, guild, level 22 in Westfall. Speech
     bubbles (`i-chat`, from `tools/make_media.py`) on the tiles, the rows and the person's card;
-    on the page a click says in the hint below the demo what the game would do (`#fw-said`).
+    on the page a click says in the hint below the demo what the game would do (`#cf-said`).
     The card's buttons are square icons in a row: in the chronicle (flag), set alias (tag),
     whisper (40 px, accent). "Your story" by sessions like the chronicle (the owner noticed it
     in the preview): title by time of day, on the left from–to or the date, on the right the

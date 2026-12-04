@@ -36,6 +36,37 @@ the index there says which file it is in.
 
 ## State of checks in game
 
+- **UX review follow-up (2026-12-04, `8087802`, client 1.60.1 build 71139, deDE):**
+  `/fam test` passed 150 checks with no warnings or failures. In Chronicle → My journey,
+  All characters showed the 30 November chapter with 22 events and no combined route or
+  level range. The weekly totals matched the saved entries (16 level-ups, 2 deaths,
+  10 zone discoveries, 4 profession and milestone events), and the rail showed no live
+  level or profession bars in this view. The same date showed 17 events for the logged-in
+  character and 3 for the other selected character, each with its own route and weekly
+  totals. Only the logged-in character showed its live level and profession bars.
+  Selecting a friend on Everyone hid the player's weekly card and narrowed the book
+  to that friend's events. With sharing off, opening the chronicle directly from
+  Welcome left the sharing switch off in Chronicle settings. The sharing setup step
+  offered an explicit opt-in and a continue-without-sharing action while sharing was
+  off, and an action to switch it off and continue while sharing was on. Continuing
+  without sharing and moving through the friend tracking step left sharing off.
+  With the Chronicle category off, opening it from Welcome showed the category's
+  off notice and left it paused. With sharing saved on and the category paused,
+  declining sharing and enabling friend tracking resumed the Chronicle while leaving
+  sharing off. In the German setup, the text beside the opt-in button named the
+  recipients, previously recorded milestones and character stats. With sharing off,
+  the live feed step disabled the reactions control and explained why. After a reload,
+  the revised German live feed introduction fit and distinguished friends-list level-ups
+  from shared events. The owner confirmed the settings order with WoW friend tracking
+  below the live feed. A German Modern screenshot with the Chronicle category off
+  confirmed the pause reason in the settings list and the saved on choice for journey
+  recording in its detail pane. The new sharing label fit in the list. Re-enabling the
+  category resumed journey recording and kept explicitly disabled friend tracking off.
+  In French with Forever bronze, both Welcome channel labels fit. They showed sharing
+  and party announcements on with the Chronicle enabled and off with it paused, while
+  the two saved preferences were on in Settings. The French paused settings screenshot
+  showed the complete pause reason and saved choice; both channel labels also fit in
+  English with the Modern skin.
 - **Memory in game (2026-11-27, client 1.60.1 build 71139, deDE, 10 of 11 features, developer
   mode on, `/fam report`):** 2960 KB eight seconds after `/reload` without the window, 9158 KB
   after the window had been opened (on 2026-11-26 9263 KB). The mock with the owner's saved data

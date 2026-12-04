@@ -1558,7 +1558,7 @@
     return back;
   }
 
-  // "Readiness": who of your friends and guild is online right now and where,
+  // Nearby: who of your friends and guild is online right now and where,
   // as NearbyService reads the friends list, Battle.net and the guild
   // roster. Nothing is sent, and they need no Famulus. You are level 40 in
   // Tanaris, as the chronicle says.
@@ -1604,7 +1604,7 @@
     return withWhisper(row, person.who, 'frow-box');
   }
 
-  function readinessView(host) {
+  function nearbyView(host) {
     const here = ONLINE.filter(person => person.zone === HERE.zone);
     const rest = ONLINE.filter(person => person.zone !== HERE.zone).sort((a, b) => apart(a) - apart(b));
     const similar = rest.filter(person => apart(person) <= SIMILAR);
@@ -1625,15 +1625,43 @@
     }
   }
 
-  let campfireView = 'fellows'; // the tab: 'fellows' or 'readiness'
+  const plans = [[LYSA, 'cf_ready_uldaman'], [MIRA, 'cf_ready_quests'], [GARRICK, 'cf_ready_company']];
+  const interests = new Set();
+  function readinessView(host) {
+    const list = make('div', 'flist');
+    for (const [who, plan] of plans) {
+      const { colour } = PEOPLE[who];
+      const name = nameOf(who);
+      const row = make('div', 'frow readyrow');
+      const details = make('div', 'frow__name');
+      details.append(make('strong', '', name), make('span', '', t(plan)));
+      const interest = make('button', 'chip chip--ghost', t('cf_ready_interest'));
+      interest.type = 'button';
+      interest.setAttribute('aria-label', t('cf_ready_interest_for', name));
+      interest.setAttribute('aria-pressed', String(interests.has(who)));
+      interest.addEventListener('click', () => {
+        if (interests.has(who)) interests.delete(who);
+        else interests.add(who);
+        interest.setAttribute('aria-pressed', String(interests.has(who)));
+        $('#cf-said').textContent = interests.has(who) ? t('cf_ready_interest_said', name) : t('cf_ready_hint');
+      });
+      row.append(crest({ progress: 0, name, colour }, 'small'), details, interest);
+      list.append(row);
+    }
+    host.append(list);
+  }
+
+  let campfireView = 'nearby';
 
   function renderCampfire() {
     const host = $('#campfire-demo');
     host.textContent = '';
     host.classList.toggle('is-story', fellowOpen != null);
     if (fellowOpen) story(host, fellowOpen);
+    else if (campfireView === 'nearby') nearbyView(host);
     else if (campfireView === 'readiness') readinessView(host);
     else fellowsView(host);
+    $('#cf-said').textContent = t({ nearby: 'cf_near_hint', readiness: 'cf_ready_hint', fellows: 'cf_hint' }[campfireView]);
     spaceDots();
   }
 

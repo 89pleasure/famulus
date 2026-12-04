@@ -52,6 +52,8 @@ the index there says which file it is in.
   language they lack. Not in them: U+02BC, the Ukrainian apostrophe as a letter; write ’. The
   game's fonts (the pictures of chat, tooltip and menu) are font families with Cyrillic.
 - **Writing the texts** (the rules the translations follow):
+  - Put guild play first when describing Famulus and its shared features. Distinguish guildmates,
+    reciprocal WoW friends and Battle.net friends when their access to a feature differs.
   - The placeholders of enUS, in the same order. No `%1$s`: the client knows it, the mock's Lua
     does not.
   - No gendered forms for the player or other people: friends' events in the present tense

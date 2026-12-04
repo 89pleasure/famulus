@@ -5316,8 +5316,10 @@ do
         "recording: the five switches and how people are named, as entries; no book, no rail (got " .. #recording .. ")")
     check(recording[6].entry.item.key == "chronicleNames" and recording[6].toggle.on and recording[6].entry.title == "Display",
         "the character name behind an alias is a switch of its own under a heading, on from the start")
-    -- The live feed in full: its three options as rows, the kinds of events as chips.
-    mock.Click(recording[4])
+    check(recording[3].entry.item.section == "liveFeed" and recording[4].entry.item.section == "friends",
+        "Settings › Chronicle lists the live feed before WoW friend tracking")
+    local liveFeedEntry = recording[3]
+    mock.Click(liveFeedEntry)
     local detail = window.detail
     local function chips()
         local list = {}
@@ -5331,7 +5333,7 @@ do
     local kinds = chips()
     -- Every kind is a chip; all are on but the zones, the last two are the zones and the reactions.
     local n = #ns.features.liveFeed.KINDS
-    check(recording[4].sub:GetText() == "On  ·  8 options" and #visibleRows() == 7 and #kinds == n
+    check(liveFeedEntry.sub:GetText() == "On  ·  8 options" and #visibleRows() == 7 and #kinds == n
         and detail.chipsTitle:GetText() == "Kinds of events" and detail.chipsCount:GetText() == (n - 1) .. " of " .. n .. " on",
         "the live feed: duration, keeping cards, how many, sound, own events, group members and bosses as rows, every kind as a chip, all but one on; the chips count as one option")
     local boxes = detail.boxes

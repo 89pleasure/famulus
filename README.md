@@ -1,8 +1,8 @@
 # Famulus
 
-An addon for **World of Warcraft: Forever** (interface 16001) about playing together: a chronicle of
-the journey you share with your friends, a campfire for everyone you grouped with, and aliases for
-other players. English, German, French, Spanish and Italian; no libraries, no dependencies.
+An addon for **World of Warcraft: Forever** (interface 16001) about playing together in your guild
+and with friends: a chronicle of your adventures, a campfire for finding people to play with, and
+aliases for other players. English, German, French, Spanish and Italian; no libraries, no dependencies.
 
 Questions, ideas or just a chat: join the [Discord server](https://discord.gg/JbrGAadyA4).
 
@@ -19,13 +19,14 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 
 - **Chronicle:** tells what happened as a picture book, one chapter per session of play: level-ups,
   deaths, bosses, challenges, discovered zones, professions, abilities and special items. It can
-  share this with friends and guild members who use Famulus too, and shows their news live as a
+  share this with guildmates and WoW friends who use Famulus too, and shows their news live as a
   card on screen. A click on a friend's card celebrates it with them, or mourns a death. Its tab Groups tells
   who you were out with and when.
 - **Campfire:** remembers who you grouped with: when, where, how often, for how long, and
   which bosses you beat together. Your closest fellows and your bond with them, from Encounter to
   Inseparable. Optionally friends and guild only. Shows who of your friends and guild is in your
-  zone or at your level, with a card when you meet up in a zone. Nothing of this is sent anywhere.
+  zone or at your level, with a card when you meet up in a zone. Readiness shares your plans with
+  guildmates and WoW friends through Famulus.
 - **Aliases:** names of your own for other players that only you see, in chat, in the tooltip and in
   the [Guildy](https://www.curseforge.com/wow/addons/guildy) addon, set from the right-click menu. One
   alias for a Battle.net friend covers all of their characters. Whispers, invites and links keep using the real name.
@@ -33,13 +34,13 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 | Area | Feature | Default |
 |---|---|---|
 | Chronicle | Record my journey | **on** |
-| Chronicle | Follow my friends (level-ups on your friends list) | off |
-| Chronicle | Share with friends (addon messages between Famulus users) | off |
+| Chronicle | Share events | off |
 | Chronicle | Show events on screen | **on** |
+| Chronicle | Follow my friends (level-ups on your WoW friends list) | off |
 | Chronicle | Party chat announcements (challenges, cleared dungeons) | **on** |
 | Campfire | Record my fellows | off |
-| Campfire | Nearby (friends and guild in your zone; the Readiness tab) | off |
-| Campfire | Readiness (tell friends what you are up for today) | off |
+| Campfire | Nearby (friends and guild in your zone; the Nearby tab) | off |
+| Campfire | Readiness (tell guildmates and WoW friends what you are up for) | off |
 | Aliases | In chat, in the tooltip, in the context menu | **on** |
 | Aliases | Characters of Battle.net friends | **on** |
 | Aliases | In Guildy (only when Guildy is loaded) | **on** |

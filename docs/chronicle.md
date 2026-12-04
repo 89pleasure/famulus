@@ -823,7 +823,7 @@ picture-book look are built and checked against the mock only.
   not recorded.
   - The feature listens to the internal signal `CHRONICLE_CHANGED`, not to the game: no
     game event, no timer of its own. That is why it is **on by default** (it does not act on
-    the player's behalf and shows nothing without sharing). Only what is at most 120
+    the player's behalf). Only what is at most 120
     seconds old is shown: fresh events of friends (on request also own ones, see below),
     nothing caught up and no sample entries.
   - **Friends, own events only on request (the owner's request, 2026-11-24):** By default the
@@ -833,7 +833,7 @@ picture-book look are built and checked against the mock only.
     now the core of the feature, switching them off would mean switching the feature off, and
     with both switches off the feature would be on but show nothing. Whoever wants one of the two
     cases (own events only) can no longer have it; if that is missed, ask. With default values
-    something only appears once "Share with friends" (`sharing`) or "Follow my friends"
+    something only appears once "Share events" (`sharing`) or "Follow my friends"
     (`friends`) is running. A stored value of the old switch stays unused in the profile until
     "Reset" removes it. Checked against the mock only.
   - **Not for the group (the owner's request, 2026-11-29):** a friend in the player's group
@@ -1104,7 +1104,7 @@ picture-book look are built and checked against the mock only.
     class is visible right away. No game event, no timer: without an open window nothing
     runs for it. Only remembered for people with an entry or stats; "My journey" does not
     look. Not checked in game: whether the client loads the guild roster by itself after login
-    (otherwise only once "Share with friends" requests it or the guild window was open).
+    (otherwise only once "Share events" requests it or the guild window was open).
   - **Gaps:** A friend with an older Famulus, not in the guild, who has neither levelled up
     since the update nor been online while the window was open, still shows the letter.
   - The website's book names people by name alone, as the addon since #69; its rail keeps

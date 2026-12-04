@@ -58,10 +58,10 @@ Modules\Chronicle\Data\InstanceKills.lua
 Modules\Chronicle\Data\MapBaseline.lua
 Modules\Chronicle\Data\Samples.lua
 Modules\Chronicle\OwnJourney.lua
-Modules\Chronicle\Friends.lua
 Modules\Chronicle\SharingCodecService.lua
 Modules\Chronicle\Sharing.lua
 Modules\Chronicle\LiveFeed.lua
+Modules\Chronicle\Friends.lua
 Modules\Chronicle\GroupChat.lua
 Modules\Campfire\FellowService.lua
 Modules\Campfire\Data\Samples.lua

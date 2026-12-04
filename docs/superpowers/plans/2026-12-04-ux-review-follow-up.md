@@ -8,28 +8,28 @@ The remaining design suggestions are open.
 
 ## Verify the three fixes in WoW Forever
 
-- [ ] **Character selection.** Use two characters with entries less than two hours apart,
+- [x] **Character selection.** Use two characters with entries less than two hours apart,
   at different levels and in different zones. In Chronicle → My journey, select each and
   then all characters. Check the chapter heading, weekly figures and profession bars
-  together. The mixed chapter should show its time and event count. Only the logged-in
-  character should have live level and profession values. On Everyone, filtering to a
-  friend should hide the player's weekly figures.
-- [ ] **Sharing and party chat.** Reopen Welcome from About. Check the two channel states
+  together. The mixed chapter should show its session heading and event count. Only the
+  logged-in character should have live level and profession values. On Everyone, filtering
+  to a friend should hide the player's weekly figures.
+- [x] **Sharing and party chat.** Reopen Welcome from About. Check the two channel states
   against Settings → Chronicle. Open the book directly, then reopen setup and decline
   sharing. Neither action should start sharing. Repeat with sharing saved on and the
   chronicle master switch off. After declining, enable friend tracking: sharing should
   stay off. Verify that the reaction control explains the dependency. In a separate
   opt-in run, check that the recipients, past milestones and character stats are visible
   beside the decision before accepting.
-- [ ] **Paused settings.** Enable a feature, turn off its category and select the feature.
+- [x] **Paused settings.** Enable a feature, turn off its category and select the feature.
   The list should name the paused category, and the detail should show the saved choice.
   Turn the category on again and verify the feature resumes. A feature explicitly turned
   off should stay off. Inspect the welcome footer and status labels in Modern and Forever
   bronze, including a long translation such as French. Record client findings in
   [testing.md](../../testing.md). The existing client-check issue is
   [#53](https://github.com/89pleasure/famulus/issues/53).
-- [ ] **Refresh the welcome image after the visual check.** The website, CurseForge and Wago
-  still show the old one-click button. Capture the English welcome page with the new footer.
+- [x] **Refresh the welcome image after the visual check.** Capture the English welcome page
+  with the new footer for the website, CurseForge and Wago.
   Use the crop and export steps in [website.md](../../website.md) for
   `website/assets/shots/welcome-{1180,1593}.webp` and regenerate both
   `website/assets/{curseforge,wago}/shot-welcome.jpg`. Check the image at both website widths.

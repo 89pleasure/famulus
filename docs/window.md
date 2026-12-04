@@ -103,7 +103,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `area_<id>` and `area_<id>_desc`), above the switches of its features. That tab has no
   `category`, so it stays whole while the category is off. If a category is off, its entry in
   the sidebar is greyed out and carries "OFF", its tabs are greyed out, and instead of the
-  content its page shows a notice with the button "Switch on in settings" (`window.offNotice`),
+  content its page shows a notice with the button "Open settings" (`window.offNotice`),
   which opens the category's tab on the Settings page.
 - **Welcome page (`UI/Window/Welcome.lua`, since 2026-11-26, issue #46; set up step by step since
   2026-11-27, the owner's request, chosen on the mockup "Famulus-Einrichtung in Schritten", claude.ai
