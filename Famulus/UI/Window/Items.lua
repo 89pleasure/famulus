@@ -50,8 +50,7 @@ local function FeatureItem(feature)
         id = feature.id,
         section = feature.id,
         icon = feature.icon or AREA_ICONS[feature.category] or "sparkle",
-        -- A picture of what the feature does, shown above it in its
-        -- settings tab: the name of its scene (UI/Previews/).
+        -- The scene (UI/Previews/) shown below the feature's status in Settings.
         preview = feature.preview,
         default = function()
             return ns:GetDefault(feature.id, "enabled")

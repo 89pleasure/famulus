@@ -808,10 +808,10 @@ end
 -- that owns it handles the click, so the whole row is the hit target.
 ---------------------------------------------------------------------------
 
-function UI.Toggle(parent)
+function UI.Toggle(parent, opts)
     local toggle = CreateFrame("Frame", nil, parent)
     toggle:SetSize(34, 20)
-    toggle.surface = UI.Surface(toggle, "toggle")
+    toggle.surface = UI.Surface(toggle, "toggle", opts)
 
     function toggle:Set(on, animate)
         self.on = on and true or false

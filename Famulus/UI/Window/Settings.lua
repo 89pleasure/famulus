@@ -12,7 +12,7 @@ local RenderSplit, RefreshSplit
 
 ---------------------------------------------------------------------------
 -- Settings tabs: the entries on the left, the chosen one in full on the
--- right: its picture (if it has one), its text and its options. An entry
+-- right: its main control, status, picture and options. An entry
 -- is an item that is no option of another; the options that follow it
 -- belong to it.
 ---------------------------------------------------------------------------
@@ -80,7 +80,7 @@ local function EntryRefresh(frame, animate)
     local kind = item.kind
     local alpha = IsDisabled(item) and 0.45 or 1
     frame.label:SetText(item.label())
-    frame.label:SetAlpha(alpha)
+    UI.Ink(frame.label, frame.chosen and "text" or "textDim")
     local sub, token = EntrySub(frame.entry)
     frame.sub:SetText(sub)
     UI.Ink(frame.sub, token)
@@ -106,12 +106,10 @@ local function EntryRefresh(frame, animate)
     frame.label:SetWidth(width)
     frame.sub:SetWidth(width)
 
-    -- Its icon, in the accent while it runs.
-    local on = kind == "toggle" and item.get() == true and alpha == 1
+    -- The icon follows selection. The switch and subtitle show the setting.
     frame.icon:SetTexture(UI.media[item.icon] or UI.media.sparkle)
-    UI.Tint(frame.icon, on and "accent" or "textMuted")
-    frame.tile:SetColor(on and "accentSoft" or "control")
-    frame.icon:SetAlpha(alpha)
+    UI.Tint(frame.icon, frame.chosen and "accent" or "textDim")
+    frame.tile:SetColor(frame.chosen and "accentSoft" or "control")
 
     -- The chosen entry lies on a card, with the accent mark at its left.
     frame.ground:Set(not frame.chosen and "none" or nil)
@@ -128,10 +126,10 @@ local function CreateEntry(parent)
     entry.ground = UI.Surface(entry, "card")
     entry.hover = UI.Rect(entry, "hover", { sublevel = 3 })
     entry.hover:Hide()
-    entry.mark = entry:CreateTexture(nil, "BORDER")
-    entry.mark:SetPoint("TOPLEFT", 0, -16)
-    entry.mark:SetPoint("BOTTOMLEFT", 0, 16)
-    entry.mark:SetWidth(2)
+    entry.mark = entry:CreateTexture(nil, "ARTWORK")
+    entry.mark:SetPoint("TOPLEFT", 3, -12)
+    entry.mark:SetPoint("BOTTOMLEFT", 3, 12)
+    entry.mark:SetWidth(3)
     UI.Paint(entry.mark, "accent")
 
     -- The icon on a small tile in front of the name.
@@ -149,7 +147,7 @@ local function CreateEntry(parent)
     entry.sub:SetPoint("TOPLEFT", entry.label, "BOTTOMLEFT", 0, -5)
     entry.sub:SetWordWrap(false)
 
-    entry.toggle = UI.Toggle(entry)
+    entry.toggle = UI.Toggle(entry, { quiet = true })
     entry.toggle:SetPoint("RIGHT", -14, 0)
     entry.switch = CreateFrame("Button", nil, entry)
     entry.switch:SetSize(56, ENTRY_H)
@@ -293,19 +291,14 @@ local function NewChip(detail)
     return chip
 end
 
--- Lays out the right part of a settings tab for one entry: its picture
--- (if it has one), name and control, whether it is on and its default, its
--- text, then its options: rows with their help text, a group as chips.
+-- Lays out the right part of a settings tab for one entry: its name and
+-- control, state and text, then its picture and options.
 local function ShowEntry(entry)
     local detail, item = O.window.detail, entry.item
     detail.current = item
     local body = detail.scroll.content
     local width = DETAIL_W - 2 * DETAIL_PAD
     local y = DETAIL_PAD - 2
-
-    if UI.Previews.Show(detail.stage, item.preview) then
-        y = DETAIL_PAD + PICTURE_H + 20
-    end
 
     -- Above the name, where it belongs: the page's name.
     detail.crumb:ClearAllPoints()
@@ -326,20 +319,28 @@ local function ShowEntry(entry)
     end
     y = y + math.max(22, detail.title:GetStringHeight()) + 12
 
-    if DetailPills(detail) then
-        detail.pills[1]:ClearAllPoints()
-        detail.pills[1]:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
-        y = y + 22 + 14
-    end
-
-    -- What it does, or why it cannot run.
+    -- A pause or failure takes the first line of status, above the saved choice.
+    local hasPills = DetailPills(detail)
+    local statusHeight = hasPills and (detail.pills[1]:GetHeight() + 10) or 0
     local note = item.note and item.note()
     detail.desc:ClearAllPoints()
-    detail.desc:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
+    detail.desc:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -(note and y or y + statusHeight))
     detail.desc:SetWidth(width)
     detail.desc:SetText(note or item.desc())
     UI.Ink(detail.desc, note and "warning" or "textDim")
-    y = y + detail.desc:GetStringHeight()
+    local descHeight = detail.desc:GetStringHeight()
+    if hasPills then
+        local pillsY = note and y + descHeight + 10 or y
+        detail.pills[1]:ClearAllPoints()
+        detail.pills[1]:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -pillsY)
+    end
+    y = y + descHeight + statusHeight
+
+    detail.stage:ClearAllPoints()
+    detail.stage:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -(y + 18))
+    if UI.Previews.Show(detail.stage, item.preview) then
+        y = y + 18 + PICTURE_H
+    end
 
     local plain, grouped = {}, {}
     for _, option in ipairs(entry.options) do
@@ -347,7 +348,7 @@ local function ShowEntry(entry)
         list[#list + 1] = option
     end
     -- Options of a switched-off feature stay visible, greyed, with a word why.
-    local off = #entry.options > 0 and item.kind == "toggle" and not item.get()
+    local off = #entry.options > 0 and item.kind == "toggle" and not IsDisabled(item) and not item.get()
     detail.off:SetShown(off)
     if off then
         y = y + 16
@@ -470,11 +471,10 @@ local function CreateDetail()
 
     -- The picture of what the chosen entry does, a scene drawn live.
     detail.stage = UI.Previews.Stage(body, DETAIL_W - 2 * DETAIL_PAD, PICTURE_H)
-    detail.stage:SetPoint("TOPLEFT", DETAIL_PAD, -DETAIL_PAD)
 
     detail.crumb = UI.Text(body, 12, "textMuted")
     detail.crumb:SetWordWrap(false)
-    detail.title = UI.Text(body, 17, "text", "heading")
+    detail.title = UI.Text(body, 19, "text", "heading")
     detail.toggle = UI.Toggle(body)
     detail.switch = CreateFrame("Button", nil, body)
     detail.switch:SetSize(56, 40)
@@ -617,10 +617,20 @@ function RefreshSplit(animate)
     if not O.window.list or not O.window.list:IsShown() then
         return
     end
+    local changedEntry
     for _, frame in ipairs(entryFrames) do
         if frame:IsShown() then
             EntryRefresh(frame, animate)
+            local item = frame.entry.item
+            if frame.chosen and item.note and O.window.detail.desc:GetText() ~= (item.note() or item.desc()) then
+                changedEntry = frame.entry
+            end
         end
+    end
+    if changedEntry then
+        -- The reason and the saved choice swap places when availability changes.
+        ShowEntry(changedEntry)
+        return
     end
     for _, row in ipairs(detailRows) do
         if row:IsShown() then

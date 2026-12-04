@@ -400,22 +400,24 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   Appearance and Language & time) shows, instead of cards of rows (`Render` → `RenderSplit`):
   - **On the left the entries** (`LIST_W` 296 px, scrolls on its own): one per item that is no
     option of another (features, master switches, the addon's own options, tidying up), 56 px
-    tall: its icon on a small tile (30 px, lit in the accent while a switch is on), the name,
+    tall: its icon on a small tile (30 px, lit for the selected entry), the name,
     below it "On · 11 options" for a switch (a group of chips counts as one, since 2026-11-29:
     the live feed's 14 kinds made it "20 options"), what it does for the other kinds, or why it cannot
     run. A saved-on feature with its area off shows “Paused” and the area's name in the list
-    and detail; the detail labels the saved choice. At the right the switch (with a hit area of its own), the chosen value of a select or the
+    and detail; the detail labels the saved choice below the reason. At the right the switch (with
+    a hit area of its own and a muted track in Modern), the chosen value of a select or the
     colour scheme's dot. A block's title ("Features", "Display", "Tidy up") stands as
     a heading above its entries. The chosen entry lies on a card with the accent mark at its left;
     a click on another one chooses it. The choice is kept per tab (`chosenEntries`), at first the
     first entry.
   - **On the right the chosen entry in full** (a card of 584 px, scrolls on its own): its
-    picture if it has one, above the name the page's name ("Settings"; added on 2026-11-25 after
+    page's name ("Settings"; added on 2026-11-25 after
     the owner's first look in game, as in the mockup), the name with its control at the right
     (switch, dropdown, swatches or
     button), pills with the state ("On" in the accent) and the default ("Default: on",
-    `UI.Pill`), the whole text, then its options: plain ones as rows with their help text in a
-    recessed card below "Options", or, for options that name a `heading` (since 2026-11-29, the
+    `UI.Pill`), the whole text, then its live picture if it has one, followed by its options:
+    plain ones as rows with their help text in a recessed card below "Options", or, for options
+    that name a `heading` (since 2026-11-29, the
     owner's choice over sub-entries in the list on the left: no fourth level), one such card per
     heading (`o_<feature>_<heading>`, in the order the options come; `NewOptionsBox`; so far the
     live feed's "Display" and "Whose events"); the options of a group (`option.group`) as chips (`UI.Chip`,

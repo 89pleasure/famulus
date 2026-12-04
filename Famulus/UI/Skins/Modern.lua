@@ -138,38 +138,49 @@ UI.skins.modern = {
         end,
     },
 
-    -- A pill with a sliding knob. "on": the track runs through the accent
-    -- and glows a little.
+    -- A sliding knob. In a list (opts.quiet), the on track is flat and muted.
     toggle = {
-        Draw = function(frame)
-            local look = { frame = frame }
+        Draw = function(frame, opts)
+            local look = {
+                frame = frame,
+                onTrack = opts.quiet and "accentLine" or "accent",
+                onTrackEnd = opts.quiet and "accentLine" or "accent2",
+            }
             look.track = UI.Rect(frame, "track", { layer = "ARTWORK" })
-            look.glow = UI.Shadow(frame, 6, 0, "accentGlow")
             look.knobShadow = frame:CreateTexture(nil, "OVERLAY", nil, 0)
             look.knobShadow:SetColorTexture(0, 0, 0, 0.18)
             look.knobShadow:SetSize(KNOB + 2, KNOB + 2)
             look.knob = frame:CreateTexture(nil, "OVERLAY", nil, 1)
             look.knob:SetSize(KNOB, KNOB)
             UI.Paint(look.knob, "knob")
-            look.parts = { look.track, look.glow, look.knobShadow, look.knob }
+            look.parts = { look.track, look.knobShadow, look.knob }
+            if not opts.quiet then
+                look.glow = UI.Shadow(frame, 6, 0, "accentGlow")
+                look.parts[#look.parts + 1] = look.glow
+            end
             return look
         end,
         Set = function(look, state, animate)
             local on = state == "on"
-            local changed = look.on ~= on
+            local tween = animate and look.on ~= on and look.knobX
             look.on = on
-            look.track:SetGradient("HORIZONTAL", on and "accent" or "track", on and "accent2" or "track")
+            look.track:SetGradient("HORIZONTAL", on and look.onTrack or "track", on and look.onTrackEnd or "track")
             local target = on and KNOB_ON or KNOB_OFF
-            if animate and changed and look.knobX then
+            if tween then
                 local from = look.knobX
                 UI.Tween(look, 0.14, function(progress)
                     PlaceKnob(look, from + (target - from) * progress)
                 end)
-                look.glow:Fade(on)
             else
                 UI.CancelTween(look)
                 PlaceKnob(look, target)
-                look.glow:SetShown(on)
+            end
+            if look.glow then
+                if tween then
+                    look.glow:Fade(on)
+                else
+                    look.glow:SetShown(on)
+                end
             end
         end,
     },

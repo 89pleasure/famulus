@@ -989,7 +989,8 @@ check(not window.scroll:IsShown() and window.list:GetWidth() == 296 and detail:I
     and detail.desc:GetText() == ns.L.f_chatAliases_desc, "on the right the chosen feature in full: its name and what it does")
 check(detail.crumb:GetText() == "Settings", "above the name the page it belongs to")
 check(entries[1].entry.item.icon == "chat" and entries[1].icon:IsShown() and entries[1].tile.token == "accentSoft"
-    and entries[5].entry.item.icon == "shield", "every entry has its feature's icon, on a lit tile while it runs")
+    and entries[2].toggle.on and entries[2].tile.token == "control"
+    and entries[5].entry.item.icon == "shield", "only the selected entry has an accented icon tile")
 local iconsKnown = true
 for _, feature in ipairs(ns.featureList) do
     iconsKnown = iconsKnown and feature.icon ~= nil and ns.UI.media[feature.icon] ~= nil
@@ -1001,6 +1002,8 @@ check(entries[1].sub:GetText() == "On  ·  1 option" and entries[3].sub:GetText(
     "below each name whether it is on and how many options it has; its switch at the right")
 check(detail.pills[1].text:GetText() == "On" and detail.pills[2].text:GetText() == "Default: on" and detail.toggle.on,
     "the detail says whether it is on and what its default is")
+check(entries[1].toggle.surface:Look().glow == nil and detail.toggle.surface:Look().glow.parts[1]:IsShown(),
+    "the list switch has no halo and the main switch keeps it")
 local rows = visibleRows()
 check(#rows == 1 and rows[1].item.id == "chatAliases.style" and rows[1].dropdown:IsShown() and rows[1].desc:IsShown()
     and detail.optionsTitle:GetText() == "Options" and not detail.chipsTitle:IsShown(),
@@ -1016,8 +1019,10 @@ local function chatLine(index)
     local line = chatScene.lines[index]
     return line[1]:GetText() .. line[2]:GetText() .. line[3]:GetText(), line.outline:IsShown()
 end
-check(detail.stage:IsShown() and detail.stage.current == "chat" and chatScene:IsVisible() and detail.crumb.mockPoint[5] < -200,
-    "above the name a picture of what it does")
+check(detail.stage:IsShown() and detail.stage.current == "chat" and chatScene:IsVisible()
+    and detail.title.mockPoint[5] > detail.pills[1].mockPoint[5] and detail.pills[1].mockPoint[5] > detail.desc.mockPoint[5]
+    and detail.desc.mockPoint[5] - detail.desc:GetStringHeight() > detail.stage.mockPoint[5],
+    "the alias heading, status and description are above its live picture")
 check(chatLine(1) == "[Guild] [Mira Stormfeather]: I'll bring torches." and not select(2, chatLine(1))
     and chatLine(2) == "[Guild] [Dad]: Who's coming to Uldaman?" and select(2, chatLine(2))
     and chatLine(3) == "[Party] [Lysa Morningdew]: I'm in, give me five minutes."
@@ -1066,7 +1071,7 @@ check(optionRow:IsVisible() and optionRow.disabled and optionRow.dropdown:IsShow
 check(detail.off:IsShown() and detail.off:GetText() == "Switch on \"Aliases in chat\" to change its options.",
     "and the detail says why: " .. tostring(detail.off:GetText()))
 check(entries[1].sub:GetText() == "Off  ·  1 option" and not entries[1].toggle.on and detail.pills[1].text:GetText() == "Off"
-    and not detail.toggle.on and entries[1].tile.token == "control", "entry and detail show that it is off")
+    and not detail.toggle.on and entries[1].tile.token == "accentSoft", "turning a feature off leaves the selection visible")
 check(not window.resetButton.disabled, "reset becomes available once something differs from the defaults")
 check(chatLine(2) == "[Guild] [Borin Ironbeard]: Who's coming to Uldaman?" and not select(2, chatLine(2))
     and chatLine(4) == "Borin Ironbeard has come online.", "switched off, the picture's chat shows the name: " .. chatLine(2))
@@ -1094,8 +1099,13 @@ check(not window.offNotice:IsShown() and #visibleEntries() == 6 and detail:IsVis
 check(FamulusDB.profile.categories.aliases == false, "the switch is saved")
 mock.Click(entries[2])
 check(entries[2].sub:GetText() == ns.L.ui_paused_category:format(ns.L.area_aliases)
-    and detail.desc:GetText() == entries[2].sub:GetText() and detail.pills[1].text:GetText() == ns.L.ui_saved_on,
-    "a saved-on feature tells why it is paused in the list and the detail")
+    and detail.desc:GetText() == entries[2].sub:GetText() and detail.pills[1].text:GetText() == ns.L.ui_saved_on
+    and detail.desc.mockPoint[5] - detail.desc:GetStringHeight() > detail.pills[1].mockPoint[5]
+    and detail.pills[1].mockPoint[5] - detail.pills[1]:GetHeight() > detail.stage.mockPoint[5]
+    and entries[2].label:GetAlpha() == 1 and detail.toggle:GetAlpha() < 1,
+    "a paused feature keeps its name legible and puts the reason above the saved choice")
+mock.Click(detail.switch)
+check(ns:GetOption("tooltipAliases", "enabled") == true, "clicking a paused switch leaves the saved choice intact")
 check(entries[1].sub:GetText() == "Off  ·  1 option", "a feature switched off by choice stays off")
 mock.Click(entries[1])
 enable("chatAliases")
@@ -1126,6 +1136,21 @@ mock.Click(detail.switch)
 mock.Advance(0.3)
 check(ns.features.tooltipAliases.enabled and entries[2].toggle.on, "and on again")
 
+do -- Availability can change without reopening the selected entry.
+    local feature = ns.features.tooltipAliases
+    local available = feature.available
+    feature.available = false
+    ns:SyncFeature(feature)
+    mock.Advance(0.1)
+    check(detail.desc:GetText() == ns.L.ui_unavailable and detail.desc.mockPoint[5] > detail.pills[1].mockPoint[5],
+        "the detail puts a new availability warning before the status")
+    feature.available = available
+    ns:SyncFeature(feature)
+    mock.Advance(0.1)
+    check(detail.desc:GetText() == ns.L.f_tooltipAliases_desc and detail.pills[1].mockPoint[5] > detail.desc.mockPoint[5],
+        "the normal layout returns when the feature becomes available again")
+end
+
 do -- Surfaces: the window's parts name their kind, and the skin in use draws them.
     local UI = ns.UI
     local complete = true
@@ -1153,7 +1178,7 @@ do -- Surfaces: the window's parts name their kind, and the skin in use draws th
         "another skin draws its own look at once and hides the old one, without /reload")
     UI.SetSkin("modern")
     check(not switch.looks.test.parts[1]:IsShown() and switch.looks.modern.knob:IsShown()
-        and switch.looks.modern.glow.parts[1]:IsShown() and chosen.looks.modern.fill.parts[1]:IsShown()
+        and switch.looks.modern.on and switch.looks.modern.glow == nil and chosen.looks.modern.fill.parts[1]:IsShown()
         and not other.looks.modern.fill.parts[1]:IsShown(),
         "back in the first skin, each surface is as it was: the switch on, only the chosen entry on a card")
     UI.skins.test = nil
@@ -1451,11 +1476,12 @@ for index, entry in ipairs(languageRows) do
 end
 check(#languageRows == 3 and table.concat(languageIcons, " ") == "globe clock calendar",
     "language, time format and date format, with their icons: " .. table.concat(languageIcons, " "))
-check(languageRows[1].value:IsShown() and languageRows[1].value:GetText() == ns.L.lang_auto and not languageRows[1].toggle:IsShown()
-    and languageRows[1].tile.token == "control", "a choice shows its value in the entry instead of a switch; only a running switch lights its tile")
+check(languageRows[1].value:IsShown() and languageRows[1].value:GetText() == ns.L.lang_auto
+    and not languageRows[1].toggle:IsShown(), "a choice shows its value in the entry instead of a switch")
 mock.Click(languageRows[1]) -- language
 check(detail.title:GetText() == "Language" and detail.dropdown:IsShown() and not detail.toggle:IsShown()
-    and detail.pills[1].text:GetText() == "Default: " .. ns.L.lang_auto and not detail.pills[2]:IsShown(),
+    and detail.pills[1].text:GetText() == "Default: " .. ns.L.lang_auto and not detail.pills[2]:IsShown()
+    and languageRows[1].tile.token == "accentSoft",
     "chosen, the detail offers the dropdown and names the default")
 mock.Click(detail.dropdown.open)
 mock.Advance(0.05)
@@ -5371,11 +5397,12 @@ do
     local Sample = Chronicle.Sample
     local feed = detail.stage.scenes.feed
     local cards = feed.cards
-    check(detail.stage.current == "feed" and feed:IsVisible() and detail.title.mockPoint[5] < -200
+    check(detail.stage.current == "feed" and feed:IsVisible() and detail.title.mockPoint[5] > -100
+        and detail.toggle.mockPoint[5] > detail.stage.mockPoint[5]
         and cards[1]:IsShown() and cards[2]:IsShown() and cards[1]:GetParent() == feed
         and cards[1].title:GetText() == ns.UI.FeedStory(Sample("level")).title and cards[1].head:GetText():find("Mira Stormfeather", 1, true)
         and cards[2].title:GetText() == ns.UI.FeedStory(Sample("boss")).title and not cards[1].number:IsShown(),
-        "above the live feed its cards, as the feed draws them: Mira's level, Borin's boss: "
+        "below its main switch the live feed draws Mira's level and Borin's boss: "
         .. cards[1].head:GetText() .. " / " .. cards[1].title:GetText())
     check(feed.caption.text:GetText() == "Visible for 7 seconds" and cards[1].bar:IsShown() and feed.animations[1]:IsPlaying()
         and cards[1]:GetAlpha() == 1, "how long a card stays, with a line that runs out")
