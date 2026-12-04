@@ -113,7 +113,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   - **When:** until the player chooses (`FamulusDB.welcome`, account-wide) and only while none of
     the four in `Welcome.FEATURES` (friends, sharing, rememberFellows, nearbyFriends) is on;
     whoever switched one on never gets it. Closing (X, Escape) is no choice and starts it again
-    from the beginning; "Later", "Switch everything on" and the end are. An alias asked for from a
+    from the beginning. Opening the chronicle or finishing setup records the choice. An alias asked for from a
     player's menu (`ns:EditAlias`) opens the aliases page instead, without choosing. Again from
     "About" (row "Welcome", button "Show welcome page").
   - **Opens by itself (since 2026-12-01, the owner's request):** three seconds after the first
@@ -144,14 +144,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       "Famulus Willkommen Aussehen", claude.ai artifact `FDV1DewJ2VVGQHjEaBacKe`, 2026-12-01)
       and beside it the colour scheme as swatches (`UI.Swatches`, the owner's request,
       2026-11-27), the scheme only in a look without colours of its own, on a second line
-      where both do not fit under the picture (French); the window follows at once. Below it
-      the note that each step shows an example and that "Switch everything on" also switches
-      on sharing. At the foot, as in a step: "Later" with what it leaves running beside it
-      (the chronicle keeps recording, sharing stays off or on, as it is,
-      `ui_welcome_later_off`/`_on`; hidden while the journey is off), at the right "Switch
-      everything on" and "Set up now" (the owner's wording). The sharing step names what goes
-      out: milestones, those recorded before included, and the stats. Note and "Later" since
-      2026-11-29 after a review of the onboarding with the `ux-designer` skill.
+      where both do not fit under the picture (French); the window follows at once. The footer
+      offers "Open chronicle" and "Set up social features". Beside them are the effective states of
+      sharing through Famulus and of party chat announcements. Opening the chronicle keeps all settings.
     - **A step** per feature in `Welcome.STEPS` the client can run, five: the four and, after
       sharing, the live feed with the reactions (the owner's request after the first look in game,
       2026-11-27). "Step 2 of 5" with a bar per step, the area, the
@@ -169,12 +164,16 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       "Continue" and "Switch off and continue" instead (the owner found no way to skip sharing
       when it was on): skipping always leaves the feature off. "On" is whether it runs
       (`feature.enabled`), as the buttons act on: with its own switch on but its area's off it is
-      offered to be switched on.
+      offered to be switched on. Sharing comes first. Its buttons name the sharing decision,
+      with the recipients, past milestones and character stats beside them. Declining a paused
+      sharing preference also clears its saved switch so another step cannot resume it.
+      A step that would resume saved party chat announcements mentions this before the click.
+      The feed step identifies the recipient of reactions when sharing is active. With sharing
+      off, it explains the dependency and disables the reaction control.
     - **End:** "All done.", what runs now in two columns (the journey "From the start", the steps,
       skipped ones marked, the aliases "Already running"), "Get started" (German "Jetzt loslegen", the owner's wording; it opens the chronicle), "Back".
   - **Switching:** a step switches its feature and the master switch of its area on at once
-    (`Welcome.Enable`); "Switch everything on" switches on the four the client can run
-    (`Welcome.SwitchOn`). Either way one chat line (`msg_welcome_on`) says how many (what a step
+    (`Welcome.Enable`). One chat line (`msg_welcome_on`) says how many (what a step
     switched on and a later one off again is not counted, and closing the page starts the count
     anew), and the end opens Chronicle › Everyone. An empty book says "Your chronicle is running" (`c_empty_on`).
   - Rejected on the first mockup ("Famulus-Willkommensseite", claude.ai artifact
@@ -402,7 +401,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     tall: its icon on a small tile (30 px, lit in the accent while a switch is on), the name,
     below it "On · 11 options" for a switch (a group of chips counts as one, since 2026-11-29:
     the live feed's 14 kinds made it "20 options"), what it does for the other kinds, or why it cannot
-    run; at the right the switch (with a hit area of its own), the chosen value of a select or the
+    run. A saved-on feature with its area off shows “Paused” and the area's name in the list
+    and detail; the detail labels the saved choice. At the right the switch (with a hit area of its own), the chosen value of a select or the
     colour scheme's dot. A block's title ("Features", "Display", "Tidy up") stands as
     a heading above its entries. The chosen entry lies on a card with the accent mark at its left;
     a click on another one chooses it. The choice is kept per tab (`chosenEntries`), at first the

@@ -19,6 +19,6 @@ The first picture shows real friends' names (the owner allowed them on the websi
 | `03-story.jpg` | Your story | Your bond with Mira, your numbers and every session together. |
 | `04-groups.jpg` | Groups | Who was out with whom, and who you play with most often. |
 | `05-feed.jpg` | Live feed | The newest card on top, older ones as rows. |
-| `06-welcome.jpg` | Welcome | One click switches on the main features. |
+| `06-welcome.jpg` | Welcome | A preview of the chronicle during setup. |
 | `07-aliases.jpg` | Aliases | The aliases' settings, with a live picture of the chat. |
 | `08-bronze.jpg` | Forever bronze | The chronicle in Forever bronze: a bronze frame, gold headings and the game's tabs. |

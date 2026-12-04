@@ -59,7 +59,8 @@ picture-book look are built and checked against the mock only.
     "Only events of …" with "Show all", a second click lifts the filter. Another tab, another page
     or closing the window forgets the choice (`chronicleWho`). If the fellows know the
     person (`FellowService.Find`, name in any spelling) and are switched on, "Your story" also
-    stands there and opens their story.
+    stands there and opens their story. While Everyone is filtered to a friend, the player's
+    weekly figures are hidden.
   - **My journey by character (since 2026-11-29, the owner's request):** the chronicle is
     account-wide, so My journey holds every own character. With more than one
     (`ChronicleService.Characters`: the one playing first, the others by their latest entry) the
@@ -67,8 +68,10 @@ picture-book look are built and checked against the mock only.
     the book stand "All characters" and "Only <name>" (`window.journeyFilter`, the chosen one in
     the accent). The one playing is chosen at first; another tab, page or closing the window
     forgets the choice (`journeyCharacter`, `journeyAll`). An entry without `c` counts as the one
-    playing. "This week" and "Professions" stay the playing character's. Checked against the
-    mock only.
+    playing in both the book and its weekly counts. The week follows the selected character,
+    or sums the recorded events of all own characters when "All characters" is selected.
+    Only the character being played shows a live level and profession ranks. Other selections
+    show the number of recorded level-ups instead. Checked against the mock only.
     **One column (since 2026-11-29, after a UX review; the layout the owner's idea after a look
     in game):** the filtered book reads top to bottom. Every card is 400 px wide and centred on
     the line, which stays in the middle as in the zigzag and runs behind the cards; the dots sit
@@ -128,6 +131,8 @@ picture-book look are built and checked against the mock only.
     `CALENDAR_WEEKDAY_NAMES`).
   - On the left from–to (`c_ch_span`), with only one time just that one.
   - **Route** below the head: the zones of the player's own entries in chronological order, as
+    long as those entries belong to one character. A chapter with several own characters
+    keeps its time and event count and omits the route and level range. The zones appear as
     badges with arrows (`chevron.tga`, rotated); a zone appears again when you return to it.
     Friends' zones do not count. If the row is wider than the book, the oldest zones give way to
     a "…". The route only knows zones in which something was recorded (whoever only rides

@@ -65,10 +65,10 @@ local function Number(value)
     return tostring(value)
 end
 
--- What the character that is playing did in the last seven days.
-local function ChronicleWeek()
+-- Only the character being played has a live level.
+local function ChronicleWeek(character, all)
     local Chronicle = ns.ChronicleService
-    local character = Chronicle.Character()
+    local playing = Chronicle.Character()
     local since = time() - WEEK
     local counts = { level = 0, death = 0, zone = 0, profession = 0, skill = 0 }
     local entries = Chronicle.Entries()
@@ -77,18 +77,22 @@ local function ChronicleWeek()
         if entry.t < since then
             break
         end
-        if Chronicle.IsOwn(entry) and (not character or entry.c == character) and counts[entry.k] then
+        if Chronicle.IsOwn(entry) and (all or (entry.c or playing) == character) and counts[entry.k] then
             counts[entry.k] = counts[entry.k] + 1
         end
     end
-    local level = UnitLevel and UnitLevel("player")
-    level = not ns.IsSecret(level) and tonumber(level) or nil
+    local levels = { value = tostring(counts.level), label = L.o_liveFeed_level }
+    if not all and character == playing then
+        local level = UnitLevel and UnitLevel("player")
+        level = not ns.IsSecret(level) and tonumber(level) or nil
+        levels = { value = level and tostring(level) or "?", plus = counts.level > 0 and ("+" .. counts.level) or nil, label = L.c_week_level }
+    end
     return {
         kind = "stats",
         title = L.c_week,
-        note = character and string.match(character, "^%S+") or nil,
+        note = all and L.c_all_characters or (character and string.match(character, "^%S+")),
         stats = {
-            { value = level and tostring(level) or "?", plus = counts.level > 0 and ("+" .. counts.level) or nil, label = L.c_week_level },
+            levels,
             { value = tostring(counts.death), label = L.c_week_deaths },
             { value = tostring(counts.zone), label = L.c_week_zones },
             { value = tostring(counts.profession + counts.skill), label = L.c_week_crafts },
@@ -117,25 +121,25 @@ local function SelectFriend(who)
     O.Render()
 end
 
--- The own character My journey shows, or nil while it shows them all.
+-- The rail and the filter share one character list per drawing.
+local function DrawnCharacters()
+    local drawn = O.window.drawn
+    drawn.characters = drawn.characters or ns.ChronicleService.Characters()
+    return drawn.characters
+end
+
+-- Prefer the character playing, or the latest known one if the client has no name yet.
 local function JourneyCharacter()
     if O.journeyAll then
         return nil
     end
-    return O.journeyCharacter or ns.ChronicleService.Character()
+    return O.journeyCharacter or ns.ChronicleService.Character() or DrawnCharacters()[1]
 end
 
 -- The dropdown chooses a character; the filter above the book it or all.
 local function ShowCharacters(name, all)
     O.journeyCharacter, O.journeyAll, O.chroniclePages = name, all, nil
     O.Render()
-end
-
--- The own characters, once per drawing: the rail and the filter above the book ask.
-local function DrawnCharacters()
-    local drawn = O.window.drawn
-    drawn.characters = drawn.characters or ns.ChronicleService.Characters()
-    return drawn.characters
 end
 
 -- Which own character My journey shows, while there is more than one; the
@@ -145,11 +149,11 @@ local function JourneyChoice(characters)
     for index, name in ipairs(characters) do
         values[index] = { value = name, text = name }
     end
-    local chosen = O.journeyCharacter or characters[1]
+    local chosen = JourneyCharacter()
     return {
         kind = "select",
         title = L.c_character,
-        text = chosen,
+        text = chosen or L.c_all_characters,
         values = values,
         current = chosen,
         onSelect = function(name)
@@ -285,24 +289,30 @@ function layouts.chronicle()
             return true
         end, function()
             local friends = Chronicle.Friends()
-            local cards = { ChronicleWeek() }
+            local cards = {}
+            if not O.chronicleWho then
+                cards[1] = ChronicleWeek(Chronicle.Character())
+            end
             if #friends > 0 then
-                cards[2] = ChronicleFriends(friends)
+                cards[#cards + 1] = ChronicleFriends(friends)
             end
             return cards
         end, true),
         Tab("mine", function(entry)
             local character = JourneyCharacter()
             -- An entry from before characters were noted counts as the one playing.
-            return Chronicle.IsOwn(entry) and (not character or (entry.c or Chronicle.Character()) == character)
+            return Chronicle.IsOwn(entry) and (O.journeyAll or (entry.c or Chronicle.Character()) == character)
         end, function()
             local characters = DrawnCharacters()
             local cards = {}
             if #characters > 1 then
                 cards[1] = JourneyChoice(characters)
             end
-            cards[#cards + 1] = ChronicleWeek()
-            cards[#cards + 1] = ChronicleCrafts()
+            local character = JourneyCharacter()
+            cards[#cards + 1] = ChronicleWeek(character, O.journeyAll)
+            if not O.journeyAll and character == Chronicle.Character() then
+                cards[#cards + 1] = ChronicleCrafts()
+            end
             return cards
         end),
         Tab("friends", function(entry)

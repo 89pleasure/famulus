@@ -71,6 +71,7 @@ in `docs/`; read the matching file before you work in that area, and only then.
 | `docs/curseforge/` | Description, logo and gallery of the CurseForge project page | the project page changes |
 | `docs/wago/` | Description of the Wago project page (logo and gallery as for CurseForge) | the project page changes |
 | `docs/superpowers/` | Specs and plans of single projects (as of their date) | the origin of a decision is unclear |
+| [UX review follow-up](docs/superpowers/plans/2026-12-04-ux-review-follow-up.md) | Client checks and outstanding work from the chronicle, welcome, news and settings review | you continue the December 2026 UX review |
 
 - **Loaded automatically:** A `CLAUDE.md` in a subfolder imports the matching file
   (`@…/docs/<file>.md`); Claude Code loads it as soon as a file there is read:
