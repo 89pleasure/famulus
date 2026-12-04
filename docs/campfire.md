@@ -515,8 +515,8 @@ mock only, not yet seen in game.
   most; a kind this version does not know is left out.
 - **Interest:** a click on the hand (row of the campfire, card in the feed) sends `1~I`, once per
   readiness of theirs (lit afterwards; a changed readiness lets it be said again). The player sees
-  who would come along on the own card ("Mira would come along."), in the rail ("Interested in
-  you", a click invites, or whispers outside a group one may invite to) and as a card in the feed.
+  who would like to join on their card ("Mira would like to join."), in the rail ("Who wants to
+  join?", a click invites, or whispers if the player cannot invite) and as a card in the feed.
   One per friend and readiness; ending one's readiness forgets them.
 - **Live feed:** a switch of its own among the kinds (`readiness`, flame, on). A friend's new
   readiness: their name, "Up for The Deadmines, Questing" and the hand plus the whisper
@@ -527,7 +527,7 @@ mock only, not yet seen in game.
 - **Window:** on the tab "Readiness", above the people, the player's card (`UI.ReadinessCard` in
   `UI/Widgets/Readiness.lua`): "What are you up for right now?" with "Show readiness", the chips to set
   it (what, which dungeon, a line of what it will say, show and cancel; `O.readinessDraft`
-  while set, forgotten with `O.ResetViews`), then "You are up for" with what, "End" and
+  while set, forgotten with `O.ResetViews`), then "Your plans" with the activities, "End" and
   "Change". Whoever is up for something stands in a first section "Up for something", what
   in the accent below the name, the hand in the logo's place. The sidebar's "Online now"
   marks them with a flame. The tab "Fellows" gets a strip above "Closest fellows"

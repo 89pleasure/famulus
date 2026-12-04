@@ -36,7 +36,7 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 | Chronicle | Follow my friends (level-ups on your friends list) | off |
 | Chronicle | Share with friends (addon messages between Famulus users) | off |
 | Chronicle | Show events on screen | **on** |
-| Chronicle | Tell my group in chat (challenges, cleared dungeons) | **on** |
+| Chronicle | Party chat announcements (challenges, cleared dungeons) | **on** |
 | Campfire | Record my fellows | off |
 | Campfire | Nearby (friends and guild in your zone; the Readiness tab) | off |
 | Campfire | Readiness (tell friends what you are up for today) | off |
