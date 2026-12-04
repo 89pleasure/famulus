@@ -65,6 +65,7 @@ UI.media = {
     tag = MEDIA .. "tag.tga",
     flag = MEDIA .. "flag.tga",
     people = MEDIA .. "people.tga",
+    tiles = MEDIA .. "tiles.tga", -- a list shown as tiles
     skull = MEDIA .. "skull.tga",
     swords = MEDIA .. "swords.tga",
     peaks = MEDIA .. "peaks.tga",

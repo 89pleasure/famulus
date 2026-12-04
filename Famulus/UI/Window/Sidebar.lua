@@ -229,7 +229,7 @@ local function BuildSidebar()
     -- leave; a click opens Campfire › Nearby. Only while the campfire's
     -- area is on; the lists are read only while "Nearby" is.
     local online = UI.OnlineNow(sidebar, SIDEBAR - 24, function()
-        selectedTabs.campfire = "readiness"
+        selectedTabs.campfire = "nearby"
         O.SelectPage("campfire")
     end)
     online:SetPoint("TOPLEFT", 12, -(top + 8))

@@ -272,12 +272,16 @@ local function RefreshTabs()
         local button = bar.buttons[index] or bar.NewTab(index)
         button.id = tab.id
         button.label:SetText(tab.label and tab.label() or page.title())
+        local count = tab.count and tab.count() or 0
+        button.count:SetShown(count > 0)
+        button.count:SetText(count > 0 and tostring(count) or "")
         local alpha = tab.category ~= nil and not ns:IsCategoryEnabled(tab.category) and 0.5 or 1
         button.label:SetAlpha(alpha)
+        button.count:SetAlpha(alpha)
         button.selected = tab.id == current
         button.bar:Set(button.selected and "chosen" or nil)
         button:Paint(false)
-        local width = button.label:GetStringWidth() + 24
+        local width = button.label:GetStringWidth() + 24 + (count > 0 and button.count:GetStringWidth() + 6 or 0)
         button:SetWidth(width)
         button:ClearAllPoints()
         button:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", left, 0)
@@ -515,21 +519,6 @@ function Render()
     elseif window.readiness then
         window.readiness:Hide()
     end
-    -- Who is at the campfire, above the tab "Fellows".
-    local strip = not searching and not off and not storyPerson and tab.strip and tab.strip() or nil
-    if strip then
-        window.strip = window.strip or UI.ReadinessStrip(content, function()
-            O.ResetViews()
-            selectedTabs.campfire = "readiness"
-            Render()
-        end)
-        window.strip:ClearAllPoints()
-        window.strip:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-        y = y + window.strip:SetModel(strip, width) + BLOCK_GAP
-        window.strip:Show()
-    elseif window.strip then
-        window.strip:Hide()
-    end
     for blockIndex, block in ipairs(blocks) do
         local card = cards[blockIndex]
         if not card then
@@ -721,6 +710,10 @@ local function CreateContentTabs()
         button.label = UI.Text(button, 13, "textDim", "medium")
         button.label:SetJustifyV("MIDDLE")
         button.bar = UI.Surface(button, "tab", { label = button.label }) -- the skin places the label on its art
+        -- A tab's number beside its name (tab.count), in the accent.
+        button.count = UI.Text(button, 12, "accent", "semibold")
+        button.count:SetPoint("LEFT", button.label, "RIGHT", 6, 0)
+        button.count:SetJustifyV("MIDDLE")
         function button:Paint(over)
             UI.Ink(self.label, (over or self.selected) and "text" or "textDim")
         end
@@ -1050,7 +1043,7 @@ end
 -- "Online now".
 ns:On("NEARBY_CHANGED", function()
     local shown = window and window:IsShown() and O.searchText == "" and O.currentPage == "campfire" and CurrentTab().id
-    if shown == "readiness" or (shown == "fellows" and not O.fellowStory) then
+    if shown == "readiness" or shown == "nearby" or (shown == "fellows" and not O.fellowStory) then
         RequestRefresh("layout")
     elseif window and window:IsShown() then
         RequestRefresh("state")

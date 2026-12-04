@@ -53,10 +53,11 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     "Nearby"). It reads `NearbyService.People` (at most once per moment, refreshed with the
     sidebar and on `NEARBY_CHANGED`) and only while `nearbyFriends` is on; else it says
     `ui_online_off` ("Switch on "Nearby" …"), with nobody online `ui_online_none`. Hidden while
-    the campfire's area is off. A click anywhere opens Campfire › Readiness. Checked against
+    the campfire's area is off. A click anywhere opens Campfire › Nearby. Checked against
     the mock only, not yet seen in game.
   - **Content:** at the very top the page's sub-areas as tabs (`window.tabs`, 48 high, stroke with
-    gradient under the selected one), "Reset" at their right end. An area's tabs are its views
+    gradient under the selected one), "Reset" at their right end. A tab may carry a number beside
+    its name (`tab.count`, in the accent, hidden at 0; so far Campfire › Readiness). An area's tabs are its views
     only; its settings are a tab on the Settings page (see "Settings page"). No tab has an icon.
     From 2026-11-29 the tabs stood for a few hours as rows in the sidebar, inside the chosen
     area's card (PR #135); back in the content at the owner's request, since the sidebar moved
@@ -273,7 +274,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `cards` ..., `CurrentTab`, `AreaOn`, `ResetViews`), `Items.lua` (items and the Settings page's
   tabs), `Rows.lua` (rows and cards), `Settings.lua` (the settings tabs, list and detail), the
   areas `Areas/Aliases.lua`, `Areas/Chronicle.lua`, `Areas/Campfire.lua` (overview, story, tidying
-  up) with the chronicle's tab `Areas/Groups.lua` and the campfire's `Areas/Readiness.lua`, `Sidebar.lua`, then
+  up) with the chronicle's tab `Areas/Groups.lua` and the campfire's `Areas/Nearby.lua` and `Areas/Readiness.lua`, `Sidebar.lua`, then
   `Options.lua` (pages, search, `Render`, head, tabs, reset, building, keeping in sync). They share one internal table,
   `UI.Options` (`O` in each file), no global. State more than one file reads is a field of it
   (`O.window`, `O.currentPage`, `O.searchText`, `O.chronicleWho`, `O.fellowStory`,
@@ -286,7 +287,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `O.DrawFellows` (a story or the overview). A new file goes into the `.toc` before
   `Options.lua`, after what it takes at load time; the areas take only from the files before
   them, never from each other, except the chronicle's tab `Areas/Groups.lua` and the campfire's
-  `Areas/Readiness.lua`, which take from `Areas/Campfire.lua`.
+  `Areas/Nearby.lua`, which take from `Areas/Campfire.lua`, and `Areas/Readiness.lua`, which takes
+  from `Areas/Nearby.lua`.
 - **Time and date format (since 2026-11-26):** Settings › Language & time, below the language.
   The three have a tab of their own, so that General keeps how the addon
   behaves, and resetting General no longer resets the language.
@@ -469,7 +471,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
       (`nearbyFriends.Story`, the same layout as `feed`): friends and guild where the player
       arrives, and one who came; pointed at "guild" with or without the guild, at "cities" a
       card in a city, faint while it would not come. `famulus` (only on the news page, since
-      2026-12-02): rows of Campfire › Readiness as the tab draws them (`UI.NearbyList`), the
+      2026-12-02): rows of Campfire › Nearby as the tab draws them (`UI.NearbyList`), the
       logo lit for two who answered and faint for the third, framed in the accent.
     - **Aliases:** `chat` (four lines of chat, Borin under the alias as `AliasService.Format`
       writes it, also in the online notice), `tooltip` (the line `TooltipAliases` adds), `menu`
