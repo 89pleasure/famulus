@@ -7543,7 +7543,7 @@ do
         and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_2),
         "a click chooses another row and shows its picture and text")
     check(not page.detail.text:GetText():find("{", 1, true)
-        and page.detail.text:GetText():find(ns.UI.Colored("accent", "Settings » Appearance"), 1, true),
+        and page.detail.text:GetText():find(ns.UI.Colored("accent", "Settings » Chronicle"), 1, true),
         "a path through the window stands in the accent, without its braces")
     -- (In functions of their own: the main chunk is near Lua's 200 locals.)
     ;(function()
@@ -7554,9 +7554,9 @@ do
             and page.detail.title:GetText() == ns.L.ui_news_3_t and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_3),
             "a row without a picture shows its title and text in the picture's place")
         News.ITEMS[3].preview = picture
-        -- "Who uses Famulus": the readiness tab's rows, the logo lit for two, faint for the third.
+        -- "Who uses Famulus" (news of 0.6.0): the readiness tab's rows, the logo lit for two, faint for the third.
         mock.Click(page.rows[2])
-        mock.Click(page.rows[3])
+        ns.UI.Previews.Show(page.stage, "famulus")
         local scene = page.stage.scenes.famulus
         local rows = scene and scene.list.rows
         check(page.stage:IsShown() and page.stage.current == "famulus" and rows and rows[1].famulus:IsShown()
