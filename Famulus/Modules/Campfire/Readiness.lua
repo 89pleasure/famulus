@@ -18,7 +18,10 @@
 --   readiness.Of(name) -> a friend's readiness, or nil
 --   readiness.Interest(name) -> whether it went out; readiness.Interested(name)
 --   readiness.Fans() -> { { name, at } }: interested in the player's
+--   readiness.Others() -> { [name] = r }: every friend's readiness
 --   readiness.Text(r) -> "The Deadmines, Questing"
+--   readiness.Demo() / readiness.ClearDemo() -> how many: sample friends up for
+--   something and one who would come along (/fam readiness demo)
 --
 -- Saved account-wide: FamulusDB.readiness = { kinds, dungeon, leftAt } while
 -- it runs; leftAt is when the player logged out.
@@ -142,17 +145,31 @@ function readiness.Of(name)
     return readiness.enabled and name and others[Key(name)] or nil
 end
 
+-- Every friend whose readiness runs, as { name = r }: the campfire's tab
+-- "Readiness" lists them.
+function readiness.Others()
+    local list = {}
+    if readiness.enabled then
+        for _, r in pairs(others) do
+            list[r.name] = r
+        end
+    end
+    return list
+end
+
 function readiness.Interested(name)
     return name ~= nil and interested[Key(name)] == true
 end
 
 -- Tells a friend the player would come along, once per readiness of theirs.
+-- A sample friend's only lights up: nothing is sent.
 function readiness.Interest(name)
     local sharing, key = Sharing(), name and Key(name)
-    if not (key and readiness.Of(name) and sharing) or interested[key] then
+    local r = key and readiness.Of(name)
+    if not (r and sharing) or interested[key] then
         return false
     end
-    if not sharing.Tell(name, ns.SharingCodecService.EncodeInterest()) then
+    if not r.demo and not sharing.Tell(name, ns.SharingCodecService.EncodeInterest()) then
         return false
     end
     interested[key] = true
@@ -210,6 +227,65 @@ function readiness.Suggested(level)
         end
     end
     return list
+end
+
+---------------------------------------------------------------------------
+-- Sample data (/fam readiness demo): the samples' people up for something,
+-- as sharing would bring them, and one who would come along with the
+-- player's. Held in memory only, like any friend's readiness, so a /reload
+-- forgets them; nothing is sent. Only while readiness runs.
+---------------------------------------------------------------------------
+
+local DEMO = {
+    { "dungeon" },
+    { "quest", "level" },
+    { "pvp" },
+}
+local DEMO_FAN = 4 -- the sample person who would come along
+
+function readiness.ClearDemo()
+    local removed = 0
+    for key, r in pairs(others) do
+        if r.demo then
+            others[key], interested[key] = nil, nil
+            removed = removed + 1
+        end
+    end
+    for key, fan in pairs(fans) do
+        if fan.demo then
+            fans[key] = nil
+        end
+    end
+    if removed > 0 then
+        Changed()
+    end
+    return removed
+end
+
+function readiness.Demo()
+    if not readiness.enabled then
+        return 0
+    end
+    readiness.ClearDemo()
+    local now = time()
+    local level = UnitLevel and UnitLevel("player")
+    local count = 0
+    for index, kinds in ipairs(DEMO) do
+        local person = ns.FellowService.SamplePerson(index)
+        if person then
+            local dungeon = kinds[1] == "dungeon" and readiness.Suggested(level)[1] or nil
+            others[Key(person.name)] = { name = person.name, class = person.class, kinds = kinds,
+                dungeon = dungeon, demo = true }
+            count = count + 1
+        end
+    end
+    local fan = ns.FellowService.SamplePerson(DEMO_FAN)
+    if fan then
+        fans[Key(fan.name)] = { name = fan.name, at = now - 600, demo = true,
+            class = fan.class, level = fan.level, zone = fan.zone }
+    end
+    Changed()
+    return count
 end
 
 ---------------------------------------------------------------------------

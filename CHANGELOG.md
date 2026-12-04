@@ -15,12 +15,16 @@ after an update a page shows what is new.
   one), questing, levelling, professions, PvP or company. It runs until you end it, or until you
   have been logged out for more than an hour.
 - Friends and guild members with Famulus see it at the campfire and in the live feed, and say
-  "I'd come along" with one click. You see who would come along and invite them with a click.
+  "I'd come along" with one click. You see who would come along, with their class, level and
+  zone, and whisper or invite them with a button each.
+- The tab Readiness lists only who is up for something right now, and its name shows how many.
 - Off at first: switch it on under Settings › Campfire. It needs "Share with friends".
 
 ### Campfire and chronicle
-- The area "Fellowship" is now the Campfire, with the tabs Fellows (before: Overview) and
-  Readiness (before: Nearby). It shows who you play with and who is up for something now.
+- The area "Fellowship" is now the Campfire, with the tabs Nearby, Readiness and Fellows (before:
+  Overview): who is online, who is up for something now, and who you play with.
+- Nearby and Readiness show their people as a list or as tiles; two buttons at the list's top
+  right switch the view.
 - The groups moved into the chronicle, which tells what was: Chronicle › Everyone · My journey ·
   Friends · Groups.
 - Your saved data and settings move along by themselves.

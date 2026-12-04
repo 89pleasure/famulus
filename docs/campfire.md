@@ -6,8 +6,9 @@ the index there says which file it is in.
 
 **Name:** players see the area as "Campfire" (German "Lagerfeuer", French "Feu de camp",
 Spanish "Hoguera", Italian "Falò", Polish "Ognisko", Ukrainian "Багаття") with the tabs
-"Fellows" and "Readiness" (German "Gefährten", "Bereitschaft"; its groups are a tab of the
-chronicle); the people in it are its fellows. Not "Companions" in English: in WoW that is the word for pets (the owner,
+"Nearby", "Readiness" and "Fellows" (German "In der Nähe", "Bereitschaft", "Gefährten"; in this
+order since 2026-12-02, the owner: who is online first, so the campfire opens on it; its
+groups are a tab of the chronicle); the people in it are its fellows. Not "Companions" in English: in WoW that is the word for pets (the owner,
 2026-12-02). The code uses the same names (`campfire`, `fellows`, `readiness`, `groups`); data
 version 5 moved the groups and the master switch to them (2026-12-01). Before: "Fellowship" /
 "Gemeinschaft" (from 2026-11-27), first "Fellow travellers" / "Weggefährten". The window's
@@ -141,7 +142,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   "Fellows – drafts") the owner chose a mix; description and plan:
   `docs/superpowers/specs/2026-11-24-fellows-redesign-design.md` and
   `docs/superpowers/plans/2026-11-24-fellows-redesign.md`. Checked against the mock only.
-  - Tabs "Fellows", "Readiness" (see "Nearby" and "Readiness" below) and "Settings"; "Groups"
+  - Tabs "Nearby", "Readiness", "Fellows" (see "Nearby" and "Readiness" below) and "Settings"; "Groups"
     (since 2026-11-24, see "Groups" below) is a tab of the chronicle since 2026-12-02.
     Icon: two figures (`people.tga`).
   - **Tab "Fellows"** (`FellowModel` in `UI/Window/Areas/Campfire.lua`, drawn by `UI.FellowOverview` in
@@ -465,20 +466,30 @@ without "Where your people are".
   ticker asks for both every 60 seconds (`POLL`; `NearbyService.Ask`, at most every ten seconds),
   and so does arriving and opening the tab. List events within a second lead to one look.
   `NEARBY_CHANGED` redraws the tab while it is open.
-- **Tab "Readiness"** (German "Bereitschaft"; until 2026-12-01 "Nearby", then briefly
-  "Campfire": it shows who is up for what, not only who is near; the feature `nearbyFriends` and
-  the keys `ui_near_*` keep their name) (`ReadinessTab` in
-  `UI/Window/Areas/Readiness.lua`, list `UI.NearbyList` in
+- **Tab "Nearby"** (German "In der Nähe"; its own tab again since 2026-12-02, the owner's
+  request: from 2026-12-01 it and the readiness were one tab "Readiness", where those up for
+  something were only the top section of a long list) (`O.NearbyTab` in
+  `UI/Window/Areas/Nearby.lua`, list `UI.NearbyList` in
   `UI/Fellows.lua`, rail card `places` in `UI/Window/Rail.lua`): sections "Here in <zone>", "Similar
   level" (up to 5 levels apart), "Also online" (40 rows, the rest counted) and "Out of reach"
-  (see above). A row: crest with the
+  (see above). Whoever is up for something stays in their section, their readiness below the
+  name and the hand in the logo's place.
+  **As tiles (since 2026-12-02, the owner's request):** two buttons at the list's top right,
+  beside the first section's title, switch between rows and tiles (`menu`, `tiles` icons;
+  "As a list", "As tiles"). A tile is built like one of the closest fellows (three in a
+  line, 246 high): crest with the bond's ring, name, class and from where, or what they are up
+  for in the accent, the bond, "Level 41  +1", the zone; a sunken foot with
+  the buttons side by side, centred together (the hand, then the whisper; no accent); the logo in
+  the top right corner (the owner, after the first looks in game: the buttons first stood in the
+  top corners, then at the foot's right beside the zone). The choice (`O.nearbyView`) holds on "Nearby" and "Readiness" alike
+  until `/reload`, as the fellows' sort does; it is not saved. A row: crest with the
   bond's ring, the alias or name, below it the name under an alias, class and from where; level and
   the difference to the player's; zone (the player's own in the accent); the bond's badge; a button
   that opens a whisper. A click on a fellow's row opens "Your story". Beside it "Where
   your people are": the zones, the player's first, then the fullest, with the levels there.
   Switched off, the tab says how to switch it on. The search finds nothing here.
 - **"Online now" in the window's sidebar** (since 2026-11-30) reads the same lists while the
-  feature is on and opens this tab on a click; see "Layout" in docs/window.md.
+  feature is on and opens the tab "Nearby" on a click; see "Layout" in docs/window.md.
 - **Open in game:** whether `FRIENDLIST_UPDATE` comes when a
   friend changes zones (otherwise the ticker catches it within a minute), whether the guild roster
   is refreshed every minute when asked, whether Battle.net's `areaName`, `characterLevel` and
@@ -518,21 +529,35 @@ mock only, not yet seen in game.
   who would like to join on their card ("Mira would like to join."), in the rail ("Who wants to
   join?", a click invites, or whispers if the player cannot invite) and as a card in the feed.
   One per friend and readiness; ending one's readiness forgets them.
+- **Sample data (2026-12-02, the owner's request):** `/fam readiness demo` makes three of the
+  samples' people (`FellowService.SamplePerson`) up for something (a dungeon, questing and
+  levelling, PvP) and a fourth one who would come along with the player's;
+  `/fam readiness demo clear` removes only them (`readiness.Demo`, `ClearDemo`). Held in memory
+  like any friend's readiness, so `/reload` forgets them; no card, nothing sent; the hand on a
+  sample friend only lights up. Needs readiness and sharing on (else the chat line says how).
+  They are not online, so their rows have class and readiness, no level or zone.
 - **Live feed:** a switch of its own among the kinds (`readiness`, flame, on). A friend's new
   readiness: their name, "Up for The Deadmines, Questing" and the hand plus the whisper
   (`feed.ReadinessStory`); a changed one brings no card, and one per friend per minute at most.
   An interest: "Would come along", the player's readiness below, invite and whisper
   (`feed.InterestStory`, the answers of "Up for a group"). Not in the feed: ending or changing it.
   `/fam feed test` shows both with one account.
-- **Window:** on the tab "Readiness", above the people, the player's card (`UI.ReadinessCard` in
+- **Window:** the tab "Readiness" (`O.ReadinessTab` in `UI/Window/Areas/Readiness.lua`, since
+  2026-12-02 only this; before, the list of "Nearby" too): at the top the player's card (`UI.ReadinessCard` in
   `UI/Widgets/Readiness.lua`): "What are you up for right now?" with "Show readiness", the chips to set
   it (what, which dungeon, a line of what it will say, show and cancel; `O.readinessDraft`
   while set, forgotten with `O.ResetViews`), then "Your plans" with the activities, "End" and
-  "Change". Whoever is up for something stands in a first section "Up for something", what
-  in the accent below the name, the hand in the logo's place. The sidebar's "Online now"
-  marks them with a flame. The tab "Fellows" gets a strip above "Closest fellows"
-  (`UI.ReadinessStrip`, `O.ReadinessStrip`): "Readiness", how many are online, up to three who are
-  up for something, the player's own and who would come along; a click opens the tab "Readiness". Left
+  "Change". Below it only who is up for something, in one section "Up for something", as rows
+  of "Nearby" (what in the accent below the name, the hand in the logo's place). The
+  list comes from sharing (`readiness.Others`), so it needs no "Nearby"; while that reads the
+  lists, a row has class, level and zone, else name, readiness and whisper only. Nobody: "Nobody
+  is up for anything right now." with `ui_ready_none_desc`. The rail: who would come along
+  (`FansCard`), no zones; each with the class icon, "Level 41  ·  Tanaris" below the name (from
+  the lists while "Nearby" reads them, else "since 21:14"), and a whisper and an invitation at the row's end (since
+  2026-12-02; before, a click on the name invited or whispered). The tab's name carries how many
+  are up for something right now, in the accent ("Readiness 2"; `tab.count`). The sidebar's "Online now"
+  marks them with a flame. From 2026-12-01 to 2026-12-02 a strip above "Closest fellows" on the
+  tab "Fellows" summed the readiness up; with a tab of its own it went (the owner). Left
   out from the canvas: the closest fellows' foot naming a readiness, the flame in "Everyone
   else", the line "Questing in Westfall" (the zone does not travel), the box "announce in my
   friends' feed" (the receiver's switch decides).

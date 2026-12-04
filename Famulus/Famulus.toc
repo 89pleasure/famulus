@@ -104,6 +104,7 @@ UI\Window\Areas\Aliases.lua
 UI\Window\Areas\Chronicle.lua
 UI\Window\Areas\Campfire.lua
 UI\Window\Areas\Groups.lua
+UI\Window\Areas\Nearby.lua
 UI\Window\Areas\Readiness.lua
 UI\Window\Sidebar.lua
 UI\Window\Options.lua

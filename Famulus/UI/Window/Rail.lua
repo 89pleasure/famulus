@@ -10,7 +10,8 @@
 --       { kind = "people", title = "Friends", note = "3", hint = "Click a name ...",
 --         people = { { key = "<who>", initial = "J", class = "MAGE", name = "Jule",
 --                      line = "Reached level 22  ·  19:58", level = "Level 22",
---                      selected = false } },
+--                      selected = false,
+--                      actions = { { icon = "chat", tip = "Whisper", give = function() end } } } },
 --         onSelect = function(key) end },
 --       { kind = "bars", title = "Professions",
 --         bars = { { label = "Tailoring", value = 92, max = 150 } } },
@@ -146,6 +147,18 @@ local function Row(card, index)
     row.level = UI.Text(row, 12, "textDim")
     row.level:SetPoint("TOPRIGHT", -14, -9)
     row.level:SetJustifyH("RIGHT")
+    -- Up to two buttons at the row's end, in the level's place: what to do with them.
+    row.actions = {}
+    for slot = 1, 2 do
+        local button = UI.IconButton(row, "chat", function(self)
+            if self.give then
+                self.give()
+            end
+        end, 26)
+        button:SetPoint("RIGHT", row, "RIGHT", -10 - (slot - 1) * 30, 0)
+        button:Hide()
+        row.actions[slot] = button
+    end
 
     row:SetScript("OnEnter", function(self)
         if not self.selected then
@@ -301,11 +314,21 @@ local function SetRow(row, person, width, onSelect)
     row.line:SetText(person.line or "")
     row.level:SetShown(person.level ~= nil)
     row.level:SetText(person.level or "")
+    local actions = person.actions or {}
+    for slot, button in ipairs(row.actions) do
+        local action = actions[slot]
+        button:SetShown(action ~= nil)
+        if action then
+            button.icon:SetTexture(UI.media[action.icon])
+            button.tip, button.give = action.tip, action.give
+        end
+    end
     -- The level on the right takes what it needs beside the name; the line
-    -- below has the row's whole width.
+    -- below has the row's whole width, unless buttons stand there.
+    local buttons = #actions > 0 and #actions * 30 + 4 or 0
     local right = person.level and row.level:GetStringWidth() + 10 or 0
-    row.name:SetWidth(width - 54 - 14 - right)
-    row.line:SetWidth(width - 54 - 14)
+    row.name:SetWidth(width - 54 - 14 - math.max(right, buttons))
+    row.line:SetWidth(width - 54 - 14 - buttons)
     row:SetWidth(width)
 end
 

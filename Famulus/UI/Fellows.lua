@@ -549,6 +549,8 @@ end
 --   model = {
 --       sections = { { title = "Here in Tanaris", note = "4", more = "2 more" or nil,
 --                      people = { person, ... } }, ... },
+--       view = "rows" | "tiles", -- a list of rows or tiles as on "Fellows"; two
+--       onView(view),            -- buttons at the top right switch it
 --       onChoose(person),  -- a click on a fellow's row
 --       onWhisper(person), -- the button at the row's end
 --       onInterest(person), -- the button before it, for someone up for something
@@ -688,14 +690,170 @@ local function FillNearRow(row, person, first, width)
     end
 end
 
+-- A person as a tile, built like a tile of the closest fellows: the crest
+-- with the bond's ring, name, class and from where (or what they are up
+-- for), the bond, the level and the zone, and at the foot
+-- the buttons side by side, centred together: the hand to come along and the
+-- whisper. The logo stands in the top corner.
+local NEAR_TILE_H = 246
+local NEAR_FOOT = 48
+local NEAR_BUTTON, NEAR_BUTTON_GAP = 30, 8
+local NEAR_TILES = 3 -- tiles in a line
+
+local function CreateNearTile(list)
+    local tile = Card(list)
+    tile:SetFrameLevel(list:GetFrameLevel() + 3)
+    tile:SetHeight(NEAR_TILE_H)
+    tile.footFrame = CreateFrame("Frame", nil, tile)
+    tile.footFrame:SetPoint("BOTTOMLEFT")
+    tile.footFrame:SetPoint("BOTTOMRIGHT")
+    tile.footFrame:SetHeight(NEAR_FOOT)
+    tile.footGround = UI.Rect(tile.footFrame, "sunken", { inset = 1 })
+    tile.whisper = UI.IconButton(tile.footFrame, "chat", function()
+        list.model.onWhisper(tile.person)
+    end, NEAR_BUTTON)
+    tile.interest = UI.IconButton(tile.footFrame, "wave", function()
+        local person = tile.person
+        if person and person.interest and not person.interest.lit then
+            list.model.onInterest(person)
+        end
+    end, NEAR_BUTTON)
+    tile.interest:HookScript("OnLeave", function(self)
+        if self.lit then
+            UI.Tint(self.icon, "accent")
+        end
+    end)
+    tile.famulus = CreateFrame("Frame", nil, tile)
+    tile.famulus:SetSize(NEAR_LOGO, NEAR_LOGO)
+    tile.famulus:SetPoint("TOPRIGHT", -14, -14)
+    tile.famulus.logo = tile.famulus:CreateTexture(nil, "ARTWORK")
+    tile.famulus.logo:SetTexture(UI.media.logo)
+    tile.famulus.logo:SetAllPoints()
+    tile.famulus:SetScript("OnEnter", function(self)
+        UI.ShowTip(self)
+    end)
+    tile.famulus:SetScript("OnLeave", UI.HideTip)
+    tile.crest = UI.Crest(tile, 56)
+    tile.crest:SetPoint("TOP", 0, -18)
+    tile.name = Centered(tile, 15, "text", "medium")
+    tile.name:SetPoint("TOP", tile.crest, "BOTTOM", 0, -10)
+    tile.name:SetWordWrap(false)
+    tile.sub = Centered(tile, 11, "textMuted")
+    tile.sub:SetPoint("TOP", tile.name, "BOTTOM", 0, -5)
+    tile.sub:SetWordWrap(false)
+    tile.badge = UI.TierBadge(tile)
+    tile.level = Centered(tile, 12, "textDim", "medium")
+    tile.place = Centered(tile, 11, "textMuted", "medium")
+    tile.place:SetPoint("TOP", tile.level, "BOTTOM", 0, -4)
+    tile.place:SetWordWrap(false)
+    tile.hover = UI.Rect(tile, "hover", { inset = 4, sublevel = 2 })
+    tile.hover:Hide()
+    tile:SetScript("OnEnter", function(self)
+        if self.person and self.person.guid then
+            self.hover:Fade(true)
+        end
+    end)
+    tile:SetScript("OnLeave", function(self)
+        self.hover:Fade(false)
+    end)
+    tile:SetScript("OnClick", function(self)
+        if self.person and self.person.guid then
+            self.hover:Hide()
+            list.model.onChoose(self.person)
+        end
+    end)
+    return tile
+end
+
+local function FillNearTile(tile, person, width)
+    tile.person = person
+    tile:SetWidth(width)
+    tile:SetAlpha(person.out and NEAR_FAINT or 1)
+    for _, text in ipairs({ tile.name, tile.sub, tile.level, tile.place }) do
+        text:SetWidth(width - 24)
+    end
+    tile.crest:SetPerson(person.name, person.class)
+    tile.crest:SetProgress(person.progress or 0)
+    tile.name:SetText(person.label or person.name)
+    tile.sub:SetText(person.sub or "")
+    UI.Ink(tile.sub, person.ready and "accent" or "textMuted")
+    local above = tile.sub
+    tile.badge:SetShown(person.tier ~= nil)
+    if person.tier then
+        tile.badge:SetTier(person.tier)
+        tile.badge:ClearAllPoints()
+        tile.badge:SetPoint("TOP", above, "BOTTOM", 0, -8)
+        above = tile.badge
+    end
+    tile.level:ClearAllPoints()
+    tile.level:SetPoint("TOP", above, "BOTTOM", 0, person.tier and -8 or -10)
+    local level = person.level ~= "" and person.level and L.c_p_level:format(person.level) or ""
+    tile.level:SetText(person.diff and (level .. "  " .. person.diff) or level)
+    tile.place:SetText(person.place or "")
+    UI.Ink(tile.place, person.here and "accent" or "textMuted")
+    local interest = person.interest
+    tile.interest:SetShown(interest ~= nil)
+    if interest then
+        tile.interest.lit = interest.lit == true
+        tile.interest.tip = interest.lit and L.ui_ready_interested or L.ui_ready_interest
+        tile.interest.ground:Set(interest.lit and "chosen" or nil)
+        UI.Tint(tile.interest.icon, interest.lit and "accent" or "textMuted")
+    end
+    local famulus = person.famulus
+    tile.famulus:SetShown(famulus ~= nil and interest == nil)
+    if famulus then
+        tile.famulus.tip = famulus.tip
+        tile.famulus.logo:SetDesaturated(famulus.off == true)
+        tile.famulus.logo:SetAlpha(famulus.off and NEAR_LOGO_OFF or 1)
+    end
+    tile.whisper.tip = L.ui_near_whisper
+    -- The shown buttons as one group in the foot's middle.
+    local half = interest and (NEAR_BUTTON + NEAR_BUTTON_GAP) / 2 or 0
+    tile.interest:ClearAllPoints()
+    tile.interest:SetPoint("CENTER", tile.footFrame, "CENTER", -half, 0)
+    tile.whisper:ClearAllPoints()
+    tile.whisper:SetPoint("CENTER", tile.footFrame, "CENTER", half, 0)
+    if not tile:IsMouseOver() then
+        tile.hover:Hide()
+    end
+end
+
 function UI.NearbyList(parent)
     local list = CreateFrame("Frame", nil, parent)
-    list.sections, list.rows = {}, {}
+    list.sections, list.rows, list.tiles = {}, {}, {}
+
+    -- The view, at the top right beside the first section's title: rows or tiles.
+    list.views = {}
+    for index, view in ipairs({ "rows", "tiles" }) do
+        local button = UI.IconButton(list, view == "rows" and "menu" or "tiles", function()
+            if list.model and list.model.onView and list.model.view ~= view then
+                list.model.onView(view)
+            end
+        end, 26)
+        button:SetFrameLevel(list:GetFrameLevel() + 3)
+        button:SetPoint("TOPRIGHT", list, "TOPRIGHT", -(2 - index) * 30, 0) -- not above: the scroll frame clips the top edge
+        button.view = view
+        button:HookScript("OnLeave", function(self)
+            if self.lit then
+                UI.Tint(self.icon, "accent")
+            end
+        end)
+        list.views[index] = button
+    end
 
     function list:SetModel(model, width)
         self.model = model
         self:SetWidth(width)
-        local y, used = 0, 0
+        local tiles = model.view == "tiles"
+        for _, button in ipairs(self.views) do
+            button:SetShown(model.onView ~= nil)
+            button.lit = button.view == (tiles and "tiles" or "rows")
+            button.tip = L["ui_view_" .. button.view]
+            button.ground:Set(button.lit and "chosen" or nil)
+            UI.Tint(button.icon, button.lit and "accent" or "textMuted")
+        end
+        local tileWidth = math.floor((width - (NEAR_TILES - 1) * GAP) / NEAR_TILES)
+        local y, used, usedTiles = 0, 0, 0
         for index, section in ipairs(model.sections) do
             local part = self.sections[index]
             if not part then
@@ -712,30 +870,55 @@ function UI.NearbyList(parent)
             part.title:SetPoint("TOPLEFT", self, "TOPLEFT", 2, -y)
             part.title:Show()
             y = y + TITLE_H
-            part.card:SetWidth(width)
-            part.card:ClearAllPoints()
-            part.card:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
-            part.card:Show()
-            local rowY = 4
-            for position, person in ipairs(section.people) do
-                used = used + 1
-                local row = self.rows[used] or CreateNearRow(self)
-                self.rows[used] = row
-                FillNearRow(row, person, position == 1, width)
-                row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -(y + rowY))
-                row:Show()
-                rowY = rowY + NEAR_ROW
+            if tiles then
+                -- Tiles stand on the content's ground, three in a line.
+                part.card:Hide()
+                for position, person in ipairs(section.people) do
+                    usedTiles = usedTiles + 1
+                    local tile = self.tiles[usedTiles] or CreateNearTile(self)
+                    self.tiles[usedTiles] = tile
+                    FillNearTile(tile, person, tileWidth)
+                    local column, line = (position - 1) % NEAR_TILES, math.floor((position - 1) / NEAR_TILES)
+                    tile:ClearAllPoints()
+                    tile:SetPoint("TOPLEFT", self, "TOPLEFT", column * (tileWidth + GAP), -(y + line * (NEAR_TILE_H + GAP)))
+                    tile:Show()
+                end
+                local lines = math.ceil(#section.people / NEAR_TILES)
+                local height = lines * NEAR_TILE_H + math.max(0, lines - 1) * GAP
+                part.more:SetShown(section.more ~= nil)
+                if section.more then
+                    part.more:SetText(section.more)
+                    part.more:ClearAllPoints()
+                    part.more:SetPoint("TOPLEFT", self, "TOPLEFT", 2, -(y + height + 10))
+                    height = height + 30
+                end
+                y = y + height + SECTION_SPACE
+            else
+                part.card:SetWidth(width)
+                part.card:ClearAllPoints()
+                part.card:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
+                part.card:Show()
+                local rowY = 4
+                for position, person in ipairs(section.people) do
+                    used = used + 1
+                    local row = self.rows[used] or CreateNearRow(self)
+                    self.rows[used] = row
+                    FillNearRow(row, person, position == 1, width)
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -(y + rowY))
+                    row:Show()
+                    rowY = rowY + NEAR_ROW
+                end
+                part.more:SetShown(section.more ~= nil)
+                if section.more then
+                    part.more:SetText(section.more)
+                    part.more:ClearAllPoints()
+                    part.more:SetPoint("TOPLEFT", part.card, "TOPLEFT", 16, -(rowY + 8))
+                    rowY = rowY + 32
+                end
+                part.card:SetHeight(rowY + 4)
+                y = y + rowY + 4 + SECTION_SPACE
             end
-            part.more:SetShown(section.more ~= nil)
-            if section.more then
-                part.more:SetText(section.more)
-                part.more:ClearAllPoints()
-                part.more:SetPoint("TOPLEFT", part.card, "TOPLEFT", 16, -(rowY + 8))
-                rowY = rowY + 32
-            end
-            part.card:SetHeight(rowY + 4)
-            y = y + rowY + 4 + SECTION_SPACE
         end
         for index = #model.sections + 1, #self.sections do
             self.sections[index].title:Hide()
@@ -743,6 +926,9 @@ function UI.NearbyList(parent)
         end
         for index = used + 1, #self.rows do
             self.rows[index]:Hide()
+        end
+        for index = usedTiles + 1, #self.tiles do
+            self.tiles[index]:Hide()
         end
         local height = math.max(1, y - SECTION_SPACE)
         self:SetHeight(height)

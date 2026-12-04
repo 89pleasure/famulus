@@ -49,8 +49,8 @@ events or sends messages to other players starts switched off, except the party 
 area has a main switch, first on its tab under Settings.
 
 More commands: `/fam feed` moves the live cards (or use the game's Edit Mode; `reset` and `test`
-after it), `/fam chronicle demo` and `/fam fellows demo` add sample data (`clear` after it removes
-it).
+after it), `/fam chronicle demo`, `/fam fellows demo` and `/fam readiness demo` add sample data (`clear`
+after it removes it).
 
 ## Development
 

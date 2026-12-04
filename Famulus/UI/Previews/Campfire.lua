@@ -204,7 +204,7 @@ SCENES.readiness = {
     end,
 }
 
--- Who uses Famulus: rows of Campfire › Readiness as the tab draws them
+-- Who uses Famulus: rows of Campfire › Nearby as the tab draws them
 -- (UI.NearbyList), the logo before the whisper lit for whoever's Famulus
 -- answered and faint for who did not, framed in the accent. Shown by the
 -- news page (Core/NewsService.lua).

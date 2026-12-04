@@ -5739,8 +5739,13 @@ SlashCmdList.FAMULUS("")
 mock.Click(navButton("Campfire"))
 mock.Advance(0.1)
 check(window.sidebar:IsShown() and window.area.name:GetText() == "Campfire" and window.area.desc:GetText() == ""
-    and pageTab("Fellows") and pageTab("Fellows").selected and not pageTab("Settings") and not pageTab("Most often"),
-    "fellows: the sidebar as everywhere, the name in the head, its views as tabs")
+    and pageTab("Nearby") and pageTab("Nearby").selected and pageTab("Readiness") and pageTab("Fellows")
+    and not pageTab("Settings") and not pageTab("Most often"),
+    "the campfire: the sidebar as everywhere, the name in the head, its views as tabs, who is online first")
+check(window.tabs.buttons[1].label:GetText() == "Nearby" and window.tabs.buttons[2].label:GetText() == "Readiness"
+    and window.tabs.buttons[3].label:GetText() == "Fellows", "in the order: Nearby, Readiness, Fellows")
+mock.Click(pageTab("Fellows"))
+mock.Advance(0.1)
 check(window.fellows:GetHeight() > 200, "the overview has a height, so the client can place what is in it")
 check(window.fellows:GetWidth() == 1180 - 224 - 2 * 28 and not window.fellows.card:IsShown(),
     "the overview takes the content's width; no card beside it")
@@ -6397,7 +6402,7 @@ end
 -- The chronicle's tab "Groups": every group as a book, the week beside it.
 mock.Click(navButton("Campfire"))
 mock.Advance(0.1)
-check(pageTab("Fellows") and pageTab("Readiness") and not pageTab("Groups") and not pageTab("Settings"),
+check(pageTab("Fellows") and pageTab("Readiness") and pageTab("Nearby") and not pageTab("Groups") and not pageTab("Settings"),
     "the campfire: fellows and readiness, no groups, no settings")
 mock.Click(navButton("Chronicle"))
 mock.Advance(0.1)
@@ -6797,7 +6802,7 @@ do
     Aliases.Set("Kael Dornhain", "Kiki")
     SlashCmdList.FAMULUS("")
     mock.Click(navButton("Campfire"))
-    mock.Click(pageTab("Readiness"))
+    mock.Click(pageTab("Nearby"))
     mock.Advance(0.1)
     local list = window.nearby
     check(list and list:IsShown() and window.railScroll:IsShown() and list:GetWidth() == 600,
@@ -6832,7 +6837,7 @@ do
             end
             return false
         end
-        mock.Click(pageTab("Readiness"))
+        mock.Click(pageTab("Nearby"))
         mock.Advance(0.1)
         rows[2].famulus.scripts.OnEnter(rows[2].famulus)
         check(rows[2].famulus:IsShown() and ns.UI.tip.text:GetText() == "Uses v0.6.0" and not ns.UI.tip.note:IsShown()
@@ -6847,12 +6852,29 @@ do
         rows[1].famulus.scripts.OnLeave(rows[1].famulus)
         check(not rows[7].famulus:IsShown(), "nothing for someone out of reach: no message reaches them")
         ns.features.sharing.Famulus, ns.features.sharing.enabled = real[1], real[2]
-        mock.Click(pageTab("Readiness"))
+        mock.Click(pageTab("Nearby"))
         mock.Advance(0.1)
     end
     local places = window.rail.cards[1].places
     check(window.rail.cards[1].note:GetText() == "5 online" and places[1].name:GetText() == "Tanaris" and places[1].count:GetText() == "2"
         and places[1].line:GetText() == "Level 41–42" and places[2].count:GetText() == "1", "where your people are: the player's zone first")
+    ;(function() -- the list as tiles: the buttons at its top right switch it, on both tabs
+        local views = list.views
+        check(views[1]:IsShown() and views[1].lit and not views[2].lit and views[2].tip == "As tiles",
+            "the list shows rows; two buttons at its top right switch the view")
+        mock.Click(views[2])
+        mock.Advance(0.1)
+        local tiles = list.tiles
+        check(views[2].lit and not rows[1]:IsShown() and tiles[1]:IsShown() and tiles[1].name:GetText() == "Mira Sturmfeder"
+            and tiles[1].level:GetText() == "Level 41  +1" and tiles[1].place:GetText() == "Tanaris" and tiles[1].badge:IsShown()
+            and tiles[2].name:GetText() == "Kiki" and tiles[2]:GetWidth() == math.floor((600 - 2 * 12) / 3)
+            and tiles[3].mockPoint[4] == 0 and tiles[4].mockPoint[4] == 192 + 12 and tiles[7] and tiles[7]:GetAlpha() < 1
+            and tiles[2].whisper:IsShown() and tiles[2].whisper.tip == "Whisper",
+            "as tiles: each section from the left, name, level and zone, the bond, the whisper, faint who is out of reach")
+        mock.Click(views[1])
+        mock.Advance(0.1)
+        check(rows[1]:IsShown() and not tiles[1]:IsShown(), "and back to rows")
+    end)()
     do -- the sidebar's "Online now"
         local online = window.online
         check(online:IsShown() and online.head:GetText() == "Online now" and online.count:GetText() == "5"
@@ -6867,7 +6889,7 @@ do
         mock.Click(navButton("Chronicle"))
         mock.Click(online)
         mock.Advance(0.1)
-        check(navButton("Campfire").selected and pageTab("Readiness").selected and window.nearby:IsShown(),
+        check(navButton("Campfire").selected and pageTab("Nearby").selected and window.nearby:IsShown(),
             "a click on it opens Campfire › Nearby")
     end
     mock.Click(rows[2].whisper)
@@ -6923,13 +6945,43 @@ do
         check(card.title:GetText() == ns.Upper(ns.L.ui_ready_title) and card.text:GetText() == "Gnomeregan, Questing"
             and card.second.label:GetText() == "End" and card.third.label:GetText() == "Change",
             "then the card says what, with end and change: " .. card.text:GetText())
+        check(not window.nearby:IsShown() and visibleRows()[1] and visibleRows()[1].label:GetText() == ns.L.ui_ready_strip_none
+            and window.rail.cards[1].title:GetText() == ns.L.ui_ready_fans_title and not (window.rail.cards[2] and window.rail.cards[2]:IsShown()),
+            "nobody up for something yet: the tab says so; its rail is who would come along, not the zones")
         ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", ns.SharingCodecService.DecodeReadiness("pvp", ""))
         mock.Advance(0.1)
         local rows = window.nearby.rows
         check(window.nearby.sections[1].title:GetText() == "Up for something  ·  1  ·  who would like to meet up"
             and rows[1].name:GetText() == "Kiki" and rows[1].sub:GetText() == "PvP" and rows[1].interest:IsShown()
-            and not rows[1].famulus:IsShown() and not rows[2].interest:IsShown(),
-            "a friend's readiness puts them first, what they are up for below the name: " .. rows[1].sub:GetText())
+            and not rows[1].famulus:IsShown() and not rows[2]:IsShown() and not window.nearby.sections[2].title:IsShown(),
+            "only who is up for something, what they are up for below the name: " .. rows[1].sub:GetText())
+        mock.Click(window.nearby.views[2])
+        mock.Advance(0.1)
+        local tile = window.nearby.tiles[1]
+        check(tile:IsShown() and tile.name:GetText() == "Kiki" and tile.sub:GetText() == "PvP"
+            and tile.interest:IsShown() and tile.interest:GetParent() == tile.footFrame
+            and tile.whisper:GetParent() == tile.footFrame,
+            "as a tile: what they are up for below the name, the hand and the whisper at the foot")
+        check(tile.interest.mockPoint[4] == -19 and tile.whisper.mockPoint[4] == 19 and tile.whisper.mockPoint[3] == "CENTER"
+            and tile.whisper.variant == nil, "both buttons together in the foot's middle, the whisper not in the accent")
+        mock.Click(window.nearby.views[1])
+        mock.Advance(0.1)
+        mock.Click(pageTab("Nearby"))
+        mock.Advance(0.1)
+        check(window.nearby.sections[1].title:GetText() == "Here in Tanaris  ·  2" and rows[2].name:GetText() == "Kiki"
+            and rows[2].sub:GetText() == "PvP" and rows[2].interest:IsShown() and not window.readiness:IsShown(),
+            "Nearby keeps them in their place, their readiness on their row, without the player's card")
+        enable("nearbyFriends", false)
+        mock.Click(pageTab("Readiness"))
+        mock.Advance(0.1)
+        check(window.nearby:IsShown() and rows[1].name:GetText() == "Kiki" and rows[1].sub:GetText() == "PvP"
+            and rows[1].level:GetText() == "" and rows[1].interest:IsShown(),
+            "readiness comes by sharing: without Nearby they stand here all the same, without level and zone")
+        mock.Click(rows[1].whisper)
+        check(mock.calls[#mock.calls][1] == "ChatFrameUtil.SendTell" and mock.calls[#mock.calls][2] == "Kael Dornhain-Realm",
+            "and the whisper goes to them with their realm")
+        enable("nearbyFriends")
+        mock.Advance(0.1)
         mock.Click(rows[1].interest)
         mock.Advance(0.1)
         check(told[#told] == "Kael Dornhain-Realm:1~I" and readiness.Interested("Kael Dornhain-Realm") and rows[1].interest.lit,
@@ -6939,17 +6991,64 @@ do
         local fans = window.rail.cards[1]
         check(fans.title:GetText() == ns.L.ui_ready_fans_title and fans.rows[1].name:GetText() == "Mira Sturmfeder"
             and card.line:GetText() == "Mira would like to join.", "who would come along: in the rail and on the card")
+        check(pageTab("Readiness").count:IsShown() and pageTab("Readiness").count:GetText() == "1"
+            and not pageTab("Nearby").count:IsShown(), "the tab counts who is up for something: " .. pageTab("Readiness").count:GetText())
+        check(fans.rows[1].actions[1]:IsShown() and fans.rows[1].actions[1].tip == "Whisper"
+            and fans.rows[1].actions[2]:IsShown() and fans.rows[1].actions[2].tip == "Invite to group",
+            "each who would come along has a whisper and an invitation")
+        check(fans.rows[1].class:IsShown() and fans.rows[1].line:GetText() == "Level 41  ·  Tanaris",
+            "with their class icon, level and zone from the lists: " .. fans.rows[1].line:GetText())
+        local calls = #mock.calls
+        mock.Click(fans.rows[1].actions[1])
+        check(#mock.calls == calls + 1 and mock.calls[#mock.calls][1] == "ChatFrameUtil.SendTell"
+            and mock.calls[#mock.calls][2] == "Mira Sturmfeder", "the whisper writes to them")
         check(window.online.rows[2].label:GetText() == "Kiki" and window.online.rows[2].ready:IsShown()
             and not window.online.rows[1].ready:IsShown(), "the sidebar marks who is up for something with a flame")
         mock.Click(pageTab("Fellows"))
         mock.Advance(0.1)
-        local strip = window.strip
-        check(strip:IsShown() and strip.people[1].name:GetText() == "Kiki" and strip.people[1].what:GetText() == "PvP"
-            and strip.own:GetText() == "Gnomeregan, Questing" and strip.ownLine:GetText() == "Mira would like to join.",
-            "the overview's strip: who is up for what, and the player's own")
-        mock.Click(strip)
+        check(not window.strip and not window.readiness:IsShown() and window.fellows:IsShown(),
+            "the tab \"Fellows\" is the fellows alone: readiness has a tab of its own")
+        mock.Click(pageTab("Readiness"))
         mock.Advance(0.1)
-        check(pageTab("Readiness").selected and window.readiness:IsShown(), "a click on it opens the campfire")
+        -- Sample readiness: three of the samples' people, and one more who would come along.
+        local sent = #told
+        SlashCmdList.FAMULUS("readiness demo")
+        mock.Advance(0.1)
+        local second = ns.FellowService.SamplePerson(2).name
+        local demoRow
+        for _, row in ipairs(rows) do
+            if row:IsShown() and row.name:GetText() == second then
+                demoRow = row
+            end
+        end
+        check(lastChat():find("3 sample friends are up for something now.", 1, true) ~= nil
+            and window.nearby.sections[1].title:GetText():find("^Up for something  ·  4") ~= nil
+            and demoRow and demoRow.sub:GetText():find("Questing", 1, true) ~= nil
+            and #readiness.Fans() == 2 and #told == sent,
+            "/fam readiness demo: three sample friends up for something, one more interested, nothing sent")
+        check(pageTab("Readiness").count:GetText() == "4", "the tab's number counts them too")
+        local sampleFan
+        for _, row in ipairs(window.rail.cards[1].rows) do
+            if row:IsShown() and row.name:GetText() == ns.FellowService.SamplePerson(4).name then
+                sampleFan = row
+            end
+        end
+        local sample = ns.FellowService.SamplePerson(4)
+        check(sampleFan.class:IsShown() and sampleFan.line:GetText() == "Level " .. sample.level .. "  ·  " .. sample.zone,
+            "the sample brings its class, level and zone: " .. sampleFan.line:GetText())
+        local calls = #mock.calls
+        mock.Click(sampleFan.actions[1])
+        mock.Click(sampleFan.actions[2])
+        check(#mock.calls == calls, "a sample's whisper and invitation do nothing")
+        mock.Click(demoRow.interest)
+        mock.Advance(0.1)
+        check(readiness.Interested(second) and demoRow.interest.lit and #told == sent,
+            "the hand on a sample friend only lights up")
+        SlashCmdList.FAMULUS("readiness demo clear")
+        mock.Advance(0.1)
+        check(lastChat():find("Removed the readiness of 3 sample friends.", 1, true) ~= nil
+            and window.nearby.sections[1].title:GetText():find("^Up for something  ·  1") ~= nil and #readiness.Fans() == 1,
+            "and clear takes them away again, the real ones stay")
         mock.Click(card.second)
         mock.Advance(0.1)
         check(readiness.Own() == nil and told[#told] == "all:1~B~~" and card.title:GetText() == "What are you up for right now?",
@@ -6963,6 +7062,7 @@ do
         mock.Advance(65) -- the wait for the new texts' fonts ends
     end)()
     enable("nearbyFriends", false)
+    mock.Click(pageTab("Nearby"))
     mock.Advance(0.1)
     check(not window.nearby:IsShown() and not window.railScroll:IsShown() and visibleRows()[1] and visibleRows()[1].item.kind == "info",
         "switched off, the tab says how to switch it on")

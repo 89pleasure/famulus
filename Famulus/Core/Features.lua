@@ -374,6 +374,20 @@ SlashCmdList.FAMULUS = function(input)
     elseif command == "fellows demo clear" then
         local count = ns.FellowService.ClearDemo()
         ns:Print(ns.Plural("msg_fellow_demo_cleared", count):format(count))
+    elseif command == "readiness demo" then
+        local readiness, sharing = ns.features.readiness, ns.features.sharing
+        if not (readiness and readiness.enabled) then
+            ns:Print(L.ui_ready_off)
+        elseif not (sharing and sharing.enabled) then
+            ns:Print(L.ui_ready_needs_sharing)
+        else
+            local count = readiness.Demo()
+            ns:Print(ns.Plural("msg_ready_demo_added", count):format(count))
+        end
+    elseif command == "readiness demo clear" then
+        local readiness = ns.features.readiness
+        local count = readiness and readiness.ClearDemo() or 0
+        ns:Print(ns.Plural("msg_ready_demo_cleared", count):format(count))
     else
         ns:ToggleOptions()
     end

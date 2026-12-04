@@ -438,10 +438,6 @@ local function FellowsTab()
         end,
         settings = {},
         fellows = FellowModel,
-        -- Who is at the campfire (UI/Window/Areas/Readiness.lua), above the rest.
-        strip = function()
-            return O.ReadinessStrip()
-        end,
         blocks = function()
             if ns.FellowService.Count() == 0 then
                 return { { items = { FELLOW_EMPTY_ITEM } } }
@@ -585,8 +581,10 @@ function layouts.campfire()
         return blocks
     end
     return {
-        FellowsTab(),
+        -- Who is online first, then who is up for something, then who you played with.
+        O.NearbyTab(),
         O.ReadinessTab(),
+        FellowsTab(),
     }, record
 end
 
