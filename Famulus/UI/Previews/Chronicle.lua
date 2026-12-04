@@ -57,7 +57,7 @@ SCENES.names = BookScene(nil, function()
     return { boss, death }
 end)
 
--- Share with friends: the player and a friend, and what goes between them.
+-- Sharing preview: the player and a friend, and what goes between them.
 local SHARE_CREST, SHARE_X = 56, 120
 
 SCENES.share = {

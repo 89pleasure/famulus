@@ -5,20 +5,19 @@ That section becomes the changelog of the file on CurseForge and Wago.
 
 ## 0.7.0
 
-Still a beta. The big news: readiness. Tell friends and guild what you are up for right now, and
-whoever has Famulus can say they would come along. Besides that, the second area is now the
-Campfire, the groups moved into the chronicle, the live feed brings far fewer boss cards, and
-after an update a page shows what is new.
+Tell your guildmates and WoW friends what you’re up for and see who wants to join. The Campfire
+has separate views for people online, current plans and past companions. The chronicle now
+holds past groups and keeps the book and its sidebar in sync when you switch characters.
 
 ### New: readiness
 - Under Campfire › Readiness you say what you are up for right now: a dungeon (any or a chosen
   one), questing, levelling, professions, PvP or company. It runs until you end it, or until you
   have been logged out for more than an hour.
-- Friends and guild members with Famulus see it at the campfire and in the live feed, and say
-  "I'd come along" with one click. You see who would come along, with their class, level and
+- Guildmates and WoW friends with sharing enabled see it at the campfire and in the live feed,
+  and can show interest with one click. You see who would come along, with their class, level and
   zone, and whisper or invite them with a button each.
 - The tab Readiness lists only who is up for something right now, and its name shows how many.
-- Off at first: switch it on under Settings › Campfire. It needs "Share with friends".
+- Off at first: switch it on under Settings › Campfire. It needs "Share events".
 
 ### Campfire and chronicle
 - The area "Fellowship" is now the Campfire, with the tabs Nearby, Readiness and Fellows (before:
@@ -27,6 +26,8 @@ after an update a page shows what is new.
   right switch the view.
 - The groups moved into the chronicle, which tells what was: Chronicle › Everyone · My journey ·
   Friends · Groups.
+- In My journey, the book, chapter headings and weekly figures follow the selected character.
+  The current level and profession bars appear when you select the character you’re playing.
 - Your saved data and settings move along by themselves.
 
 ### Live feed
@@ -40,6 +41,16 @@ after an update a page shows what is new.
 - Paths through the window in Famulus's texts, such as Settings › Appearance, stand in the accent
   colour.
 - Aliases and About no longer keep the room of an empty tab bar.
+
+### Welcome and settings
+
+- Open the chronicle directly or go through setup. The welcome page shows the current state of
+  sharing and party chat announcements separately. The sharing step explains who receives your
+  milestones, including past ones, and character stats before you choose.
+- Declining sharing in setup keeps it off if another step resumes the Chronicle.
+- Paused settings show which category paused the feature and display its saved preference.
+- The sharing switch is called "Share events". "Follow my friends" explains that it watches
+  level-ups from your WoW friends list and appears below "Show events on screen".
 
 ### Guild
 - A player who joins the guild while others are online is linked at once when they greet the

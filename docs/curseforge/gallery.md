@@ -10,6 +10,8 @@ mkdir -p dist/gallery && i=1 && for n in window-lemon fellows story groups feed 
 ```
 
 `dist/gallery/` is in `.gitignore`. When a screenshot on the website changes, upload it here again.
+For 0.7.0, replace the Welcome upload with the new capture. The older window captures still
+show Fellowship or the previous tab layout and need new in-game captures before reuploading.
 The first picture shows real friends' names (the owner allowed them on the website, 2026-11-27).
 
 | File | Title | Description |
@@ -19,6 +21,6 @@ The first picture shows real friends' names (the owner allowed them on the websi
 | `03-story.jpg` | Your story | Your bond with Mira, your numbers and every session together. |
 | `04-groups.jpg` | Groups | Who was out with whom, and who you play with most often. |
 | `05-feed.jpg` | Live feed | The newest card on top, older ones as rows. |
-| `06-welcome.jpg` | Welcome | A preview of the chronicle during setup. |
+| `06-welcome.jpg` | Welcome | Open the chronicle or set up social features. The welcome page shows Famulus sharing and party chat status separately. |
 | `07-aliases.jpg` | Aliases | The aliases' settings, with a live picture of the chat. |
 | `08-bronze.jpg` | Forever bronze | The chronicle in Forever bronze: a bronze frame, gold headings and the game's tabs. |

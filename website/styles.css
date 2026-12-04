@@ -1021,8 +1021,8 @@ button.react:hover { color: var(--text); border-color: var(--accent-line); }
 .fprofile__first { margin-top: 14px; font-size: 13px; color: var(--text-dim); }
 .fprofile__buttons { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 18px; }
 
-/* The tabs Fellows and Readiness above the campfire. */
-.campfire__tabs { margin-bottom: 24px; }
+/* The Campfire tabs wrap when a translation needs more room. */
+.campfire__tabs { flex-wrap: wrap; max-width: 100%; margin-bottom: 24px; }
 .campfire > .campfire__bar:first-child { margin-top: 0; }
 .campfire__note { margin-left: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 
@@ -1040,13 +1040,20 @@ button.react:hover { color: var(--text); border-color: var(--accent-line); }
 .frow-box > .whisper { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
 .flist__heads { padding-right: 52px; }
 
-/* A row of "Readiness": level and how far from yours, the zone, the bond. */
+/* A Nearby row: level and how far from yours, the zone, the bond. */
 .nrow { grid-template-columns: 38px minmax(0, 1fr) 120px 130px 120px; }
 div.nrow:hover { background-color: transparent; }
 .nrow__level { font-size: 13px; font-weight: 500; color: var(--text-dim); white-space: nowrap; }
 .nrow__level em { margin-left: 6px; font-size: 12px; font-style: normal; font-weight: 400; color: var(--text-muted); }
 .nrow__zone { overflow: hidden; font-size: 13px; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
 .nrow__zone.is-here { color: var(--accent); }
+.frow.readyrow { grid-template-columns: 38px minmax(0, 1fr) auto; }
+.readyrow:hover { background-color: transparent; }
+.readyrow .chip { min-height: 34px; height: auto; padding-block: 4px; white-space: normal; }
+@media (max-width: 480px) {
+  .frow.readyrow { grid-template-columns: 38px minmax(0, 1fr); row-gap: 8px; }
+  .readyrow .chip { grid-column: 2; justify-self: start; margin-left: 0; }
+}
 
 /* The bond's four steps on a line, the current one glowing. */
 .ladder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; margin-top: 18px; }

@@ -505,7 +505,7 @@ mock only, not yet seen in game.
 
 - **Structure:** feature `readiness` (`Modules/Campfire/Readiness.lua`, category `campfire`, off by
   default because it sends), no options. Sharing carries it (`1~B`, `1~I`, see "Messages" in
-  docs/sharing.md): without "Share with friends" the campfire's card says so. The dungeons the
+  docs/sharing.md): without "Share events" the campfire's card says so. The dungeons the
   window suggests are `FellowService.dungeons` (`Modules/Campfire/Data/Dungeons.lua`: map ID,
   English name, levels; the classic dungeons only, a `shortcut` for Forever's own nine).
 - **What:** up to three kinds (`readiness.KINDS`: dungeon, questing, levelling, professions, PvP,
