@@ -344,7 +344,7 @@ window.FAMULUS_I18N.it = {
   hp_q_send: 'Quali dati invia Famulus e a chi?',
   hp_a_send: 'Se attivi «Condividi con gli amici», Famulus invia traguardi, alcune statistiche del personaggio e le tue reazioni agli amici in lista e ai compagni di gilda che usano l’addon. I dati del falò e degli alias restano sul tuo computer.',
   hp_q_chat: 'Famulus scrive nella chat di gruppo?',
-  hp_a_chat: 'Sì, quando sei in gruppo. «Avvisa il mio gruppo in chat» scrive le sfide e le spedizioni concluse e dopo una spedizione ringrazia il gruppo per nome. È attivo fin dall’inizio. Puoi disattivarlo nelle impostazioni della Cronaca.',
+  hp_a_chat: 'Sì. Per impostazione predefinita, Famulus annuncia in chat di gruppo le sfide che completi. Quando finite una spedizione, ringrazia per nome i tuoi compagni. Puoi disattivare «Annunci in chat di gruppo» nelle impostazioni della Cronaca.',
   hp_q_alias: 'Gli altri vedono gli alias che assegno?',
   hp_a_alias: 'Gli alias compaiono solo sul tuo schermo. Chi guarda uno stream o uno screenshot può vederli se mostri la chat o il tooltip del personaggio.',
   hp_q_feed: 'Come sposto gli eventi sullo schermo?',

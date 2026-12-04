@@ -344,7 +344,7 @@ window.FAMULUS_I18N.fr = {
   hp_q_send: "Quelles données Famulus envoie-t-il et à qui ?",
   hp_a_send: 'Si vous activez « Partager avec mes amis », Famulus transmet vos exploits, certaines statistiques de personnage et vos réactions aux personnes de votre liste d’amis et de votre guilde qui utilisent aussi l’addon. Les données du feu de camp et des alias restent sur votre ordinateur.',
   hp_q_chat: 'Famulus écrit-il dans le canal de groupe ?',
-  hp_a_chat: 'Oui, en groupe. « Prévenir mon groupe dans le chat » annonce vos défis et les donjons terminés et, après un donjon, remercie le groupe en nommant chacun. C’est activé dès le départ. Vous pouvez le désactiver dans les paramètres de la Chronique.',
+  hp_a_chat: 'Oui. Par défaut, Famulus annonce vos défis réussis dans le canal de groupe. À la fin d’un donjon, il remercie vos compagnons par leur nom. Vous pouvez désactiver « Annonces au groupe » dans les paramètres de la Chronique.',
   hp_q_alias: 'Les autres joueurs voient-ils les alias que j’attribue ?',
   hp_a_alias: "Les alias s’affichent uniquement sur votre écran. Ils peuvent donc être visibles dans une capture ou un stream si le chat ou une infobulle y apparaît.",
   hp_q_feed: "Comment déplacer les événements à l'écran\u00a0?",
