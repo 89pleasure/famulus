@@ -29,6 +29,7 @@
 --   story.bundle = "boss:123"      -- optional: the same event of someone else
 --   story.join = function(story, other) end -- within BUNDLE seconds is joined
 --                                     into this story instead of a card of its own
+--   story.within = 60              -- optional: seconds instead of BUNDLE
 --
 -- A story with `people = { { name, class, progress }, ... }` shows people
 -- instead of a picture: one crest, or two side by side, each with the ring
@@ -982,14 +983,14 @@ end
 -- waits, or one on screen; that card shows it and starts its time again.
 local function Join(story, now)
     for _, other in ipairs(waiting) do
-        if other.bundle == story.bundle and other.join and now - other.first < BUNDLE then
+        if other.bundle == story.bundle and other.join and now - other.first < (other.within or BUNDLE) then
             other.join(other, story)
             return true
         end
     end
     for _, card in ipairs(shown) do
         local other = card.news
-        if other and other.bundle == story.bundle and other.join and not card.fading and now - other.first < BUNDLE then
+        if other and other.bundle == story.bundle and other.join and not card.fading and now - other.first < (other.within or BUNDLE) then
             other.join(other, story)
             Fill(card, other)
             Run(card)

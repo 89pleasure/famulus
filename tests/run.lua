@@ -3295,10 +3295,16 @@ do
     check(ownLevel.r["Jaina Proudmoore"] == "clap" and #ns.UI.Feed.Shown() == 1,
         "taken back and given again, it is kept but not shown again")
     Chronicle.Receive(at, "level", {}, "Mira Stormfeather", "cheer") -- (not online here: straight in)
+    card = ns.UI.Feed.Shown()[1]
+    check(#ns.UI.Feed.Shown() == 1 and card.head:GetText() == "Jaina and Mira" and card.title:GetText() == "Celebrate with you"
+        and card.detail:GetText():find("Reached level 14", 1, true) == 1,
+        "another friend's same reaction to it joins the card, in the plural: " .. card.head:GetText() .. " / " .. card.title:GetText())
+    Chronicle.Receive(at, "level", {}, "Lysa Morningdew", "strong")
     mock.Advance(1.5) -- (the new card waits its turn behind the one on top)
-    check(#ns.UI.Feed.Shown() == 2, "another friend's first reaction to it is news: " .. #ns.UI.Feed.Shown())
+    check(#ns.UI.Feed.Shown() == 2, "another reaction to it is a card of its own: " .. #ns.UI.Feed.Shown())
     react("1~X~" .. at .. "~level~~")
     Chronicle.Receive(at, "level", {}, "Mira Stormfeather", nil)
+    Chronicle.Receive(at, "level", {}, "Lysa Morningdew", nil)
     ns:SetOption("sharing", "reactions", false)
     react("1~X~" .. at .. "~level~cheer~")
     check(ownLevel.r == nil, "with reactions switched off, none is taken")

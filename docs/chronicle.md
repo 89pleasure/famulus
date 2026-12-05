@@ -754,7 +754,12 @@ picture-book look are built and checked against the mock only.
     greeting is still news. Once per person and entry (the owner's request, 2026-11-27): a
     reaction changed to another, or taken back and given again, keeps the book up to date but
     brings no second card; another friend's first reaction to the same entry does. Kept in
-    `heard` on the entry (saved, so a `/reload` does not show it again).
+    `heard` on the entry (saved, so a `/reload` does not show it again). The same reaction of
+    several friends to one entry within 60 seconds shares a card while it is on screen or
+    waits (`JoinReaction` in `LiveFeed.lua`, `story.within` in `UI/Feed.lua`): their names in
+    the head, the count in the corner, the sentence in the plural ("Mourn with you",
+    `c_reacted_<reaction>_several`). An offer of help stays on its own card (its answers are
+    for one person).
   - **Reacting from the live feed:** a friend's card in the feed carries a button at the band's
     right end (32 px, the kind's reaction icon; `story.reaction` in `UI/Feed.lua`, built by
     `Reaction` in `LiveFeed.lua`; the look is `UI.ReactionButton`, shared with the book). A click
