@@ -341,10 +341,27 @@ local function Answers(who)
     return actions
 end
 
+-- Seconds in which more friends' same reaction to the same event joins its
+-- card: they mourn or cheer as they see the news, not within the BUNDLE of a
+-- wipe.
+local REACTION_WITHIN = 60
+
+-- One more friend with the same reaction: all of them in the head, their number
+-- in the crest's corner, the plural sentence ("Mourn with you").
+local function JoinReaction(story, other)
+    local names = story.names
+    names[#names + 1] = other.names[1]
+    story.count = #names
+    story.chip = { text = Names(names) }
+    story.title = ns.L["c_reacted_" .. story.icon .. "_several"]
+end
+
 -- The card of a friend's reaction to one of the player's events: who in its
 -- head, the reaction, and below it the event. Also the picture of the feed in
 -- its settings (UI/Previews/Chronicle.lua). An offer of help needs an
--- answer: its actions invite them into the group, or open a whisper.
+-- answer: its actions invite them into the group, or open a whisper; it is
+-- for one person, so it stays on its own card, while the same reaction of
+-- others joins.
 function feed.ReactionStory(entry, who, reaction)
     local Chronicle, L = ns.ChronicleService, ns.L
     local story = {
@@ -356,6 +373,10 @@ function feed.ReactionStory(entry, who, reaction)
     }
     if reaction == "help" then
         story.actions = Answers(who)
+    else
+        story.bundle = "reaction:" .. reaction .. ":" .. tostring(entry)
+        story.join, story.within = JoinReaction, REACTION_WITHIN
+        story.names = { ns.AliasService.Short(who) }
     end
     return story
 end
