@@ -255,25 +255,35 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     Tanaris", because Mimi stayed the whole time; Borin and Lysa carry "until 22:40".
   - **Zones:** for this `rememberFellows` additionally listens to `ZONE_CHANGED_NEW_AREA`
     (`FellowService.Move`), only while the feature is on. If you return, the zone appears in the
-    log a second time, in the card's title only once.
-  - **Book** (`GroupsBook` in `UI/Window/Areas/Groups.lua`, tab `groups`): one chapter per play session
-    as in the chronicle (`UI.BookSessions`); chapter head with from–to and "N h
-    together". Per group one card without a picture (`story.noPicture`): title "On the road in …" (in
-    a raid "Raid in …"), below it from–to, duration, bosses and deaths as numbers (in a raid
-    also the number of people), then the bosses by place (see "What happened" below), below that per person a plaque with class icon and name
-    (`story.people`; alias, otherwise first name; "until …" or "from …" for whoever came more than
-    five minutes later or left earlier). If a group of at least two of the same people comes back,
-    the foot says so in the accent colour (`story.foot`): "Again with Mira and Borin · 6 times in 30
+    log a second time, in the chapter's title only once.
+    **Only the world map's name outside instances (since 2026-12-06, seen in game):** a German
+    client's map names Stormwind "Stormwind" (untranslated), `GetRealZoneText` "Sturmwind"; around
+    a loading screen the map cannot tell and `ns.Zone` falls back on the latter, so a group in the
+    Stockade kept "Sturmwind, Verlies von Stormwind, Stormwind, …". Now `rememberFellows` writes a
+    zone outside an instance only while the map names it (`Place`: `ns.ZoneKey()` is set);
+    otherwise nothing, and on a zone change it asks again two seconds later (`MAP_WAIT`). Where
+    the map never names a zone, a group keeps none there. Groups written before keep both names.
+  - **Book** (`GroupsBook` in `UI/Window/Areas/Groups.lua`, tab `groups`): **one chapter per
+    group (since 2026-12-06, the owner's request: the summary should be no card but a section
+    divider; until then one chapter per play session with a card per group).** The chapter head
+    is the summary: on the left the times or, for an older day, the date (`UI.BookSessions.SetHeading`),
+    in the middle the places (in a raid "Raid in …"), on the right duration, bosses and deaths
+    (in a raid also the number of people). Below it, centred (`chapter.content = UI.GroupHead`
+    in `UI/Fellows.lua`; the book's heads build such content like a card's, `HeadSet` in
+    `UI/Book/Layout.lua`): the bosses that fell outside a clear, per person a plaque with class
+    icon and name (alias, otherwise first name; "until …" or "from …" for whoever came more
+    than five minutes later or left earlier), and, if a group of at least two of the same
+    people comes back, in the accent colour: "Again with Mira and Borin · 6 times in 30
     days". Deviation from the canvas ("For the 3rd time with …"): only what the log still
     knows is counted, so 30 days, and the sentence says that; that way English needs no ordinals.
     The subgroup chosen is the one that was together most often, on a tie the larger one; the
-    names are ordered by time together. In between "Met Lysa" (only whoever was met in a shown
-    group) and "You and Borin are now Trusted" (the moment taken from the groups,
+    names are ordered by time together. Below the head hang the group's events: a dungeon
+    cleared (see "What happened"), "Met Lysa" (only whoever was met in this group) and "You and Borin are now Trusted" (the moment taken from the groups,
     counted from the time before them like `Milestones`), both with the crest instead of a picture
     (`story.crest`); a click opens "Your story". From Trusted on, the new tier is a
     milestone (larger card), below that not, as with the badge. Groups under one minute
     without a boss and groups none of whose people are still on the list do not appear.
-    At most 50 events, below them "Older groups are kept …".
+    At most 50 heads and cards together, below them "Older groups are kept …".
   - **Rail** (`GroupsRail`): "This week" (time in groups alone in its row, for that
     `wide` in `UI/Window/Rail.lua`; groups, fellows, met, new bond), "Most frequent
     group" (the subgroup that was together most often in the last seven days, from twice;
@@ -281,16 +291,28 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     time together" (up to five people with their time this week, without online/offline; a
     click opens "Your story").
   - **What happened (since 2026-12-06, the owner's request: shared dungeons, deaths and boss
-    kills were missing):** the card reads the chronicle at drawing time, nothing more is saved:
+    kills were missing):** the chapter reads the chronicle at drawing time, nothing more is saved:
     the player's own `boss` and `death` entries between the group's start and end (`Happenings`
-    in `Groups.lua`, own entries only, sample entries only for sample groups). The detail line
-    adds "2 deaths" (`ui_group_deaths`; only the player's, the client tells no one else's death
-    without the combat log) and counts the bosses as the larger of `b` and the chronicle's. Below
-    it a line per place (`story.note`, `BossLines`): the group's dungeons first, even without a
-    boss, then where other bosses fell; "Uldaman cleared: Revelosh and Archaedas" (`c_cleared`
-    when an entry carries `instance`, `ui_group_bosses_in`). With "Record my journey" off only
-    the dungeons and the number stay. No levels; friends' shared deaths are left out.
-    Checked against the mock only. "Forget" and "Tidy up" also
+    in `Groups.lua`, own entries only, sample entries only for sample groups). The head adds
+    "2 deaths" (`ui_group_deaths`; only the player's, the client tells no one else's death
+    without the combat log) and counts the bosses as the larger of `b` and the chronicle's.
+    **A clear is a card of its own (the owner: the most important event for a group, it must
+    not go under in a summary):** every boss entry with `instance` (the last boss) becomes a
+    milestone card (`ClearEvent`): "Uldaman cleared" (`c_cleared`, never "for the first time":
+    the player's first clear is not this group's, the owner after the first look in game), the
+    instance's own icon (`UI.ChronicleEvent` reads it by `entry.map` from `instanceIcons`;
+    Forever's own dungeons have none and show the boss icon), below the title its time on a line
+    of its own, then the bosses of its run, parted by bullets ("Targorr  •  Dextren Ward  •  …";
+    one a line and the time after the last were tried in game and dropped, the owner). Its run
+    is what fell at its place since the last clear there (`SortBosses`): the Stockade done twice,
+    the second time without its last boss, gave the first clear the bosses of both. And it stands **alone in the middle of the line**:
+    `story.center` makes the zigzag lay it 400 px wide like a card of the single row, below
+    both sides, without dot and stroke; the sides start again on the left below it
+    (`LayCentered` in `UI/Book/Layout.lua`). Other bosses get no card, so the clear does not go
+    under among them; they are named below the head, a line per place, a run that cleared
+    nothing included ("Tanaris: Gahz'rilla", `ui_group_bosses_in`, bullets between the names). With "Record my journey" off only the number of bosses stays. No
+    levels; friends' shared deaths are left out. The group log's instances (`i`) are kept but
+    not shown yet: the places in the head name them. Checked against the mock only. "Forget" and "Tidy up" also
     take the person out of the groups; a group without people then drops out. The search finds
     nothing here; it finds the people in the overview. Without a group the tab shows how to get
     started.

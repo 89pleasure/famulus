@@ -1025,8 +1025,6 @@ local function BuildCard(part)
     part.detail = UI.Text(part, 12, "textMuted")
     part.detail:SetSpacing(2)
     part.detail:SetPoint("TOPLEFT", part.title, "BOTTOMLEFT", 0, -4)
-    part.note = UI.Text(part, 12, "textDim")
-    part.note:SetSpacing(2)
     part.people = {}
     local pixel = UI.Pixel(part)
     local foot = CreateFrame("Frame", nil, part)
@@ -1088,15 +1086,6 @@ function UI.FellowCard(part, story, width)
         part.detail:SetText(detail)
         textHeight = textHeight + 4 + part.detail:GetStringHeight()
     end
-    -- What happened (a group's bosses), below the detail, one place a line.
-    part.note:SetShown(story.note ~= nil)
-    if story.note then
-        part.note:ClearAllPoints()
-        part.note:SetPoint("TOPLEFT", detail and part.detail or part.title, "BOTTOMLEFT", 0, -4)
-        part.note:SetWidth(textWidth)
-        part.note:SetText(story.note)
-        textHeight = textHeight + 4 + part.note:GetStringHeight()
-    end
     local peopleTop = textHeight + 8
     local peopleHeight = LayPeople(part, story.people, textWidth)
     if peopleHeight > 0 then
@@ -1128,4 +1117,51 @@ function UI.FellowCard(part, story, width)
         plate:SetPoint("TOPLEFT", part, "TOPLEFT", left + plate.x, -(top + peopleTop + plate.y))
     end
     return bodyHeight + (footText and STRIP or 0)
+end
+
+-- Below a group's chapter heading (the book's chapter.content), centred: the
+-- bosses that fell outside a clear (chapter.note), who was there
+-- (chapter.people, plates as on a card), and whether the same people came
+-- together again (chapter.again).
+local HEAD_LINE_GAP = 8
+function UI.GroupHead(part, chapter, width)
+    if not part.again then
+        part.people = {}
+        part.note = UI.Text(part, 12, "textDim")
+        part.note:SetSpacing(2)
+        part.note:SetJustifyH("CENTER")
+        part.again = UI.Text(part, 11, "accent2", "medium")
+        part.again:SetJustifyH("CENTER")
+    end
+    local y = 0
+    local function Line(text, line)
+        line:SetShown(text ~= nil)
+        if text then
+            y = y > 0 and y + HEAD_LINE_GAP or y
+            line:ClearAllPoints()
+            line:SetPoint("TOPLEFT", part, "TOPLEFT", 0, -y)
+            line:SetWidth(width)
+            line:SetText(text)
+            y = y + line:GetStringHeight()
+        end
+    end
+    Line(chapter.note, part.note)
+    local height = LayPeople(part, chapter.people, width)
+    if height > 0 then
+        y = y > 0 and y + HEAD_LINE_GAP or y
+        -- LayPeople fills rows from the left; each row is centred here.
+        local rows = {}
+        for index = 1, part.peopleCount do
+            local plate = part.people[index]
+            rows[plate.y] = math.max(rows[plate.y] or 0, plate.x + plate:GetWidth())
+        end
+        for index = 1, part.peopleCount do
+            local plate = part.people[index]
+            plate:ClearAllPoints()
+            plate:SetPoint("TOPLEFT", part, "TOPLEFT", math.floor((width - rows[plate.y]) / 2 + plate.x + 0.5), -(y + plate.y))
+        end
+        y = y + height
+    end
+    Line(chapter.again, part.again)
+    return y
 end

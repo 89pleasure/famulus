@@ -5620,17 +5620,28 @@ mock.state.instanceType = nil
 
 -- Hours later they meet again.
 clock = clock + 3 * 3600
-mock.state.zone = "Westfall"
+-- (Out in the world the group keeps only what the world map names; mapZone makes the mock's map name it.)
+mock.state.zone, mock.state.mapZone = "Westfall", "Westfall"
 mock.Fire("GROUP_ROSTER_UPDATE")
 check(miraData.times == 2 and Fellows.IsTogether("Player-1-MIRA"), "after a while apart, the next group is a new time together")
 check(#groups == 2 and groups[2].z[1] == "Westfall" and groups[2].who["Player-1-TOM"] == nil,
     "and a new run, with only who is in it now")
-mock.state.zone = "Elwynn Forest"
+mock.state.zone, mock.state.mapZone = "Elwynn Forest", "Elwynn Forest"
 mock.Fire("ZONE_CHANGED_NEW_AREA")
-mock.state.zone = "Westfall"
+mock.state.zone, mock.state.mapZone = "Westfall", "Westfall"
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 check(table.concat(groups[2].z, ", ") == "Westfall, Elwynn Forest, Westfall", "the run keeps where it went, also coming back")
 check(groups[2].i == nil, "out in the world, no dungeon is noted")
+-- Around a loading screen the map cannot tell, and the client's own name may be another language's.
+mock.state.zone, mock.state.mapZone = "Wald von Elwynn", nil
+mock.Fire("ZONE_CHANGED_NEW_AREA")
+check(#groups[2].z == 3, "while the map cannot name the zone, nothing is written down")
+mock.state.zone, mock.state.mapZone = "Elwynn Forest", "Elwynn Forest"
+mock.Advance(2)
+check(#groups[2].z == 4 and groups[2].z[4] == "Elwynn Forest", "a moment later the map's name counts, so a place is never kept twice")
+mock.state.zone, mock.state.mapZone = "Westfall", "Westfall"
+mock.Fire("ZONE_CHANGED_NEW_AREA")
+mock.state.mapZone = nil
 
 -- Raids count unless switched off.
 mock.state.group = { raid = true, members = { mira, tom } }
@@ -6433,60 +6444,78 @@ do
     for _, event in ipairs(bookFrames("story")) do
         found[event.story.title] = event
     end
-    local uldaman = found["On the road in Uldaman and Tanaris"]
-    check(uldaman and uldaman.story.noPicture and not uldaman.picture:IsShown() and uldaman.peopleCount == 3
-        and uldaman.people[1].name:GetText() == "Mira" and uldaman.people[2].name:GetText() == "Borin"
-        and uldaman.people[2].note:GetText() == "until 22:40" and not uldaman.people[1].note:IsShown(),
-        "a group's card: where, and who was in it, the earliest first; who left early says when")
-    check(uldaman and uldaman.story.detail:find("^19:05 to 23:10  ·  4 h 5 min  ·  3 bosses$") ~= nil,
-        "from when to when, how long, and the bosses as a number: " .. tostring(uldaman and uldaman.story.detail))
-    check(uldaman and uldaman.story.note == "Uldaman" and uldaman.note:IsShown(),
-        "the dungeon stands below, even without the chronicle's bosses: " .. tostring(uldaman and uldaman.story.note))
-    local westfall = found["On the road in Westfall"]
-    check(westfall and westfall.story.note == nil and not westfall.note:IsShown(), "a group out in the world has no such line")
-    check(uldaman and uldaman.footText:IsShown() and uldaman.footText:GetText() == "Again with Mira and Borin  ·  6 times in 30 days"
-        and uldaman.foot:IsShown() and uldaman.chipText == nil, "the strip below says when the same people came together again: "
-        .. tostring(uldaman and uldaman.footText:GetText()))
-    local first = found["On the road in Westfall"]
-    check(first and not first.foot:IsShown(), "the first time together has no such strip")
+    local heads = {}
+    for _, head in ipairs(bookFrames("chapter")) do
+        heads[head.chapter.title] = head
+    end
+    local uldaman = heads["Uldaman and Tanaris"]
+    local part = uldaman and uldaman.parts[ns.UI.GroupHead]
+    check(uldaman and uldaman.chapter.small == "19:05 – 23:10" and uldaman.chapter.sub == "4 h 5 min  ·  3 bosses",
+        "a chapter per group: when, where, how long, and the bosses as a number: "
+            .. tostring(uldaman and uldaman.chapter.small) .. " / " .. tostring(uldaman and uldaman.chapter.sub))
+    check(part and part:IsShown() and part.peopleCount == 3 and part.people[1].name:GetText() == "Mira"
+        and part.people[2].name:GetText() == "Borin" and part.people[2].note:GetText() == "until 22:40"
+        and not part.people[1].note:IsShown() and part.people[1]:IsShown(),
+        "below the heading who was there, the earliest first; who left early says when")
+    check(part and part.again:IsShown() and part.again:GetText() == "Again with Mira and Borin  ·  6 times in 30 days",
+        "and whether the same people came together again: " .. tostring(part and part.again:GetText()))
+    check(part and not part.note:IsShown(), "without the chronicle's bosses, no line of them")
+    local first = heads["Westfall"]
+    check(first and not first.parts[ns.UI.GroupHead].again:IsShown(), "the first time together says nothing of again")
     local met = found["Met Lysa"]
     check(met and met.crest and met.crest:IsShown() and not met.picture:IsShown() and met.story.detail == "in Uldaman, at level 31"
         and met.story.onClick, "a person met: their crest, where and at which level; a click leads to your story")
     check(found["You and Borin are now trusted"] and found["You and Borin are now trusted"].story.big
         and found["You and Lysa are now acquainted"] and not found["You and Lysa are now acquainted"].story.big,
         "a new bond tier is told, from Trusted on as a milestone")
-    local heads = bookFrames("chapter")
-    local evening
-    for _, head in ipairs(heads) do
-        evening = evening or (head.chapter.small == "19:05 – 23:10" and head)
-    end
-    check(evening and evening.chapter.sub == "4 h 5 min together", "a chapter per session of play, as in the chronicle")
-    check(not found["Archaedas defeated"], "a boss is no card of its own: the group's card tells it")
+    check(not found["Archaedas defeated"], "a boss without a clear is no card of its own")
 
-    -- The chronicle's bosses and deaths within the group's time stand on its card.
-    local from, finish = uldaman.story.from, uldaman.story.t
-    local Chronicle = ns.ChronicleService
+    -- The chronicle's clear, bosses and deaths within the group's time.
+    local from, finish
+    for _, run in ipairs(FamulusDB.groups) do
+        if run.demo and run.z[1] == "Uldaman" and run.z[2] == "Tanaris" then
+            from, finish = run.f, run.l
+        end
+    end
     local added = {
         { "boss", { name = "Revelosh", zone = "Uldaman", t = from + 600 } },
         { "death", { zone = "Uldaman", t = from + 900 } },
         { "death", { zone = "Uldaman", t = from + 1200 } },
-        { "boss", { name = "Archaedas", zone = "Uldaman", instance = "Uldaman", t = from + 3600 } },
+        { "boss", { name = "Archaedas", zone = "Uldaman", instance = "Uldaman", map = 70, firstEver = 1, t = from + 3600 } },
+        { "boss", { name = "Revelosh", zone = "Uldaman", t = from + 5400 } }, -- a second run, not cleared
+        { "boss", { name = "Gahz'rilla", zone = "Tanaris", t = from + 7200 } },
         { "boss", { name = "Hogger", zone = "Elwynn Forest", t = finish + 600 } }, -- after the group
         { "death", { zone = "Uldaman", who = "Mira", t = from + 1000 } }, -- a friend's own
     }
     for _, each in ipairs(added) do
-        Chronicle.Add(each[1], each[2])
+        ns.ChronicleService.Add(each[1], each[2])
     end
     mock.Advance(0.1)
-    found = {}
+    found, heads = {}, {}
     for _, event in ipairs(bookFrames("story")) do
         found[event.story.title] = event
     end
-    uldaman = found["On the road in Uldaman and Tanaris"]
-    check(uldaman and uldaman.story.note == "Uldaman cleared: Revelosh and Archaedas",
-        "the bosses by name, where they fell, and the clear: " .. tostring(uldaman and uldaman.story.note))
-    check(uldaman and uldaman.story.detail:find("  ·  3 bosses  ·  2 deaths$") ~= nil,
-        "the player's own deaths meanwhile, counted: " .. tostring(uldaman and uldaman.story.detail))
+    for _, head in ipairs(bookFrames("chapter")) do
+        heads[head.chapter.title] = head
+    end
+    uldaman = heads["Uldaman and Tanaris"]
+    part = uldaman and uldaman.parts[ns.UI.GroupHead]
+    local clear = found["Uldaman cleared"]
+    check(clear and clear.story.big and clear.story.texture == ns.UI.InstanceIcon(70) and clear.story.texture ~= nil
+        and clear.photo:IsShown() and clear.story.when == nil
+        and clear.story.detail == ns.FormatTime(from + 3600) .. "\nRevelosh  •  Archaedas",
+        "a clear is a milestone card of its own, never \"for the first time\", with the instance's icon, its time, "
+            .. "and the bosses of its own run: "
+            .. tostring(clear and clear.story.detail))
+    check(clear and clear.card:GetWidth() == 400 and clear.onLeft == nil and not clear.dot:IsShown() and not clear.tick:IsShown()
+        and clear.card.mockPoint[4] == (window.book.width - 400) / 2, "it stands alone in the middle of the line")
+    met = found["Met Lysa"]
+    check(clear and met and met.onLeft ~= nil and (met.top >= clear.top + clear.cardHeight or met.top + met.cardHeight <= clear.top),
+        "the other cards stay on their sides, above or below it, never beside it")
+    check(uldaman and uldaman.chapter.sub == "4 h 5 min  ·  4 bosses  ·  2 deaths",
+        "the head counts the bosses and the player's own deaths meanwhile: " .. tostring(uldaman and uldaman.chapter.sub))
+    check(part and part.note:IsShown() and part.note:GetText() == "Uldaman: Revelosh\nTanaris: Gahz'rilla",
+        "bosses outside a clear, a run without one included, are named below the heading: " .. tostring(part and part.note:GetText()))
     local entries = FamulusDB.chronicle.entries
     for _, each in ipairs(added) do
         for index = #entries, 1, -1 do
