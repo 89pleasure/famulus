@@ -48,6 +48,8 @@ ChronicleService.abilities = {
     { id = "shadowguard", class = "PRIEST", spell = 18137 }, -- 20, troll
     { id = "chastise", class = "PRIEST", spell = 1277331 }, -- 20, dwarf
     { id = "darkSacrifice", class = "PRIEST", spell = 1277324 }, -- 20, undead
+    -- Shaman; the totems are items (Data/Items.lua), Ghost Wolf is the trainer's
+    { id = "ghostWolf", class = "SHAMAN", spell = 2645 }, -- 20
     -- Mage
     { id = "polymorphPig", class = "MAGE", spell = 28272 }, -- 60
     -- Warlock

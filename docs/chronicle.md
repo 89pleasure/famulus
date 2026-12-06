@@ -441,7 +441,8 @@ picture-book look are built and checked against the mock only.
       table names the level per row. The class mounts (paladin, warlock) are milestones with the
       horseshoe like riding. The Forsaken paladin's steeds are `also` of `warhorse` and
       `charger`; the sentence then names the main spell. The shaman's totems are items (see
-      "Special items"). Moonkin is a talent, not a quest; a talent reset and relearning it
+      "Special items"); Ghost Wolf (2645, level 20) is the trainer's, taken for the shaman
+      since 2026-12-06 as cat form is for the druid. Moonkin is a talent, not a quest; a talent reset and relearning it
       writes nothing again. Poisons fall back on skill line 40.
       - The IDs come from Wowhead (Classic and Forever) and warcraft.wiki.gg, researched by the
         assistant; none checked in game. `/fam test` names every spell and item the client does
