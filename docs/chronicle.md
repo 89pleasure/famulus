@@ -94,6 +94,16 @@ picture-book look are built and checked against the mock only.
     the chronicle and switches it (`book:SetLayout("singleRow" | "zigzag")`): the cards are made
     once and never freed, so two books would hold every card twice. The settings' pictures stay
     zigzag (two cards side by side fit the low stage). Checked against the mock only.
+  - **By kind (since 2026-12-07, the owner's request):** Everyone, My journey and Friends carry
+    a dropdown at the right of the row above the book (`window.kindFilter`, 180 px, tab flag
+    `kinds`): "All events" or one group of kinds (`KIND_GROUPS` in
+    `UI/Window/Areas/Chronicle.lua`, texts `c_kind_<id>`): progress (levels, abilities and
+    riding, professions, milestones, achievements, PvP ranks, joined), dungeons and bosses,
+    deaths, travel (zones only), items. Groups, because players tell "skill" from "profession"
+    poorly; one group at a time. Narrowed, its text stands in the accent; a group with nothing
+    in the book says `c_empty_kind`. It combines with the friend and the character chosen, and
+    another tab, page or closing the window forgets it (`chronicleKind`). The rail's week is not
+    narrowed. Checked against the mock only.
   - **Bundle repeats:** If deaths in the same zone or level-ups of the same friend follow
     each other directly in the book, they share one card (`SameRun`, `ChronicleRun` in
     `UI/ChronicleEntries.lua`; sentence from `ChronicleService.TextRun`): "Fallen 3 times in

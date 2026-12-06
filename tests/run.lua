@@ -4811,6 +4811,25 @@ do -- a click on a friend narrows the book to them, a second one widens it again
         and not window.book.events[2].onLeft and window.book.events[3].onLeft
         and window.book.events[1].dot:IsShown() and window.book.events[1].tick:IsShown(),
         "show all brings the whole book back, cards on both sides again, each dot beside its card, in the same card frames")
+    do -- the dropdown narrows the book to a kind of event; "All events" lifts it
+        local box = window.kindFilter
+        check(box:IsVisible() and box.dropdown.text:GetText() == "All events", "every book of events offers a choice of kinds")
+        box.choose("deaths")
+        local stories = bookFrames("story")
+        local onlyDeaths = #stories > 0 and #stories < 6
+        for _, frame in ipairs(stories) do
+            onlyDeaths = onlyDeaths and frame.story.kind == "death"
+        end
+        check(onlyDeaths and box.dropdown.text:GetText() == "Deaths", "narrowed to deaths, the book shows deaths alone and says so")
+        box.choose("items")
+        check(#bookFrames("story") == 0 and not window.book:IsVisible() and window.kindFilter:IsVisible(),
+            "a kind not in the book leaves it empty, with the dropdown still there to widen it")
+        mock.Click(tabButton("My journey"))
+        check(window.kindFilter.dropdown.text:GetText() == "All events", "another tab forgets the choice")
+        mock.Click(tabButton("Everyone"))
+        box.choose("all")
+        check(#bookFrames("story") == 6, "all events bring the whole book back")
+    end
     local host = CreateFrame("Frame")
     host:Hide() -- out of sight, so bookFrames does not count it
     local single = ns.UI.SingleRowBook(host, 600)
