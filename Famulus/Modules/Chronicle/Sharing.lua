@@ -605,7 +605,8 @@ end
 -- A fresh entry of the player's own goes to every linked friend, and the
 -- statistics after it.
 local function OnChronicleChanged(entry)
-    if not sharing.enabled or not entry or entry.demo or entry.who or entry.c ~= Chronicle.Character() then
+    if not sharing.enabled or not entry or entry.demo or entry.who or entry.c ~= Chronicle.Character()
+        or Chronicle.PRIVATE[entry.k] then
         return
     end
     local text, count = Codec.EncodeEntry(entry, nil, Chronicle.OwnBefore(entry)), 0

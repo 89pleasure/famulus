@@ -119,6 +119,25 @@ local function Count(n)
     return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n)
 end
 
+-- Copper as the game writes money with its coin letters ("12g 3s", "12G 3S"
+-- on a German client), without the coins that are 0.
+local function Money(copper)
+    copper = math.max(0, math.floor(tonumber(copper) or 0))
+    local parts = {}
+    for _, coin in ipairs({
+        { 10000, GOLD_AMOUNT_SYMBOL or "g" },
+        { 100, SILVER_AMOUNT_SYMBOL or "s" },
+        { 1, COPPER_AMOUNT_SYMBOL or "c" },
+    }) do
+        local count = math.floor(copper / coin[1])
+        copper = copper - count * coin[1]
+        if count > 0 or (coin[1] == 1 and #parts == 0) then
+            parts[#parts + 1] = Count(count) .. coin[2]
+        end
+    end
+    return table.concat(parts, " ")
+end
+
 -- title(entry): the headline. detail(entry): the line below it, or nil.
 -- An entry with `who` tells of a friend and names them in the headline.
 local kinds = {
@@ -287,6 +306,18 @@ local kinds = {
             return e.level and L.c_at_level:format(tonumber(e.level) or 0) or nil
         end,
     },
+    -- Gold the player put into the guild bank (OwnJourney.lua).
+    deposit = {
+        title = function(e)
+            if e.who then
+                return L.c_their_deposit:format(Label(e), Money(e.money))
+            end
+            return L.c_deposit:format(Money(e.money))
+        end,
+        detail = function(e)
+            return e.level and L.c_at_level:format(tonumber(e.level) or 0) or nil
+        end,
+    },
     -- Famulus is new on this account; friends and guild can welcome them
     -- (written once, when sharing is first on: Modules/Chronicle/Sharing.lua).
     joined = {
@@ -360,6 +391,12 @@ function ChronicleTextService.TextRun(run, anonymous)
         end
         -- shortcut: the newest death's group stands for the run; fine while a wipe keeps one group
         detail = Join(detail, Party(newest))
+    elseif newest.k == "deposit" then
+        local sum = 0
+        for _, entry in ipairs(run) do
+            sum = sum + (tonumber(entry.money) or 0)
+        end
+        title = ns.Plural("c_deposits", count):format(Money(sum), count)
     elseif newest.k == "zone" then
         -- Only the book bundles zones, and it names the person in the card's strip.
         title = ns.Plural("c_zones", count):format(count)

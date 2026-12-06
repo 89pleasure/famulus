@@ -21,6 +21,10 @@
 --                                       -- is, see WIDTHS; without, as wide as can be
 --           big = true,                 -- a milestone: accent border and mark
 --           onClick = function() end,   -- optional: what a click on the card does
+--           note = true,                -- optional: a value rather than a story (gold
+--                                       -- put into the guild bank): one line on the
+--                                       -- book's line, no card; it shows texture,
+--                                       -- title and when, the book's own look
 --           ...                       -- whatever its content reads
 --       } },
 --   } }
@@ -71,6 +75,7 @@ UI.BookPad = PAD
 local HEAD_TOP, HEAD_BOTTOM = 6, 16 -- room above and below a chapter's heading
 local HEAD_GAP = 16 -- between the place and the words beside it
 local CHAPTER_GAP = 16 -- below a chapter's last card
+local NOTE_H, NOTE_ICON, NOTE_PAD, NOTE_GAP = 24, 16, 8, 6 -- a note: one line on the book's line
 local ROUTE_GAP, ROUTE_H, ROUTE_PAD = 8, 22, 9 -- the route below a heading
 local ROUTE_ARROW = 10 -- the arrow between two zones of the route
 local ROUTE_STEP = 6 -- between a plate and an arrow
@@ -411,11 +416,58 @@ local function CreateEvent(book)
     return event
 end
 
+-- A note's line, made the first time a frame shows one: picture, title and
+-- time on a narrow card that sits across the book's line. The card follows
+-- picture and time, which follow the title, so a font that loads late
+-- (docs/window.md, "Font") still fits.
+local function CreateNote(event)
+    local note = CreateFrame("Frame", nil, event)
+    note:SetHeight(NOTE_H)
+    note.title = UI.Text(note, 12, "textDim", "medium")
+    note.title:SetWordWrap(false)
+    note.picture = note:CreateTexture(nil, "ARTWORK")
+    note.picture:SetSize(NOTE_ICON, NOTE_ICON)
+    note.picture:SetTexCoord(0.1, 0.9, 0.1, 0.9) -- without the game icon's own frame
+    note.picture:SetPoint("RIGHT", note.title, "LEFT", -NOTE_GAP, 0)
+    note.when = UI.Text(note, 11, "textMuted")
+    note.when:SetPoint("LEFT", note.title, "RIGHT", NOTE_GAP + 2, 0)
+    note:SetPoint("LEFT", note.picture, "LEFT", -NOTE_PAD, 0)
+    note:SetPoint("RIGHT", note.when, "RIGHT", NOTE_PAD, 0)
+    UI.Card(note, "card", "cardBorder") -- colours only: the book's cards keep theirs
+    event.note = note
+    return note
+end
+
+-- Fills the frame with a note, its line centred on the book's line at
+-- `center`. Sets event.cardHeight, as EventSet does.
+local function NoteSet(event, story, center)
+    event.story = story
+    local note = event.note or CreateNote(event)
+    event.card:Hide()
+    UI.SetDot(event.dot, DOTS.low, false)
+    event.tick:Hide()
+    note.picture:SetTexture(story.texture)
+    note.title:SetText(story.title or "")
+    note.when:SetText(story.when or "")
+    -- The title stands off the middle by half of what time and picture add on
+    -- either side, so that the whole line is centred.
+    local shift = (UI.TextWidth(note.when) + 2 - NOTE_ICON) / 2
+    note.title:ClearAllPoints()
+    note.title:SetPoint("CENTER", event, "TOPLEFT", math.floor(center - shift + 0.5), -NOTE_H / 2)
+    note:Show()
+    event.cardHeight = NOTE_H
+    event:SetHeight(NOTE_H)
+end
+
 -- Fills the card `column` wide; the layout places card, dot and stroke.
 -- Sets event.cardHeight.
 local function EventSet(event, story, column)
     event.story = story
     local card = event.card
+    card:Show()
+    if event.note then
+        event.note:Hide()
+    end
 
     -- What the card holds is the feature's: its builder fills a frame of
     -- its own, and the card is as high as that needs.
@@ -447,15 +499,20 @@ local function EventSet(event, story, column)
     event:SetHeight(cardHeight)
 end
 
--- The book's next event frame, filled with `story` `column` wide.
-local function NextEvent(book, story, column)
+-- The book's next event frame, filled with `story` `column` wide, or with
+-- its note on the line at `center`.
+local function NextEvent(book, story, column, center)
     book.used = book.used + 1
     local event = book.events[book.used]
     if not event then
         event = CreateEvent(book)
         book.events[book.used] = event
     end
-    EventSet(event, story, column)
+    if story.note then
+        NoteSet(event, story, center)
+    else
+        EventSet(event, story, column)
+    end
     return event
 end
 
@@ -485,33 +542,44 @@ local ZIGZAG = { gap = GAP }
 function ZIGZAG.Lay(book, stories, top, center)
     local columnY, lastDot = { top, top }, nil
     local half = (book.width - AXIS) / 2
-    for position, story in ipairs(stories) do
-        local onLeft = position % 2 == 1
-        local event = NextEvent(book, story, math.floor(half * (WIDTHS[story.weight] or 1) + 0.5))
-        event.onLeft = onLeft
-        local height = event.cardHeight
-        if onLeft then
-            event.card:SetPoint("TOPRIGHT", event, "TOPLEFT", half, 0)
+    local cards = 0
+    for _, story in ipairs(stories) do
+        if story.note then
+            -- Across the line, below both sides: the next card begins under it.
+            local event = NextEvent(book, story, nil, center)
+            event.onLeft = nil
+            local y = PlaceEvent(book, event, math.max(columnY[1], columnY[2]))
+            columnY[1], columnY[2] = y + NOTE_H + GAP, y + NOTE_H + GAP
+            lastDot = y + NOTE_H
         else
-            event.card:SetPoint("TOPLEFT", event, "TOPRIGHT", -half, 0)
+            cards = cards + 1
+            local onLeft = cards % 2 == 1
+            local event = NextEvent(book, story, math.floor(half * (WIDTHS[story.weight] or 1) + 0.5))
+            event.onLeft = onLeft
+            local height = event.cardHeight
+            if onLeft then
+                event.card:SetPoint("TOPRIGHT", event, "TOPLEFT", half, 0)
+            else
+                event.card:SetPoint("TOPLEFT", event, "TOPRIGHT", -half, 0)
+            end
+            local dot = DOTS[story.weight] or story.big and DOTS.high or DOTS.medium
+            UI.SetDot(event.dot, dot, true)
+            DotLook(event.dot, story)
+            event.dot:ClearAllPoints()
+            event.dot:SetPoint("CENTER", event, "TOPLEFT", center, -height / 2)
+            event.tick:SetSize(AXIS / 2 - dot / 2, UI.Pixel(event))
+            event.tick:ClearAllPoints()
+            event.tick:SetPoint(onLeft and "RIGHT" or "LEFT", event.dot, onLeft and "LEFT" or "RIGHT", 0, 0)
+            event.tick:Show()
+            local side = onLeft and 1 or 2
+            local y = columnY[side]
+            if lastDot then
+                y = math.max(y, lastDot + DOT_GAP - height / 2)
+            end
+            y = PlaceEvent(book, event, y)
+            lastDot = y + height / 2
+            columnY[side] = y + height + GAP
         end
-        local dot = DOTS[story.weight] or story.big and DOTS.high or DOTS.medium
-        UI.SetDot(event.dot, dot, true)
-        DotLook(event.dot, story)
-        event.dot:ClearAllPoints()
-        event.dot:SetPoint("CENTER", event, "TOPLEFT", center, -height / 2)
-        event.tick:SetSize(AXIS / 2 - dot / 2, UI.Pixel(event))
-        event.tick:ClearAllPoints()
-        event.tick:SetPoint(onLeft and "RIGHT" or "LEFT", event.dot, onLeft and "LEFT" or "RIGHT", 0, 0)
-        event.tick:Show()
-        local side = onLeft and 1 or 2
-        local y = columnY[side]
-        if lastDot then
-            y = math.max(y, lastDot + DOT_GAP - height / 2)
-        end
-        y = PlaceEvent(book, event, y)
-        lastDot = y + height / 2
-        columnY[side] = y + height + GAP
     end
     return math.max(columnY[1], columnY[2]) - GAP
 end
@@ -519,21 +587,24 @@ end
 -- One column: every card one width, centred on the line, which runs
 -- behind the cards and fades out above the first and below the last. The
 -- dots sit in the gaps between the cards, all of one size, no stroke.
+-- A note sits on the line like a card, without a dot of its own.
 local SINGLE_ROW = { gap = SINGLE_GAP, fades = true }
 
 function SINGLE_ROW.Lay(book, stories, top, center)
     local column = math.min(SINGLE_W, book.width)
     local y = top
     for position, story in ipairs(stories) do
-        local event = NextEvent(book, story, column)
+        local event = NextEvent(book, story, column, center)
         event.onLeft = nil -- the frame may have stood in the zigzag before (SetLayout)
-        event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - column) / 2 + 0.5), 0)
-        event.tick:Hide()
-        -- The dot in the gap above the card; the first has none.
-        UI.SetDot(event.dot, DOTS.low, position > 1)
-        DotLook(event.dot, story)
-        event.dot:ClearAllPoints()
-        event.dot:SetPoint("CENTER", event, "TOPLEFT", center, SINGLE_GAP / 2)
+        if not story.note then
+            event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - column) / 2 + 0.5), 0)
+            event.tick:Hide()
+            -- The dot in the gap above the card; the first has none.
+            UI.SetDot(event.dot, DOTS.low, position > 1)
+            DotLook(event.dot, story)
+            event.dot:ClearAllPoints()
+            event.dot:SetPoint("CENTER", event, "TOPLEFT", center, SINGLE_GAP / 2)
+        end
         y = PlaceEvent(book, event, y) + event.cardHeight + SINGLE_GAP
     end
     return y - SINGLE_GAP

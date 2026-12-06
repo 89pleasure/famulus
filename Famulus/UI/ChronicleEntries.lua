@@ -131,8 +131,8 @@ function UI.ChronicleEvent(entry)
 end
 
 -- Whether two entries next to each other in the book tell the same thing
--- again: deaths in one place, zones one discovered, or levels of one
--- friend. They then share a card. The player's own level-ups stay
+-- again: deaths in one place, zones one discovered, deposits into the guild
+-- bank, or levels of one friend. They then share a card (a deposit: a note). The player's own level-ups stay
 -- milestones of their own.
 local function SameRun(a, b)
     local kindA = a.k == "friendLevel" and "level" or a.k
@@ -143,7 +143,7 @@ local function SameRun(a, b)
     if kindA == "death" then
         return a.zone == b.zone
     end
-    if kindA == "zone" then
+    if kindA == "zone" or kindA == "deposit" then
         return true
     end
     return kindA == "level" and a.who ~= nil
@@ -287,6 +287,8 @@ local function ChronicleRun(run)
     event.chip = event.chip or { text = me }
     CardReaction(event, run)
     event.content = UI.ChronicleCard
+    -- A value rather than a story: one line on the book's line, no card.
+    event.note = event.kind == "deposit" or nil
     return event
 end
 

@@ -626,8 +626,43 @@ picture-book look are built and checked against the mock only.
       for zones too; before `INV_Misc_Map_01`); weight medium; reactions
       `clap cheer heart`; a switch in the live feed (on). Shared with friends. Checked against
       the mock only.
+  - **Gold put into the guild bank (the owner's request, 2026-12-06; checked against the mock
+    only):** `ownJourney` hooks `DepositGuildBankMoney` (`feature:HookFunction`, only if the
+    client has it), which Blizzard's guild bank and its money dialog call. The hook comes with
+    the call, before the server takes the gold or refuses it, so it waits for `PLAYER_MONEY` to
+    show the money gone, within 10 seconds (`DEPOSIT_WAIT`, no timer). Then two things, the
+    owner's choice against spam in big guilds:
+    - **Each deposit stays with the player:** kind `deposit`, `{ money = <copper>, level }`,
+      "Deposited 50g in the guild bank", the coins in the client's letters (`GOLD_AMOUNT_SYMBOL`
+      and so on, `Money` in `ChronicleTextService.lua`). Never sent nor caught up on
+      (`ChronicleService.PRIVATE`, which `OwnSince`, `OwnBefore` and `Sharing.lua` skip, so the
+      gap check never asks for one), not in the codec's `FIELDS`, no switch in the live feed, so
+      no card, and no reactions. In the book a **note** instead of a card (see below);
+      deposits in a row share one ("Deposited 120g in the guild bank (3 times)", `c_deposits`).
+    - **Its total's milestones are shared:** `FamulusCharDB.donated` adds up the copper, and
+      the total passing a mark of `ChronicleService.countedMilestones` (`Data/Milestones.lua`:
+      milestones Famulus counts itself, the same fields as the statistics' rows but `stat`; here
+      `donated`, 1, 10, 100, 200, 500, 1000, 2000, 5000, 10000 gold) is an ordinary `milestone`
+      entry, "Gold given to the guild: 100" (`c_ms_donated`): shared, the live feed's switch
+      "Milestones", reactions, the coins as its picture. Counted from the first deposit with
+      this version, so the first mark is news; the game keeps no statistic of it that we know.
+    Option `deposits` of `ownJourney` ("Guild bank deposits", on) records neither. Others'
+    deposits from the guild bank's money log were rejected (only while someone has the bank
+    open, coarse times). **Guild bank in Forever:** Blizzard's guild bank UI loads for
+    `mainline` (`[Family]\Blizzard_GuildBankUI.lua`), and Forever counts as mainline (the auction
+    house's `.toc` allows only `mainline, cata, mists` and still has files for `camelot`);
+    whether the server has it on (`C_GuildBank.IsGuildBankEnabled`) and whether the hook fires
+    is not checked in game.
+  - **Notes in the book (the owner's idea, 2026-12-06; checked against the mock only, not seen
+    in game):** a value rather than a story (so far a deposit; meant for currencies too) is no
+    card but one line across the book's line: the game icon (16 px), the title, the time, on a
+    narrow card 24 px tall (`story.note`, set in `ChronicleRun`; `CreateNote`, `NoteSet` in
+    `UI/Book/Layout.lua`). The book draws it itself, no content builder. In the zigzag it sits
+    below both sides and the next card begins under it; in the single row it takes a card's
+    place, without a dot. The line's card follows the title through anchors, so a font that
+    loads late still fits; only the centring uses a measured width.
   - Two entries of the same kind in the same second count as a duplicate, unless they differ
-    in `skill`, `rank`, `ability`, `item` or `milestone`. A friend's entry keeps the time the friend wrote
+    in `skill`, `rank`, `ability`, `item`, `milestone`, `count` or `money`. A friend's entry keeps the time the friend wrote
     (see "Numbers and times that come in" in [sharing.md](sharing.md)).
 - **Sample entries (2026-11-19):** `/fam chronicle demo` writes 21 made-up entries over three
   days (own ones and from two made-up friends, every kind at least once; since 2026-11-23 also

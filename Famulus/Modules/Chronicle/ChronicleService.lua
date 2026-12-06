@@ -64,12 +64,23 @@ local characterClass -- its class as the game names it in code ("MAGE")
 -- data: Modules/Chronicle/Data/ (Abilities.lua, Items.lua, FinalBosses.lua,
 -- Milestones.lua).
 function ChronicleService.Milestone(id)
-    for _, milestone in ipairs(ChronicleService.milestones) do
-        if milestone.id == id then
-            return milestone
+    for _, list in ipairs({ ChronicleService.milestones, ChronicleService.countedMilestones }) do
+        for _, milestone in ipairs(list) do
+            if milestone.id == id then
+                return milestone
+            end
         end
     end
     return nil
+end
+
+-- Kinds that stay with the player: never sent to friends, nor caught up on
+-- (OwnSince, OwnBefore, Sharing.lua). Gold put into the guild bank: in a big
+-- guild every deposit would be news; friends hear of its milestones instead.
+ChronicleService.PRIVATE = { deposit = true }
+
+local function Shared(entry)
+    return entry.who == nil and entry.c == character and not entry.demo and not ChronicleService.PRIVATE[entry.k]
 end
 
 function ChronicleService.Item(itemID)
@@ -237,7 +248,8 @@ function ChronicleService.Add(kind, entry)
         end
         if old.k == kind and old.who == entry.who and old.c == entry.c and old.skill == entry.skill
             and old.rank == entry.rank and old.ability == entry.ability
-            and old.item == entry.item and old.milestone == entry.milestone then
+            and old.item == entry.item and old.milestone == entry.milestone
+            and old.count == entry.count and old.money == entry.money then
             return ToldAgain(old, entry)
         end
     end
@@ -264,7 +276,7 @@ function ChronicleService.OwnSince(since, limit)
         if #found >= limit and entry.t > found[#found].t then
             break
         end
-        if entry.who == nil and entry.c == character and not entry.demo then
+        if Shared(entry) then
             found[#found + 1] = entry
         end
     end
@@ -279,7 +291,7 @@ function ChronicleService.OwnBefore(entry)
     local found = false
     for i = #entries, 1, -1 do
         local each = entries[i]
-        if found and each.who == nil and each.c == character and not each.demo then
+        if found and Shared(each) then
             return each.t
         end
         found = found or each == entry
