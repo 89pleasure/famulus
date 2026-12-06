@@ -833,10 +833,14 @@ picture-book look are built and checked against the mock only.
     `React` moves the count of the reaction given (new +1, replaced −1/+1, taken back −1;
     sample entries never), so it is "friends' entries the character reacts to so", kept past
     `Trim`. No count from before: the chronicle does not note which own character reacted.
+    Since the counts, an entry notes who gave its reaction (`entry.mineBy`, the playing
+    character); only that character's count goes down when it is replaced or taken back, so an
+    alt or a reaction from before the counts takes nothing from it.
     The guild bank: `ownJourney` hooks `DepositGuildBankMoney` (every way to deposit ends there;
     Forever loads `Blizzard_GuildBankUI`'s mainline files) and counts the copper once
     `PLAYER_MONEY` shows it left the bags, within 10 s (`DEPOSIT_WAIT`), so a refused deposit
-    does not count. Not used: the bank's money log, which names every depositor but only with
+    does not count; a second deposit within that time adds to the first. A counted deposit
+    fires `CHRONICLE_CHANGED`, so an open hall of fame shows it. Not used: the bank's money log, which names every depositor but only with
     the bank open and only the latest entries.
   - **Window:** `UI.RankingBoard` (`UI/Widgets/Ranking.lua`, `tab.ranking` in
     `UI/Window/Areas/Chronicle.lua`, drawn in `Render`): two categories to a row, each a `card`

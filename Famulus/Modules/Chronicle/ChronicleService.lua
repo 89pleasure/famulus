@@ -26,7 +26,8 @@
 -- An entry about a friend carries `who` (their character name) instead
 -- of `c`, and `via` (who passed it on) when it did not come from them.
 -- Reactions (see REACTIONS): on a friend's entry the player's own is
--- `mine`, and `told` what the friend was last told of it; on an own entry
+-- `mine` (given by the character `mineBy`, for its counts), and `told`
+-- what the friend was last told of it; on an own entry
 -- `r` = { ["<character name>"] = "<reaction>" } holds those received, and
 -- `heard` = { ["<character name>"] = true } whose were announced (the live
 -- feed shows a person's reaction to an entry once, not again when changed).
@@ -495,10 +496,15 @@ function ChronicleService.React(entry, on)
         return
     end
     if not entry.demo then
-        AddToCount(entry.mine, -1)
+        -- The chronicle is the account's, the counts the character's: only
+        -- the one who gave a reaction (since the counts came) gets it back.
+        if entry.mineBy == character then
+            AddToCount(entry.mine, -1)
+        end
         AddToCount(reaction, 1)
     end
     entry.mine = reaction
+    entry.mineBy = reaction and character or nil
     ns:Fire("CHRONICLE_CHANGED")
     ns:Fire("CHRONICLE_REACTED", entry)
 end
@@ -749,6 +755,7 @@ end
 function ChronicleService.Deposited(copper)
     if type(copper) == "number" and copper > 0 then
         AddToCount("bank", copper)
+        ns:Fire("CHRONICLE_CHANGED")
     end
 end
 

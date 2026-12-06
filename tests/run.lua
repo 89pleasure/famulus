@@ -3145,9 +3145,17 @@ do
     check(Chronicle.Counts().sad == 0 and Chronicle.Counts().heart == 1, "another reaction in its place moves the count")
     Chronicle.React(theirs, false)
     check(Chronicle.Counts().heart == 0, "a reaction taken back no longer counts")
+    Chronicle.React(theirs, true)
+    theirs.mineBy = "Elsewhere Alt" -- given by another of the account's characters
+    Chronicle.React(theirs, "heart")
+    check(Chronicle.Counts().sad == 1 and Chronicle.Counts().heart == 1,
+        "a reaction another character gave is not taken from this one's count")
+    Chronicle.React(theirs, false)
+    check(Chronicle.Counts().heart == 0 and theirs.mineBy == nil, "the reaction given in its place is this one's to take back")
+    FamulusCharDB.counts = nil
     local sample = Chronicle.Sample("death")
     Chronicle.React(sample, true)
-    check(Chronicle.Counts().sad == 0, "a sample entry counts for nothing")
+    check((Chronicle.Counts().sad or 0) == 0, "a sample entry counts for nothing")
 
     mock.state.money = 100000
     DepositGuildBankMoney(30000)
@@ -3161,6 +3169,13 @@ do
     mock.state.money = mock.state.money - 5000
     mock.Fire("PLAYER_MONEY")
     check(Chronicle.Counts().bank == 30000, "a deposit the server refused lapses, and later spending is no deposit")
+    DepositGuildBankMoney(1000)
+    DepositGuildBankMoney(2000) -- before the first has left the bags
+    mock.state.money = mock.state.money - 1000
+    mock.Fire("PLAYER_MONEY")
+    mock.state.money = mock.state.money - 2000
+    mock.Fire("PLAYER_MONEY")
+    check(Chronicle.Counts().bank == 33000, "two deposits in quick succession both count")
 
     local stats, statistics = FamulusDB.chronicle.stats, mock.state.statistics
     FamulusDB.chronicle.stats = {}

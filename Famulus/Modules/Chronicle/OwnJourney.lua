@@ -270,7 +270,13 @@ function journey:OnEnable()
     -- Every way to put money into the guild bank ends here (Blizzard_GuildBankUI).
     if DepositGuildBankMoney and GetMoney then
         self:HookFunction("DepositGuildBankMoney", function(copper)
-            if not ns.IsSecret(copper) and type(copper) == "number" and copper > 0 then
+            if ns.IsSecret(copper) or type(copper) ~= "number" or copper <= 0 then
+                return
+            end
+            -- A second deposit before the first has left adds to it.
+            if deposit and GetTime() - deposit.at <= DEPOSIT_WAIT then
+                deposit.copper, deposit.at = deposit.copper + copper, GetTime()
+            else
                 deposit = { copper = copper, money = GetMoney(), at = GetTime() }
             end
         end)
