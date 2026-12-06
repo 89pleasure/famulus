@@ -101,7 +101,7 @@ guild channel), only known fields; `|` and control characters are removed.
   (`FamulusDB.chronicle.links`; a direct answer only comes from someone who has the player on
   the friends list or in the guild, which proves friendship on both sides). So nothing arrives
   about strangers. Per person only one friend is asked per session, and `R` is only
-  accepted from them. Relayed entries carry `via` (shown as "via <Name>") and do not move
+  accepted from them. Relayed entries carry `via` (not shown since 2026-12-06, the owner: purely technical; until then "via <Name>" in the detail line) and do not move
   the read pointer for the direct greeting (`NewestFrom(who)` without `withRelayed`), otherwise
   a lasting gap would appear if the relayer had missed something themselves. Limits:
   a friend could fake entries about others, and a modified addon could ask about anyone;

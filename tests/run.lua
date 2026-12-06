@@ -4034,7 +4034,8 @@ for _, entry in ipairs(Chronicle.Entries()) do
     end
 end
 check(relayed and relayed.who == "Varian Wrynn" and relayed.via == "Thrall Hellscream" and relayed.k == "death"
-    and select(2, Chronicle.Text(relayed)) == "at level 30  ·  via Thrall Hellscream", "a passed-on entry names who passed it on; one about a stranger is dropped")
+    and select(2, Chronicle.Text(relayed)) == "at level 30",
+    "a passed-on entry keeps who passed it on, but the card does not say so; one about a stranger is dropped")
 check(Chronicle.NewestFrom("Varian Wrynn") == 0 and Chronicle.NewestFrom("Varian Wrynn", true) == relayedAt,
     "a passed-on entry does not move the mark the person answers to")
 local before = #Chronicle.Entries()
@@ -4576,61 +4577,89 @@ check(events[2].top > events[1].top and events[2].top < events[1].top + events[1
     "each side runs on by itself: a card reaches into the height of the one across, the dots keep apart")
 check(events[1].story.chip and events[1].story.chip.text == "Jaina Proudmoore" and events[1].story.chip.class == nil
     and events[1].chipText:GetText() == "Jaina Proudmoore" and events[1].foot == nil
-    and events[2].strip:IsShown() and events[2].chipText:GetText() == (Chronicle.Character() or ""),
-    "every card names whose event it is in its strip, not in the headline; the player's own name their character")
+    and events[2].chipText:IsShown() and events[2].chipText:GetText() == (Chronicle.Character() or ""),
+    "every card names whose event it is above it, not in the headline; the player's own name their character")
 check(not events[1].number:IsShown() and not events[1].icon:IsShown()
     and events[1].photo:IsShown() and not events[1].dim:IsShown() and events[1].story.texture == ns.UI.gameIcons.level20
     and events[1].story.weight == "high" and events[1].bar:IsShown()
-    and events[1].bar:GetHeight() == 22 and events[1].bar.mockPoint[1] == "TOPLEFT" and events[1].bar.mockPoint[3] == -6,
+    and events[1].bar:GetHeight() == 22 and events[1].bar.mockPoint[1] == "TOPLEFT" and events[1].bar.mockPoint[5] < -6,
     "level 20 shows its own icon of the game, the number in it; a friend's weighs high too, its mark short at the top")
 check(events[6].story.weight == "high" and events[6].bar:IsShown() and events[6].number:GetText() == "13"
     and events[3].story.kind == "boss" and events[3].story.weight == "high" and events[3].bar:IsShown()
     and events[2].story.weight == "medium" and not events[2].bar:IsShown()
     and events[6].card:GetHeight() > events[2].card:GetHeight() and events[6].picture:GetWidth() > events[2].picture:GetWidth(),
     "level-ups and bosses weigh high: a larger card with the mark of an active card")
-check(events[4].story.kind == "death" and events[4].story.weight == "low" and events[5].story.weight == "low"
-    and events[4].picture:GetWidth() < events[2].picture:GetWidth() and events[2].picture:GetWidth() < events[6].picture:GetWidth()
+check(events[4].story.kind == "death" and events[4].story.weight == "medium"
+    and events[4].picture:GetWidth() == events[2].picture:GetWidth() and events[2].picture:GetWidth() < events[6].picture:GetWidth()
     and events[4].picture.mockPoint[4] == events[6].picture.mockPoint[4],
-    "deaths and new zones weigh low; the picture grows with the weight and stands at the left")
+    "a death weighs medium, as friends react to it; the picture grows with the weight and stands at the left")
+check(events[5].story.kind == "zone" and events[5].story.weight == "low" and events[5].story.line
+    and not events[5].shape.border.parts[1]:IsShown() and events[5].shape.fill.parts[1]:IsShown() and events[5].sheen == nil
+    and events[5].lineWhen.mockPoint[1] == "TOPRIGHT"
+    and events[5].lineWho.mockPoint[1] == "TOPLEFT" and events[5].lineWho.mockPoint[5] == 0
+    and events[5].picture.mockPoint[5] < -(8 + 7)
+    and events[5].lineRows[1]:IsShown() and events[5].lineRows[1]:GetText() == "Discovered Westfall" and not events[5].lineRows[2]
+    and events[5].picture:IsShown() and events[5].picture:GetWidth() == 28 and events[5].photo:IsShown()
+    and events[5].story.texture == ns.UI.gameIcons.zone
+    and events[5].lineWhen:GetText():match("^%d%d:%d%d$") ~= nil and events[5].lineWho:GetText() == (Chronicle.Character() or "")
+    and events[5].lineRows[1].mockPoint[5] < 0 and events[5].cardHeight < events[2].cardHeight
+    and events[5].card:GetWidth() == events[2].card:GetWidth() and events[5].story.whose == Chronicle.Character()
+    and events[5].card.mockPoint[1] == (events[5].onLeft and "TOPRIGHT" or "TOPLEFT"),
+    "a zone discovered is no card: like one with its head outside, whose and when above a ground with the small picture and what happened, without the level, as wide as a medium card")
+do -- several zones in a row: one line each, the picture as small as for one
+    local part = CreateFrame("Frame")
+    local one = ns.UI.ChronicleLine(part, { kind = "zone", whose = "Mira", when = "20:02", title = "Discovered A" }, 278)
+    local height = ns.UI.ChronicleLine(part, { kind = "zone", whose = "Mira", when = "20:02 – 21:14", count = 3,
+        lines = { "Discovered A", "Discovered B", "Discovered C" } }, 278)
+    check(part.lineRows[3]:IsShown() and part.lineRows[3]:GetText() == "Discovered C" and part.lineRows[2].mockPoint[5] < part.lineRows[1].mockPoint[5]
+        and part.picture:GetHeight() == 28 and part.picture.mockPoint[1] == "TOPLEFT" and height > one,
+        "a bundle of zones names each on a line of its own; the picture keeps its size at the top")
+    ns.UI.ChronicleLine(part, { kind = "zone", whose = "Mira", when = "20:02", title = "Discovered A" }, 278)
+    check(not part.lineRows[2]:IsShown(), "a line used again hides the rows it no longer needs")
+end
 do
     local same = true
     for index = 1, 6 do
         local picture, title = events[index].picture, events[index].title
-        same = same and title.mockPoint[4] - picture.mockPoint[4] - picture:GetWidth()
-            == events[1].title.mockPoint[4] - events[1].picture.mockPoint[4] - events[1].picture:GetWidth()
+        same = same and (index == 5 or title.mockPoint[4] - picture.mockPoint[4] - picture:GetWidth()
+            == events[1].title.mockPoint[4] - events[1].picture.mockPoint[4] - events[1].picture:GetWidth())
     end
-    check(same and events[2].title.mockPoint[5] == events[1].title.mockPoint[5],
-        "the text keeps the same distance from the picture on every card, and begins below the strip on each")
+    check(same, "the text keeps the same distance from the picture on every card")
 end
-check(events[4].card:GetWidth() < events[2].card:GetWidth() and events[2].card:GetWidth() < events[6].card:GetWidth()
+check(events[4].card:GetWidth() == events[2].card:GetWidth() and events[2].card:GetWidth() == events[6].card:GetWidth()
+    and events[5].card:GetWidth() == events[6].card:GetWidth()
     and events[6].card:GetWidth() == (window.book:GetWidth() - 44) / 2
-    and events[4].card.mockPoint[1] == (events[4].onLeft and "TOPRIGHT" or "TOPLEFT"),
-    "the book sets a card's width by its weight, and a narrower card keeps to the line")
-check(events[1].strip:IsShown() and events[2].strip:IsShown() and events[1].picture.mockPoint[5] <= -28
-    and events[1].time:IsShown() and events[1].time.mockPoint[1] == "RIGHT" and events[1].mark == nil
-    and events[1].kindIcon == nil and events[1].chipText.mockPoint[1] == "LEFT"
+    and events[2].card.mockPoint[1] == (events[2].onLeft and "TOPRIGHT" or "TOPLEFT"),
+    "every card is as wide as its side of the book, whatever its weight, and keeps to the line")
+check(events[1].chipText:IsShown() and events[1].picture.mockPoint[5] <= -(8 + ns.UI.BookPad) and events[1].strip == nil
+    and events[1].time:IsShown() and events[1].time.mockPoint[1] == "TOPRIGHT" and events[1].mark == nil
+    and events[1].kindIcon == nil and events[1].chipText.mockPoint[1] == "RIGHT"
+    and events[1].sheen == nil and events[1].bar.mockPoint[5] < -8
     and events[1].dot:IsShown() and events[1].dot.glow:IsShown()
-    and events[4].dot:GetWidth() < events[2].dot:GetWidth() and events[2].dot:GetWidth() < events[1].dot:GetWidth()
+    and events[5].dot:GetWidth() < events[2].dot:GetWidth() and events[2].dot:GetWidth() < events[1].dot:GetWidth()
     and events[1].dot.glow:GetWidth() == events[1].dot:GetWidth() * 3
     and events[2].dot:IsShown() and not events[2].dot.glow:IsShown() and events[4].dot:IsShown() and not events[4].dot.glow:IsShown(),
-    "the name stands in a sunken strip above the picture, the time at its right; on the line a dot, larger with the weight, glowing only for a heavy event")
+    "whose and when stand above the card, the time at the right, and the card's look begins below them; on the line a dot, larger with the weight, glowing only for a heavy event")
 do
-    local level = true
-    for index = 1, 6 do
-        level = level and events[index].picture.mockPoint[5] == events[index].title.mockPoint[5]
-    end
-    check(level and events[2].picture.mockPoint[4] == ns.UI.BookPad and events[2].picture.mockPoint[5] == -(28 + ns.UI.BookPad - 1)
-    and events[6].picture.mockPoint[5] == events[2].picture.mockPoint[5] and events[1].picture.mockPoint[5] == events[2].picture.mockPoint[5],
-    "picture and text begin at the same height; the room inside the edge and below the strip is the book's, the same for every weight")
+    local top = math.floor(math.max(events[2].chipText:GetStringHeight(), events[2].time:GetStringHeight()) + 8 + 0.5)
+    check(events[1].story.weight == "high" and events[1].cardHeight == top + 2 * ns.UI.BookPad + 56
+        and events[1].picture.mockPoint[4] == ns.UI.BookPad and events[1].picture.mockPoint[5] == -(top + ns.UI.BookPad)
+        and events[1].place == nil and events[1].detail:GetText() == "Duskwood",
+        "a heavy card has no foot either: as high as its picture and the room around it, the place below the title ("
+            .. events[1].cardHeight .. ")")
+    check(events[2].story.weight == "medium" and events[2].cardHeight == top + 2 * ns.UI.BookPad + 36
+        and events[2].picture.mockPoint[5] == -(top + ns.UI.BookPad),
+        "a medium card as high as its smaller picture and the room around it (" .. events[2].cardHeight .. ")")
+    check(events[4].react.mockPoint[1] == "RIGHT"
+        and events[4].react.mockPoint[5] == -(top + ns.UI.BookPad + (events[4].cardHeight - top - 2 * ns.UI.BookPad) / 2),
+        "its reaction button stands at the right in the middle")
 end
 check(events[4].photo:IsShown() and not events[4].icon:IsShown() and not events[4].number:IsShown()
     and events[4].story.texture == ns.UI.gameIcons.death and events[4].story.title == "Fallen"
-    and events[4].detail:GetText() == "at level 13" and events[4].time:GetText():match("^%d%d:%d%d$") ~= nil
-    and events[4].place:GetText() == "Westfall" and events[4].place:IsShown()
-    and events[5].story.title == "Discovered Westfall" and not events[5].place:IsShown() and events[1].place:GetText() == "Duskwood"
-    and not events[1].detail:IsShown() and events[2].time:GetText():match("^%d%d:%d%d$") ~= nil
-    and not events[2].place:IsShown() and not events[2].react:IsShown(),
-    "other events show an icon of the game; the strip tells the time, the foot the place alone, the text the place only for a zone discovered")
+    and events[4].detail:GetText() == "Westfall" and events[4].story.detail == "Westfall" and events[4].story.place == nil and events[4].time:GetText():match("^%d%d:%d%d$") ~= nil
+    and events[5].story.title == "Discovered Westfall" and events[1].detail:GetText() == "Duskwood"
+    and events[2].time:GetText():match("^%d%d:%d%d$") ~= nil and not events[2].react:IsShown(),
+    "other events show an icon of the game; the time stands above the card, the place quiet below the title")
 do -- more than a page: a button below the book shows the next one
     local saved = FamulusDB.chronicle
     local entries = {}
@@ -4724,20 +4753,20 @@ do -- My journey with other characters: the one playing, another chosen in the r
     mock.state.professions = oldProfessions
     mock.Click(tabButton("Everyone"))
 end
-do -- a text taller than the picture: the foot adds its line, without a place there is none
+do -- a text taller than the picture makes the card taller; a place adds a line below the title
     local part = CreateFrame("Frame")
-    local story = { kind = "death", weight = "low", title = string.rep("Fallen ", 8), when = "21:14" }
+    local story = { kind = "boss", weight = "high", title = string.rep("Fallen ", 14), when = "21:14" }
     local without = ns.UI.ChronicleCard(part, story, 222)
     story.place = "Duskwood"
     local with = ns.UI.ChronicleCard(part, story, 222)
-    check(with - without == 18 and part.place:IsShown() and part.time:GetText() == "21:14",
-        "without a place and a reaction, a card has no foot (" .. without .. " / " .. with .. ")")
+    check(with > without and part.detail:IsShown() and part.detail:GetText() == "Duskwood" and part.time:GetText() == "21:14",
+        "a long text makes a card taller, and the place stands on a line of its own (" .. without .. " / " .. with .. ")")
 end
 do
     ns:SetOption("general", "timeFormat", "12h")
     mock.Advance(0.1)
     local twelve, head = bookFrames("story"), bookFrames("chapter")[1]
-    check(twelve[4].time:GetText():match("^%d%d?:%d%d [AP]M$") ~= nil and twelve[4].place:GetText() == "Westfall"
+    check(twelve[4].time:GetText():match("^%d%d?:%d%d [AP]M$") ~= nil and twelve[4].detail:GetText():find("Westfall", 1, true) ~= nil
         and head.chapter.small:find("^%d%d?:%d%d [AP]M") ~= nil,
         "on the 12-hour clock the book writes its times with AM and PM: " .. twelve[4].time:GetText() .. " / " .. head.chapter.small)
     ns:SetOption("general", "timeFormat", "24h")
@@ -4815,17 +4844,17 @@ do -- a click on a friend narrows the book to them, a second one widens it again
 end
 do -- the class beside a friend's name in the rail, and the character name behind an alias
     local first = bookFrames("story")[1]
-    check(first.chipClass == nil and first.chipText.mockPoint[4] == ns.UI.BookPad
+    check(first.chipClass == nil and first.chipText:IsShown()
         and people.rows[1].initial:IsShown() and not people.rows[1].class:IsShown(),
-        "the book's strip names the person alone, without a class icon; while the class is not known the rail shows the initial")
+        "above the book's card the person's name alone, without a class icon; while the class is not known the rail shows the initial")
     Chronicle.Class("Jaina Proudmoore", "MAGE")
     ns.AliasService.Set("Jaina Proudmoore", "Anna")
     mock.Advance(0.1)
     first = bookFrames("story")[1]
     local row = railCard("people").rows[1]
-    check(first.chipText.mockPoint[4] == ns.UI.BookPad
+    check(first.chipText:IsShown()
         and row.class:IsShown() and not row.initial:IsShown() and not row.avatar:IsShown(),
-        "a known class shows its icon in the rail; in the book's strip the name stays at the edge")
+        "a known class shows its icon in the rail; above the book's card the name alone")
     check(first.chipText:GetText() == "Anna (Jaina Proudmoore)" and row.name:GetText() == "Anna (Jaina Proudmoore)"
         and (first.story.detail == nil or not first.story.detail:find("Proudmoore", 1, true)),
         "under an alias, the character name stands in brackets behind it")
@@ -4872,7 +4901,7 @@ do -- what repeats right away shares a card
     Chronicle.Add("death", { zone = "Duskwood", level = 13, t = now - 51 })
     Chronicle.Add("death", { zone = "Duskwood", level = 12, t = now - 52 })
     Chronicle.Add("level", { level = 22, who = "Jaina Proudmoore", t = now - 53 })
-    Chronicle.Add("level", { level = 21, who = "Jaina Proudmoore", t = now - 54 })
+    Chronicle.Add("level", { level = 21, who = "Jaina Proudmoore", t = now - 700 })
     mock.Advance(0.1)
     local deaths, levels
     for _, event in ipairs(bookFrames("story")) do
@@ -4884,17 +4913,28 @@ do -- what repeats right away shares a card
     end
     check(#bookFrames("story") == 8 and bookFrames("chapter")[1].chapter.sub:find("11 events", 1, true) ~= nil,
         "five entries, two cards; the chapter still counts every event")
-    check(deaths and deaths.story.title == "Fallen 3 times" and deaths.story.detail == "at levels 12 to 13"
+    check(deaths and deaths.story.title == "Fallen 3 times" and deaths.story.detail == "Duskwood"
         and deaths.badge:IsShown() and deaths.badgeText:GetText() == "3"
-        and deaths.time:GetText() == date("%H:%M", now - 52) .. " – " .. date("%H:%M", now - 50)
-        and deaths.place:GetText() == "Duskwood",
-        "deaths in one place: one card, how often in the corner, from the first time to the last in the strip")
+        and deaths.time:GetText() == date("%H:%M", now - 52)
+        and deaths.detail:GetText() == "Duskwood",
+        "deaths in one place: one card, how often in the corner, below only where; seconds apart, only the first time")
     check(levels and levels.story.title == "Reached levels 21 to 22" and levels.number:GetText() == "22"
-        and not levels.badge:IsShown() and levels.story.chip.text == "Jaina Proudmoore",
-        "a friend's levels in a row: one card from the first to the last")
+        and not levels.badge:IsShown() and levels.story.chip.text == "Jaina Proudmoore"
+        and levels.time:GetText() == date("%H:%M", now - 700) .. " – " .. date("%H:%M", now - 53),
+        "a friend's levels in a row: one card, from the first time to the last when they lie apart")
+    Chronicle.Add("death", { zone = "Elwynn Forest", level = 9, with = { "Mira Sturmfeder" }, t = now - 60 })
+    mock.Advance(0.1)
+    deaths = nil
+    for _, event in ipairs(bookFrames("story")) do
+        if event.story.kind == "death" and not event.story.count then
+            deaths = event
+        end
+    end
+    check(deaths and deaths.story.title == "Fallen" and deaths.story.detail == "Elwynn Forest\nwith Mira",
+        "a death in a group: below the place a line of its own for who was there: " .. tostring(deaths and deaths.story.detail))
     local entries = Chronicle.Entries()
     for index = #entries, 1, -1 do
-        if entries[index].t <= now - 50 and entries[index].t >= now - 54 then
+        if entries[index].t <= now - 50 and entries[index].t >= now - 700 then
             table.remove(entries, index)
         end
     end
@@ -5031,7 +5071,7 @@ mock.Click(tabButton("My journey"))
 mock.Advance(0.1)
 events = bookFrames("story")
 check(#events == 5 and events[1].story.title == "Challenge completed: Challenge 501"
-    and events[1].story.chip.text == Chronicle.Character() and events[1].strip:IsShown(),
+    and events[1].story.chip.text == Chronicle.Character() and events[1].chipText:IsShown(),
     "my journey: only my own")
 mock.Click(tabButton("Friends"))
 mock.Advance(0.1)
@@ -5052,6 +5092,11 @@ do -- an item is shown with the game's icon of it, in its own colours
     local event = itemEvent()
     check(event and event.story.texture == ns.UI.gameIcons.item and event.photo:IsShown() and not event.icon:IsShown(),
         "an item the client has no icon for shows the icon of its kind")
+    check(event and event.story.kicker == "Item received" and event.kicker:GetText() == "Item received"
+        and event.story.title == "Cozy Sleeping Bag"
+        and event.story.detail == nil and event.story.place == nil and not event.detail:IsShown()
+        and event.card:GetWidth() == math.floor((window.book:GetWidth() - 44) / 2 + 0.5),
+        "a special item's card: quiet above, \"Item received\"; the item is the title; no place; as wide as a heavy card: " .. tostring(event and event.story.title))
     mock.state.itemIcons = { [211527] = 134400 }
     event = itemEvent()
     check(event and event.story.texture == 134400 and event.photo:IsShown() and not event.icon:IsShown()
@@ -5079,6 +5124,10 @@ do -- an item is shown with the game's icon of it, in its own colours
     local plain
     for _, each in ipairs(bookFrames("story")) do
         if each.story.kind == "ability" then
+            check(each.story.kicker == "Ability learned" and each.kicker:IsShown() and each.kicker:GetText() == "Ability learned"
+                and each.story.title ~= nil and each.story.title == Chronicle.AbilityName({ ability = "riding" })
+                and each.story.detail == nil and each.title.mockPoint[5] < each.kicker.mockPoint[5],
+                "an ability's card: quiet above, \"Ability learned\"; the ability is the title; no level: " .. tostring(each.story.title))
             each.picture.scripts.OnEnter(each.picture)
         elseif each.story.kind == "level" then
             plain = each
@@ -5092,10 +5141,15 @@ do -- an item is shown with the game's icon of it, in its own colours
     -- A click on one of the player's own professions opens it.
     Chronicle.Add("skill", { skill = 197, name = "Tailoring", rank = 75, t = time() - 120 })
     Chronicle.Add("skill", { skill = 186, name = "Mining", rank = 150, who = "Jaina Proudmoore", t = time() - 180 })
+    Chronicle.Add("profession", { skill = 165, name = "Leatherworking", t = time() - 240 })
     mock.Click(tabButton("Everyone"))
     mock.Advance(0.1)
     local mine, theirs
     for _, each in ipairs(bookFrames("story")) do
+        if each.story.kind == "profession" then
+            check(each.story.kicker == "Profession learned" and each.story.title == "Leatherworking" and each.story.detail == nil,
+                "a profession's card: quiet above, \"Profession learned\"; the profession is the title: " .. tostring(each.story.title))
+        end
         if each.story.kind == "skill" then
             if each.story.chip.text == "Jaina Proudmoore" then
                 theirs = each

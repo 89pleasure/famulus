@@ -151,7 +151,10 @@ end
 
 -- How much an event weighs in the chronicle's book: the size and look of
 -- its card. Other kinds are "medium"; what the tables mark as great is "high".
-local WEIGHT = { death = "low", zone = "low", skill = "medium", boss = "high", pvpRank = "high", instance = "high", mount = "high", level = "high", joined = "high" }
+-- A light one ("low") is no card but a line beside its dot (UI.ChronicleLine),
+-- so what matters has the room; so far zones discovered. A death stays a card,
+-- as friends react to it (the owner, 2026-12-06).
+local WEIGHT = { death = "medium", zone = "low", skill = "medium", boss = "high", pvpRank = "high", instance = "high", mount = "high", level = "high", joined = "high" }
 
 -- An entry as the chronicle's book tells it: the place is not in the text,
 -- the foot of the card names it.
@@ -255,6 +258,7 @@ end
 -- A run of entries as a card of the chronicle's book: the look of the
 -- newest, one sentence for all; the time in the strip, the place in the
 -- foot (UI/Book/ChronicleCard.lua).
+local SPAN_MIN = 5 * 60 -- a bundle this long or longer names its first and last time
 local function ChronicleRun(run)
     local Chronicle = ns.ChronicleService
     local newest = run[1]
@@ -268,20 +272,56 @@ local function ChronicleRun(run)
             zone = nil
         end
     end
-    if #run == 1 then
+    if #run == 1 and event.kind == "ability" then
+        -- An ability's card: quiet above, "Ability learned"; the ability is the title; no level (the owner).
+        event.kicker, event.title, event.detail = L.c_learned_ability, Chronicle.AbilityName(newest), nil
+    elseif #run == 1 and event.kind == "profession" then
+        -- A profession learned the same way: "Profession learned", the profession as the title (the owner).
+        event.kicker, event.title, event.detail = L.c_learned_profession, newest.name or L.c_a_craft, nil
+    elseif #run == 1 and event.kind == "item" then
+        -- A special item the same way: "Item received", the item as the title (the owner).
+        event.kicker, event.title, event.detail = L.c_received_item, Chronicle.ItemName(newest), nil
+    elseif #run == 1 then
         event.title, event.detail = Chronicle.Text(told[1], true)
     else
         event.title, event.detail = Chronicle.TextRun(told, true)
         event.count = #run
     end
     if #run > 1 then
-        event.when = L.c_ch_span:format(ns.FormatTime(run[#run].t), event.when)
+        -- A bundle names the first and the last time; close together, only the first
+        -- ("20:27 – 20:27" said nothing, seen in game).
+        local first = ns.FormatTime(run[#run].t)
+        event.when = newest.t - run[#run].t >= SPAN_MIN and L.c_ch_span:format(first, event.when) or first
     end
-    event.place = zone
+    event.place = not event.kicker and zone or nil -- where an ability or an item came does not matter
+    if event.kind == "death" then
+        -- "Fallen", below it where, and who was there only if anyone was: a
+        -- line each, no level (the owner).
+        local party = #run == 1 and Chronicle.Party(newest) or nil
+        event.detail = event.place and party and event.place .. "\n" .. party or event.place or party
+        event.place = nil
+    end
     local special = event.kind == "ability" and Chronicle.Ability(newest.ability)
         or event.kind == "item" and Chronicle.Item(newest.item) or nil
     event.weight = special and special.big and "high" or WEIGHT[event.kind] or "medium"
     event.big = event.weight == "high"
+    if event.weight == "low" then
+        -- Every light event is a line instead of a card: whose and when, then
+        -- what happened, its headline alone (a detail such as the level says
+        -- nothing for something this small); a bundle names each entry on a
+        -- line of its own, in the order of time. A line has no reaction button:
+        -- a kind people react to is not light.
+        event.line, event.content = true, UI.ChronicleLine
+        event.whose = event.chip and event.chip.text or Chronicle.Character()
+        event.detail = nil
+        if #run > 1 then
+            event.lines = {}
+            for index = #told, 1, -1 do
+                event.lines[#event.lines + 1] = (Chronicle.Text(told[index], true))
+            end
+        end
+        return event
+    end
     -- The strip names everyone, the player's own character too.
     local me = Chronicle.Character()
     event.chip = event.chip or { text = me }
