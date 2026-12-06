@@ -6751,6 +6751,9 @@ do
     mock.Fire("FRIENDLIST_UPDATE")
     mock.Advance(3.5)
     check(#Feed.Shown() == 0, "nor when they leave it: they were here all along")
+    mock.Fire("ZONE_CHANGED_NEW_AREA")
+    mock.Advance(3.5)
+    check(#Feed.Shown() == 0, "the zone event within the same zone is no arrival (a boat leaving the harbour)")
 
     -- The player moves on, by foot and by air.
     mock.state.zone = "Desolace"
