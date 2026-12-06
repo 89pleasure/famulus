@@ -19,9 +19,10 @@
 --       events = { {
 --           content = UI.ChronicleCard, -- builds what the card holds, see below
 --           kind = "level",             -- for its picture, see PICTURES
---           weight = "low" or "medium" or "high", -- optional: how wide the card
---                                       -- is, see WIDTHS; without, as wide as can be
+--           weight = "low" or "medium" or "high", -- optional: the dot's size (DOTS)
 --           big = true,                 -- a milestone: accent border and mark
+--           line = true,                -- optional: no card, only what its content draws
+--                                       -- (a light event, UI.ChronicleLine)
 --           center = true,              -- optional: in the zigzag, a card of its own on
 --                                       -- the line, wider, below both sides (a dungeon cleared)
 --           onClick = function() end,   -- optional: what a click on the card does
@@ -33,7 +34,9 @@
 -- look. What a card holds is up to each feature: story.content(part,
 -- story, width) builds it into `part`, a frame of the card's width that
 -- belongs to this content alone, and returns the height it needs; the card
--- grows with it. Use the same function for every card of one kind (not a
+-- grows with it. It may return the width it needs as well (the card is then
+-- no wider), and how much of its height stands above the card (whose and
+-- when, outside it: the card's look begins below). Use the same function for every card of one kind (not a
 -- new closure per story), so that its frames are used again. Shared parts
 -- of the book's look: the room inside a card's edge (UI.BookPad), and the
 -- picture (UI.BookPicture and UI.SetBookPicture).
@@ -58,9 +61,9 @@ local function DotLook(dot, story)
 end
 local PHOTO_INSET = 2 -- an icon of the game fills its frame but for a fine line
 local DOT_GAP = 34 -- between the dots of two events on the line
--- How wide a card is, by its weight: a share of its side of the book. A
--- narrower card keeps to the line.
-local WIDTHS = { low = 0.8, medium = 0.9, high = 1 }
+-- Every card is as wide as its side of the book, whatever its weight (since
+-- 2026-12-06, the owner: shares by weight frayed the edges; picture, title and
+-- accent tell the weight).
 -- In a single column every card has one width, at most this, centred on the
 -- line, which runs behind the cards; the dots sit in the gaps between them,
 -- all of one size. Shares by weight would only fray the edges there.
@@ -414,16 +417,12 @@ local function CreateEvent(book)
         end
     end)
     -- The card is built like the card of an option in the window: the same
-    -- ground and light on the top edge, the same glow under the mouse, an
-    -- accent border and a mark on the left for what stands out (there a
-    -- feature that is on, here a milestone).
-    local pixel = UI.Pixel(card)
+    -- ground, the same glow under the mouse, an accent border and a mark on
+    -- the left for what stands out (there a feature that is on, here a
+    -- milestone). No light on the top edge (the owner, 2026-12-06).
     event.shape = UI.Card(card, "card", "cardBorder")
     event.hover = UI.Rect(card, "hover", { inset = 4, sublevel = 2 })
     event.hover:Hide()
-    local sheen = UI.Line(card, "sheenSoft")
-    sheen:SetPoint("TOPLEFT", 10, -pixel)
-    sheen:SetPoint("TOPRIGHT", -10, -pixel)
     -- A short mark at the top, beside the name, a little off the edge (as on
     -- the website, the owner's choice on 2026-11-30; before, it ran down the
     -- whole card but for 14 px at each end).
@@ -433,6 +432,25 @@ local function CreateEvent(book)
     UI.Paint(event.bar, "accent")
     event.parts = {} -- per content builder, the frame it fills
     return event
+end
+
+-- The card's look (ground, border, glow, accent mark) from `top`
+-- below the card's top down to its bottom; above it stands what the content
+-- puts there.
+local function FrameBelow(event, top)
+    local card = event.card
+    local pixel = UI.Pixel(card)
+    local function Fit(shape, inset)
+        local texture = shape.parts[1]
+        texture:ClearAllPoints()
+        texture:SetPoint("TOPLEFT", card, "TOPLEFT", inset, -(top + inset))
+        texture:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -inset, inset)
+    end
+    Fit(event.shape.border, 0)
+    Fit(event.shape.fill, pixel)
+    Fit(event.hover, 4)
+    event.bar:ClearAllPoints()
+    event.bar:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -(top + 6))
 end
 
 -- Fills the card `column` wide; the layout places card, dot and stroke.
@@ -456,18 +474,26 @@ local function EventSet(event, story, column)
     end
     event.content = part
     part:SetWidth(column)
-    local cardHeight = math.floor(build(part, story, column) + 0.5)
-    part:SetHeight(cardHeight)
+    -- A builder may say it needs less than the column: the card is then that
+    -- wide; and that what it draws first stands above the card (whose and
+    -- when): the card's look then begins that far down.
+    local height, used, above = build(part, story, column)
+    local cardHeight = math.floor(height + 0.5)
+    local cardWidth = used and math.min(math.floor(used + 0.5), column) or column
+    part:SetSize(cardWidth, cardHeight)
 
-    card:SetSize(column, cardHeight)
+    card:SetSize(cardWidth, cardHeight)
     card:ClearAllPoints()
+    FrameBelow(event, math.floor((above or 0) + 0.5))
     local big = story.big and true or false
     event.borderColor = big and "cardActive" or "cardBorder"
     event.shape.border:SetColor(event.borderColor)
+    -- A line (story.line) is no card: its ground alone, without border.
+    event.shape.border:SetShown(not story.line)
     card:EnableMouse(story.onClick ~= nil)
     event.hover:Hide()
     event.bar:SetShown(big)
-    event.cardHeight = cardHeight
+    event.cardHeight, event.cardWidth = cardHeight, cardWidth
     event:SetHeight(cardHeight)
 end
 
@@ -513,7 +539,7 @@ local function LayCentered(book, story, columnY)
     local column = math.min(SINGLE_W, book.width)
     local event = NextEvent(book, story, column)
     event.onLeft = nil
-    event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - column) / 2 + 0.5), 0)
+    event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - event.cardWidth) / 2 + 0.5), 0)
     event.tick:Hide()
     UI.SetDot(event.dot, DOTS.medium, false)
     local y = PlaceEvent(book, event, math.max(columnY[1], columnY[2]))
@@ -524,7 +550,7 @@ end
 -- A card on its side of the line, with its dot and stroke; returns where its dot sits.
 local function LaySide(book, story, onLeft, columnY, lastDot, center)
     local half = (book.width - AXIS) / 2
-    local event = NextEvent(book, story, math.floor(half * (WIDTHS[story.weight] or 1) + 0.5))
+    local event = NextEvent(book, story, math.floor(half + 0.5))
     event.onLeft = onLeft
     local height = event.cardHeight
     if onLeft then
@@ -576,7 +602,7 @@ function SINGLE_ROW.Lay(book, stories, top, center)
     for position, story in ipairs(stories) do
         local event = NextEvent(book, story, column)
         event.onLeft = nil -- the frame may have stood in the zigzag before (SetLayout)
-        event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - column) / 2 + 0.5), 0)
+        event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - event.cardWidth) / 2 + 0.5), 0)
         event.tick:Hide()
         -- The dot in the gap above the card; the first has none.
         UI.SetDot(event.dot, DOTS.low, position > 1)

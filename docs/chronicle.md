@@ -99,7 +99,9 @@ picture-book look are built and checked against the mock only.
     Darkshore" with the number in the corner of the picture, "Reached levels 21 to 22" with the
     highest level in the picture. Until 2026-11-25 all times stood below the line as small
     badges. The card now names the first and the last ("20:02 – 21:14", in its strip since
-    2026-11-27, see "Weighting").
+    2026-11-27, see "Weighting"); since 2026-12-06 only when they lie five minutes or more
+    apart (`SPAN_MIN` in `UI/ChronicleEntries.lua`), else the first alone ("20:27 – 20:27"
+    was seen in game, the owner).
     The player's own level-ups stay single. The number of
     events in the chapter head still counts every entry.
     Zones one person discovers one after another share a card too (since 2026-11-29):
@@ -206,15 +208,38 @@ picture-book look are built and checked against the mock only.
   entries.
 - **The picture frame in the book was the same size for every event** (54 px; the owner's
   requirement, 2026-11-19). Since 2026-11-25 it has its own size per weight in the chronicle's
-  book (40, 48, 56 px), see "Weighting"; the fellows keep 54 px.
+  book (since 2026-12-06 36 px for medium, 56 for heavy; light events are lines with 28), see "Weighting"; the fellows keep 54 px.
 - **Weighting and structure of the cards (the owner's request, 2026-11-25; checked against the
   mock only, not yet seen in game):** Applies only to the chronicle's book. Every event there
   has a weight (`story.weight`, table `WEIGHT` in `UI/ChronicleEntries.lua`, sizes in
   `WEIGHTS` in `UI/Book/ChronicleCard.lua`):
-  - **Light** (`low`): deaths, arrivals in new zones. Picture 40 px, heading 12 px.
-  - **Medium** (`medium`): profession milestones and everything the owner has not classified
-    (challenges, items, abilities, profession learned; the assistant's decision). Picture 48 px,
-    heading 13 px.
+  - **Light** (`low`): so far arrivals in new zones; **every light event is no card since 2026-12-06**, whatever kind `WEIGHT` makes light (a line has no reaction button, so a kind people react to is not light) (the owner: the three
+    weights differed too little; what is trivial should take less room, so that what matters has
+    it): no frame (`story.line`; the book draws nothing for it, `EventSet` in
+    `UI/Book/Layout.lua`), but built like a card with its head outside (`UI.ChronicleLine` in
+    `UI/Book/ChronicleCard.lua`, the owner's wording): above, whose it is (`story.whose`, the
+    playing character's name too) and, as faint and right-aligned, when (name and time in the same quiet `textMuted`); 8 px below, a ground of
+    the card's colour without border or light edge, which the book lays below the head (10 px inside the
+    edge at the sides, 7 at top and bottom) with the card's picture made small (28 px,
+    `UI.BookPicture`) and the headline without the level, beside the picture's middle; a
+    bundle names each entry on a line of its own, in the order of time (`story.lines`), and the
+    picture keeps its size at the top. As wide as every card. Tried on the way,
+    all on 2026-12-06: one line without ground and a muted line icon, hugging the line; then
+    two lines ("{Name} {time} / {Place} discovered"); then the card's ground, the picture, the
+    time inside at the right of the name (too cramped), then the time alone above. Until then a light card (picture 40 px,
+    heading 12 px), and deaths were light too.
+  - **Medium** (`medium`): deaths (since 2026-12-06: friends react to them, and a line has no
+    room for the button), profession milestones and everything the owner has not classified
+    (challenges, items, abilities, profession learned; the assistant's decision). Picture 36 px
+    (48 until 2026-12-06: the owner, on the ability card, wanted medium cards lower), heading 13 px.
+    **No foot (since 2026-12-06; heavy cards too, the owner: "the new design" for every card):**
+    a card is as high as its picture or its text, whichever is taller, plus the room inside the
+    edge; both stand in the middle. A heavy card keeps its larger picture (56 px), title and
+    accent. The place joins the detail line ("at level 3 · Elwynn Forest"; a death since
+    2026-12-06, the owner: "Fallen", below it the place, and only if anyone was there a third
+    line with who ("with Mira", "fell together with Ori", `ChronicleService.Party`; not for a
+    bundle), no level), the reaction button
+    stands at the right in the middle and the text keeps clear of it.
   - **Heavy** (`high`): bosses and level-ups, plus whatever the tables mark with `big`
     (riding). Picture 56 px. The previous milestone look: accent border, accent mark on the left,
     heading 15 px semibold. Implemented literally by kind: level-ups and bosses of friends
@@ -224,6 +249,15 @@ picture-book look are built and checked against the mock only.
     above picture and text, flush with the picture, no longer above the text to the right of the
     picture; the row is a sunken strip across the full card width like the name at the bottom
     used to be (`sunken`, rounded at the top, a fine line at the bottom, 28 px tall).
+    **No strip since 2026-12-06 (the owner, after the light events' lines):** name and time
+    stand above the card, outside it, both in the quiet `textMuted` at 11 px (the name was a
+    step brighter, `textDim`), the name from the card's left edge, the time at its right; 8 px
+    below begins the card (`HEAD_GAP` in `UI/Book/ChronicleCard.lua`). A content builder
+    returns how much of its height stands above the card as its third value, and the book lays
+    the card's look (ground, border, glow, accent mark; the light top edge is gone since 2026-12-06, the owner) from there down
+    (`FrameBelow` in `UI/Book/Layout.lua`); the light lines use the same and draw no ground of
+    their own any more. The fellows' cards keep their strip. What follows on the strip is the
+    state before.
   - **Strip with name and time, dots without icon:** The strip stands on every card of the
     chronicle, for the player's own events with the name of their own character
     (`ChronicleService.Character`; set in `ChronicleRun`). The name starts at the card's inner
@@ -272,9 +306,13 @@ picture-book look are built and checked against the mock only.
     and text start at the same height, the foot ends with the picture if the picture is taller
     (the owner's request, 2026-11-25; before, both were centred on each other and had
     different distances from the top edge).
+  - **One width for all since 2026-12-06** (the owner, once the cards had lost strip and
+    foot: the shares by weight frayed the edges at the line and outside; picture, title and
+    accent tell the weight now): every card, light lines included, is as wide as its side of
+    the book; `WIDTHS` and `story.wide` are gone. Before:
   - **Width by weight, set by the book (the owner's request, 2026-11-25):** The
     feature only passes `story.weight`; the zigzag turns it into the card's width (`WIDTHS`
-    in `UI/Book/Layout.lua`: light 80 %, medium 90 %, heavy 100 % of its book page; the shares are
+    in `UI/Book/Layout.lua`: medium 90 %, heavy 100 % of its book page; the shares are
     the assistant's decision). A narrower card hangs on the line, so that the
     stroke from the dot reaches it. Without weight (fellows) the card is as wide as
     before. The content is passed the width and adapts to it. The weight only affects picture
@@ -403,6 +441,9 @@ picture-book look are built and checked against the mock only.
     creates no entry. Both kinds are shared (`FIELDS` in `Sharing.lua`); the profession name
     travels in the sender's language. This includes the two main professions, First Aid, Fishing
     and Cooking.
+    **A profession learned, in the book since 2026-12-06** (the owner): like an ability's card,
+    a quiet line "Profession learned" above (`c_learned_profession`, `story.kicker`) and the
+    profession as the title; the milestones every 75 points keep their sentence.
     A click on the card opens the profession window (the owner's request):
     `C_TradeSkillUI.OpenTradeSkill(skillLine)`, not in combat (`story.onClick` in `UI/Book/Layout.lua`,
     the card glows under the mouse). For friends the click opens their recipe book following
@@ -435,6 +476,11 @@ picture-book look are built and checked against the mock only.
       `sentences` (riding) has its own `c_ability_<id>` and `c_their_ability_<id>` in every
       language; the test checks that the others have none. The book shows the spell's icon and
       tooltip; if the client has no icon, the picture is `picture`, without one the sparkle.
+      **The book's card since 2026-12-06** (the owner): above the title a quiet line "Ability
+      learned" (`story.kicker`, 11 px `textMuted`, 2 px above the title; `c_learned_ability`,
+      riding too), the spell's name as the title (`ChronicleService.AbilityName`), no level. The
+      first try had them the other way round. The live feed and the rail keep the sentence,
+      which there is the only place the name stands.
     - `riding` (spell 33388) and `ridingFast` (33391), both with horseshoe (`horseshoe.tga`) and
       as a milestone, fallback via skill 762 from 75 or 150 points.
     - **Class abilities (since 2026-11-27):** what a class quest teaches, for every class; the
@@ -483,6 +529,11 @@ picture-book look are built and checked against the mock only.
     ability this version does not know has no tooltip (the spell ID does not travel along).
     Not checked in game; an item that is used up immediately on receipt
     or never reaches the bags is not detected this way.
+    **The book's card since 2026-12-06** (the owner): like an ability's, a quiet line "Item
+    received" above (`c_received_item`, `story.kicker`), the item's name as the title
+    (`ChronicleService.ItemName`), no place and no level (a card with a kicker names no place).
+    Item names are often long; the owner asked for the full width, which every card has since
+    the widths were made one. The live feed and the rail keep the sentence "Received: …".
   - **First victory and instance cleared (the owner's request, 2026-11-28):** A boss the
     character defeats for the first time carries `first = 1` ("Archaedas defeated for the first
     time"); known bosses are in `FamulusCharDB.bosses` by encounter ID. The first call takes the

@@ -1,19 +1,20 @@
--- What a card of the chronicle's book holds (UI/Book/Layout.lua): a sunken strip
--- at the top with whose event it is and when, below it the picture, and
--- beside that the text and the place in the foot. The card is as high as
--- that needs. The book sets the room inside the card's edge (UI.BookPad),
--- the same on every side, below the strip too; the event's weight sets the
--- picture and the headline. The text keeps the same distance from the picture.
+-- What a card of the chronicle's book holds (UI/Book/Layout.lua): above the
+-- card, outside it, whose event it is and when; in the card the picture, and
+-- beside that the text, the place quiet below the title, and the reaction at
+-- the right in the middle. The card is as high as its picture or its text. The book sets the room inside the card's edge (UI.BookPad),
+-- the same on every side; the event's weight sets the picture and the
+-- headline. The text keeps the same distance from the picture.
 --
 --   story = {
 --       content = UI.ChronicleCard,
---       weight = "low" or "medium" or "high", -- see WEIGHTS
+--       weight = "medium" or "high", -- see WEIGHTS; a light event is UI.ChronicleLine
 --       kind, texture, icon, number, count, item, spell, -- the picture (UI.SetBookPicture)
 --       chip = { text = "Friend" },        -- whose it is
---       when = "21:14" or "20:02 – 21:14", -- at the strip's right
+--       when = "21:14" or "20:02 – 21:14", -- above the card, at the right
+--       kicker = "Ability learned" or nil, -- optional: a quiet line above the title
 --       title = "Fallen", detail = "at level 13" or nil,
---       place = "Duskwood" or nil, -- the foot; without a place and a reaction, none
---       reaction = {               -- or nil: a button at the foot's right, as
+--       place = "Duskwood" or nil, -- joins the detail line
+--       reaction = {               -- or nil: a button at the right in the middle, as
 --           icon = "cheer",        -- on the live feed's cards (UI.ReactionButton);
 --           second = "clap",       -- optional: the second most given, half behind
 --           lit = true,            -- in the accent once given or received,
@@ -29,50 +30,37 @@
 local _, ns = ...
 local UI = ns.UI
 
-local LINE, LINE_GAP = 14, 4 -- the foot, and its distance from the text
-local STRIP = 28 -- the sunken strip at the top that names whose event it is
-local TIME_GAP = 8 -- between the name and the time at the strip's right
+local HEAD_GAP = 8 -- between whose and when, above the card, and the card below them
+local TIME_GAP = 8 -- between the name and the time at the head's right
 local TEXT_GAP = 12 -- between the picture and the text, whatever its size
-local REACT, REACT_ICON = 26, 16 -- the reaction's button at the foot's right, and its icon
-local FOOT_GAP = 10 -- between the foot's text and the reaction
+local KICKER_GAP = 2 -- between the quiet line above a title and the title
+local REACT, REACT_ICON = 26, 16 -- the reaction's button at the card's right, and its icon
+local REACT_GAP = 10 -- between the text and the reaction
 
 -- How much an event weighs: its picture and headline. The book makes a
 -- heavier card wider; a heavy one is also a milestone (story.big, the book's accent).
 local WEIGHTS = {
-    low = { picture = 40, title = 12, font = "medium", number = 18 },
-    medium = { picture = 48, title = 13, font = "medium", number = 22 },
+    medium = { picture = 36, title = 13, font = "medium", number = 18 },
     high = { picture = 56, title = 15, font = "semibold", number = 26 },
 }
 
 local function Build(part)
     UI.BookPicture(part)
-    -- The strip is sunken like an option under its feature, round at the
-    -- card's top corners, with a fine line below.
-    local pixel = UI.Pixel(part)
-    local strip = CreateFrame("Frame", nil, part)
-    part.strip = strip
-    strip:SetHeight(STRIP)
-    strip:SetPoint("TOPLEFT")
-    strip:SetPoint("TOPRIGHT")
-    UI.Rect(strip, "sunken", { inset = pixel })
-    local stripLine = UI.Line(strip)
-    stripLine:SetPoint("BOTTOMLEFT", pixel, 0)
-    stripLine:SetPoint("BOTTOMRIGHT", -pixel, 0)
-    -- Whose event it is: the name, a step brighter than the time beside it.
-    part.chipText = UI.Text(strip, 11, "textDim")
+    -- Above the card, outside it: whose event it is, and as quiet at the
+    -- right, when: as wide as its text, the name ends before it.
+    part.chipText = UI.Text(part, 11, "textMuted")
     part.chipText:SetWordWrap(false)
-    -- And on the right, when: as wide as its text, the name ends before it.
-    part.time = UI.Text(strip, 11, "textMuted")
+    part.time = UI.Text(part, 11, "textMuted")
     part.time:SetWordWrap(false)
-    part.time:SetPoint("RIGHT", strip, "RIGHT", -UI.BookPad, 0)
+    part.time:SetPoint("TOPRIGHT", part, "TOPRIGHT", 0, 0)
+    part.kicker = UI.Text(part, 11, "textMuted")
+    part.kicker:SetWordWrap(false)
     part.title = UI.Text(part, 13, "text", "medium")
     part.title:SetSpacing(1)
     part.detail = UI.Text(part, 12, "textMuted")
     part.detail:SetSpacing(2)
     part.detail:SetPoint("TOPLEFT", part.title, "BOTTOMLEFT", 0, -4)
-    part.place = UI.Text(part, 11, "textMuted")
-    part.place:SetWordWrap(false)
-    -- The reaction at the foot's right: the same button as on the live
+    -- The reaction at the card's right: the same button as on the live
     -- feed's cards. On a friend's card a click reacts or takes it back; on
     -- the player's own it shows on the mouse who reacted. Only the button
     -- reacts, not the card.
@@ -142,29 +130,18 @@ function UI.ChronicleCard(part, story, width)
     local textWidth = width - pad * 2 - size - TEXT_GAP
     UI.SetBookPicture(part, story, size, weight.number)
 
-    -- The strip: whose event it is, and when. The name runs up to the time
-    -- and is cut off there; the time is never.
+    -- The head above the card: whose event it is, and when. The name runs up
+    -- to the time and is cut off there; the time is never.
     local chip = story.chip or {}
     part.time:SetText(story.when or "")
     part.chipText:ClearAllPoints()
+    part.chipText:SetPoint("TOPLEFT", part, "TOPLEFT", 0, 0)
     part.chipText:SetPoint("RIGHT", part.time, "LEFT", -TIME_GAP, 0)
-    part.chipText:SetPoint("LEFT", part.strip, "LEFT", pad, 0)
     part.chipText:SetText(chip.text or "")
+    local top = math.floor(math.max(part.chipText:GetStringHeight(), part.time:GetStringHeight()) + HEAD_GAP + 0.5)
 
-    -- The text, as high as it is.
-    part.title:SetWidth(textWidth)
-    part.title:SetText(story.title or "")
-    UI.SetFont(part.title, weight.title, weight.font)
-    UI.Ink(part.title, look.title or "text")
-    local textHeight = part.title:GetStringHeight()
-    part.detail:SetShown(story.detail ~= nil)
-    if story.detail then
-        part.detail:SetWidth(textWidth)
-        part.detail:SetText(story.detail)
-        textHeight = textHeight + 4 + part.detail:GetStringHeight()
-    end
-
-    -- The reaction, at the foot's right: muted until given or received.
+    -- The reaction: muted until given or received. It stands at the right in
+    -- the middle, and the text keeps clear of it.
     local reaction, reactionWidth = story.reaction, 0
     local react = part.react
     react.reaction = reaction
@@ -174,32 +151,104 @@ function UI.ChronicleCard(part, story, width)
         react.hover:Hide()
         react:Set(reaction.icon, reaction.lit, reaction.count, reaction.second)
         react:EnableMouse(reaction.onClick ~= nil or reaction.tooltip ~= nil)
-        reactionWidth = FOOT_GAP + react:GetWidth()
+        reactionWidth = REACT_GAP + react:GetWidth()
+    end
+    local lineWidth = math.max(1, textWidth - reactionWidth)
+    -- The place joins the detail line.
+    local detail = story.detail
+    if story.place then
+        detail = detail and detail .. "  ·  " .. story.place or story.place
     end
 
-    -- The foot: where, beside the reaction. Without either there is none.
-    part.place:SetShown(story.place ~= nil)
-    part.place:SetWidth(math.max(1, textWidth - reactionWidth))
-    part.place:SetText(story.place or "")
-    local foot = story.place ~= nil or reaction ~= nil
+    -- The text, as high as it is: a quiet line above the title if the story has one.
+    part.kicker:SetShown(story.kicker ~= nil)
+    part.kicker:SetWidth(lineWidth)
+    part.kicker:SetText(story.kicker or "")
+    local kicker = story.kicker and math.floor(part.kicker:GetStringHeight() + KICKER_GAP + 0.5) or 0
+    part.title:SetWidth(lineWidth)
+    part.title:SetText(story.title or "")
+    UI.SetFont(part.title, weight.title, weight.font)
+    UI.Ink(part.title, look.title or "text")
+    local textHeight = kicker + part.title:GetStringHeight()
+    part.detail:SetShown(detail ~= nil)
+    if detail then
+        part.detail:SetWidth(lineWidth)
+        part.detail:SetText(detail)
+        textHeight = textHeight + 4 + part.detail:GetStringHeight()
+    end
 
-    -- The strip above, then picture and text side by side: both begin at
-    -- the same height, and the foot ends with the taller of the two.
-    -- Below the strip the room is the book's at the sides: the strip's line
-    -- takes a pixel of it like the frame's hairline does.
-    local body = STRIP + pad - 1
-    local blockHeight = textHeight + (foot and LINE_GAP + LINE or 0)
-    local bodyHeight = math.max(size, blockHeight)
+    -- The head above, then in the card picture and text side by side, as
+    -- high as the taller, both in the middle. The room inside the edge is the book's.
+    local body = top + pad
+    local bodyHeight = math.max(size, textHeight)
     local height = math.floor(body + bodyHeight + pad + 0.5)
     local left = pad + size + TEXT_GAP
+    local textTop = body + math.floor((bodyHeight - textHeight) / 2 + 0.5)
     part.picture:ClearAllPoints()
-    part.picture:SetPoint("TOPLEFT", part, "TOPLEFT", pad, -body)
+    part.picture:SetPoint("TOPLEFT", part, "TOPLEFT", pad, -(body + math.floor((bodyHeight - size) / 2 + 0.5)))
+    part.kicker:ClearAllPoints()
+    part.kicker:SetPoint("TOPLEFT", part, "TOPLEFT", left, -textTop)
     part.title:ClearAllPoints()
-    part.title:SetPoint("TOPLEFT", part, "TOPLEFT", left, -body)
-    part.place:ClearAllPoints()
-    part.place:SetPoint("TOPLEFT", part, "TOPLEFT", left, -(body + bodyHeight - LINE))
-    -- The button at the card's right edge, on the foot's line.
+    part.title:SetPoint("TOPLEFT", part, "TOPLEFT", left, -(textTop + kicker))
     react:ClearAllPoints()
-    react:SetPoint("RIGHT", part, "TOPRIGHT", -pad, -(body + bodyHeight - LINE / 2))
-    return height
+    react:SetPoint("RIGHT", part, "TOPRIGHT", -pad, -(body + bodyHeight / 2))
+    return height, nil, top
+end
+
+-- A light event (weight "low") is no card (the book draws nothing for
+-- story.line) but built like one with its head outside: above, whose it is
+-- (story.whose) and, faint at the right, when; below that, on a ground of the
+-- card's colour without border, the card's picture made small and what
+-- happened, a line each for a bundle (story.lines). Returns its height.
+local LINE_ICON, LINE_SPACE, LINE_ROW = 28, 8, 4
+local LINE_PAD_X, LINE_PAD_Y = 10, 7 -- the room inside the ground's edge
+function UI.ChronicleLine(part, story, width)
+    if not part.lineWho then
+        UI.BookPicture(part)
+        part.lineWho = UI.Text(part, 11, "textMuted") -- as quiet as the time
+        part.lineWho:SetWordWrap(false)
+        part.lineWho:SetPoint("TOPLEFT", part, "TOPLEFT", 0, 0)
+        part.lineWhen = UI.Text(part, 11, "textMuted")
+        part.lineWhen:SetWordWrap(false)
+        part.lineWhen:SetPoint("TOPRIGHT", part, "TOPRIGHT", 0, 0)
+        part.lineRows = {}
+    end
+    UI.SetBookPicture(part, story, LINE_ICON, 14)
+    -- The head: the name runs up to the time and is cut off there.
+    part.lineWhen:SetText(story.when or "")
+    local when = story.when and UI.TextWidth(part.lineWhen) + 1 or 0
+    part.lineWho:SetText(story.whose or "")
+    part.lineWho:SetWidth(math.max(1, width - (when > 0 and LINE_SPACE + when or 0)))
+    local head = math.max(part.lineWho:GetStringHeight(), part.lineWhen:GetStringHeight())
+    local top = math.floor(head + HEAD_GAP + 0.5)
+    part.picture:ClearAllPoints()
+    part.picture:SetPoint("TOPLEFT", part, "TOPLEFT", LINE_PAD_X, -(top + LINE_PAD_Y))
+    -- What happened: one line, or a line each for a bundle (story.lines).
+    local left = LINE_PAD_X + LINE_ICON + LINE_SPACE
+    local said = story.lines or { story.detail and (story.title or "") .. "  ·  " .. story.detail or story.title or "" }
+    local rows = 0
+    for index, words in ipairs(said) do
+        local row = part.lineRows[index]
+        if not row then
+            row = UI.Text(part, 12, "textDim")
+            row:SetWordWrap(false)
+            part.lineRows[index] = row
+        end
+        row:SetWidth(math.max(1, width - left - LINE_PAD_X))
+        row:SetText(words)
+        row:Show()
+        rows = rows + row:GetStringHeight() + (index < #said and LINE_ROW or 0)
+    end
+    for index = #said + 1, #part.lineRows do
+        part.lineRows[index]:Hide()
+    end
+    -- Text shorter than the picture stands in its middle.
+    local y = top + LINE_PAD_Y + math.max(0, math.floor((LINE_ICON - rows) / 2 + 0.5))
+    for index = 1, #said do
+        local row = part.lineRows[index]
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", part, "TOPLEFT", left, -y)
+        y = y + row:GetStringHeight() + LINE_ROW
+    end
+    return top + LINE_PAD_Y + math.max(rows, LINE_ICON) + LINE_PAD_Y, nil, top
 end

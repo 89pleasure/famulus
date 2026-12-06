@@ -38,6 +38,9 @@ local ChronicleService = {
     TextRun = TextService.TextRun,
     Friend = TextService.Friend,
     Label = TextService.Label,
+    AbilityName = TextService.AbilityName,
+    ItemName = TextService.ItemName,
+    Party = TextService.Party,
 }
 ns.ChronicleService = ChronicleService
 

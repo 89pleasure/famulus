@@ -321,13 +321,10 @@ function ChronicleTextService.Text(entry, anonymous)
     if anonymous and entry.who then
         told = setmetatable({ who = false }, { __index = entry })
     end
-    local detail = spec.detail and spec.detail(entry) or nil
     -- Under an alias, the character's name stands in brackets wherever the
-    -- friend is named (Label), not in the detail line.
-    if entry.who and entry.via then
-        detail = Join(detail, L.c_via:format(entry.via))
-    end
-    return spec.title(told), detail
+    -- friend is named (Label), not in the detail line. Who passed an entry on
+    -- (`via`) is the exchange's business and never shown.
+    return spec.title(told), spec.detail and spec.detail(entry) or nil
 end
 
 -- Several entries told as one, the way the book bundles what repeats: deaths
@@ -378,6 +375,17 @@ function ChronicleTextService.TextRun(run, anonymous)
     end
     return title, detail
 end
+
+-- An ability entry's spell, as this client names it (the book's card names it below its title).
+function ChronicleTextService.AbilityName(entry)
+    local known = type(entry.ability) == "string" and ns.ChronicleService.Ability(entry.ability) or nil
+    return AbilityName(entry, known)
+end
+
+-- An item entry's item, as this client names it (the book's card names it as its title).
+ChronicleTextService.ItemName = ItemName
+-- Who was there ("with Mira and Tom", "fell together with Ori"), or nil.
+ChronicleTextService.Party = Party
 
 -- A friend as the player knows them: alias first, then the name.
 ChronicleTextService.Friend = Friend
