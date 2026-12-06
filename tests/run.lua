@@ -2474,6 +2474,85 @@ do -- milestones from the game's statistics; the first look only takes note
     table.remove(Chronicle.Entries(), count + 1)
     mock.state.statistics, FamulusCharDB.milestones = statistics, nil
 end
+do -- gold put into the guild bank: each deposit stays in the book, its total's marks are shared
+    local count = #Chronicle.Entries()
+    mock.state.money = 1000000
+    DepositGuildBankMoney(500000)
+    mock.Fire("PLAYER_MONEY") -- something else changed the money first
+    check(#Chronicle.Entries() == count, "a deposit waits until its gold has left the bags")
+    mock.state.money = 500000
+    mock.Fire("PLAYER_MONEY")
+    local deposit, mark = Chronicle.Entries()[count + 1], Chronicle.Entries()[count + 2]
+    check(#Chronicle.Entries() == count + 2 and deposit.k == "deposit" and deposit.money == 500000
+        and Chronicle.Text(deposit) == "Deposited 50g in the guild bank"
+        and mark.k == "milestone" and mark.milestone == "donated" and mark.count == 10
+        and Chronicle.Text(mark) == "Gold given to the guild: 10",
+        "a deposit is an entry once its gold has left the bags, and the first total passes its marks: "
+            .. tostring(deposit and Chronicle.Text(deposit)) .. " / " .. tostring(mark and Chronicle.Text(mark)))
+    mock.Fire("PLAYER_MONEY")
+    check(#Chronicle.Entries() == count + 2, "and only once")
+    check(Chronicle.Text({ k = "deposit", money = 123456, who = "Jaina Proudmoore" }) == "Jaina Proudmoore deposits 12g 34s 56c in the guild bank"
+        and Chronicle.Text({ k = "deposit", money = 5 }) == "Deposited 5c in the guild bank",
+        "the coins that are 0 are left out")
+    local shared, private = Chronicle.OwnSince(0, 1000), false
+    for _, entry in ipairs(shared) do
+        private = private or entry.k == "deposit"
+    end
+    check(shared[#shared] == mark and not private,
+        "the deposit stays with the player, its milestone goes to friends")
+    check(ns.SharingCodecService.EncodeEntry(mark):find("milestone=donated", 1, true) ~= nil
+        and not ns.SharingCodecService.SupportsEntry("deposit"),
+        "no deposit travels, not even from another client")
+    DepositGuildBankMoney(300000)
+    mock.state.money = 200000
+    mock.Fire("PLAYER_MONEY")
+    check(#Chronicle.Entries() == count + 3 and FamulusCharDB.donated == 800000, "80 gold in all pass no new mark")
+    DepositGuildBankMoney(200000)
+    mock.state.money = 0
+    mock.Fire("PLAYER_MONEY")
+    local hundred = Chronicle.Entries()[count + 5]
+    check(#Chronicle.Entries() == count + 5 and hundred.milestone == "donated" and hundred.count == 100,
+        "100 gold in all are the next mark")
+    local run = { Chronicle.Entries()[count + 4], Chronicle.Entries()[count + 3] }
+    check(Chronicle.TextRun(run) == "Deposited 50g in the guild bank (2 times)", "deposits in a row as one line: " .. tostring(Chronicle.TextRun(run)))
+    local chapters = ns.UI.ChronicleBook(function(entry)
+        return entry.k == "deposit"
+    end)
+    local notes = chapters and chapters[1].events
+    check(notes and #notes == 1 and notes[1].note and notes[1].count == 3 and notes[1].texture == ns.UI.gameIcons.deposit,
+        "in the book the deposits are one note, no card")
+    local book = ns.UI.ZigzagBook(UIParent, 600)
+    local cardStory = ns.UI.ChronicleEvent(hundred)
+    cardStory.content = ns.UI.ChronicleCard
+    book:SetChapters({ { title = "Tonight", events = { notes[1], cardStory } } })
+    local noteFrame, cardFrame = book.events[1], book.events[2]
+    check(noteFrame.note and noteFrame.note:IsShown() and not noteFrame.card:IsShown() and not noteFrame.dot:IsShown()
+        and noteFrame.note.title:GetText() == notes[1].title and cardFrame.card:IsShown() and cardFrame.top >= noteFrame.top + 24,
+        "a note is a line on the book's line, the next card below it")
+    book:SetChapters({ { title = "Tonight", events = { cardStory, notes[1] } } })
+    check(book.events[1].card:IsShown() and not book.events[1].note:IsShown() and book.events[2].note:IsShown(),
+        "a frame that held a note shows a card again")
+    for _, kind in ipairs(ns.features.liveFeed.KINDS) do
+        check(kind ~= "deposit", "the live feed never shows a deposit")
+    end
+    DepositGuildBankMoney(2000000) -- more than the player has: the server refuses it
+    mock.Advance(11)
+    mock.state.money = 400000 -- loot, long after
+    mock.Fire("PLAYER_MONEY")
+    check(#Chronicle.Entries() == count + 5, "a deposit the server refused is no entry, whatever the money does later")
+    ns:SetOption("ownJourney", "deposits", false)
+    DepositGuildBankMoney(100000)
+    mock.state.money = 300000
+    mock.Fire("PLAYER_MONEY")
+    check(#Chronicle.Entries() == count + 5, "switched off, deposits are not recorded")
+    ns:SetOption("ownJourney", "deposits", true)
+    for index = count + 5, count + 1, -1 do
+        table.remove(Chronicle.Entries(), index)
+    end
+    book:Hide()
+    mock.Advance(6) -- the milestones' reading the money brought
+    mock.state.money, FamulusCharDB.milestones, FamulusCharDB.donated = nil, nil, nil
+end
 do -- professions
     local count = #Chronicle.Entries()
     mock.state.professions = { { name = "Mining", rank = 140, id = 186 } }

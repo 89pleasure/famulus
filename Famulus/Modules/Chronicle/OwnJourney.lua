@@ -1,7 +1,8 @@
 -- Writes the milestones of the player's own character into the chronicle:
 -- levels, deaths, bosses, PvP ranks, Legacy challenges, professions, abilities such as
 -- riding, mounts, special items, zones discovered, the first time in a dungeon or
--- a raid, and the game's statistics passing a mark (100 deaths, 100 hugs).
+-- a raid, the game's statistics passing a mark (100 deaths, 100 hugs), and gold
+-- put into the guild bank.
 
 local _, ns = ...
 local Chronicle = ns.ChronicleService
@@ -13,6 +14,8 @@ local journey = ns:NewFeature({
     preview = "book", -- its picture there (UI/Previews/Chronicle.lua)
     default = true,
     requires = { "GetRealZoneText", "UnitLevel" },
+    -- Gold put into the guild bank: each deposit in the book, its total's milestones for friends.
+    options = { { key = "deposits", type = "toggle", default = true } },
 })
 
 local DEATH_PAUSE = 5 -- seconds; the client may report one death twice
@@ -228,6 +231,56 @@ function journey:CHAT_MSG_TEXT_EMOTE(_, ...)
     end
 end
 
+-- Gold put into the guild bank. The hook comes with the call, before the
+-- server takes the gold (or refuses it: too little money); only the money
+-- leaving the bags soon after proves it. Each deposit stays in the player's
+-- book (ChronicleService.PRIVATE); the total passing a mark
+-- (ChronicleService.countedMilestones) is a milestone friends hear of.
+local DEPOSIT_WAIT = 10 -- seconds
+
+local function Donated(copper)
+    if type(FamulusCharDB) ~= "table" then
+        return
+    end
+    local total = (tonumber(FamulusCharDB.donated) or 0) + copper
+    FamulusCharDB.donated = total
+    local gold, mark = math.floor(total / 10000), 0
+    for _, at in ipairs(Chronicle.Milestone("donated").at) do
+        if gold >= at then
+            mark = at
+        end
+    end
+    -- Counted from the first deposit on: the first mark is news, not taken note of.
+    FamulusCharDB.milestones = type(FamulusCharDB.milestones) == "table" and FamulusCharDB.milestones or {}
+    FamulusCharDB.milestones.donated = FamulusCharDB.milestones.donated or 0
+    if Chronicle.PassMilestone("donated", mark) then
+        Chronicle.Add("milestone", { milestone = "donated", count = mark, level = UnitLevel("player") })
+    end
+end
+
+function journey:Deposit(copper)
+    if ns.IsSecret(copper) or type(copper) ~= "number" or copper <= 0 or not GetMoney
+        or not ns:GetOption("ownJourney", "deposits") then
+        return
+    end
+    self.deposit = { copper = copper, money = GetMoney(), at = GetTime() }
+end
+
+function journey:PLAYER_MONEY()
+    self:MilestonesSoon()
+    local deposit = self.deposit
+    if not deposit then
+        return
+    end
+    if GetTime() - deposit.at > DEPOSIT_WAIT then
+        self.deposit = nil
+    elseif GetMoney() <= deposit.money - deposit.copper then
+        self.deposit = nil
+        Chronicle.Add("deposit", { money = deposit.copper, level = UnitLevel("player") })
+        Donated(deposit.copper)
+    end
+end
+
 function journey:BAG_UPDATE_DELAYED()
     self:CheckItems()
     self:MilestonesSoon() -- food eaten, a fish caught, an epic looted
@@ -245,8 +298,14 @@ function journey:OnEnable()
     -- idle, and right after login the statistics may not be there yet.
     -- shortcut: if they read 0 then, old marks come later as news; check in game.
     self.milestonesDue = false
+    self.deposit = nil
     self:RegisterEvent("BAG_UPDATE_DELAYED")
-    self:RegisterEvent("PLAYER_MONEY", "MilestonesSoon")
+    self:RegisterEvent("PLAYER_MONEY")
+    if DepositGuildBankMoney then
+        self:HookFunction("DepositGuildBankMoney", function(copper)
+            journey:Deposit(copper)
+        end)
+    end
     self:RegisterEvent("PLAYER_REGEN_ENABLED", "MilestonesSoon") -- creatures and critters killed
     self:RegisterEvent("QUEST_TURNED_IN", "MilestonesSoon")
     self:RegisterEvent("QUEST_REMOVED", "MilestonesSoon") -- a quest given up

@@ -45,6 +45,11 @@ guild channel), only known fields; `|` and control characters are removed.
   `ChronicleService.lua` drops the `via`): the mark moves with it. Before, it stayed behind
   every passed-on entry, so each hello brought them all again, and the gap check asked for them
   once more on top.
+- **Kinds that stay with the player (since 2026-12-06):** `ChronicleService.PRIVATE` (so far
+  `deposit`, gold put into the guild bank) is never sent, live or when catching up, and never
+  counts as the entry before another (`OwnBefore`), so the gap check does not ask for it.
+  Friends hear of the total's milestones instead (see "Gold put into the guild bank" in
+  docs/chronicle.md).
 - **Who is not heard, and how much at once (since 2026-11-28; checked against the mock only):**
   - Nothing is taken from someone on the player's ignore list (`SocialService.Ignored`,
     `C_FriendList.IsIgnored`): a guild member the player ignores would otherwise still put cards

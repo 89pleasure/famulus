@@ -809,6 +809,14 @@ function GetRealZoneText(map)
     end
     return mock.state.zone or "Elwynn Forest"
 end
+-- Money: mock.state.money in copper. DepositGuildBankMoney only records the call:
+-- the test lowers the money itself, as the server would.
+function GetMoney()
+    return mock.state.money or 0
+end
+function DepositGuildBankMoney(copper)
+    record("DepositGuildBankMoney", copper)
+end
 function UnitLevel(unit)
     local group = mock.state.group
     for index, member in ipairs(group and group.members or {}) do

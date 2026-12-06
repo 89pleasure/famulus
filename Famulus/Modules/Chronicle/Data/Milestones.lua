@@ -42,3 +42,11 @@ ChronicleService.milestones = {
     { id = "goldOwned", stat = 334, at = { 100, 500, 1000, 5000 }, money = true, picture = "gold" },
     { id = "goldTravel", stat = 1146, at = { 10, 50, 100 }, money = true, picture = "gold" },
 }
+
+-- Milestones Famulus counts itself, as the game keeps no statistic of them:
+-- the same fields but `stat`. Counted from the first time on, so the first
+-- mark passed is news. "donated": gold put into the guild bank
+-- (Modules/Chronicle/OwnJourney.lua, FamulusCharDB.donated in copper).
+ChronicleService.countedMilestones = {
+    { id = "donated", at = { 1, 10, 100, 200, 500, 1000, 2000, 5000, 10000 }, money = true, picture = "gold" },
+}

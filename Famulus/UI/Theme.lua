@@ -38,6 +38,7 @@ UI.gameIcons = {
     mount = ICONS .. "Ability_Mount_RidingHorse",
     joined = ICONS .. "Spell_Fire_Fire", -- a campfire to gather round
     milestone = ICONS .. "INV_Scroll_03", -- a statistic's mark; a row may name another icon here
+    deposit = ICONS .. "INV_Misc_Coin_02", -- gold put into the guild bank
     gold = ICONS .. "INV_Misc_Coin_02", -- no kind: the milestones of money (Data/Milestones.lua)
     -- The three areas on their tiles in the sidebar (UI/Window/Sidebar.lua).
     area_chronicle = ICONS .. "INV_Misc_Book_09",
