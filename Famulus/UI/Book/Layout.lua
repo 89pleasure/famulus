@@ -14,12 +14,16 @@
 --       sub = "Level 20 to 24  ·  5 events", -- right of the heading
 --       route = { "Redridge Mountains", "Duskwood" }, -- optional: below the
 --                                       -- heading, the zones in the order of time
+--       content = UI.GroupHead,         -- optional: builds more below the heading, as a
+--                                       -- card's content does: (part, chapter, width) -> height
 --       events = { {
 --           content = UI.ChronicleCard, -- builds what the card holds, see below
 --           kind = "level",             -- for its picture, see PICTURES
 --           weight = "low" or "medium" or "high", -- optional: how wide the card
 --                                       -- is, see WIDTHS; without, as wide as can be
 --           big = true,                 -- a milestone: accent border and mark
+--           center = true,              -- optional: in the zigzag, a card of its own on
+--                                       -- the line, wider, below both sides (a dungeon cleared)
 --           onClick = function() end,   -- optional: what a click on the card does
 --           ...                       -- whatever its content reads
 --       } },
@@ -136,6 +140,7 @@ local function CreateHead(book)
     head.right:SetHeight(UI.Pixel(head))
     UI.Shade(head.right, "HORIZONTAL", "accentLine", "accentNone")
     head.plates, head.arrows = {}, {} -- the route
+    head.parts = {} -- per content builder, the frame it fills
     return head
 end
 
@@ -247,7 +252,26 @@ local function HeadSet(head, chapter)
     HeadLine(head.right, chapter.sub, chapter.sub and head.sub or head.title, "RIGHT", head.half - taken - right)
     local titleBottom = math.floor(HEAD_TOP + head.title:GetStringHeight() + 0.5)
     local route = HeadRoute(head, chapter.route, titleBottom + ROUTE_GAP)
-    head.height = titleBottom + route + HEAD_BOTTOM
+    -- What the chapter adds below, built by its own function into a frame of its own.
+    local build, extra = chapter.content, 0
+    for builder, part in pairs(head.parts) do
+        part:SetShown(builder == build)
+    end
+    if build then
+        local part = head.parts[build]
+        if not part then
+            part = CreateFrame("Frame", nil, head)
+            head.parts[build] = part
+        end
+        part:ClearAllPoints()
+        part:SetPoint("TOPLEFT", head, "TOPLEFT", 0, -(titleBottom + route + ROUTE_GAP))
+        part:SetWidth(head.width)
+        local height = math.floor(build(part, chapter, head.width) + 0.5)
+        part:SetHeight(math.max(1, height))
+        part:Show()
+        extra = height > 0 and ROUTE_GAP + height or 0
+    end
+    head.height = titleBottom + route + extra + HEAD_BOTTOM
     head:SetHeight(head.height)
 end
 
@@ -482,36 +506,61 @@ end
 -- card's middle, a stroke leads to the card.
 local ZIGZAG = { gap = GAP }
 
-function ZIGZAG.Lay(book, stories, top, center)
-    local columnY, lastDot = { top, top }, nil
+-- A story with `center` stands alone on the line, as in one column: below
+-- both sides, SINGLE_W wide, without dot and stroke; the sides start again
+-- below it, on the left.
+local function LayCentered(book, story, columnY)
+    local column = math.min(SINGLE_W, book.width)
+    local event = NextEvent(book, story, column)
+    event.onLeft = nil
+    event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - column) / 2 + 0.5), 0)
+    event.tick:Hide()
+    UI.SetDot(event.dot, DOTS.medium, false)
+    local y = PlaceEvent(book, event, math.max(columnY[1], columnY[2]))
+    local bottom = y + event.cardHeight + GAP
+    columnY[1], columnY[2] = bottom, bottom
+end
+
+-- A card on its side of the line, with its dot and stroke; returns where its dot sits.
+local function LaySide(book, story, onLeft, columnY, lastDot, center)
     local half = (book.width - AXIS) / 2
-    for position, story in ipairs(stories) do
-        local onLeft = position % 2 == 1
-        local event = NextEvent(book, story, math.floor(half * (WIDTHS[story.weight] or 1) + 0.5))
-        event.onLeft = onLeft
-        local height = event.cardHeight
-        if onLeft then
-            event.card:SetPoint("TOPRIGHT", event, "TOPLEFT", half, 0)
+    local event = NextEvent(book, story, math.floor(half * (WIDTHS[story.weight] or 1) + 0.5))
+    event.onLeft = onLeft
+    local height = event.cardHeight
+    if onLeft then
+        event.card:SetPoint("TOPRIGHT", event, "TOPLEFT", half, 0)
+    else
+        event.card:SetPoint("TOPLEFT", event, "TOPRIGHT", -half, 0)
+    end
+    local dot = DOTS[story.weight] or story.big and DOTS.high or DOTS.medium
+    UI.SetDot(event.dot, dot, true)
+    DotLook(event.dot, story)
+    event.dot:ClearAllPoints()
+    event.dot:SetPoint("CENTER", event, "TOPLEFT", center, -height / 2)
+    event.tick:SetSize(AXIS / 2 - dot / 2, UI.Pixel(event))
+    event.tick:ClearAllPoints()
+    event.tick:SetPoint(onLeft and "RIGHT" or "LEFT", event.dot, onLeft and "LEFT" or "RIGHT", 0, 0)
+    event.tick:Show()
+    local side = onLeft and 1 or 2
+    local y = columnY[side]
+    if lastDot then
+        y = math.max(y, lastDot + DOT_GAP - height / 2)
+    end
+    y = PlaceEvent(book, event, y)
+    columnY[side] = y + height + GAP
+    return y + height / 2
+end
+
+function ZIGZAG.Lay(book, stories, top, center)
+    local columnY, lastDot, onLeft = { top, top }, nil, false
+    for _, story in ipairs(stories) do
+        if story.center then
+            LayCentered(book, story, columnY)
+            lastDot, onLeft = nil, false
         else
-            event.card:SetPoint("TOPLEFT", event, "TOPRIGHT", -half, 0)
+            onLeft = not onLeft
+            lastDot = LaySide(book, story, onLeft, columnY, lastDot, center)
         end
-        local dot = DOTS[story.weight] or story.big and DOTS.high or DOTS.medium
-        UI.SetDot(event.dot, dot, true)
-        DotLook(event.dot, story)
-        event.dot:ClearAllPoints()
-        event.dot:SetPoint("CENTER", event, "TOPLEFT", center, -height / 2)
-        event.tick:SetSize(AXIS / 2 - dot / 2, UI.Pixel(event))
-        event.tick:ClearAllPoints()
-        event.tick:SetPoint(onLeft and "RIGHT" or "LEFT", event.dot, onLeft and "LEFT" or "RIGHT", 0, 0)
-        event.tick:Show()
-        local side = onLeft and 1 or 2
-        local y = columnY[side]
-        if lastDot then
-            y = math.max(y, lastDot + DOT_GAP - height / 2)
-        end
-        y = PlaceEvent(book, event, y)
-        lastDot = y + height / 2
-        columnY[side] = y + height + GAP
     end
     return math.max(columnY[1], columnY[2]) - GAP
 end

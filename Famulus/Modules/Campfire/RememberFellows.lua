@@ -24,6 +24,28 @@ local rememberFellows = ns:NewFeature({
 
 local Zone = ns.Zone
 
+-- True inside a dungeon or a raid: the group's run keeps such a zone as an instance.
+local function Inside()
+    if not IsInInstance then
+        return false
+    end
+    local inside, kind = IsInInstance()
+    return not ns.IsSecret(inside) and inside and (kind == "party" or kind == "raid") or false
+end
+
+-- Where the player is, and whether it is a dungeon or a raid. Outside an
+-- instance only what the world map names: while it cannot tell (around a
+-- loading screen) ns.Zone falls back on the client's own name, which can be
+-- another language's ("Sturmwind" beside the map's "Stormwind" on a German
+-- client, seen in game), and a group would keep the place twice. Then nil.
+local function Place()
+    local inside = Inside()
+    if inside or not (C_Map and C_Map.GetBestMapForUnit) or ns.ZoneKey() then
+        return Zone(), inside
+    end
+    return nil, false
+end
+
 function rememberFellows:Scan()
     local friendsOnly = self:Get("friendsOnly")
     local members = {}
@@ -42,12 +64,21 @@ function rememberFellows:Scan()
             members[#members + 1] = member
         end
     end
-    Fellows.Sync(members, time(), Zone(), UnitLevel and UnitLevel("player"), ns.GroupService.InRaid())
+    local zone, inside = Place()
+    Fellows.Sync(members, time(), zone, UnitLevel and UnitLevel("player"), ns.GroupService.InRaid(), inside)
 end
 
--- The group's run keeps where it went.
+-- The group's run keeps where it went; if the map cannot tell yet, a moment later.
+local MAP_WAIT = 2
 function rememberFellows:ZONE_CHANGED_NEW_AREA()
-    Fellows.Move(Zone())
+    local zone, inside = Place()
+    if zone then
+        Fellows.Move(zone, inside)
+    else
+        self:After(MAP_WAIT, function()
+            Fellows.Move(Place())
+        end)
+    end
 end
 
 -- Only friends: someone who becomes a friend while in the group counts

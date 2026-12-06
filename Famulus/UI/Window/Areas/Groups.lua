@@ -11,9 +11,10 @@ local Duration, Span, SessionChapters, ShowStoryOf = O.Duration, O.Span, O.Sessi
 
 ---------------------------------------------------------------------------
 -- The tab "Groups": every group you were in, the newest first, as a book. A
--- card per group (where, when, who, and how often the same people came
--- together again), the people you met and the bond tiers you reached. It
--- tells who was together with whom, when and where.
+-- chapter per group: its head says when, where, how long, how many bosses
+-- and deaths (from the chronicle), who was there and how often the same
+-- people came together again; below it the dungeons cleared, the people you
+-- met and the bond tiers you reached while it lasted.
 -- The rail beside it sums up the week.
 ---------------------------------------------------------------------------
 
@@ -218,7 +219,89 @@ local function CrestOf(guid, person, now)
     return { name = person.name, class = person.class, progress = progress }
 end
 
-local function RunEvent(each, data)
+-- What happened while a group lasted, from the chronicle (it keeps every boss
+-- and death of the player's): the bosses' entries and the number of deaths.
+local function Happenings(run, finish)
+    local entries = ns.ChronicleService.Entries()
+    -- The entries are oldest first: find the first one from the group's start.
+    local low, high = 1, #entries + 1
+    while low < high do
+        local middle = math.floor((low + high) / 2)
+        if entries[middle].t < run.f then
+            low = middle + 1
+        else
+            high = middle
+        end
+    end
+    local bosses, deaths = {}, 0
+    for index = low, #entries do
+        local entry = entries[index]
+        if entry.t > finish then
+            break
+        end
+        if entry.who == nil and (not entry.demo or run.demo) then
+            if entry.k == "boss" then
+                bosses[#bosses + 1] = entry
+            elseif entry.k == "death" then
+                deaths = deaths + 1
+            end
+        end
+    end
+    return bosses, deaths
+end
+
+local BULLET = "  •  " -- between the names of bosses
+
+-- A clear, the most a group can achieve: a card of its own in the middle of
+-- the line, a milestone with the instance's icon; below the title its time,
+-- then the bosses of its run.
+local function ClearEvent(entry, names)
+    local event = UI.ChronicleEvent(entry)
+    -- Never "for the first time": the player's first clear is not this group's.
+    event.title = L.c_cleared:format(entry.instance)
+    event.detail = #names > 0 and event.when .. "\n" .. table.concat(names, BULLET) or event.when
+    event.when = nil
+    event.big, event.center = true, true
+    event.chip, event.onClick = nil, nil
+    event.t, event.from, event.rank = entry.t, entry.t, 0
+    return event
+end
+
+-- The group's bosses, oldest first: a clear takes those that fell at its
+-- place since the last clear there, its run. What fell elsewhere, or in a
+-- run that cleared nothing, is named below the heading, a place a line
+-- ("Tanaris: Gahz'rilla"). Returns the clears' cards and those lines.
+local function SortBosses(bosses)
+    local clears, pending, order = {}, {}, {}
+    for _, entry in ipairs(bosses) do
+        local where = entry.instance or entry.zone
+        where = ns.ChatService.IsPlainText(where) and where or ""
+        if not pending[where] then
+            pending[where] = {}
+            order[#order + 1] = where
+        end
+        if ns.ChatService.IsPlainText(entry.name) then
+            table.insert(pending[where], entry.name)
+        end
+        if ns.ChatService.IsPlainText(entry.instance) then
+            clears[#clears + 1] = ClearEvent(entry, pending[where])
+            pending[where] = {}
+        end
+    end
+    local lines = {}
+    for _, where in ipairs(order) do
+        if #pending[where] > 0 then
+            local names = table.concat(pending[where], BULLET)
+            lines[#lines + 1] = where ~= "" and L.ui_group_bosses_in:format(where, names) or names
+        end
+    end
+    return clears, #lines > 0 and table.concat(lines, "\n") or nil
+end
+
+-- A group as a chapter: its head says when, where, how long and what came of
+-- it, and who was there; its events are the clears, the people met and the
+-- bond tiers reached while it lasted.
+local function RunChapter(each, data)
     local run, finish = each.run, each.finish
     -- Each zone once, in the order it was first reached.
     local zones, seen = {}, {}
@@ -229,28 +312,35 @@ local function RunEvent(each, data)
         end
     end
     local where = #zones > 0 and ns.NameList(zones) or nil
-    local title
+    local chapter = { events = {}, content = UI.GroupHead }
+    UI.BookSessions.SetHeading(chapter, run.f, finish, data.now)
     if run.raid then
-        title = where and L.ui_group_raid:format(where) or L.ui_group_raid_nowhere
+        chapter.title = where and L.ui_group_raid:format(where) or L.ui_group_raid_nowhere
     else
-        title = where and L.ui_group_title:format(where) or L.ui_fellow_together
+        chapter.title = where or L.ui_fellow_together
     end
-    local parts = {
-        run == data.open and L.ui_group_since:format(ns.FormatTime(run.f)) or Span(run.f, finish),
-        Duration(finish - run.f) or L.ui_fellow_minutes:format(0),
-    }
+    local parts = { Duration(finish - run.f) or L.ui_fellow_minutes:format(0) }
     if run.raid and run.n then
         parts[#parts + 1] = ns.Plural("ui_group_people", run.n):format(run.n)
     end
-    local bosses = tonumber(run.b) or 0
-    if bosses > 0 then
-        parts[#parts + 1] = ns.Plural("ui_fellow_bosses", bosses):format(bosses)
+    local bosses, deaths = Happenings(run, finish)
+    local count = math.max(tonumber(run.b) or 0, #bosses)
+    if count > 0 then
+        parts[#parts + 1] = ns.Plural("ui_fellow_bosses", count):format(count)
+    end
+    if deaths > 0 then
+        parts[#parts + 1] = ns.Plural("ui_group_deaths", deaths):format(deaths)
+    end
+    chapter.sub = table.concat(parts, "  ·  ")
+    local clears
+    clears, chapter.note = SortBosses(bosses)
+    for _, event in ipairs(clears) do
+        chapter.events[#chapter.events + 1] = event
     end
     -- A raid keeps only the number of people; a party says who, and who
     -- came later or left earlier.
-    local plates
     if not run.raid then
-        plates = {}
+        chapter.people = {}
         for _, member in ipairs(each.people) do
             local from, to = Presence(run, member.guid, member.seen, data.open, data.now)
             local note
@@ -259,29 +349,17 @@ local function RunEvent(each, data)
             elseif from > run.f + RUN_NOTE then
                 note = L.ui_group_from:format(ns.FormatTime(from))
             end
-            plates[#plates + 1] = { name = ns.AliasService.Short(member.person.name), class = member.person.class, note = note }
+            chapter.people[#chapter.people + 1] = { name = ns.AliasService.Short(member.person.name), class = member.person.class, note = note }
         end
     end
-    local foot
     if each.again then
         local names = {}
         for index, guid in ipairs(ByTimeTogether(each.again.guids, data)) do
             names[index] = ns.AliasService.Short(data.byGuid[guid].name)
         end
-        foot = ns.Plural("ui_group_again", each.again.count):format(ns.NameList(names), each.again.count)
+        chapter.again = ns.Plural("ui_group_again", each.again.count):format(ns.NameList(names), each.again.count)
     end
-    return {
-        kind = "fellow",
-        noPicture = true,
-        title = title,
-        detail = table.concat(parts, "  ·  "),
-        people = plates,
-        foot = foot,
-        t = finish,
-        from = run.f,
-        seconds = finish - run.f,
-        rank = 1,
-    }
+    return chapter
 end
 
 local function MeetEvent(guid, person, data)
@@ -323,9 +401,8 @@ local function TierEvent(moment, data)
     }
 end
 
--- One chapter per session of play, as in the chronicle: a pause of
--- Sessions.GAP between the end of an event and the start of the chapter
--- begins the next. Returns nil if there is nothing to tell.
+-- One chapter per group, the newest first; what happened while it lasted
+-- hangs below its head. Returns nil if there is nothing to tell.
 local function GroupsBook()
     -- Once per drawing: the cards ask whether there is a book, then it is laid out.
     local built = O.window.drawn.groupsBook
@@ -335,38 +412,54 @@ local function GroupsBook()
     built = {}
     O.window.drawn.groupsBook = built
     local data = GroupsData()
-    if not data then
+    if not data or #data.told == 0 then
         return nil
     end
-    local events = {}
-    for _, each in ipairs(data.told) do
-        events[#events + 1] = RunEvent(each, data)
+    local chapters, byRun = {}, {}
+    for index = #data.told, 1, -1 do
+        local each = data.told[index]
+        local chapter = RunChapter(each, data)
+        chapter.from, chapter.finish = each.run.f, each.finish
+        chapters[#chapters + 1] = chapter
+        byRun[each.run] = chapter
     end
-    -- What the groups can tell: the people met in one of them, and the tiers reached.
-    local since = data.runs[1].f
+    -- The people met in a group, and the tiers reached while one lasted.
     for guid, person in pairs(data.byGuid) do
-        if data.metIn[guid] then
-            events[#events + 1] = MeetEvent(guid, person, data)
+        local run = data.metIn[guid]
+        if run and byRun[run] then
+            table.insert(byRun[run].events, MeetEvent(guid, person, data))
         end
     end
     for _, moment in ipairs(TierMoments(data)) do
-        if moment.t >= since then
-            events[#events + 1] = TierEvent(moment, data)
+        for _, chapter in ipairs(chapters) do
+            if moment.t >= chapter.from and moment.t <= chapter.finish then
+                table.insert(chapter.events, TierEvent(moment, data))
+                break
+            end
         end
     end
-    if #events == 0 then
-        return nil
-    end
-    table.sort(events, function(a, b)
-        if a.t ~= b.t then
-            return a.t > b.t
-        elseif a.rank ~= b.rank then
-            return a.rank < b.rank
+    -- At most GROUPS_ROWS heads and cards: cards are never freed.
+    local shown, rows = {}, 0
+    for _, chapter in ipairs(chapters) do
+        rows = rows + 1 + #chapter.events
+        if rows > GROUPS_ROWS and #shown > 0 then
+            break
         end
-        return a.title < b.title
-    end)
-    local chapters, more = SessionChapters(events, data.now, GROUPS_ROWS)
-    built[1], built[2] = chapters, more and L.ui_group_more or nil
+        table.sort(chapter.events, function(a, b)
+            if a.t ~= b.t then
+                return a.t > b.t
+            elseif a.rank ~= b.rank then
+                return a.rank < b.rank
+            end
+            return a.title < b.title
+        end)
+        for _, event in ipairs(chapter.events) do
+            event.content = event.content or UI.FellowCard
+        end
+        chapter.from, chapter.finish = nil, nil
+        shown[#shown + 1] = chapter
+    end
+    built[1], built[2] = shown, #shown < #chapters and L.ui_group_more or nil
     return built[1], built[2]
 end
 
