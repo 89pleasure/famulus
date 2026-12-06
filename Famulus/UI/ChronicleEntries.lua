@@ -434,10 +434,25 @@ function UI.ChronicleBook(wanted, who, pages)
     if #chapters == 0 then
         return nil
     end
+    -- The full hour `t` lies in, in local time (whole hours only would miss
+    -- zones half an hour off).
+    local function Hour(t)
+        local clock = date("*t", t)
+        clock.min, clock.sec = 0, 0
+        return time(clock)
+    end
     for _, each in ipairs(chapters) do
         each.events = {}
+        local later -- the hour the card above began in
         for index, eachRun in ipairs(each.runs) do
-            each.events[index] = ChronicleRun(eachRun)
+            local event = ChronicleRun(eachRun)
+            -- A full hour passed between this card and the one above: its
+            -- time stands across the book between them (the newest first).
+            if later and Hour(eachRun[1].t) ~= later then
+                event.mark = ns.FormatTime(later)
+            end
+            later = Hour(eachRun[#eachRun].t)
+            each.events[index] = event
         end
         each.runs = nil
         TitleChapter(each, now)

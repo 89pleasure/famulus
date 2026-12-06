@@ -4822,11 +4822,11 @@ do -- a click on a friend narrows the book to them, a second one widens it again
     end
     single:SetChapters({ ns.UI.ChronicleChapter(mine) })
     local a, b = single.events[1], single.events[2]
-    local trail = single.trails[1]
-    local lineMiddle = trail.mockPoint[4] + trail:GetWidth() / 2
+    local trail, line = single.trails[1], single.segments[1]
+    local lineMiddle = line.mockPoint[4] + line:GetWidth() / 2
     -- 26 between two lines, 44 where a card (medium or high) stands on either side
     local gap = (a.story.weight == "low" and b.story.weight == "low") and 26 or 44
-    check(b.dot:IsShown() and b.dot.mockPoint[4] == lineMiddle and trail.mockPoint[4] == math.floor(trail.mockPoint[4])
+    check(b.dot:IsShown() and b.dot.mockPoint[4] == lineMiddle and line.mockPoint[4] == math.floor(line.mockPoint[4])
         and b.dot.mockPoint[5] == gap / 2 and b.dot:GetWidth() == 5 and b.top == a.top + a.cardHeight + gap,
         "in one column the dot sits in the gap between two cards, on the middle of the line, which keeps to whole pixels")
     check(trail.above:IsShown() and trail.below:IsShown() and trail.above:GetHeight() == 14
@@ -4837,6 +4837,42 @@ do -- a click on a friend narrows the book to them, a second one widens it again
     local zigzagTrail = zigzag.trails[1]
     check(not zigzagTrail.above:IsShown() and not zigzagTrail.below:IsShown() and zigzag.events[1].dot.mockPoint[4] == lineMiddle,
         "in the zigzag the line ends at its cards, and each dot sits on its middle too")
+    for _, book in ipairs({ single, zigzag }) do -- a full hour between two cards
+        local chapter = ns.UI.ChronicleChapter(mine)
+        chapter.events[2].mark = "21:00"
+        book:SetChapters({ chapter })
+        local mark, upper, lower = book.marks[1], book.segments[1], book.segments[2]
+        local first, second = book.events[1], book.events[2]
+        check(mark:IsShown() and mark.text:GetText() == "21:00" and book.marksUsed == 1
+            and mark.top >= first.top + first.cardHeight + 20 and second.top >= mark.top + 16 + 20
+            and -upper.mockPoint[5] + upper:GetHeight() == mark.top - 16 and lower.mockPoint[5] == -(mark.top + 16 + 16),
+            "a full hour stands across the book between two cards, the line broken around its time")
+        book:SetChapters({ ns.UI.ChronicleChapter(mine) })
+        check(not mark:IsShown() and not book.segments[2]:IsShown(), "without it the hour and the second piece of line go")
+    end
+    do -- the chronicle marks each full hour between two cards (the newest first)
+        local function At(hour, min)
+            local clock = date("*t")
+            clock.hour, clock.min, clock.sec = hour, min, 0
+            return time(clock)
+        end
+        local saved = Chronicle.Entries
+        local fake = {
+            { kind = "level", level = 20, t = At(19, 50) }, -- the player's own levels stay single cards
+            { kind = "level", level = 21, t = At(20, 10) },
+            { kind = "level", level = 22, t = At(20, 40) },
+            { kind = "level", level = 23, t = At(22, 5) },
+        }
+        Chronicle.Entries = function() return fake end
+        local chapters = ns.UI.ChronicleBook(function() return true end)
+        Chronicle.Entries = saved
+        local marks = {}
+        for _, event in ipairs(chapters[1].events) do
+            marks[#marks + 1] = event.mark or "-"
+        end
+        check(#chapters == 1 and table.concat(marks, " ") == "- " .. ns.FormatTime(At(22, 0)) .. " - " .. ns.FormatTime(At(20, 0)),
+            "a mark names the full hour the card above began in, once per gap")
+    end
     mock.Click(railCard("people").rows[1])
     mock.Click(tabButton("My journey"))
     check(window.book:IsShown() and window.book.events[1].card:GetWidth() == 400 and not window.book.events[1].tick:IsShown(),

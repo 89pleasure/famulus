@@ -25,6 +25,8 @@
 --                                       -- (a light event, UI.ChronicleLine)
 --           center = true,              -- optional: in the zigzag, a card of its own on
 --                                       -- the line, wider, below both sides (a dungeon cleared)
+--           mark = "21:00",             -- optional: a full hour across the book above
+--                                       -- this story (not the chapter's first)
 --           onClick = function() end,   -- optional: what a click on the card does
 --           ...                       -- whatever its content reads
 --       } },
@@ -72,6 +74,11 @@ local SINGLE_W = 400
 local SINGLE_GAP = 26 -- room for a dot and its glow between two lines
 local SINGLE_CARD_GAP = 44 -- the same above and below a card
 local SINGLE_REACH = 14 -- how far the line fades out above the first card and below the last
+-- A full hour across the book (story.mark): its time in the middle, where the
+-- line breaks for it, and a faint line to each side that fades out.
+local MARK_H = 16
+local MARK_GAP = 20 -- above and below it
+local DASH = 6 -- a dash and the gap after it, half each
 -- The room between a card's edge and what it holds, the same on every card:
 -- UI.BookPad. Measured from the outer edge; the frame's hairline takes a
 -- pixel of it.
@@ -521,6 +528,46 @@ local function PlaceEvent(book, event, top)
     return top
 end
 
+-- A full hour across the book, MARK_GAP below `top`; returns where what
+-- follows it starts. SetChapters breaks the line at it (mark.top).
+local function PlaceMark(book, text, top)
+    book.marksUsed = book.marksUsed + 1
+    local mark = book.marks[book.marksUsed]
+    if not mark then
+        mark = CreateFrame("Frame", nil, book)
+        mark:SetSize(book.width, MARK_H)
+        mark.text = mark:CreateFontString(nil, "OVERLAY")
+        UI.SetDisplayFont(mark.text, 14) -- the chapters' book font
+        UI.Ink(mark.text, "accent2") -- as the chapters' titles
+        mark.text:SetWordWrap(false)
+        mark.text:SetPoint("CENTER")
+        -- Dashed: dash.tga tiled along the line, its dashes starting at the time.
+        mark.left = mark:CreateTexture(nil, "BORDER")
+        mark.left:SetTexture(UI.media.dash, "REPEAT", "REPEAT", "NEAREST")
+        mark.left:SetHeight(UI.Pixel(mark))
+        mark.left:SetPoint("LEFT")
+        UI.Shade(mark.left, "HORIZONTAL", "accentNone", "accentTrail", { textured = true })
+        mark.right = mark:CreateTexture(nil, "BORDER")
+        mark.right:SetTexture(UI.media.dash, "REPEAT", "REPEAT", "NEAREST")
+        mark.right:SetHeight(UI.Pixel(mark))
+        mark.right:SetPoint("RIGHT")
+        UI.Shade(mark.right, "HORIZONTAL", "accentTrail", "accentNone", { textured = true })
+        book.marks[book.marksUsed] = mark
+    end
+    mark.text:SetText(text)
+    local reach = math.max(1, math.floor(book.width / 2 - UI.TextWidth(mark.text) / 2 - HEAD_GAP))
+    mark.left:SetWidth(reach)
+    mark.right:SetWidth(reach)
+    local tiles = reach / DASH
+    mark.left:SetTexCoord(tiles, 0, 0, 1)
+    mark.right:SetTexCoord(0, tiles, 0, 1)
+    mark.top = math.floor(top + MARK_GAP + 0.5)
+    mark:ClearAllPoints()
+    mark:SetPoint("TOPLEFT", book, "TOPLEFT", 0, -mark.top)
+    mark:Show()
+    return mark.top + MARK_H + MARK_GAP
+end
+
 ---------------------------------------------------------------------------
 -- Layouts: where a chapter's cards and their dots stand. Lay(book, events,
 -- top, center) lays the stories out from `top`, the line's middle at
@@ -597,7 +644,12 @@ end
 
 function ZIGZAG.Lay(book, stories, top, center)
     local columnY, rooms, lastDot, onLeft = { top, top }, {}, nil, false
-    for _, story in ipairs(stories) do
+    for position, story in ipairs(stories) do
+        if story.mark and position > 1 then
+            -- Both sides end above the hour and start again below it.
+            local below = PlaceMark(book, story.mark, math.max(columnY[1], columnY[2]))
+            columnY, rooms, lastDot = { below, below }, {}, nil
+        end
         if story.center then
             LayCentered(book, story, columnY, rooms)
             lastDot, onLeft = nil, false
@@ -622,10 +674,15 @@ function SINGLE_ROW.Lay(book, stories, top, center)
         event.onLeft = nil -- the frame may have stood in the zigzag before (SetLayout)
         event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - event.cardWidth) / 2 + 0.5), 0)
         event.tick:Hide()
-        -- The dot in the middle of the gap above the card; the first has none.
+        -- The dot in the middle of the gap above the card; the first has none,
+        -- nor has the first below an hour.
+        local marked = story.mark and position > 1
+        if marked then
+            y, room = PlaceMark(book, story.mark, y), nil
+        end
         local mine = Room(story, SINGLE_GAP, SINGLE_CARD_GAP)
         local gap = room and math.max(room, mine) or 0
-        UI.SetDot(event.dot, DOTS.low, position > 1)
+        UI.SetDot(event.dot, DOTS.low, position > 1 and not marked)
         DotLook(event.dot, story)
         event.dot:ClearAllPoints()
         event.dot:SetPoint("CENTER", event, "TOPLEFT", center, gap / 2)
@@ -645,6 +702,22 @@ local function NewBook(parent, width, layout)
     book.width = width
     book.layout = layout
     book.heads, book.events, book.trails = {}, {}, {}
+    book.marks, book.segments = {}, {} -- full hours, and the pieces of line between them
+
+    -- A piece of the line at `x`, from `top` down to `bottom` below the book's top.
+    function book:Segment(x, top, bottom)
+        self.segmentsUsed = self.segmentsUsed + 1
+        local segment = self.segments[self.segmentsUsed]
+        if not segment then
+            segment = self:CreateTexture(nil, "BACKGROUND")
+            UI.Paint(segment, "accentTrail")
+            self.segments[self.segmentsUsed] = segment
+        end
+        segment:SetSize(UI.Pixel(self), math.max(1, bottom - top))
+        segment:ClearAllPoints()
+        segment:SetPoint("TOPLEFT", self, "TOPLEFT", x, -top)
+        segment:Show()
+    end
     book.footer = UI.Text(book, 12, "textMuted")
     book.footer:SetWidth(width)
     book.footer:SetJustifyH("CENTER")
@@ -660,7 +733,7 @@ local function NewBook(parent, width, layout)
     -- closing line; with onFooter it is a button that does that on a click.
     function book:SetChapters(chapters, footer, onFooter)
         local y, layout = 0, self.layout
-        self.used = 0
+        self.used, self.marksUsed, self.segmentsUsed = 0, 0, 0
         -- The line on a whole screen pixel, the dots on its middle: centred
         -- on a half pixel, the client snaps the line aside and the dots not.
         local pixel = UI.Pixel(self)
@@ -678,15 +751,16 @@ local function NewBook(parent, width, layout)
             head:Show()
             y = y + head.height
             local start = y
+            local firstMark = self.marksUsed + 1
             local bottom = layout.Lay(self, chapter.events, start, center)
             y = bottom + layout.gap
-            -- The chapter's line, from its first card to its last. Where it
-            -- runs behind the cards (layout.fades), it reaches out above the
-            -- first and below the last and fades out there.
+            -- The chapter's line, from its first card to its last, broken
+            -- where a full hour stands on it. Where it runs behind the cards
+            -- (layout.fades), it reaches out above the first and below the
+            -- last and fades out there.
             local trail = self.trails[index]
             if not trail then
-                trail = self:CreateTexture(nil, "BACKGROUND")
-                UI.Paint(trail, "accentTrail")
+                trail = {}
                 trail.above = self:CreateTexture(nil, "BACKGROUND")
                 UI.Shade(trail.above, "VERTICAL", "accentNone", "accentTrail")
                 trail.below = self:CreateTexture(nil, "BACKGROUND")
@@ -694,29 +768,39 @@ local function NewBook(parent, width, layout)
                 self.trails[index] = trail
             end
             local shown = #chapter.events > 0
-            trail:SetWidth(pixel)
-            trail:ClearAllPoints()
-            trail:SetPoint("TOPLEFT", self, "TOPLEFT", lineX, -start)
-            trail:SetHeight(math.max(1, bottom - start))
-            trail:SetShown(shown)
+            if shown then
+                local from = start
+                for each = firstMark, self.marksUsed do
+                    local mark = self.marks[each]
+                    -- As far from its time as the lines beside it.
+                    self:Segment(lineX, from, mark.top - HEAD_GAP)
+                    from = mark.top + MARK_H + HEAD_GAP
+                end
+                self:Segment(lineX, from, bottom)
+            end
             local fades = shown and layout.fades or false
             for _, fade in ipairs({ trail.above, trail.below }) do
                 fade:SetSize(pixel, SINGLE_REACH)
                 fade:ClearAllPoints()
                 fade:SetShown(fades)
             end
-            trail.above:SetPoint("BOTTOMLEFT", trail, "TOPLEFT")
-            trail.below:SetPoint("TOPLEFT", trail, "BOTTOMLEFT")
+            trail.above:SetPoint("BOTTOMLEFT", self, "TOPLEFT", lineX, -start)
+            trail.below:SetPoint("TOPLEFT", self, "TOPLEFT", lineX, -bottom)
             y = y + CHAPTER_GAP
         end
         for index = #chapters + 1, #self.heads do
             self.heads[index]:Hide()
             local trail = self.trails[index]
             if trail then
-                trail:Hide()
                 trail.above:Hide()
                 trail.below:Hide()
             end
+        end
+        for index = self.marksUsed + 1, #self.marks do
+            self.marks[index]:Hide()
+        end
+        for index = self.segmentsUsed + 1, #self.segments do
+            self.segments[index]:Hide()
         end
         for index = self.used + 1, #self.events do
             self.events[index]:Hide()

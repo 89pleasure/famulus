@@ -108,6 +108,14 @@ picture-book look are built and checked against the mock only.
     Zones one person discovers one after another share a card too (since 2026-11-29):
     "Discovered 3 new zones", below it the zones in the order found, three at most ("A, B and
     6 more zones", `ns.NameList` with `ui_near_places_more`), no place in the foot.
+  - **Full hours (since 2026-12-07, the owner's request):** where a full hour passes between two
+    cards of a chapter, its time stands across the book between them (`story.mark`, set in
+    `UI.ChronicleBook`): in the middle, in the chapters' book font and colour (14 px, `accent2`), with a faint dashed line (`dash.tga`, tiled) to each side in the
+    trail's colour that fades out; the line down the middle breaks for it (`book.segments`).
+    Both sides of the zigzag end above it and start again below it; in one column the card below
+    it has no dot. One mark per gap, the hour the card above began in, so a gap of two hours shows
+    only the later one. Only the chronicle's book, not the fellows'. Checked against the mock
+    only.
   - **Chapter head on one line:** the time on the left (until 2026-11-24 the day), in the middle
     the title in the book font (22 px; until 2026-11-24 the zone), levels and number of events on
     the right, on the outside a line on each side that fades out towards the edge. About 36 px
