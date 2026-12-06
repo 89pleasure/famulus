@@ -101,6 +101,7 @@ UI.media = {
     calendar = MEDIA .. "calendar.tga",
     shadow = MEDIA .. "shadow.tga",
     grain = MEDIA .. "grain.tga",
+    dash = MEDIA .. "dash.tga",
     logo = MEDIA .. "logo.tga",
     logoRound = MEDIA .. "logo-round.tga",
 }

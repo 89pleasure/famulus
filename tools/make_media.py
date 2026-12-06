@@ -543,6 +543,10 @@ def grain():
 
 write_tga("grain.tga", GRAIN, grain())
 
+# Dash: half white, half clear, tiled along a line to dash it (the full
+# hours in the chronicle's book). Drawn with "NEAREST", so the edges stay hard.
+write_tga("dash.tga", 8, lambda x, y: white(1 if x < 4 else 0))
+
 # Logo: a blazing flame with a soft glow, in its own colours (it does not
 # follow the colour scheme). logo.tga is the flame alone, for the settings
 # window and the addon list; logo-round.tga sets it on a dark disc for the
