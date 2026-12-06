@@ -4824,8 +4824,10 @@ do -- a click on a friend narrows the book to them, a second one widens it again
     local a, b = single.events[1], single.events[2]
     local trail = single.trails[1]
     local lineMiddle = trail.mockPoint[4] + trail:GetWidth() / 2
+    -- 26 between two lines, 44 where a card (medium or high) stands on either side
+    local gap = (a.story.weight == "low" and b.story.weight == "low") and 26 or 44
     check(b.dot:IsShown() and b.dot.mockPoint[4] == lineMiddle and trail.mockPoint[4] == math.floor(trail.mockPoint[4])
-        and b.dot.mockPoint[5] == 13 and b.dot:GetWidth() == 5 and b.top == a.top + a.cardHeight + 26,
+        and b.dot.mockPoint[5] == gap / 2 and b.dot:GetWidth() == 5 and b.top == a.top + a.cardHeight + gap,
         "in one column the dot sits in the gap between two cards, on the middle of the line, which keeps to whole pixels")
     check(trail.above:IsShown() and trail.below:IsShown() and trail.above:GetHeight() == 14
         and trail.above.mockPoint[1] == "BOTTOMLEFT" and trail.below.mockPoint[1] == "TOPLEFT",
