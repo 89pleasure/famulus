@@ -75,7 +75,8 @@ picture-book look are built and checked against the mock only.
     **One column (since 2026-11-29, after a UX review; the layout the owner's idea after a look
     in game):** the filtered book reads top to bottom. Every card is 400 px wide and centred on
     the line, which stays in the middle as in the zigzag and runs behind the cards; the dots sit
-    in the gaps between them (26 px, `SINGLE_GAP`), all 5 px, without the stroke to a card
+    in the gaps between them (26 px between two lines, `SINGLE_GAP`; 44 px where a card stands
+    on either side, `SINGLE_CARD_GAP`, since 2026-12-07), all 5 px, without the stroke to a card
     (`UI.SingleRowBook`, `SINGLE_W` in `UI/Book/Layout.lua`). The line reaches 14 px above the first
     card and below the last and fades out there (`SINGLE_REACH`). In every book the line keeps to
     whole screen pixels and the dots sit on its middle (`lineX`, `center` in `SetChapters`):
@@ -190,7 +191,10 @@ picture-book look are built and checked against the mock only.
      built-in border of the game icons disappears.
   3. **Columns run independently:** The cards still alternate sides, but each side continues on
      its own, so that the sides interlock (before, each event took a row of its own). Only the
-     dots on the line keep a distance (`DOT_GAP`) and stay in chronological order. The line now
+     dots on the line keep a distance (`DOT_GAP`) and stay in chronological order. On a side,
+     two events stand 14 px apart (`GAP`), a card 32 px from what stands above and below it
+     (`CARD_GAP`, since 2026-12-07, the owner: the head of the next card clung to the one
+     before). The line now
      belongs to the chapter (`book.trails`); the time no longer stands freely on the opposite
      side (see below).
   4. **Number on icon:** Levels and profession milestones show their number on a darkened

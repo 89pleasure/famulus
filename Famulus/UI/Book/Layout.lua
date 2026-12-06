@@ -48,6 +48,7 @@ local UI = ns.UI
 
 local AXIS = 44 -- width of the column the line runs through
 local GAP = 14 -- between two events
+local CARD_GAP = 32 -- above and below a card (weight medium or high), more than between two lines
 -- The dot on the line, by the card's weight (without one: medium, a
 -- milestone high). Only what is big glows (since 2026-11-30, as the window
 -- keeps its accent for what matters): a heavy event's dot in the accent with
@@ -68,7 +69,8 @@ local DOT_GAP = 34 -- between the dots of two events on the line
 -- line, which runs behind the cards; the dots sit in the gaps between them,
 -- all of one size. Shares by weight would only fray the edges there.
 local SINGLE_W = 400
-local SINGLE_GAP = 26 -- room for a dot and its glow between two cards
+local SINGLE_GAP = 26 -- room for a dot and its glow between two lines
+local SINGLE_CARD_GAP = 44 -- the same above and below a card
 local SINGLE_REACH = 14 -- how far the line fades out above the first card and below the last
 -- The room between a card's edge and what it holds, the same on every card:
 -- UI.BookPad. Measured from the outer edge; the frame's hairline takes a
@@ -532,23 +534,38 @@ end
 -- card's middle, a stroke leads to the card.
 local ZIGZAG = { gap = GAP }
 
+-- The room a story keeps above and below: a card more than a line. Two
+-- neighbours stand the larger of their two rooms apart.
+local function Room(story, line, card)
+    return story.weight == "low" and line or card
+end
+
+-- Where `story` starts on `side`: below the last event there (columnY, its
+-- bottom), the larger room of the two apart (rooms); at the top without room.
+local function Below(columnY, rooms, side, story)
+    local room = rooms[side]
+    return columnY[side] + (room and math.max(room, Room(story, GAP, CARD_GAP)) or 0)
+end
+
 -- A story with `center` stands alone on the line, as in one column: below
 -- both sides, SINGLE_W wide, without dot and stroke; the sides start again
 -- below it, on the left.
-local function LayCentered(book, story, columnY)
+local function LayCentered(book, story, columnY, rooms)
     local column = math.min(SINGLE_W, book.width)
     local event = NextEvent(book, story, column)
     event.onLeft = nil
     event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - event.cardWidth) / 2 + 0.5), 0)
     event.tick:Hide()
     UI.SetDot(event.dot, DOTS.medium, false)
-    local y = PlaceEvent(book, event, math.max(columnY[1], columnY[2]))
-    local bottom = y + event.cardHeight + GAP
+    local y = PlaceEvent(book, event, math.max(Below(columnY, rooms, 1, story), Below(columnY, rooms, 2, story)))
+    local bottom = y + event.cardHeight
     columnY[1], columnY[2] = bottom, bottom
+    rooms[1] = Room(story, GAP, CARD_GAP)
+    rooms[2] = rooms[1]
 end
 
 -- A card on its side of the line, with its dot and stroke; returns where its dot sits.
-local function LaySide(book, story, onLeft, columnY, lastDot, center)
+local function LaySide(book, story, onLeft, columnY, rooms, lastDot, center)
     local half = (book.width - AXIS) / 2
     local event = NextEvent(book, story, math.floor(half + 0.5))
     event.onLeft = onLeft
@@ -568,27 +585,28 @@ local function LaySide(book, story, onLeft, columnY, lastDot, center)
     event.tick:SetPoint(onLeft and "RIGHT" or "LEFT", event.dot, onLeft and "LEFT" or "RIGHT", 0, 0)
     event.tick:Show()
     local side = onLeft and 1 or 2
-    local y = columnY[side]
+    local y = Below(columnY, rooms, side, story)
     if lastDot then
         y = math.max(y, lastDot + DOT_GAP - height / 2)
     end
     y = PlaceEvent(book, event, y)
-    columnY[side] = y + height + GAP
+    columnY[side] = y + height
+    rooms[side] = Room(story, GAP, CARD_GAP)
     return y + height / 2
 end
 
 function ZIGZAG.Lay(book, stories, top, center)
-    local columnY, lastDot, onLeft = { top, top }, nil, false
+    local columnY, rooms, lastDot, onLeft = { top, top }, {}, nil, false
     for _, story in ipairs(stories) do
         if story.center then
-            LayCentered(book, story, columnY)
+            LayCentered(book, story, columnY, rooms)
             lastDot, onLeft = nil, false
         else
             onLeft = not onLeft
-            lastDot = LaySide(book, story, onLeft, columnY, lastDot, center)
+            lastDot = LaySide(book, story, onLeft, columnY, rooms, lastDot, center)
         end
     end
-    return math.max(columnY[1], columnY[2]) - GAP
+    return math.max(columnY[1], columnY[2])
 end
 
 -- One column: every card one width, centred on the line, which runs
@@ -598,20 +616,23 @@ local SINGLE_ROW = { gap = SINGLE_GAP, fades = true }
 
 function SINGLE_ROW.Lay(book, stories, top, center)
     local column = math.min(SINGLE_W, book.width)
-    local y = top
+    local y, room = top, nil
     for position, story in ipairs(stories) do
         local event = NextEvent(book, story, column)
         event.onLeft = nil -- the frame may have stood in the zigzag before (SetLayout)
         event.card:SetPoint("TOPLEFT", event, "TOPLEFT", math.floor((book.width - event.cardWidth) / 2 + 0.5), 0)
         event.tick:Hide()
-        -- The dot in the gap above the card; the first has none.
+        -- The dot in the middle of the gap above the card; the first has none.
+        local mine = Room(story, SINGLE_GAP, SINGLE_CARD_GAP)
+        local gap = room and math.max(room, mine) or 0
         UI.SetDot(event.dot, DOTS.low, position > 1)
         DotLook(event.dot, story)
         event.dot:ClearAllPoints()
-        event.dot:SetPoint("CENTER", event, "TOPLEFT", center, SINGLE_GAP / 2)
-        y = PlaceEvent(book, event, y) + event.cardHeight + SINGLE_GAP
+        event.dot:SetPoint("CENTER", event, "TOPLEFT", center, gap / 2)
+        y = PlaceEvent(book, event, y + gap) + event.cardHeight
+        room = mine
     end
-    return y - SINGLE_GAP
+    return y
 end
 
 local LAYOUTS = { zigzag = ZIGZAG, singleRow = SINGLE_ROW }
