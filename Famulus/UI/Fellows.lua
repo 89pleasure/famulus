@@ -1025,6 +1025,8 @@ local function BuildCard(part)
     part.detail = UI.Text(part, 12, "textMuted")
     part.detail:SetSpacing(2)
     part.detail:SetPoint("TOPLEFT", part.title, "BOTTOMLEFT", 0, -4)
+    part.note = UI.Text(part, 12, "textDim")
+    part.note:SetSpacing(2)
     part.people = {}
     local pixel = UI.Pixel(part)
     local foot = CreateFrame("Frame", nil, part)
@@ -1085,6 +1087,15 @@ function UI.FellowCard(part, story, width)
         part.detail:SetWidth(textWidth)
         part.detail:SetText(detail)
         textHeight = textHeight + 4 + part.detail:GetStringHeight()
+    end
+    -- What happened (a group's bosses), below the detail, one place a line.
+    part.note:SetShown(story.note ~= nil)
+    if story.note then
+        part.note:ClearAllPoints()
+        part.note:SetPoint("TOPLEFT", detail and part.detail or part.title, "BOTTOMLEFT", 0, -4)
+        part.note:SetWidth(textWidth)
+        part.note:SetText(story.note)
+        textHeight = textHeight + 4 + part.note:GetStringHeight()
     end
     local peopleTop = textHeight + 8
     local peopleHeight = LayPeople(part, story.people, textWidth)

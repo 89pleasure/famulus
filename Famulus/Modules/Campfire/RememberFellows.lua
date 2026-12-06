@@ -24,6 +24,15 @@ local rememberFellows = ns:NewFeature({
 
 local Zone = ns.Zone
 
+-- True inside a dungeon or a raid: the group's run keeps such a zone as an instance.
+local function Inside()
+    if not IsInInstance then
+        return false
+    end
+    local inside, kind = IsInInstance()
+    return not ns.IsSecret(inside) and inside and (kind == "party" or kind == "raid") or false
+end
+
 function rememberFellows:Scan()
     local friendsOnly = self:Get("friendsOnly")
     local members = {}
@@ -42,12 +51,12 @@ function rememberFellows:Scan()
             members[#members + 1] = member
         end
     end
-    Fellows.Sync(members, time(), Zone(), UnitLevel and UnitLevel("player"), ns.GroupService.InRaid())
+    Fellows.Sync(members, time(), Zone(), UnitLevel and UnitLevel("player"), ns.GroupService.InRaid(), Inside())
 end
 
 -- The group's run keeps where it went.
 function rememberFellows:ZONE_CHANGED_NEW_AREA()
-    Fellows.Move(Zone())
+    Fellows.Move(Zone(), Inside())
 end
 
 -- Only friends: someone who becomes a friend while in the group counts

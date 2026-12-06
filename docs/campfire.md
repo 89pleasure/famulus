@@ -242,7 +242,8 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   from the canvas are the assistant's decisions:
   - **Group log** (`FamulusDB.groups`, account-wide, outside the profiles, nothing is
     sent): per group `f`, `l` (from, to), `z` (the zones in chronological order,
-    at most six), `b` (bosses) and `who = { [guid] = { f, l } }` (who was there from when to
+    at most six), `i` (since 2026-12-06: the dungeons and raids among them, each once, at most
+    six; `IsInInstance` says `party` or `raid`; groups from before have none), `b` (bosses) and `who = { [guid] = { f, l } }` (who was there from when to
     when). In a raid only `raid = true` and `n` (the most people at once), no names,
     the same rule as for the bosses. At most 30 days (like the daily log) and 400 groups.
     `FellowService.Sync` records them; `Runs()` returns the groups and the current one.
@@ -258,8 +259,8 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   - **Book** (`GroupsBook` in `UI/Window/Areas/Groups.lua`, tab `groups`): one chapter per play session
     as in the chronicle (`UI.BookSessions`); chapter head with from–to and "N h
     together". Per group one card without a picture (`story.noPicture`): title "On the road in …" (in
-    a raid "Raid in …"), below it from–to, duration and bosses as a number (in a raid
-    also the number of people), below that per person a plaque with class icon and name
+    a raid "Raid in …"), below it from–to, duration, bosses and deaths as numbers (in a raid
+    also the number of people), then the bosses by place (see "What happened" below), below that per person a plaque with class icon and name
     (`story.people`; alias, otherwise first name; "until …" or "from …" for whoever came more than
     five minutes later or left earlier). If a group of at least two of the same people comes back,
     the foot says so in the accent colour (`story.foot`): "Again with Mira and Borin · 6 times in 30
@@ -279,7 +280,17 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     crests side by side, not overlapping as on the canvas, new card type `group`) and "Most
     time together" (up to five people with their time this week, without online/offline; a
     click opens "Your story").
-  - Who was out together, not what happened: no deaths, no levels, bosses only as a number. "Forget" and "Tidy up" also
+  - **What happened (since 2026-12-06, the owner's request: shared dungeons, deaths and boss
+    kills were missing):** the card reads the chronicle at drawing time, nothing more is saved:
+    the player's own `boss` and `death` entries between the group's start and end (`Happenings`
+    in `Groups.lua`, own entries only, sample entries only for sample groups). The detail line
+    adds "2 deaths" (`ui_group_deaths`; only the player's, the client tells no one else's death
+    without the combat log) and counts the bosses as the larger of `b` and the chronicle's. Below
+    it a line per place (`story.note`, `BossLines`): the group's dungeons first, even without a
+    boss, then where other bosses fell; "Uldaman cleared: Revelosh and Archaedas" (`c_cleared`
+    when an entry carries `instance`, `ui_group_bosses_in`). With "Record my journey" off only
+    the dungeons and the number stay. No levels; friends' shared deaths are left out.
+    Checked against the mock only. "Forget" and "Tidy up" also
     take the person out of the groups; a group without people then drops out. The search finds
     nothing here; it finds the people in the overview. Without a group the tab shows how to get
     started.

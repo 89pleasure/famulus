@@ -5570,6 +5570,7 @@ local groups = FamulusDB.groups
 check(groups and #groups == 1 and groups[1].z[1] == "The Deadmines" and groups[1].who["Player-1-MIRA"]
     and groups[1].who["Player-1-TOM"] and select(2, Fellows.Groups()) == groups[1],
     "the group itself is written down too: where, and who is in it")
+check(groups[1].i and #groups[1].i == 1 and groups[1].i[1] == "The Deadmines", "and that the place is a dungeon")
 check(mock.ActiveTimers() == timersBeforeFellows, "counting the time together needs no timer")
 
 -- An hour later a boss falls, then Tom leaves.
@@ -5629,6 +5630,7 @@ mock.Fire("ZONE_CHANGED_NEW_AREA")
 mock.state.zone = "Westfall"
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 check(table.concat(groups[2].z, ", ") == "Westfall, Elwynn Forest, Westfall", "the run keeps where it went, also coming back")
+check(groups[2].i == nil, "out in the world, no dungeon is noted")
 
 -- Raids count unless switched off.
 mock.state.group = { raid = true, members = { mira, tom } }
@@ -6438,6 +6440,10 @@ do
         "a group's card: where, and who was in it, the earliest first; who left early says when")
     check(uldaman and uldaman.story.detail:find("^19:05 to 23:10  ·  4 h 5 min  ·  3 bosses$") ~= nil,
         "from when to when, how long, and the bosses as a number: " .. tostring(uldaman and uldaman.story.detail))
+    check(uldaman and uldaman.story.note == "Uldaman" and uldaman.note:IsShown(),
+        "the dungeon stands below, even without the chronicle's bosses: " .. tostring(uldaman and uldaman.story.note))
+    local westfall = found["On the road in Westfall"]
+    check(westfall and westfall.story.note == nil and not westfall.note:IsShown(), "a group out in the world has no such line")
     check(uldaman and uldaman.footText:IsShown() and uldaman.footText:GetText() == "Again with Mira and Borin  ·  6 times in 30 days"
         and uldaman.foot:IsShown() and uldaman.chipText == nil, "the strip below says when the same people came together again: "
         .. tostring(uldaman and uldaman.footText:GetText()))
@@ -6455,7 +6461,42 @@ do
         evening = evening or (head.chapter.small == "19:05 – 23:10" and head)
     end
     check(evening and evening.chapter.sub == "4 h 5 min together", "a chapter per session of play, as in the chronicle")
-    check(not found["Archaedas defeated"], "nothing of what happened: the groups tell who was out together")
+    check(not found["Archaedas defeated"], "a boss is no card of its own: the group's card tells it")
+
+    -- The chronicle's bosses and deaths within the group's time stand on its card.
+    local from, finish = uldaman.story.from, uldaman.story.t
+    local Chronicle = ns.ChronicleService
+    local added = {
+        { "boss", { name = "Revelosh", zone = "Uldaman", t = from + 600 } },
+        { "death", { zone = "Uldaman", t = from + 900 } },
+        { "death", { zone = "Uldaman", t = from + 1200 } },
+        { "boss", { name = "Archaedas", zone = "Uldaman", instance = "Uldaman", t = from + 3600 } },
+        { "boss", { name = "Hogger", zone = "Elwynn Forest", t = finish + 600 } }, -- after the group
+        { "death", { zone = "Uldaman", who = "Mira", t = from + 1000 } }, -- a friend's own
+    }
+    for _, each in ipairs(added) do
+        Chronicle.Add(each[1], each[2])
+    end
+    mock.Advance(0.1)
+    found = {}
+    for _, event in ipairs(bookFrames("story")) do
+        found[event.story.title] = event
+    end
+    uldaman = found["On the road in Uldaman and Tanaris"]
+    check(uldaman and uldaman.story.note == "Uldaman cleared: Revelosh and Archaedas",
+        "the bosses by name, where they fell, and the clear: " .. tostring(uldaman and uldaman.story.note))
+    check(uldaman and uldaman.story.detail:find("  ·  3 bosses  ·  2 deaths$") ~= nil,
+        "the player's own deaths meanwhile, counted: " .. tostring(uldaman and uldaman.story.detail))
+    local entries = FamulusDB.chronicle.entries
+    for _, each in ipairs(added) do
+        for index = #entries, 1, -1 do
+            if entries[index] == each[2] then
+                table.remove(entries, index)
+            end
+        end
+    end
+    ns:Fire("CHRONICLE_CHANGED")
+    mock.Advance(0.1)
 end
 check(window.book.width == 600 and window.railScroll:IsShown() and railCard("stats") and railCard("group") and railCard("people"),
     "beside the book a rail: the week, the most frequent group, the most time together")

@@ -13,7 +13,8 @@ local Duration, Span, SessionChapters, ShowStoryOf = O.Duration, O.Span, O.Sessi
 -- The tab "Groups": every group you were in, the newest first, as a book. A
 -- card per group (where, when, who, and how often the same people came
 -- together again), the people you met and the bond tiers you reached. It
--- tells who was together with whom, when and where.
+-- tells who was together with whom, when and where, and from the chronicle
+-- which bosses fell and how often the player died meanwhile.
 -- The rail beside it sums up the week.
 ---------------------------------------------------------------------------
 
@@ -218,6 +219,72 @@ local function CrestOf(guid, person, now)
     return { name = person.name, class = person.class, progress = progress }
 end
 
+-- What happened while a group lasted, from the chronicle (it keeps every boss
+-- and death of the player's): the bosses' entries and the number of deaths.
+local function Happenings(run, finish)
+    local entries = ns.ChronicleService.Entries()
+    -- The entries are oldest first: find the first one from the group's start.
+    local low, high = 1, #entries + 1
+    while low < high do
+        local middle = math.floor((low + high) / 2)
+        if entries[middle].t < run.f then
+            low = middle + 1
+        else
+            high = middle
+        end
+    end
+    local bosses, deaths = {}, 0
+    for index = low, #entries do
+        local entry = entries[index]
+        if entry.t > finish then
+            break
+        end
+        if entry.who == nil and (not entry.demo or run.demo) then
+            if entry.k == "boss" then
+                bosses[#bosses + 1] = entry
+            elseif entry.k == "death" then
+                deaths = deaths + 1
+            end
+        end
+    end
+    return bosses, deaths
+end
+
+-- The bosses by place, one line each: "Uldaman cleared: Revelosh, Archaedas".
+-- The group's dungeons and raids come first, even without a boss.
+local function BossLines(run, bosses)
+    local order, byPlace = {}, {}
+    local function Place(name)
+        if not byPlace[name] then
+            byPlace[name] = { names = {} }
+            order[#order + 1] = name
+        end
+        return byPlace[name]
+    end
+    for _, zone in ipairs(run.i or {}) do
+        Place(zone)
+    end
+    for _, entry in ipairs(bosses) do
+        local where = entry.instance or entry.zone
+        local place = Place(ns.ChatService.IsPlainText(where) and where or "")
+        if ns.ChatService.IsPlainText(entry.name) then
+            place.names[#place.names + 1] = entry.name
+        end
+        place.cleared = place.cleared or entry.instance ~= nil
+    end
+    local lines = {}
+    for _, name in ipairs(order) do
+        local place = byPlace[name]
+        local label = name ~= "" and (place.cleared and L.c_cleared:format(name) or name) or nil
+        local names = #place.names > 0 and ns.NameList(place.names) or nil
+        local line = label and names and L.ui_group_bosses_in:format(label, names) or label or names
+        if line then
+            lines[#lines + 1] = line
+        end
+    end
+    return #lines > 0 and table.concat(lines, "\n") or nil
+end
+
 local function RunEvent(each, data)
     local run, finish = each.run, each.finish
     -- Each zone once, in the order it was first reached.
@@ -242,9 +309,13 @@ local function RunEvent(each, data)
     if run.raid and run.n then
         parts[#parts + 1] = ns.Plural("ui_group_people", run.n):format(run.n)
     end
-    local bosses = tonumber(run.b) or 0
+    local named, deaths = Happenings(run, finish)
+    local bosses = math.max(tonumber(run.b) or 0, #named)
     if bosses > 0 then
         parts[#parts + 1] = ns.Plural("ui_fellow_bosses", bosses):format(bosses)
+    end
+    if deaths > 0 then
+        parts[#parts + 1] = ns.Plural("ui_group_deaths", deaths):format(deaths)
     end
     -- A raid keeps only the number of people; a party says who, and who
     -- came later or left earlier.
@@ -275,6 +346,7 @@ local function RunEvent(each, data)
         noPicture = true,
         title = title,
         detail = table.concat(parts, "  ·  "),
+        note = BossLines(run, named),
         people = plates,
         foot = foot,
         t = finish,

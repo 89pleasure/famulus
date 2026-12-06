@@ -31,6 +31,7 @@
 --   FamulusDB.groups = { {             -- oldest first, MAX_DAYS at most
 --       f = <start>, l = <end>,
 --       z = { "<zone>", ... },             -- where, in the order of time
+--       i = { "<instance>", ... },         -- the dungeons and raids among them, each once
 --       b = <bosses>,
 --       who = { ["<guid>"] = { f = <joined>, l = <left> } }, -- in a party
 --       raid = true, n = <most people at once>, -- a raid keeps only the number
@@ -181,11 +182,26 @@ local function GroupStore(create)
     return runs
 end
 
-local function AddZone(run, zone)
-    if IsPlainText(zone) and run.z[#run.z] ~= zone then
+-- inside: the zone is a dungeon or a raid.
+local function AddZone(run, zone, inside)
+    if not IsPlainText(zone) then
+        return
+    end
+    if run.z[#run.z] ~= zone then
         run.z[#run.z + 1] = zone
         if #run.z > MAX_ZONES then
             table.remove(run.z, 1)
+        end
+    end
+    if inside then
+        run.i = run.i or {}
+        for _, known in ipairs(run.i) do
+            if known == zone then
+                return
+            end
+        end
+        if #run.i < MAX_ZONES then
+            run.i[#run.i + 1] = zone
         end
     end
 end
@@ -245,8 +261,8 @@ end
 -- now: time(); zone: where the player is. Who joined starts a stretch,
 -- who is still there has it counted, who left ends it. level: the
 -- player's level, kept for the people met now. raid: in a raid group,
--- whose run keeps only the number of people.
-function FellowService.Sync(members, now, zone, level, raid)
+-- whose run keeps only the number of people. inside: the zone is a dungeon or a raid.
+function FellowService.Sync(members, now, zone, level, raid, inside)
     local fellows = Store(#members > 0 or next(together) ~= nil)
     if not fellows then
         return
@@ -254,7 +270,7 @@ function FellowService.Sync(members, now, zone, level, raid)
     local run = #members > 0 and RunFor(members, now, raid) or openRun
     if run then
         run.l = now
-        AddZone(run, zone)
+        AddZone(run, zone, inside)
         if raid then
             run.raid = true
             run.n = math.max(run.n or 0, #members)
@@ -318,9 +334,9 @@ function FellowService.Sync(members, now, zone, level, raid)
 end
 
 -- The player went to another zone: the group's run notes it.
-function FellowService.Move(zone)
+function FellowService.Move(zone, inside)
     if openRun then
-        AddZone(openRun, zone)
+        AddZone(openRun, zone, inside)
     end
 end
 
@@ -660,6 +676,9 @@ function FellowService.Demo()
             run.z[#run.z + 1] = zones[zone]
         end
         local dungeon = sample[4][1]
+        if bossesIn[dungeon] then
+            run.i = { zones[dungeon] }
+        end
         local kills = {}
         for kill = 1, run.b do
             local named = bossesIn[dungeon] and bossesIn[dungeon][kill]
@@ -711,7 +730,8 @@ end
 local function RunIsGood(run)
     if type(run) ~= "table" or type(run.f) ~= "number" or type(run.l) ~= "number" or run.l < run.f
         or (run.b ~= nil and type(run.b) ~= "number") or (run.n ~= nil and type(run.n) ~= "number")
-        or (run.who ~= nil and type(run.who) ~= "table") or (run.z ~= nil and type(run.z) ~= "table") then
+        or (run.who ~= nil and type(run.who) ~= "table") or (run.z ~= nil and type(run.z) ~= "table")
+        or (run.i ~= nil and type(run.i) ~= "table") then
         return false
     end
     run.b = run.b or 0
@@ -723,6 +743,15 @@ local function RunIsGood(run)
         end
     end
     run.z = zones
+    if run.i then
+        local instances = {}
+        for _, zone in ipairs(run.i) do
+            if IsPlainText(zone) then
+                instances[#instances + 1] = zone
+            end
+        end
+        run.i = #instances > 0 and instances or nil
+    end
     for guid, seen in pairs(run.who or {}) do
         if type(guid) ~= "string" or type(seen) ~= "table" or type(seen.f) ~= "number" or type(seen.l) ~= "number" then
             run.who[guid] = nil
