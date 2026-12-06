@@ -3138,24 +3138,52 @@ do
     check(ns.SharingCodecService.EncodeStatistics(13, { [60] = 12, bank = 25000, cheer = 2 }, "WARRIOR")
         == "1~S~13~60=12;bank=25000;cheer=2~WARRIOR", "the own counts go out beside the statistics")
 
-    FamulusCharDB.counts = nil
+    -- Reactions given are counted in the chronicle, by the character that gave them.
+    mock.state.units = { player = { name = "Selma", surname = "Bluetensturm" } }
+    ns:Fire("LOGIN", false)
+    local me, alt = Chronicle.Character(), "Kip Bluetensturm"
+    FamulusDB.chronicle.given = nil
+    theirs.mine, theirs.mineBy = nil, nil
     Chronicle.React(theirs, true)
-    check(Chronicle.Counts().sad == 1, "mourning a friend's death counts as comfort given")
+    check(Chronicle.Counts().sad == 1 and theirs.mineBy == me, "mourning a friend's death counts as comfort given by this character")
     Chronicle.React(theirs, "heart")
     check(Chronicle.Counts().sad == 0 and Chronicle.Counts().heart == 1, "another reaction in its place moves the count")
     Chronicle.React(theirs, false)
-    check(Chronicle.Counts().heart == 0, "a reaction taken back no longer counts")
-    Chronicle.React(theirs, true)
-    theirs.mineBy = "Elsewhere Alt" -- given by another of the account's characters
+    check(Chronicle.Counts().heart == 0 and theirs.mineBy == nil, "a reaction taken back no longer counts")
+    theirs.mine, theirs.mineBy = "sad", alt -- given by another of the account's characters
+    FamulusDB.chronicle.given[alt] = { sad = 1 }
     Chronicle.React(theirs, "heart")
-    check(Chronicle.Counts().sad == 1 and Chronicle.Counts().heart == 1,
-        "a reaction another character gave is not taken from this one's count")
+    check(FamulusDB.chronicle.given[alt].sad == 0 and Chronicle.Counts().heart == 1 and theirs.mineBy == me,
+        "a reaction replaced is taken from the character that gave it")
     Chronicle.React(theirs, false)
-    check(Chronicle.Counts().heart == 0 and theirs.mineBy == nil, "the reaction given in its place is this one's to take back")
-    FamulusCharDB.counts = nil
     local sample = Chronicle.Sample("death")
     Chronicle.React(sample, true)
     check((Chronicle.Counts().sad or 0) == 0, "a sample entry counts for nothing")
+
+    -- Reactions from before get a giver once: the own character nearest in time.
+    local entries, at = Chronicle.Entries(), time()
+    local ownEntry = { k = "death", t = at - 7200, c = alt, zone = "Darkshore" }
+    local older = { k = "death", t = at - 7000, who = "Jaina Proudmoore", zone = "Darkshore", mine = "sad" }
+    entries[#entries + 1], entries[#entries + 2] = ownEntry, older
+    ns:Fire("LOGIN", false)
+    check(older.mineBy == alt and FamulusDB.chronicle.given[alt].sad == 1,
+        "a reaction from before the counts goes to the character playing about then")
+    ns:Fire("LOGIN", false)
+    check(FamulusDB.chronicle.given[alt].sad == 1, "and only once")
+
+    -- What friends gave the player's own entries counts for them too.
+    ownEntry.r = { ["Jaina Proudmoore"] = "sad", ["Thrall Hellscream"] = "sad", [alt] = "sad" }
+    local mourned = {}
+    for _, place in ipairs(Chronicle.Ranking(Chronicle.rankings[3])) do
+        mourned[place.who] = place.value
+    end
+    check(mourned["Jaina Proudmoore"] == 3 and mourned["Thrall Hellscream"] == 1 and mourned[alt] == nil,
+        "a friend's mourning is the larger of what they tell and what they gave the player, and an own character is none")
+    for index = #entries, 1, -1 do
+        if entries[index] == ownEntry or entries[index] == older then
+            table.remove(entries, index)
+        end
+    end
 
     mock.state.money = 100000
     DepositGuildBankMoney(30000)

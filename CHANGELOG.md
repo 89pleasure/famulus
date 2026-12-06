@@ -10,8 +10,10 @@ That section becomes the changelog of the file on CurseForge and Wago.
   categories: most deaths, most gold to the guild bank, most comfort given and most celebrations.
 - Each category shows the leader with a title and five places below. Your own place is always
   there: in the list if you are among the top five, otherwise in its last row.
-- Deaths come from the game's statistics. Guild bank deposits and the reactions you give are
-  counted from this version on and shared with your stats; older versions of Famulus skip them.
+- Deaths come from the game's statistics. Guild bank deposits are counted from this version on.
+  The reactions you gave before count as well, each for the character you played at the time.
+  Both are shared with your stats; older versions of Famulus skip them.
+- Friends on an older version still appear with the reactions they gave you.
 
 ## 0.7.0
 

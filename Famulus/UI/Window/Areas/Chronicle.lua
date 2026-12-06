@@ -395,9 +395,9 @@ function layouts.chronicle()
         end, function()
             return ChronicleBriefs(Chronicle.Friends())
         end, true),
-        RanksTab(),
         -- Who was out together, from the campfire's record: its switch and its main switch decide.
         O.GroupsTab(),
+        RanksTab(),
     }, record
 end
 

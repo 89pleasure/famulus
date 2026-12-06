@@ -12,8 +12,9 @@ picture-book look are built and checked against the mock only.
 - **Structure:** area and category `chronicle`, data via `ns.ChronicleService`
   (`Modules/Chronicle/ChronicleService.lua`) in `FamulusDB.chronicle` (account-wide, outside the
   profiles, at most 2000 entries, kind and values instead of text; see "Limit" below). Tabs "Everyone", "My journey",
-  "Friends" (until 2026-11-24 "Companions"), "Hall of fame" (since 2026-12-06, see there), "Groups"
-  (since 2026-12-02, see "Groups" in docs/campfire.md) and "Settings"
+  "Friends" (until 2026-11-24 "Companions"), "Groups"
+  (since 2026-12-02, see "Groups" in docs/campfire.md), "Hall of fame" (since 2026-12-06, the
+  last tab at the owner's request, see there) and "Settings"
   (until 2026-11-23 "Recording") (`layouts.chronicle`). In the project notes from before then, the
   chronicle's people are often still called "companions"; in the window and, since 2026-12-01, in
   the code they are "Friends" (`friends`).
@@ -821,22 +822,30 @@ picture-book look are built and checked against the mock only.
   plan `docs/superpowers/plans/2026-12-06-leaderboards.md`; checked against the mock only):** the
   tab ranks the playing character and everyone in `chronicle.stats` (friends and guild members
   with Famulus who share) per category of `ChronicleService.rankings`
-  (`Modules/Chronicle/Data/Rankings.lua`: `id`, `stat` or `count`, `money`, `icon`; a new
+  (`Modules/Chronicle/Data/Rankings.lua`: `id`, `stat` or `count`, `money`, `reaction`, `icon`; a new
   category is one row plus `c_rank_<id>` and `c_rank_<id>_title`). Four so far: deaths
-  (statistic 60), gold deposited in the guild bank, `sad` and `cheer` reactions **given**.
+  (statistic 60), gold deposited in the guild bank, `sad` and `cheer` reactions **given**, to
+  everyone (the owner, 2026-12-06: who mourned most of all, not who mourned the player most).
   - **Places** (`ChronicleService.Ranking`): highest first, by name within a number, the same
     number shares a place ("2, 2, 4"); a friend without a number above 0 is left out, the player
     is always there (without a number last, "–"). `RankingShown` gives six: the first is the
     leader's card, then five rows, places 2–6, or 2–5 and the player's own place when they stand
     further down (the owner's rule: the list always shows you, and always has the same height).
-  - **Counts** (`FamulusCharDB.counts`, per character, as the stats go out per character):
-    `React` moves the count of the reaction given (new +1, replaced −1/+1, taken back −1;
-    sample entries never), so it is "friends' entries the character reacts to so", kept past
-    `Trim`. No count from before: the chronicle does not note which own character reacted.
-    Since the counts, an entry notes who gave its reaction (`entry.mineBy`, the playing
-    character); only that character's count goes down when it is replaced or taken back, so an
-    alt or a reaction from before the counts takes nothing from it.
-    The guild bank: `ownJourney` hooks `DepositGuildBankMoney` (every way to deposit ends there;
+  - **Reactions given** (`chronicle.given = { [<own character>] = { [<reaction>] = n } }`,
+    account-wide like the chronicle; the stats send the playing character's): `React` moves
+    the count (new +1, replaced −1/+1, taken back −1; sample entries never), so it is
+    "friends' entries the character reacts to so", kept past `Trim`. An entry notes who gave its
+    reaction (`entry.mineBy`); a replaced or taken back one is taken from that character, also
+    when an alt does it. Reactions from before the hall of fame get a giver once, at login
+    (`AssignGivers`): the own character whose entry is nearest in time, since reactions are
+    mostly given in the live feed by whoever is playing. A guess for one given later in the
+    book (with the owner's data 29 of 151 were more than 3 h from any own entry).
+  - **Friends' reactions:** a friend's number is the larger of what they tell (their stats,
+    once they have the hall of fame, with their own history assigned the same way) and what they
+    gave the player's own entries (`entry.r`, keyed by their name, so with history and from
+    older versions too). Both count too few, so the larger is nearer the truth; until a friend
+    updates, only what they gave the player shows. Own characters in `entry.r` are left out.
+  - **Guild bank** (`FamulusCharDB.counts.bank`, per character): `ownJourney` hooks `DepositGuildBankMoney` (every way to deposit ends there;
     Forever loads `Blizzard_GuildBankUI`'s mainline files) and counts the copper once
     `PLAYER_MONEY` shows it left the bags, within 10 s (`DEPOSIT_WAIT`), so a refused deposit
     does not count; a second deposit within that time adds to the first. A counted deposit
