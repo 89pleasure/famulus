@@ -49,6 +49,7 @@ local cameAt = {} -- key -> GetTime() when they came to the player's zone, while
 local recheckPlanned = false
 local pending, pendingSet = {}, {} -- people waiting for the next card
 local arrivedAt -- GetTime() when the player arrived in a zone
+local arrivedIn -- the zone the player arrived in last
 local hushUntil -- GetTime() until which nothing is told
 local lookPlanned, cardPlanned = false, false
 local flying = false -- a look found the player in flight; landing is arriving
@@ -296,16 +297,27 @@ end
 
 -- The player arrived somewhere: whoever is there already comes on one card.
 function nearby:Arrive()
-    arrivedAt = GetTime()
+    arrivedAt, arrivedIn = GetTime(), Nearby.Here()
     Nearby.Ask()
     self:Look()
     self:After(SETTLE - 1, self.Look)
 end
 
+-- The client sends it within a zone as well (a boat leaving Stormwind's
+-- harbour, still on Stormwind's map, 2026-12-06): only a new zone is arriving,
+-- or whoever was there all along (quiet in the city) comes on a card.
+function nearby:ZONE_CHANGED_NEW_AREA()
+    local zone = Nearby.Here()
+    if zone and zone == arrivedIn then
+        return
+    end
+    self:Arrive()
+end
+
 function nearby:PLAYER_ENTERING_WORLD(_, _, reloading)
     if not ns.IsSecret(reloading) and reloading then
         -- After a /reload everyone is where they were: take note, tell nothing.
-        hushUntil, arrivedAt = GetTime() + HUSH, nil
+        hushUntil, arrivedAt, arrivedIn = GetTime() + HUSH, nil, Nearby.Here()
         pending, pendingSet = {}, {}
         Nearby.Ask()
         self:Look()
@@ -330,13 +342,13 @@ end
 
 function nearby:OnEnable()
     where, told, pending, pendingSet, cameAt = {}, {}, {}, {}, {}
-    arrivedAt, hushUntil, lookPlanned, cardPlanned, flying, recheckPlanned = nil, nil, false, false, false, false
+    arrivedAt, arrivedIn, hushUntil, lookPlanned, cardPlanned, flying, recheckPlanned = nil, nil, nil, false, false, false, false
     self:RegisterEvent("FRIENDLIST_UPDATE", "Changed")
     self:RegisterEvent("GUILD_ROSTER_UPDATE", "Changed")
     -- Comes with every change of a Battle.net friend's status, where they
     -- are among them; the looks are folded together (LOOK_GAP).
     self:RegisterEvent("BN_FRIEND_INFO_CHANGED", "Changed")
-    self:RegisterEvent("ZONE_CHANGED_NEW_AREA", "Arrive")
+    self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
     self:RegisterEvent("PLAYER_ENTERING_WORLD")
     self:RegisterEvent("PLAYER_CONTROL_GAINED")
     self:StartTicker(POLL, function()
