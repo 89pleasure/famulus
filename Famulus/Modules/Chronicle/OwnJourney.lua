@@ -23,6 +23,8 @@ local Zone = ns.Zone
 
 local LANDING = 1 -- seconds after a flight until the character counts as arrived
 local KILLS_DELAY = 2 -- seconds after a last boss until its kill count is read (the server may count it late)
+local DEPOSIT_WAIT = 10 -- seconds a guild bank deposit may take to leave the bags
+local deposit -- { copper, money, at } of a deposit not yet seen leaving
 local explored = false
 
 -- How many uncovered parts the map has. The client also lists parts it shows
@@ -246,7 +248,7 @@ function journey:OnEnable()
     -- shortcut: if they read 0 then, old marks come later as news; check in game.
     self.milestonesDue = false
     self:RegisterEvent("BAG_UPDATE_DELAYED")
-    self:RegisterEvent("PLAYER_MONEY", "MilestonesSoon")
+    self:RegisterEvent("PLAYER_MONEY")
     self:RegisterEvent("PLAYER_REGEN_ENABLED", "MilestonesSoon") -- creatures and critters killed
     self:RegisterEvent("QUEST_TURNED_IN", "MilestonesSoon")
     self:RegisterEvent("QUEST_REMOVED", "MilestonesSoon") -- a quest given up
@@ -264,6 +266,27 @@ function journey:OnEnable()
     self:RegisterEvent("MAJOR_FACTION_RENOWN_LEVEL_CHANGED")
     if GetAchievementInfo then
         self:RegisterEvent("ACHIEVEMENT_EARNED")
+    end
+    -- Every way to put money into the guild bank ends here (Blizzard_GuildBankUI).
+    if DepositGuildBankMoney and GetMoney then
+        self:HookFunction("DepositGuildBankMoney", function(copper)
+            if not ns.IsSecret(copper) and type(copper) == "number" and copper > 0 then
+                deposit = { copper = copper, money = GetMoney(), at = GetTime() }
+            end
+        end)
+    end
+end
+
+-- A deposit counts once the money has left the bags (ChronicleService.Deposited):
+-- one the server refused leaves no change, and lapses.
+function journey:PLAYER_MONEY()
+    self:MilestonesSoon()
+    if deposit and GetTime() - deposit.at > DEPOSIT_WAIT then
+        deposit = nil
+    end
+    if deposit and deposit.money - GetMoney() >= deposit.copper then
+        Chronicle.Deposited(deposit.copper)
+        deposit = nil
     end
 end
 

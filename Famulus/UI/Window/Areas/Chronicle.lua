@@ -100,6 +100,81 @@ local function ChronicleWeek(character, all)
     }
 end
 
+---------------------------------------------------------------------------
+-- The hall of fame (UI/Widgets/Ranking.lua): per category of
+-- ChronicleService.rankings the leader and five places below.
+---------------------------------------------------------------------------
+
+local function RankValue(category, value)
+    if value == nil then
+        return "–"
+    end
+    if category.money then
+        return Number(math.floor(value / 10000)) .. " " .. (GOLD_AMOUNT_SYMBOL or "g")
+    end
+    return Number(value)
+end
+
+local function RankName(place)
+    if place.own then
+        return L.c_rank_you:format(string.match(place.who or "", "^%S+") or UnitName("player") or "?")
+    end
+    return (ns.ChronicleService.Friend({ who = place.who }))
+end
+
+local function RankingModel()
+    local Chronicle = ns.ChronicleService
+    local categories = {}
+    for _, category in ipairs(Chronicle.rankings) do
+        local shown = Chronicle.RankingShown(Chronicle.Ranking(category))
+        local first, rows = shown[1], {}
+        for index = 2, #shown do
+            local place = shown[index]
+            rows[#rows + 1] = {
+                place = place.place and tostring(place.place) or "–",
+                name = RankName(place),
+                value = RankValue(category, place.value),
+                own = place.own,
+            }
+        end
+        categories[#categories + 1] = {
+            title = L["c_rank_" .. category.id],
+            icon = category.icon,
+            leader = {
+                name = RankName(first),
+                class = Chronicle.Class(first.who),
+                value = RankValue(category, first.value),
+                -- The title is earned: nobody leads with nothing.
+                title = (first.value or 0) > 0 and L["c_rank_" .. category.id .. "_title"] or nil,
+                own = first.own,
+            },
+            rows = rows,
+        }
+    end
+    -- Without sharing only the player stands here.
+    local sharing = ns.features.sharing
+    return { note = not sharing.enabled and L.c_rank_note or nil, categories = categories }
+end
+
+local function RanksTab()
+    return {
+        id = "ranks",
+        category = "chronicle",
+        label = function()
+            return L.ui_tab_ranks
+        end,
+        settings = {},
+        ranking = RankingModel,
+        blocks = function()
+            return {}
+        end,
+        -- The search finds the people on the other tabs, not here again.
+        search = function()
+            return {}
+        end,
+    }
+end
+
 -- A friend as the rail shows them; line: what stands below the name.
 local function Person(friend, line)
     local Chronicle = ns.ChronicleService
@@ -320,6 +395,7 @@ function layouts.chronicle()
         end, function()
             return ChronicleBriefs(Chronicle.Friends())
         end, true),
+        RanksTab(),
         -- Who was out together, from the campfire's record: its switch and its main switch decide.
         O.GroupsTab(),
     }, record

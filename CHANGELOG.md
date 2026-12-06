@@ -3,6 +3,16 @@
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
 That section becomes the changelog of the file on CurseForge and Wago.
 
+## Unreleased
+
+### New: hall of fame
+- Chronicle › Hall of fame ranks you, your guildmates and your WoW friends with Famulus in four
+  categories: most deaths, most gold to the guild bank, most comfort given and most celebrations.
+- Each category shows the leader with a title and five places below. Your own place is always
+  there: in the list if you are among the top five, otherwise in its last row.
+- Deaths come from the game's statistics. Guild bank deposits and the reactions you give are
+  counted from this version on and shared with your stats; older versions of Famulus skip them.
+
 ## 0.7.0
 
 Tell your guildmates and WoW friends what you’re up for and see who wants to join. The Campfire

@@ -205,7 +205,7 @@ local function When(t)
 end
 
 -- The character's own statistics: { [id] = number } for the shared IDs
--- (ChronicleService.STATISTICS).
+-- (ChronicleService.STATISTICS) and the hall of fame's counts by their key.
 local function OwnStatistics()
     local wanted, values = {}, {}
     for _, id in ipairs(Chronicle.STATISTICS) do
@@ -213,6 +213,14 @@ local function OwnStatistics()
     end
     for id, text in pairs(Chronicle.Statistics(wanted)) do
         values[id] = Chronicle.StatisticValue(text)
+    end
+    -- And what Famulus counts for the hall of fame; none goes as nothing.
+    local counts = Chronicle.Counts()
+    for _, ranking in ipairs(Chronicle.rankings) do
+        local count = ranking.count and tonumber(counts[ranking.count])
+        if count and count > 0 then
+            values[ranking.count] = math.floor(count)
+        end
     end
     return values
 end

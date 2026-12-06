@@ -595,6 +595,18 @@ function Render()
         window.nearby:Hide()
     end
 
+    -- The chronicle's hall of fame.
+    local ranking = not searching and not off and tab.ranking and tab.ranking() or nil
+    if ranking then
+        window.ranking = window.ranking or UI.RankingBoard(content)
+        window.ranking:ClearAllPoints()
+        window.ranking:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        y = y + window.ranking:SetModel(ranking, width)
+        window.ranking:Show()
+    elseif window.ranking then
+        window.ranking:Hide()
+    end
+
     window.scroll:SetContentHeight(y)
     -- Rows that fold or unfold on the same tab must not make it jump.
     if key ~= renderedKey then

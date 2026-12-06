@@ -487,6 +487,14 @@ function hooksecurefunc(name, hook)
         return a, b, c
     end
 end
+-- The guild bank: as in the client, the money leaves the bags only later,
+-- with PLAYER_MONEY; a test lowers mock.state.money itself.
+function GetMoney()
+    return mock.state.money or 0
+end
+function DepositGuildBankMoney(copper)
+    record("DepositGuildBankMoney", copper)
+end
 function InCombatLockdown()
     return mock.state.inCombat or false
 end
