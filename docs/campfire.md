@@ -462,7 +462,11 @@ without "Where your people are".
   turns up within two seconds shares a card. Someone who arrives is told only once they are still
   there 90 seconds later (`STAY`; a look then asks for fresh lists): the lists do not say whether a
   friend is on a flight that only passes over the zone, and such a card came before (2026-11-30,
-  the owner's report). Whoever is there when the player arrives is told at once. None in cities and inns (`IsResting`, unless
+  the owner's report). Whoever is there when the player arrives is told at once.
+  `ZONE_CHANGED_NEW_AREA` counts as arriving only if `ns.Zone()` differs from the last arrival:
+  the client sends it within a zone too, and a boat leaving Stormwind's harbour brought a card
+  "Also in Stormwind" for friends who had been there all along, quiet in the city (2026-12-06,
+  a player's report; the cause is the assistant's reading, not seen in game). None in cities and inns (`IsResting`, unless
   `cities`), in instances, in flight; landing (`PLAYER_CONTROL_GAINED` after a look found the player
   on a taxi) is arriving, control back after a stun is not. The same person in the same zone at most
   once in 30 minutes (`REPEAT`). After a `/reload` the first ten seconds are only taken note of
