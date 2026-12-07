@@ -450,7 +450,7 @@ function Render()
         key = "search:" .. O.searchText
     else
         blocks = off and {} or tab.blocks()
-        key = page.id .. ":" .. tab.id .. ":" .. (O.chronicleWho or "") .. ":" .. (O.fellowStory or "")
+        key = page.id .. ":" .. tab.id .. ":" .. (O.chronicleWho or "") .. ":" .. (O.chronicleKind or "") .. ":" .. (O.fellowStory or "")
             .. ":" .. (tab.journey and (O.JourneyCharacter() or "*") or "")
     end
     -- The notice names the main feature the tab belongs to: the chronicle's tab "Groups" is the campfire's.

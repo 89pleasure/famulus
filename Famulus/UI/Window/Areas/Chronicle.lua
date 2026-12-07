@@ -40,6 +40,47 @@ local CHRONICLE_EMPTY_WHO_ITEM = {
         return L.c_empty_who_desc
     end,
 }
+-- The book narrowed to a kind of event that is not in it.
+local CHRONICLE_EMPTY_KIND_ITEM = {
+    kind = "info",
+    label = function()
+        return L.c_empty_kind
+    end,
+    desc = function()
+        return L.c_empty_kind_desc
+    end,
+}
+
+-- The kinds of event the book can be narrowed to, in the dropdown's order;
+-- texts c_kind_<id>. Players tell "skill" from "profession" poorly, so kinds
+-- come in groups.
+local KIND_GROUPS = {
+    { id = "progress", kinds = { "level", "friendLevel", "ability", "mount", "profession", "skill", "milestone", "achievement", "pvpRank", "joined" } },
+    { id = "dungeons", kinds = { "instance", "boss" } },
+    { id = "deaths", kinds = { "death" } },
+    { id = "travel", kinds = { "zone" } },
+    { id = "items", kinds = { "item" } },
+}
+local GROUP_OF = {} -- kind -> group id
+for _, group in ipairs(KIND_GROUPS) do
+    for _, kind in ipairs(group.kinds) do
+        GROUP_OF[kind] = group.id
+    end
+end
+
+-- The dropdown chooses a group; "all" lifts the filter.
+local function ChooseKind(id)
+    O.chronicleKind, O.chroniclePages = id ~= "all" and id or nil, nil
+    O.Render()
+end
+
+local function KindValues()
+    local values = { { value = "all", text = L.c_kind_all } }
+    for _, group in ipairs(KIND_GROUPS) do
+        values[#values + 1] = { value = group.id, text = L["c_kind_" .. group.id] }
+    end
+    return values
+end
 
 ---------------------------------------------------------------------------
 -- The rail beside the book (UI/Window/Rail.lua): the week in numbers, the
@@ -235,7 +276,11 @@ function layouts.chronicle()
         local function Book()
             local built = O.window.drawn["chronicle:" .. id]
             if not built then
-                built = { UI.ChronicleBook(wanted, O.chronicleWho, O.chroniclePages) }
+                local group = O.chronicleKind
+                local shown = group and function(entry)
+                    return GROUP_OF[entry.k] == group and wanted(entry)
+                end or wanted
+                built = { UI.ChronicleBook(shown, O.chronicleWho, O.chroniclePages) }
                 O.window.drawn["chronicle:" .. id] = built
             end
             return built[1], built[2], built[3] and ShowOlder or nil
@@ -255,9 +300,13 @@ function layouts.chronicle()
                 if Book() then
                     return {}
                 end
-                return { { items = { O.chronicleWho and CHRONICLE_EMPTY_WHO_ITEM or CHRONICLE_EMPTY_ITEM } } }
+                local empty = O.chronicleKind and CHRONICLE_EMPTY_KIND_ITEM
+                    or O.chronicleWho and CHRONICLE_EMPTY_WHO_ITEM or CHRONICLE_EMPTY_ITEM
+                return { { items = { empty } } }
             end,
             book = Book,
+            -- The book can be narrowed to a kind of event.
+            kinds = true,
             -- One person's events read top to bottom: one column, no zigzag.
             single = id == "mine",
             -- The player's own characters can be told apart.
@@ -390,6 +439,31 @@ function O.ChronicleBars(content, tab)
         y = 40
     elseif window.journeyFilter then
         window.journeyFilter:Hide()
+    end
+    -- Every book of events: one kind of them, or all; at the right of the same row.
+    if content and tab.kinds then
+        local box = window.kindFilter
+        if not box then
+            box = CreateFrame("Button", nil, content)
+            box:SetSize(180, 28)
+            box.dropdown = UI.Dropdown(box)
+            box.dropdown:SetAllPoints(box)
+            box.choose = ChooseKind
+            box:SetScript("OnClick", function(self)
+                UI.OpenMenu(self, KindValues(), O.chronicleKind or "all", ChooseKind)
+            end)
+            window.kindFilter = box
+        end
+        local group = O.chronicleKind
+        box.dropdown.text:SetText(group and L["c_kind_" .. group] or L.c_kind_all)
+        -- Narrowed, it stands in the accent, as the chosen character does.
+        UI.Ink(box.dropdown.text, group and "accent" or "text")
+        box:ClearAllPoints()
+        box:SetPoint("TOPRIGHT", content, "TOPLEFT", O.BOOK_W, 0)
+        box:Show()
+        y = 40
+    elseif window.kindFilter then
+        window.kindFilter:Hide()
     end
     return y
 end

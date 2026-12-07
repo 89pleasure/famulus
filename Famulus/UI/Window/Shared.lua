@@ -46,6 +46,7 @@ O.searchText = ""
 -- O.currentPage: the page shown.
 -- O.listKey, O.detailKey: settings tab and entry the list and the detail were last laid out for.
 -- O.chronicleWho: the friend the chronicle's book is narrowed to, or nil.
+-- O.chronicleKind: the group of kinds the chronicle's book is narrowed to ("deaths"), or nil.
 -- O.chroniclePages: how many pages of 50 events its book shows; nil: one.
 -- O.journeyCharacter: the own character My journey is narrowed to; nil: the one playing.
 O.journeyAll = false -- My journey shows every own character
@@ -69,7 +70,7 @@ end
 -- page or tab, and when the window closes.
 function O.ResetViews()
     O.tidyArmed = false
-    O.chronicleWho, O.chroniclePages, O.fellowStory = nil, nil, nil
+    O.chronicleWho, O.chronicleKind, O.chroniclePages, O.fellowStory = nil, nil, nil, nil
     O.journeyCharacter, O.journeyAll = nil, false
     O.readinessDraft = nil
 end
