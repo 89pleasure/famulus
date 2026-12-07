@@ -53,6 +53,7 @@ Modules\Chronicle\Data\Abilities.lua
 Modules\Chronicle\Data\Items.lua
 Modules\Chronicle\Data\FinalBosses.lua
 Modules\Chronicle\Data\Milestones.lua
+Modules\Chronicle\Data\Rankings.lua
 Modules\Chronicle\Data\InstanceIcons.lua
 Modules\Chronicle\Data\InstanceKills.lua
 Modules\Chronicle\Data\MapBaseline.lua
@@ -79,6 +80,7 @@ UI\Widgets\Reactions.lua
 UI\Widgets\People.lua
 UI\Widgets\OnlineNow.lua
 UI\Widgets\Readiness.lua
+UI\Widgets\Ranking.lua
 UI\Book\Sessions.lua
 UI\Book\Layout.lua
 UI\Book\ChronicleCard.lua

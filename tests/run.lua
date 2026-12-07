@@ -1194,7 +1194,8 @@ for _, language in ipairs({ "enUS", "esES", "frFR", "itIT", "deDE" }) do
                 -- friends list, which the campfire's own tests expect not to have come.
                 if tab.label:GetText() ~= ns.L.area_campfire then
                     mock.Click(tab)
-                    check(#visibleRows() > 0 or (#visibleEntries() > 0 and detail.title:GetText() ~= ""),
+                    check(#visibleRows() > 0 or (#visibleEntries() > 0 and detail.title:GetText() ~= "")
+                        or (window.ranking ~= nil and window.ranking:IsShown()),
                         "tab " .. tab.label:GetText() .. " of " .. page .. " has rows or entries")
                 end
             end
@@ -3127,6 +3128,125 @@ mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~S~20~60=12~Mage|cff", "WHISPER", "Jain
 mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~S~20~60=12", "WHISPER", "Jaina Proudmoore")
 check(Chronicle.Class("Jaina Proudmoore") == "PRIEST" and Chronicle.Stats("Jaina Proudmoore").level == 20,
     "a class that is none, or none at all from an older version, changes nothing")
+
+-- The hall of fame: the counts Famulus keeps, the stats' new keys, the places.
+do
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~S~20~60=12;bank=50000;sad=3;cheer=7;bad=1~PRIEST", "WHISPER", "Jaina Proudmoore")
+    local numbers = Chronicle.Stats("Jaina Proudmoore").numbers
+    check(numbers[60] == 12 and numbers.bank == 50000 and numbers.sad == 3 and numbers.cheer == 7 and numbers.bad == nil,
+        "a friend's stats bring the hall of fame's counts by their keys, and nothing else that is no number")
+    check(ns.SharingCodecService.EncodeStatistics(13, { [60] = 12, bank = 25000, cheer = 2 }, "WARRIOR")
+        == "1~S~13~60=12;bank=25000;cheer=2~WARRIOR", "the own counts go out beside the statistics")
+
+    -- Reactions given are counted in the chronicle, by the character that gave them.
+    mock.state.units = { player = { name = "Selma", surname = "Bluetensturm" } }
+    ns:Fire("LOGIN", false)
+    local me, alt = Chronicle.Character(), "Kip Bluetensturm"
+    FamulusDB.chronicle.given = nil
+    theirs.mine, theirs.mineBy = nil, nil
+    Chronicle.React(theirs, true)
+    check(Chronicle.Counts().sad == 1 and theirs.mineBy == me, "mourning a friend's death counts as comfort given by this character")
+    Chronicle.React(theirs, "heart")
+    check(Chronicle.Counts().sad == 0 and Chronicle.Counts().heart == 1, "another reaction in its place moves the count")
+    Chronicle.React(theirs, false)
+    check(Chronicle.Counts().heart == 0 and theirs.mineBy == nil, "a reaction taken back no longer counts")
+    theirs.mine, theirs.mineBy = "sad", alt -- given by another of the account's characters
+    FamulusDB.chronicle.given[alt] = { sad = 1 }
+    Chronicle.React(theirs, "heart")
+    check(FamulusDB.chronicle.given[alt].sad == 0 and Chronicle.Counts().heart == 1 and theirs.mineBy == me,
+        "a reaction replaced is taken from the character that gave it")
+    Chronicle.React(theirs, false)
+    local sample = Chronicle.Sample("death")
+    Chronicle.React(sample, true)
+    check((Chronicle.Counts().sad or 0) == 0, "a sample entry counts for nothing")
+
+    -- Reactions from before get a giver once: the own character nearest in time.
+    local entries, at = Chronicle.Entries(), time()
+    local ownEntry = { k = "death", t = at - 7200, c = alt, zone = "Darkshore" }
+    local older = { k = "death", t = at - 7000, who = "Jaina Proudmoore", zone = "Darkshore", mine = "sad" }
+    entries[#entries + 1], entries[#entries + 2] = ownEntry, older
+    ns:Fire("LOGIN", false)
+    check(older.mineBy == alt and FamulusDB.chronicle.given[alt].sad == 1,
+        "a reaction from before the counts goes to the character playing about then")
+    ns:Fire("LOGIN", false)
+    check(FamulusDB.chronicle.given[alt].sad == 1, "and only once")
+
+    -- What friends gave the player's own entries counts for them too.
+    ownEntry.r = { ["Jaina Proudmoore"] = "sad", ["Thrall Hellscream"] = "sad", [alt] = "sad" }
+    local mourned = {}
+    for _, place in ipairs(Chronicle.Ranking(Chronicle.rankings[3])) do
+        mourned[place.who] = place.value
+    end
+    check(mourned["Jaina Proudmoore"] == 3 and mourned["Thrall Hellscream"] == 1 and mourned[alt] == nil,
+        "a friend's mourning is the larger of what they tell and what they gave the player, and an own character is none")
+    for index = #entries, 1, -1 do
+        if entries[index] == ownEntry or entries[index] == older then
+            table.remove(entries, index)
+        end
+    end
+
+    mock.state.money = 100000
+    DepositGuildBankMoney(30000)
+    check(Chronicle.Counts().bank == nil, "a deposit asked for is no deposit yet")
+    mock.state.money = 70000
+    mock.Fire("PLAYER_MONEY")
+    check(Chronicle.Counts().bank == 30000, "money deposited in the guild bank counts once it has left the bags")
+    DepositGuildBankMoney(5000) -- the server refuses it: the money stays
+    mock.Fire("PLAYER_MONEY")
+    mock.Advance(11)
+    mock.state.money = mock.state.money - 5000
+    mock.Fire("PLAYER_MONEY")
+    check(Chronicle.Counts().bank == 30000, "a deposit the server refused lapses, and later spending is no deposit")
+    DepositGuildBankMoney(1000)
+    DepositGuildBankMoney(2000) -- before the first has left the bags
+    mock.state.money = mock.state.money - 1000
+    mock.Fire("PLAYER_MONEY")
+    mock.state.money = mock.state.money - 2000
+    mock.Fire("PLAYER_MONEY")
+    check(Chronicle.Counts().bank == 33000, "two deposits in quick succession both count")
+
+    local stats, statistics = FamulusDB.chronicle.stats, mock.state.statistics
+    FamulusDB.chronicle.stats = {}
+    for index, deaths in ipairs({ 50, 40, 40, 30, 20, 10, 5, 0 }) do
+        Chronicle.Stats("Friend " .. index, { level = 10, numbers = { [60] = deaths } })
+    end
+    Chronicle.Stats("Old Version", { level = 10, numbers = { [107] = 9 } })
+    mock.state.statistics = { [60] = "3" }
+    local deathsRank = Chronicle.rankings[1]
+    local list = Chronicle.Ranking(deathsRank)
+    check(#list == 8 and list[2].place == 2 and list[3].place == 2 and list[4].place == 4 and list[8].own and list[8].place == 8,
+        "the same number shares a place; who has none or 0 is left out, the player always stands there")
+    local shown = Chronicle.RankingShown(list)
+    check(#shown == 6 and shown[5].who == "Friend 5" and shown[6].own,
+        "below the top five the player takes the sixth row with their own place")
+    mock.state.statistics = { [60] = "45" }
+    shown = Chronicle.RankingShown(Chronicle.Ranking(deathsRank))
+    check(#shown == 6 and shown[2].own and shown[2].place == 2 and shown[6].who == "Friend 5",
+        "among the top five the player stands at their place and the list goes on to the sixth")
+    mock.state.statistics = {}
+    list = Chronicle.Ranking(deathsRank)
+    check(list[#list].own and list[#list].value == nil and list[#list].place == nil,
+        "a number the client does not tell puts the player last, without a place")
+
+    mock.state.statistics = { [60] = "3" }
+    if not window:IsShown() then
+        SlashCmdList.FAMULUS("")
+    end
+    mock.Click(navButton(ns.L.area_chronicle))
+    mock.Click(tabButton(ns.L.ui_tab_ranks))
+    local board = window.ranking
+    local deathsCell, bankCell = board and board.cells[1], board and board.cells[2]
+    check(board and board:IsShown() and deathsCell.leader.name:GetText() == "Friend 1" and deathsCell.leader.value:GetText() == "50"
+        and deathsCell.leader.title:GetText() == ns.L.c_rank_deaths_title and deathsCell.rows[5]:IsShown()
+        and deathsCell.rows[5].place:GetText() == "8",
+        "the hall of fame shows the leader with the title, and the player in the last row")
+    check(bankCell.leader.name:GetText() == ns.L.c_rank_you:format((Chronicle.Character() or UnitName("player")):match("^%S+")) and bankCell.leader.value:GetText() == "3 g"
+        and not bankCell.rows[1]:IsShown(), "alone in a category the player leads it, gold in gold: "
+        .. tostring(bankCell.leader.name:GetText()) .. " " .. tostring(bankCell.leader.value:GetText()))
+    FamulusDB.chronicle.stats, mock.state.statistics, FamulusCharDB.counts = stats, statistics, nil
+    mock.state.money = nil
+    SlashCmdList.FAMULUS("")
+end
 
 -- Own milestones go out to linked friends; a greeting is answered.
 mock.sent = {}
