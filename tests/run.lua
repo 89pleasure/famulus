@@ -850,7 +850,7 @@ end
 -- content, until the player chooses.
 do
     local page = welcomePage()
-    check(page ~= nil and page:IsShown() and not window.area:IsShown() and page.start:IsShown() and not page.step:IsShown()
+    check(page ~= nil and page:IsShown() and page.start:IsShown() and not page.step:IsShown()
         and page.title:GetText() == "For everyone you play with." and page.eyebrow:GetText() == "WELCOME TO FAMULUS",
         "with the defaults the window opens on the welcome page, in the website's words; the head keeps only logo, name and close")
     local lit = {}
@@ -916,7 +916,7 @@ do
     for _, id in ipairs(ns.UI.Welcome.FEATURES) do
         off = off and not ns:GetOption(id, "enabled")
     end
-    check(FamulusDB.welcome == true and not page:IsShown() and window.area:IsShown() and off and not page.embers.playing,
+    check(FamulusDB.welcome == true and not page:IsShown() and off and not page.embers.playing,
         "opening the chronicle accepts the existing choices")
 end
 
@@ -924,16 +924,16 @@ check(ns.areas[1].id == "chronicle" and ns.areas[2].id == "campfire" and ns.area
     and ns.categories[1] == "chronicle" and ns.categories[3] == "aliases",
     "the main features in order: chronicle, fellows, aliases last")
 check(tabButton("Everyone") and tabButton("Everyone").selected
-    and window.area.name:GetText() == "Chronicle" and window.area.desc:GetText() == "",
-    "the first page is the chronicle: named in the head without a line below it, the content headed by its first tab")
+    and navButton("Chronicle").selected and not window.area:IsShown(),
+    "the first page is the chronicle: chosen in the sidebar, no title in the head, the content headed by its first tab")
 check(navButton("Chronicle") and navButton("Campfire") and navButton("Aliases") and navButton("Settings") and navButton("About"),
     "the head lists the main features and the addon's own pages")
 check(not navButton("Chronicle").icon:IsDesaturated() and navButton("Campfire").icon:IsDesaturated()
     and navButton("Aliases").icon:IsDesaturated() and ns.UI.gameIcons.area_campfire ~= nil,
     "each area has an icon of the game on its tile, in colour while chosen, grey otherwise")
 mock.Click(navButton("Aliases"))
-check(not tabButton("Names") and not tabButton("Settings") and window.area.name:GetText() == "Aliases"
-    and window.area.desc:GetText() == "", "the aliases page is only its list: no tabs, its settings are on the Settings page")
+check(not tabButton("Names") and not tabButton("Settings") and navButton("Aliases").selected
+    and not window.area:IsShown(), "the aliases page is only its list: no tabs, its settings are on the Settings page")
 check(not navButton("Quality of Life") and not navButton("Journal"), "and nothing else")
 check(window.search:GetParent() == window.sidebar and window.search:IsShown(), "the search sits at the top of the sidebar")
 check(navButton("Aliases"):GetParent() == window.sidebar and navButton("Settings"):GetParent() == window.sidebar
@@ -1179,7 +1179,7 @@ for _, language in ipairs({ "enUS", "esES", "frFR", "itIT", "deDE" }) do
         check(button ~= nil, "navigation entry for " .. page .. " in " .. language)
         if button then
             mock.Click(button)
-            check(window.area.name:GetText() == ns.L[page], "page title for " .. page)
+            check(navButton(ns.L[page]).selected, "page title for " .. page)
             local tabs = {}
             for _, tab in ipairs(window.tabs.buttons) do
                 if tab:IsShown() and window.tabs:IsShown() then
@@ -1201,7 +1201,7 @@ for _, language in ipairs({ "enUS", "esES", "frFR", "itIT", "deDE" }) do
         end
     end
 end
-check(window.area.name:GetText() == "Über", "language switch applies immediately, without reload")
+check(navButton("Über").selected, "language switch applies immediately, without reload")
 check(navButton("Über").selected and not tabButton("Über"), "the about page is chosen in the sidebar; with a single tab it shows none")
 for _, area in ipairs(ns.areas) do
     for _, category in ipairs(area.categories) do
@@ -1244,7 +1244,7 @@ check(firstCard and firstCard.title:GetText() == "Einstellungen  ·  Aliase", "h
 window.search.edit:SetText("zzzz")
 check(#visibleRows() == 0, "search with no hit shows no rows")
 mock.Click(window.search.clear)
-check(window.search.edit:GetText() == "" and window.area.name:GetText() == "Über", "the clear button empties the field and returns to the page")
+check(window.search.edit:GetText() == "" and navButton("Über").selected, "the clear button empties the field and returns to the page")
 check(not window.search.clear:IsShown(), "and disappears again")
 
 -- Reset.
@@ -1277,7 +1277,7 @@ enable("liveFeed")
 
 -- Aliases page: only the list; where aliases show is in Settings › Aliases.
 mock.Click(navButton("Aliases"))
-check(window.area.name:GetText() == "Aliases" and not tabButton("Names"), "the aliases page is the list alone, without tabs")
+check(navButton("Aliases").selected and not tabButton("Names"), "the aliases page is the list alone, without tabs")
 check(not window.resetButton:IsShown(), "the list has no reset: aliases are data")
 local aliasRows = visibleRows()
 check(#aliasRows == 2, "the list tab shows the input row and an empty hint (got " .. #aliasRows .. ")")
@@ -1317,7 +1317,7 @@ window.search.edit:SetText("aliases")
 check(visibleRows()[1] and visibleRows()[1].item.section == "categories", "and its master switch")
 window.search.edit:SetText("")
 mock.Click(window.offNotice.button)
-check(window.area.name:GetText() == ns.L.cat_general and tabButton(ns.L.area_aliases).selected and not window.offNotice:IsShown(),
+check(navButton(ns.L.cat_general).selected and tabButton(ns.L.area_aliases).selected and not window.offNotice:IsShown(),
     "the notice's button opens settings › aliases, where its master switch is")
 mock.Click(window.resetButton)
 mock.Click(window.resetButton)
@@ -1359,7 +1359,7 @@ check(#visibleRows() == 1, "and a character name")
 mock.Click(navButton("Chronicle"))
 window.search.edit:SetText("proudm")
 mock.Click(visibleRows()[1])
-check(window.search.edit:GetText() == "" and window.area.name:GetText() == "Aliases" and not tabButton("Names") and editor.alias.edit:GetText() == "Annie",
+check(window.search.edit:GetText() == "" and navButton("Aliases").selected and not tabButton("Names") and editor.alias.edit:GetText() == "Annie",
     "clicking the hit opens it on the aliases page")
 local annieRow
 for _, row in ipairs(visibleRows()) do
@@ -1402,7 +1402,7 @@ SlashCmdList.FAMULUS("")
 check(not window:IsShown(), "window closed for the menu test")
 mock.OpenMenu("MENU_UNIT_PLAYER", { name = "Varian", surname = "Wrynn" })[2].click()
 mock.Advance(0.3)
-check(window:IsShown() and window.area.name:GetText() == "Aliases" and editor:IsVisible(), "\"Set alias\" in a context menu opens the alias list")
+check(window:IsShown() and navButton("Aliases").selected and editor:IsVisible(), "\"Set alias\" in a context menu opens the alias list")
 check(editor.name.edit:GetText() == "Varian Wrynn" and editor.alias.edit:GetText() == "" and mock.focus == editor.alias.edit,
     "with the character filled in and the cursor in the alias field")
 mock.OpenMenu("MENU_UNIT_PLAYER", { name = "Thrall" })[2].click()
@@ -1696,7 +1696,7 @@ do -- The bronze look: the game's art, its colours and font, no effects; back wi
         and UI.colors.grain[4] > 0 and #visibleEntries() == 4 and tabButton("Appearance").label.mockPoint[1] == "CENTER"
         and tabButton("Appearance").label.mockPoint[2] == nil,
         "back to the window's own look: its fonts, its colours, the scheme and sparks offered, labels in the middle")
-    check(closeAt(-12, -(ns.UI.Options.HEAD - 28) / 2, 28), "and the close button where the window puts it")
+    check(closeAt(-12, -(ns.UI.Options.TABS - 28) / 2, 28), "and the close button where the window puts it")
 end
 
 -- The welcome page again: opt in, skip and reopen in every language.
@@ -1718,7 +1718,7 @@ do
     -- An alias asked for from a player's menu wins; the page comes again later.
     SlashCmdList.FAMULUS("")
     ns:EditAlias("Thrall")
-    check(window:IsShown() and not page:IsShown() and window.area.name:GetText() == "Aliases" and FamulusDB.welcome == nil,
+    check(window:IsShown() and not page:IsShown() and navButton("Aliases").selected and FamulusDB.welcome == nil,
         "an alias asked for opens the aliases page instead, without choosing")
     SlashCmdList.FAMULUS("")
     SlashCmdList.FAMULUS("")
@@ -1784,13 +1784,13 @@ do
         .. ns.UI.Colored("accent", "Settings") .. ".", 1, true) ~= nil,
         "one line in the chat says how many, the path to the settings in the accent")
     local rows = visibleRows()
-    check(not page:IsShown() and window.area:IsShown() and window.area.name:GetText() == "Chronicle"
+    check(not page:IsShown() and navButton("Chronicle").selected
         and tabButton("Everyone") and tabButton("Everyone").selected
         and #rows == 1 and rows[1].label:GetText() == "Your chronicle is running",
         "then the chronicle opens; empty, it says that it is recording")
     SlashCmdList.FAMULUS("")
     SlashCmdList.FAMULUS("")
-    check(not page:IsShown() and window.area:IsShown(), "after the choice the window opens as usual")
+    check(not page:IsShown(), "after the choice the window opens as usual")
 
     -- "About" offers it again.
     for _, id in ipairs(Welcome.FEATURES) do
@@ -4511,7 +4511,7 @@ end
 mock.Click(navButton("Chronicle"))
 mock.Click(tabButton("Everyone")) -- the page remembers the tab the window tests left it on
 mock.Advance(0.1)
-check(window.area.name:GetText() == "Chronicle" and tabButton("Everyone").selected and tabButton("Everyone") and tabButton("My journey") and tabButton("Friends") and not tabButton("Settings"),
+check(navButton("Chronicle").selected and tabButton("Everyone").selected and tabButton("Everyone") and tabButton("My journey") and tabButton("Friends") and not tabButton("Settings"),
     "the chronicle has its own page: everyone, my journey, friends; its settings are on the Settings page")
 check(navButton("Chronicle").count:GetText() == tostring(#ns.ChronicleService.Entries()), "the chronicle's card counts its entries: " .. tostring(navButton("Chronicle").count:GetText()))
 -- The entries are told as a picture book: chapters, and events on a line.
@@ -5870,10 +5870,10 @@ check(not remember.events.FRIENDLIST_UPDATE and not remember.events.PLAYER_GUILD
 SlashCmdList.FAMULUS("")
 mock.Click(navButton("Campfire"))
 mock.Advance(0.1)
-check(window.sidebar:IsShown() and window.area.name:GetText() == "Campfire" and window.area.desc:GetText() == ""
+check(window.sidebar:IsShown() and navButton("Campfire").selected and not window.area:IsShown()
     and pageTab("Nearby") and pageTab("Nearby").selected and pageTab("Readiness") and pageTab("Fellows")
     and not pageTab("Settings") and not pageTab("Most often"),
-    "the campfire: the sidebar as everywhere, the name in the head, its views as tabs, who is online first")
+    "the campfire: the sidebar as everywhere, no title in the head, its views as tabs, who is online first")
 check(window.tabs.buttons[1].label:GetText() == "Nearby" and window.tabs.buttons[2].label:GetText() == "Readiness"
     and window.tabs.buttons[3].label:GetText() == "Fellows", "in the order: Nearby, Readiness, Fellows")
 mock.Click(pageTab("Fellows"))
@@ -6082,7 +6082,7 @@ end
 mock.Click(navButton("Campfire"))
 mock.Click(pageTab("Readiness"))
 mock.Click(navButton("Chronicle"))
-check(window.area.name:GetText() == "Chronicle" and pageTab("Everyone"), "another page from the sidebar, with its own tabs")
+check(navButton("Chronicle").selected and pageTab("Everyone"), "another page from the sidebar, with its own tabs")
 mock.Click(navButton("Campfire"))
 check(pageTab("Readiness").selected, "the page remembers its tab")
 
@@ -6092,7 +6092,7 @@ mock.Advance(0.1)
 mock.Click(overview.tiles[2])
 mock.Click(overview.card.alias)
 mock.Advance(0.1)
-check(window.area.name:GetText() == "Aliases" and editor:IsVisible() and editor.name.edit:GetText() == "Tom Hartwig",
+check(navButton("Aliases").selected and editor:IsVisible() and editor.name.edit:GetText() == "Tom Hartwig",
     "the alias button opens the alias input with the name")
 ns.AliasService.Set("Tom Hartwig", "Tommy")
 mock.Click(navButton("Campfire"))
@@ -6284,7 +6284,7 @@ do -- left of the alias; the tooltips speak the window's language
 end
 mock.Click(overview.card.chronicle)
 mock.Advance(0.1)
-check(window.area.name:GetText() == "Chronicle" and tabButton("Friends").selected and window.bookFilter:IsVisible()
+check(navButton("Chronicle").selected and tabButton("Friends").selected and window.bookFilter:IsVisible()
     and window.bookFilter.text:GetText() == "Only events of Lysa-Morgentau" and #bookFrames("story") == 1
     and bookFrames("story")[1].story.title == "Reached level 31" and not overview.card:IsShown(),
     "the chronicle opens on friends, narrowed to her")
@@ -6292,7 +6292,7 @@ check(window.bookFilter.toStory:IsShown() and window.bookFilter.toStory.label:Ge
     "above her events, the way to your story with her")
 mock.Click(window.bookFilter.toStory)
 mock.Advance(0.1)
-check(window.area.name:GetText() == "Campfire" and overview.card:IsShown() and overview.card.name:GetText() == "Lysa Morgentau"
+check(navButton("Campfire").selected and overview.card:IsShown() and overview.card.name:GetText() == "Lysa Morgentau"
     and window.fellowBook:IsShown() and window.tabs.back:IsShown(), "and back to her story")
 ns:SetOption("categories", "chronicle", false)
 mock.Advance(0.1)
@@ -7866,7 +7866,7 @@ do
     check(News.Story().detail == ns.L.ui_news_card_detail, "the card says a click shows what is new")
     News.Story().reaction.give()
     local page = welcomePage(true)
-    check(window:IsShown() and page and page:IsShown() and not window.area:IsShown() and not News.Unread()
+    check(window:IsShown() and page and page:IsShown() and not News.Unread()
         and not FamulusMinimapButton.dot:IsShown() and not about.dot:IsShown(),
         "the card's button opens the news page over the window, and the dots go")
     check(page.eyebrow:GetText() == "NEW IN v" .. News.RELEASE and page.title:GetText() == ns.L.ui_news_heading
@@ -7930,14 +7930,14 @@ do
     ns:SetOption("general", "language", "enUS")
     mock.Advance(0.1)
     mock.Click(page.done)
-    check(not page:IsShown() and window.area:IsShown() and window.area.name:GetText() == ns.L.area_chronicle
+    check(not page:IsShown() and navButton(ns.L.area_chronicle).selected
         and sparkGroups() > 0 and not page.embers.playing,
         "its button leaves the window on the page it showed")
     ns:ShowNews()
     mock.Click(page.rows[2])
     window:Hide()
     window:Show()
-    check(not page:IsShown() and window.area:IsShown() and page.chosen == 1,
+    check(not page:IsShown() and page.chosen == 1,
         "closed with the window, it does not come back by itself, and starts again at the first row")
     about:GetScript("OnClick")()
     ;(function()
@@ -7950,9 +7950,9 @@ do
         check(again ~= nil and again.label:GetText() == ns.L.about_news and again.action.label:GetText() == ns.L.about_news_button,
             "About offers the news page again, as it offers the welcome page")
         mock.Click(again.action)
-        check(page:IsShown() and not window.area:IsShown(), "and its button opens it")
+        check(page:IsShown(), "and its button opens it")
         mock.Click(page.done)
-        check(not page:IsShown() and window.area.name:GetText() == ns.L.cat_about, "closed, About is where it was")
+        check(not page:IsShown() and navButton(ns.L.cat_about).selected, "closed, About is where it was")
     end)()
     window:Hide()
     check(News.UpdateStory("9.9.9").reaction == nil and News.UpdateStory("9.9.9").detail:find("CurseForge", 1, true),
@@ -7960,11 +7960,11 @@ do
     -- Asked for while the news page shows, an alias wins over it.
     ns:ShowNews()
     ns:EditAlias("Thrall")
-    check(not page:IsShown() and window.area:IsShown() and window.area.name:GetText() == ns.L.area_aliases
+    check(not page:IsShown() and navButton(ns.L.area_aliases).selected
         and sparkGroups() > 0 and not page.embers.playing, "over the news page an alias asked for shows the aliases page")
     ns:ShowNews()
     ns:EditAlias("Thrall")
-    check(not page:IsShown() and window.area:IsShown(), "also when the aliases page lay below it")
+    check(not page:IsShown(), "also when the aliases page lay below it")
     window:Hide()
     local version = ns.version
 

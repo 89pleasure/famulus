@@ -1,6 +1,6 @@
 -- The splash frame: what the welcome page (UI/Window/Welcome.lua) and the
 -- news page (UI/Window/NewsPage.lua) share, so both keep one look. A page that
--- lies over the window below its head and covers sidebar and content, on a
+-- lies over the whole window, sidebar and content, only its close above it, on a
 -- ground of its own with sparks; a column at the left (logo, eyebrow, title,
 -- lede, rows), a picture at the right (the settings' pictures, UI/Previews/),
 -- buttons at the foot below a line. Nothing here knows a feature.
@@ -15,27 +15,27 @@ Splash.LOGO = 36 -- the column's logo, beside its eyebrow
 Splash.SIDE = 48 -- room left and right of the column and the picture
 Splash.TEXT_W = 440 -- the column
 Splash.STAGE_GAP, Splash.STAGE_H = 40, 340 -- the picture right of it
-Splash.START_TOP, Splash.STEP_TOP = 40, 64 -- where column and picture begin
+Splash.START_TOP, Splash.STEP_TOP = 76, 100 -- where column and picture begin
 Splash.FOOT_H, Splash.FOOT_BUTTON = 76, 40 -- the row of buttons at the foot
 
 local LOGO, SIDE, TEXT_W = Splash.LOGO, Splash.SIDE, Splash.TEXT_W
 local ROW_PAD, BADGE = 12, 30 -- a row of the column
 local ROW_TEXT = ROW_PAD + 2 + BADGE + 14 -- where a row's text begins
 
--- Builds the page over `window`, hidden. size: { width, height, head } of the
+-- Builds the page over `window`, hidden. size: { width, height } of the
 -- window. The page has its sparks (page.embers, to play while it is shown),
 -- its picture (page.stage, placed by page:PlaceStage(top)) and the line
 -- above its foot (page.foot).
 function Splash.Build(window, size)
     local pixel = UI.Pixel(window)
     local width = size.width - pixel * 2
-    local height = size.height - size.head - pixel * 2
+    local height = size.height - pixel * 2
 
     local page = CreateFrame("Frame", nil, window)
-    page:SetPoint("TOPLEFT", window, "TOPLEFT", pixel, -(size.head + pixel))
+    page:SetPoint("TOPLEFT", window, "TOPLEFT", pixel, -pixel)
     page:SetSize(width, height)
     page.width, page.height = width, height
-    -- Above everything the window holds below its head.
+    -- Above everything the window holds but its close button.
     page:SetFrameLevel(window:GetFrameLevel() + 100)
     page:EnableMouse(true)
     page:EnableMouseWheel(true)
@@ -55,12 +55,12 @@ function Splash.Build(window, size)
     end)
     page:Hide()
 
-    -- The window's ground, square at the top where the head joins: darker
+    -- The window's ground: darker
     -- towards the bottom, a glow behind the logo and sparks rising through it
     -- all. The window's grain lies over the page.
     UI.Rect(page, "window")
     local dusk = page:CreateTexture(nil, "BACKGROUND", nil, 3)
-    dusk:SetPoint("TOPLEFT", page, "TOPLEFT", 3, -math.floor(size.height * 0.45 - size.head))
+    dusk:SetPoint("TOPLEFT", page, "TOPLEFT", 3, -math.floor(size.height * 0.45))
     dusk:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -3, 3)
     UI.Shade(dusk, "VERTICAL", "clear", "dusk")
     page.embers = UI.Embers(page, 16, 0, width, height, 37)

@@ -5,7 +5,7 @@ local L = ns.L
 local UI = ns.UI
 local O = UI.Options
 
-local SIDEBAR, PAD, CONTENT_W, HEAD, HEADER = O.SIDEBAR, O.PAD, O.CONTENT_W, O.HEAD, O.HEADER
+local SIDEBAR, PAD, CONTENT_W, HEADER = O.SIDEBAR, O.PAD, O.CONTENT_W, O.HEADER
 local pages, CurrentTab = O.pages, O.CurrentTab
 local ValueText, RowRefresh, RowSetItem, CreateRow = O.ValueText, O.RowRefresh, O.RowSetItem, O.CreateRow
 local RenderSplit, RefreshSplit
@@ -453,7 +453,7 @@ end
 
 local function CreateDetail()
     local detail = CreateFrame("Frame", nil, O.window)
-    detail:SetPoint("TOPLEFT", O.window, "TOPLEFT", SIDEBAR + PAD + LIST_W + SPLIT_GAP, -(HEAD + HEADER))
+    detail:SetPoint("TOPLEFT", O.window, "TOPLEFT", SIDEBAR + PAD + LIST_W + SPLIT_GAP, -HEADER)
     detail:SetPoint("BOTTOMRIGHT", O.window, "BOTTOMRIGHT", -PAD, 18)
     UI.Surface(detail, "card")
     local pixel = UI.Pixel(detail)
@@ -523,7 +523,7 @@ end
 
 local function BuildSplit()
     local list = UI.Scroll(O.window)
-    list:SetPoint("TOPLEFT", O.window, "TOPLEFT", SIDEBAR + PAD, -(HEAD + HEADER))
+    list:SetPoint("TOPLEFT", O.window, "TOPLEFT", SIDEBAR + PAD, -HEADER)
     list:SetPoint("BOTTOMLEFT", O.window, "BOTTOMLEFT", SIDEBAR + PAD, 18)
     list:SetWidth(LIST_W)
     list.content:SetWidth(LIST_W)

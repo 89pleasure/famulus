@@ -2,8 +2,8 @@
 -- does not open it pays nothing for it.
 --
 -- Layout: sidebar (logo, search, one entry per main feature, then the
--- addon's own pages) | header with title and window buttons, tabs, a line
--- with the tab's description and its actions, then cards of rows.
+-- addon's own pages) | tabs with Reset and close at their right, then cards
+-- of rows.
 --
 -- A page has tabs; a tab has blocks; a block is one card of rows. Every row
 -- is described by an "item" (label, help text, getter, setter). Main
@@ -22,7 +22,8 @@ local UI = ns.UI
 local O = UI.Options
 
 local WIDTH, HEIGHT, SIDEBAR, PAD, CONTENT_W = O.WIDTH, O.HEIGHT, O.SIDEBAR, O.PAD, O.CONTENT_W
-local HEAD, TABS, HEADER = O.HEAD, O.TABS, O.HEADER
+local TABS, HEADER = O.TABS, O.HEADER
+local CLOSE, CLOSE_X = 28, 12 -- the close button right of the tabs: its size, its room to the window's edge
 local BOOK_W, RAIL_GAP, RAIL_W = O.BOOK_W, O.RAIL_GAP, O.RAIL_W
 local BLOCK_GAP, BLOCK_TITLE = O.BLOCK_GAP, O.BLOCK_TITLE
 local pages, pageOrder, selectedTabs = O.pages, O.pageOrder, O.selectedTabs
@@ -32,7 +33,7 @@ local AREA_ICONS, PERSON_ROWS, FELLOW_ROWS = O.AREA_ICONS, O.PERSON_ROWS, O.FELL
 local InfoItem, SettingsTabs = O.InfoItem, O.SettingsTabs
 local RowRefresh, RowSetItem, CreateRow, CreateCard = O.RowRefresh, O.RowSetItem, O.CreateRow, O.CreateCard
 local RenderSplit, RefreshSplit = O.RenderSplit, O.RefreshSplit
-local RefreshNav, Ground, BuildSidebar = O.RefreshNav, O.Ground, O.BuildSidebar
+local RefreshNav, BuildSidebar = O.RefreshNav, O.BuildSidebar
 
 local window -- the window, once built (also O.window)
 local renderedKey -- page, tab or search the rows were last laid out for
@@ -250,7 +251,8 @@ end
 -- The chosen page's tabs at the top of the content, left to right, with
 -- Reset at the right end. In a fellow's story the way back stands
 -- there instead; while searching there are none. A page with a single tab
--- (Aliases, About) shows none, nor the line below them: its content moves up.
+-- (Aliases, About) shows none, nor the line below them: its content moves
+-- up, to just below the close button.
 local function Bare(page)
     return O.searchText == "" and #page.tabs == 1
 end
@@ -359,9 +361,8 @@ function RefreshState(animate)
     RefreshTabs()
 end
 
--- The welcome page lies over sidebar and content; the head keeps only logo,
--- name and close. What lies below is left as it was and laid out again once
--- the page is gone.
+-- The welcome page lies over the whole window; only close stays above it.
+-- What lies below is left as it was and laid out again once the page is gone.
 local function EndWelcome()
     welcoming = false
     PlayEmbers()
@@ -374,7 +375,6 @@ local function ShowWelcome()
         welcomePage = UI.Welcome.Build(window, {
             width = WIDTH,
             height = HEIGHT,
-            head = HEAD,
         }, EndWelcome)
         PlayEmbers()
     end
@@ -390,7 +390,6 @@ local function ShowNewsPage()
         newsPage = UI.NewsPage.Build(window, {
             width = WIDTH,
             height = HEIGHT,
-            head = HEAD,
         }, {
             done = function()
                 newsShown = false
@@ -434,8 +433,8 @@ function Render()
     if welcomePage then
         welcomePage:Hide()
     end
-    window.area:Show()
     local searching = O.searchText ~= ""
+    window.area:SetShown(searching)
     local page = pages[O.currentPage]
     local tab = CurrentTab(page)
     local blocks, key
@@ -481,7 +480,7 @@ function Render()
     end
 
     -- A story keeps the person's card on the left; the book scrolls beside it.
-    local left, contentWidth, top = SIDEBAR + PAD, CONTENT_W, HEAD + (Bare(page) and PAD or HEADER)
+    local left, contentWidth, top = SIDEBAR + PAD, CONTENT_W, Bare(page) and TABS or HEADER
     if storyPerson then
         left, contentWidth = left + O.FELLOW_ASIDE, contentWidth - O.FELLOW_ASIDE
     end
@@ -606,7 +605,7 @@ function Render()
     if railCards then
         if not window.rail then
             window.railScroll = UI.Scroll(window)
-            window.railScroll:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD + BOOK_W + RAIL_GAP, -HEAD - HEADER)
+            window.railScroll:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD + BOOK_W + RAIL_GAP, -HEADER)
             window.railScroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -PAD, 18)
             window.railScroll.content:SetWidth(RAIL_W)
             window.rail = UI.Rail(window.railScroll.content, RAIL_W)
@@ -696,12 +695,12 @@ end
 local function CreateContentTabs()
     local pixel = UI.Pixel(window)
     local bar = CreateFrame("Frame", nil, window)
-    bar:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD - 12, -HEAD - pixel)
-    bar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -PAD, -HEAD - pixel)
+    bar:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD - 12, -pixel)
+    bar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -(CLOSE_X + CLOSE + 8), -pixel) -- Reset left of close
     bar:SetHeight(TABS)
     local line = UI.Line(window, "divider")
-    line:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR, -HEAD - TABS)
-    line:SetPoint("TOPRIGHT", window, "TOPRIGHT", -pixel, -HEAD - TABS)
+    line:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR, -TABS)
+    line:SetPoint("TOPRIGHT", window, "TOPRIGHT", -pixel, -TABS)
 
     bar.buttons = {}
     function bar.NewTab(index)
@@ -767,26 +766,19 @@ local function SavePosition()
     ns.global.window = { point = point, relativePoint = relativePoint, x = x, y = y }
 end
 
--- The head right of the logo: the chosen page's name on the sidebar's dark
--- ground, and the close button. The ground is drawn on the window itself, so
--- that the grain lies over it as over the content.
+-- What stands in the tabs' row besides them: the search's title (no page
+-- names itself; the sidebar shows which one is chosen) and the close button
+-- at the far right.
 local function BuildHead()
-    local pixel = UI.Pixel(window)
-    Ground(pixel, pixel, WIDTH - pixel, HEAD)
-
-    local line = UI.Line(window, "divider")
-    line:SetPoint("TOPLEFT", SIDEBAR, -HEAD)
-    line:SetPoint("TOPRIGHT", -pixel, -HEAD)
-
     local area = CreateFrame("Frame", nil, window)
-    area:SetPoint("LEFT", window, "TOPLEFT", SIDEBAR + PAD, -HEAD / 2)
+    area:SetPoint("LEFT", window, "TOPLEFT", SIDEBAR + PAD, -TABS / 2)
     area:SetSize(CONTENT_W - 60, 40)
     area.name = UI.Text(area, 17, "text", "heading")
     area.desc = UI.Text(area, 12, "textMuted")
     area.desc:SetPoint("TOPLEFT", area.name, "BOTTOMLEFT", 0, -6)
     area.desc:SetWidth(CONTENT_W - 60)
     area.desc:SetWordWrap(false)
-    -- A page names itself alone; only the search adds a line below (how many hits).
+    -- Only the search names itself, with a line below (how many hits).
     function area:Set(name, desc)
         self.name:SetText(name)
         self.desc:SetText(desc or "")
@@ -797,7 +789,7 @@ local function BuildHead()
 
     UI.CloseButton(window, function()
         window:Hide()
-    end, 28, -12, -(HEAD - 28) / 2)
+    end, CLOSE, -CLOSE_X, -(TABS - CLOSE) / 2, 110) -- over the welcome and news pages (+100)
 end
 
 -- Shown instead of the content while the page's main feature is off; the
@@ -805,7 +797,7 @@ end
 local function BuildNotice()
     local notice = CreateFrame("Frame", nil, window)
     notice:SetSize(CONTENT_W, 90)
-    notice:SetPoint("TOP", window, "TOPLEFT", SIDEBAR + PAD + CONTENT_W / 2, -HEAD - HEADER - 60)
+    notice:SetPoint("TOP", window, "TOPLEFT", SIDEBAR + PAD + CONTENT_W / 2, -HEADER - 60)
     notice.text = UI.Text(notice, 14, "textDim", "medium")
     notice.text:SetPoint("TOP")
     notice.text:SetJustifyH("CENTER")

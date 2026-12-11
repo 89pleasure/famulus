@@ -19,7 +19,7 @@ UI.NewsPage = NewsPage
 local Splash = UI.Splash
 local DETAIL_GAP = 18 -- between the picture and the text below it
 
--- Builds the page over `window`. size: { width, height, head } of the
+-- Builds the page over `window`. size: { width, height } of the
 -- window. actions: done() (the button at the foot). Returns the page;
 -- page:Refresh() lays it out anew (language, look); page.embers are its
 -- sparks, to play while it is shown.
