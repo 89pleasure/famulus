@@ -17,13 +17,17 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     without a sidebar):** Navigation is back in the sidebar, the same on all pages.
     In between, on the same day, there was briefly a header with tabs, search and icons and a page
     without a sidebar (`page.sidebar = false`); both are removed again.
-  - **Header** (76 high, across the full width, dark ground like the sidebar): on the left logo, name
-    and tagline; next to them the selected page's name alone, centred in the head's height
-    (`window.area:Set`; during a search "Search" with the number of hits below it); on the right
-    only Close. The line below the name that said what the page is for (`area_<id>_desc`,
-    `cat_general_desc`, `cat_about_desc`) is gone since 2026-11-30 (the owner's request to look
-    less like AI slop: it repeated what the page shows); `area_<id>_desc` stays for the master
-    switch. Checked against the mock only.
+  - **No header across the content (since 2026-12-07, the owner's request: the head held only
+    the page's name and a lot of empty room):** logo, name and tagline sit at the top of the
+    sidebar (`HEAD`, 76 high, on the sidebar's ground); the content starts at the window's top
+    with the tabs, Reset at their right and Close at the far right in the tabs' row. No page
+    names itself; the sidebar's chosen entry shows it. Only a search shows "Search" with the
+    number of hits below it in the tabs' place (`window.area:Set`, shown only then). A page
+    without tabs starts its content `TABS` below the top, below Close. The welcome and the news page cover the whole window, Close
+    alone above them (see "Look" under "Welcome page"). Until 2026-12-07 a head 76
+    high ran across the full width with the page's name in it; git has it.
+    The line below the name that said what the page is for (`area_<id>_desc`) went on 2026-11-30;
+    `area_<id>_desc` stays for the master switch. Checked against the mock only.
   - **Sidebar:** search at the top, below it the main features as cards (`navButtons`, 64 high,
     since 2026-11-27 at the owner's request: with three entries the rows left the sidebar
     empty): the icon on a tile (since 2026-11-30 an icon of the game instead of a line icon, the
@@ -63,11 +67,11 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     area's card (PR #135); back in the content at the owner's request, since the sidebar moved
     too much when cards opened and closed. A page with only one sub-area (Aliases, "About")
     shows no tabs and, since 2026-12-02 (the owner's request: more room for the content), no line
-    below them either; its content starts `PAD` below the head. During a search there are no tabs. In a fellow's story the way back
+    below them either; its content starts `TABS` below the window's top. During a search there are no tabs. In a fellow's story the way back
     (`window.tabs.back`) stands in place of the tabs. Title and
     description of the sub-area are no longer shown above the content (their texts,
-    `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The ground of header and sidebar lies on the window itself
-    (`Ground` in `UI/Window/Sidebar.lua`), so that the grain runs over it as one band.
+    `ui_tab_*_desc`, left the locale files on 2026-11-28; git has them). The sidebar's ground lies on the window itself
+    (`Ground` in `UI/Window/Sidebar.lua`), so that the grain runs over it as over the content.
     The assistant's decisions in detail, not yet seen in game.
   - In the code the areas are still called "pages" (`pages`, buttons `navButtons`) and the
     sub-areas "tabs" (`page.tabs`, `window.tabs`, texts `ui_tab_<id>`); where the project notes
@@ -126,8 +130,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     features (the page over the window, its ground and sparks, the stage at the right, the
     column's head, the rows, the foot) is `UI.Splash`, which the news page shares (see "What is
     new"); the welcome page keeps its logic.
-  - **Look:** an opaque page of its own below the head (frame level +100) that covers sidebar and
-    content; the head keeps logo, name, tagline and close, the page's name is hidden
+  - **Look:** an opaque page of its own over the whole window (frame level +100, since 2026-12-07;
+    until then below the head, which kept logo and close), only Close above it (+110); the search's title is hidden
     (`window.area`). It draws the window's ground itself (grain, dusk, sparks of its own; while it
     is shown only they move). Three views:
     - **Start (built like a step since 2026-12-01, the owner's choice "C" on the mockup
@@ -185,7 +189,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     `welcome` on the website, CurseForge and Wago). Open in game: how the pictures look on the
     larger stage (the book and the tiles are made smaller to fit only when needed, the sharing
     scene centres itself in the height), whether the text column fits in French (the mock says the
-    tallest step ends at 480 of 568), whether dragging the page moves the window.
+    tallest step ended at 480 of 568 before the page grew by the head, 76, and its column moved down by 36), whether dragging the page moves the window.
 - **What is new (`Core/NewsService.lua`, since 2026-11-28, the owner's request):** no window
   after an update (most addons open one at login, and several updated at once pile up). Instead:
   - **Once per account a card in the live feed**, eight seconds after login (not under the
@@ -331,8 +335,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   demos follow (see "Demos" in docs/website.md).
 - **Lines and edges as the website's window (since 2026-11-30, the owner's request: the window
   rebuilt in the website's aliases section looked better):** head and sidebar are one dark
-  ground without a line between them; only the content has an edge, a line along its top
-  (from the sidebar's edge to the right) and down its left side, and the line below the tabs
+  ground without a line between them; only the content has an edge, since 2026-12-07 only down its left side (until then also a line along its top
+  from the sidebar's edge to the right, below the head that is gone), and the line below the tabs
   and the one above "Settings" are `divider` too. Lines are lighter than the grounds they part,
   with 0.9 of the scheme's saturation, the values of `--card-border`, `--control-border` and
   `--divider` in `website/styles.css`:
@@ -342,7 +346,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   | `cardBorder` | 0.185 | card borders, menus |
   | `controlBorder` | 0.230 | secondary buttons, dropdowns, pictures in the book, crests in the feed |
   | `fieldBorder` | 0.160 | text fields, search, the plates in book and fellows |
-  | `divider` | 0.160 | the content's top and left edge, the line below the tabs and above "Settings", lines inside a card |
+  | `divider` | 0.160 | the content's left edge, the line below the tabs and above "Settings", lines inside a card |
   | `windowBorder` | 0.054 | only the bug report's outline now |
 
   The window's outline stays `accentEdge`. From 2026-11-25 to 2026-11-30 the lines were a

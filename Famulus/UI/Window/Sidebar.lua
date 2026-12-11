@@ -11,8 +11,7 @@ local pages, pageOrder, selectedTabs, navButtons, embers = O.pages, O.pageOrder,
 local AreaOn = O.AreaOn
 
 -- The sidebar lists the pages: the main features at the top (a switched-off
--- one greyed and marked OFF), the addon's own pages at the bottom. The head names the chosen page,
--- or the search while there is one.
+-- one greyed and marked OFF), the addon's own pages at the bottom.
 local function RefreshNav()
     local searching = O.searchText ~= ""
     for _, id in ipairs(pageOrder) do
@@ -44,10 +43,6 @@ local function RefreshNav()
     end
     O.window.tagline:SetText(L.ui_tagline)
     O.window.online:Refresh()
-    local page = pages[O.currentPage]
-    if not searching then
-        O.window.area:Set(page.title())
-    end
 end
 
 -- A page's entry in the sidebar. A main feature is a card: its icon on a
@@ -129,7 +124,7 @@ local function CreateNavButton(parent, page)
     return button
 end
 
--- The dark ground of head and sidebar is drawn on the window itself, so
+-- The sidebar's dark ground is drawn on the window itself, so
 -- that the grain lies over it as over the content. left, top, right,
 -- bottom: from the window's top left corner.
 local function Ground(left, top, right, bottom)
@@ -146,16 +141,14 @@ local function BuildSidebar()
     sidebar:SetPoint("BOTTOMLEFT")
     sidebar:SetWidth(SIDEBAR)
     local pixel = UI.Pixel(O.window)
-    Ground(pixel, HEAD, SIDEBAR - pixel, HEIGHT - pixel)
-    -- Head and sidebar are one ground without a line between them; only the
-    -- content has an edge, on top and on the left (as the website's window).
+    Ground(pixel, pixel, SIDEBAR - pixel, HEIGHT - pixel)
+    -- The logo sits on the sidebar's ground; a line parts it from the content.
     local edge = UI.VLine(sidebar, "divider")
-    edge:SetPoint("TOPRIGHT", 0, -HEAD)
+    edge:SetPoint("TOPRIGHT", 0, -pixel)
     edge:SetPoint("BOTTOMRIGHT")
 
     -- A soft glow in the accent colour behind the logo. It is one round
-    -- spot, much larger than the corner it sits in. In the head it fades out
-    -- across the window.
+    -- spot, much larger than the corner it sits in, cut at the sidebar's edge.
     local SPOT = { left = -116, top = -136, width = 400, height = 360 }
     local function Haze(left, top, right, bottom)
         local piece = O.window:CreateTexture(nil, "BACKGROUND", nil, 3)
@@ -172,13 +165,12 @@ local function BuildSidebar()
         return piece
     end
     local hazeBottom = SPOT.top + SPOT.height
-    Haze(pixel, pixel, SPOT.left + SPOT.width, HEAD)
-    Haze(pixel, HEAD, SIDEBAR - pixel, hazeBottom)
+    Haze(pixel, pixel, SIDEBAR - pixel, hazeBottom)
 
     -- A few sparks that rise behind the entries.
     embers[#embers + 1] = UI.Embers(sidebar, 7, 0, SIDEBAR, HEIGHT, 11)
 
-    -- Logo: the flame, free on the head's left end. It is a picture with
+    -- Logo: the flame, at the sidebar's top. It is a picture with
     -- its own colours and glow and looks the same in every scheme.
     local logo = CreateFrame("Frame", nil, O.window)
     logo:SetSize(40, 40)
