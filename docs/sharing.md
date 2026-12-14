@@ -110,7 +110,10 @@ guild channel), only known fields; `|` and control characters are removed.
 - Messages, fields separated by `~`: `1~H~<time>` (greeting: "I have your news up to
   <time>"), `1~E~<time>~<kind>~k=v;k=v` (an entry), `1~S~<level>~id=n;id=n~<class>`
   (statistics and, since 2026-11-24, the class, e.g. `MAGE`; older versions do not send it
-  and skip the field on receipt), `1~X~<time>~<kind>~<reaction>~k=v` (a reaction, see
+  and skip the field on receipt; since 2026-12-06 also the hall of fame's counts by their key,
+  `bank=<copper>;sad=n;cheer=n`, only those above 0: older versions skip a key that is no number,
+  and the receiver takes only the keys `ChronicleService.rankings` names; see "Hall of fame" in
+  docs/chronicle.md), `1~X~<time>~<kind>~<reaction>~k=v` (a reaction, see
   "Reactions" below), `1~G` (up for a group, see "Up for a group" in docs/campfire.md; since
   2026-11-30, older versions skip the letter), `1~B~<kinds>~<dungeon>` and
   `1~I` (a readiness and an interest in one, see "Readiness" in docs/campfire.md; since

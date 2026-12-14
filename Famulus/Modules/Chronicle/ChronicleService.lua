@@ -13,6 +13,8 @@
 --       friends = { ["<guid>"] = <last known level>, ... },
 --       links = { ["<name key>"] = { name = ..., t = <time> }, ... },
 --       classes = { ["<name>"] = "<class file>", ... },  -- of the people in the entries
+--       given = { ["<own character>"] = { ["<reaction>"] = n, ... }, ... },
+--       -- friends' entries each own character reacts to so (the hall of fame)
 --   }
 --   FamulusCharDB.zones = { ["<zone name>" or "<ns.ZoneKey>"] = true, ... }   -- seen by this character
 --   FamulusCharDB.skills = { [<skill line>] = <last known rank>, ... }
@@ -20,11 +22,13 @@
 --   FamulusCharDB.items = { [<item ID>] = true, ... }            -- owned once by this character
 --   FamulusCharDB.bosses = { [<encounter ID>] = true, ... }      -- defeated by this character
 --   FamulusCharDB.milestones = { ["<milestone id>"] = <highest mark passed>, ... }
+--   FamulusCharDB.counts = { bank = <copper deposited in the guild bank> }
 --
 -- An entry about a friend carries `who` (their character name) instead
 -- of `c`, and `via` (who passed it on) when it did not come from them.
 -- Reactions (see REACTIONS): on a friend's entry the player's own is
--- `mine`, and `told` what the friend was last told of it; on an own entry
+-- `mine` (given by the character `mineBy`, for its counts), and `told`
+-- what the friend was last told of it; on an own entry
 -- `r` = { ["<character name>"] = "<reaction>" } holds those received, and
 -- `heard` = { ["<character name>"] = true } whose were announced (the live
 -- feed shows a person's reaction to an entry once, not again when changed).
@@ -45,6 +49,38 @@ local ChronicleService = {
 ns.ChronicleService = ChronicleService
 
 local IsPlainText = ns.ChatService.IsPlainText
+
+-- What a character did that the game keeps no statistic of, for the hall
+-- of fame; friends hear the playing character's with the stats.
+local function Add(counts, key, change)
+    counts[key] = math.max(0, (tonumber(counts[key]) or 0) + change)
+end
+
+-- The guild bank's copper is the playing character's (FamulusCharDB.counts).
+local function AddToCount(key, change)
+    if type(FamulusCharDB) ~= "table" then
+        return
+    end
+    if type(FamulusCharDB.counts) ~= "table" then
+        FamulusCharDB.counts = {}
+    end
+    Add(FamulusCharDB.counts, key, change)
+end
+
+-- Reactions given are counted in the chronicle by who gave them: it is the
+-- account's, so an alt taking back a reaction takes it from its giver.
+local function AddGiven(chronicle, who, reaction, change)
+    if not IsPlainText(who) or type(reaction) ~= "string" then
+        return
+    end
+    if type(chronicle.given) ~= "table" then
+        chronicle.given = {}
+    end
+    if type(chronicle.given[who]) ~= "table" then
+        chronicle.given[who] = {}
+    end
+    Add(chronicle.given[who], reaction, change)
+end
 
 local MAX_ENTRIES = 2000
 local MAX_OTHERS = 1000 -- of them, news of others
@@ -481,7 +517,13 @@ function ChronicleService.React(entry, on)
     if entry.mine == reaction then
         return
     end
+    local chronicle = not entry.demo and Store(true)
+    if chronicle then
+        AddGiven(chronicle, entry.mineBy, entry.mine, -1)
+        AddGiven(chronicle, character, reaction, 1)
+    end
     entry.mine = reaction
+    entry.mineBy = reaction and character or nil
     ns:Fire("CHRONICLE_CHANGED")
     ns:Fire("CHRONICLE_REACTED", entry)
 end
@@ -720,6 +762,123 @@ function ChronicleService.StatisticValue(text)
         copper = copper + tonumber((string.gsub(amount, "[^%d]", ""))) * worth
     end
     return copper
+end
+
+-- The playing character's counts: { bank = <copper>, ["<reaction>"] = n },
+-- the reactions it gave from the chronicle.
+function ChronicleService.Counts()
+    local counts = {}
+    if type(FamulusCharDB) == "table" and type(FamulusCharDB.counts) == "table" then
+        counts.bank = FamulusCharDB.counts.bank
+    end
+    local chronicle = Store()
+    local given = chronicle and type(chronicle.given) == "table" and character and chronicle.given[character]
+    if type(given) == "table" then
+        for reaction, n in pairs(given) do
+            counts[reaction] = n
+        end
+    end
+    return counts
+end
+
+-- How often each friend gave `reaction` to the player's own entries, by name.
+local function ReceivedFrom(reaction)
+    local from = {}
+    for _, entry in ipairs(ChronicleService.Entries()) do
+        if entry.who == nil and type(entry.r) == "table" and not entry.demo then
+            for who, given in pairs(entry.r) do
+                if given == reaction then
+                    from[who] = (from[who] or 0) + 1
+                end
+            end
+        end
+    end
+    return from
+end
+
+-- The character deposited copper in the guild bank (Modules/Chronicle/OwnJourney.lua saw it leave).
+function ChronicleService.Deposited(copper)
+    if type(copper) == "number" and copper > 0 then
+        AddToCount("bank", copper)
+        ns:Fire("CHRONICLE_CHANGED")
+    end
+end
+
+-- The playing character's number in a category of the hall of fame
+-- (ChronicleService.rankings), or nil when the client does not tell.
+function ChronicleService.OwnRank(category)
+    if category.stat then
+        local text = ChronicleService.Statistics({ [category.stat] = true })[category.stat]
+        return ChronicleService.StatisticValue(text)
+    end
+    return tonumber(ChronicleService.Counts()[category.count]) or 0
+end
+
+-- The places of a category of the hall of fame: the playing character and
+-- every friend with a number above 0 in it, highest first, by name within
+-- the same number, which shares a place ("2, 2, 4"). Each
+-- { who = <name>, value = <number or nil>, place = <number or nil>, own = <true or nil> };
+-- the own one is always there, without a number last and without a place.
+function ChronicleService.Ranking(category)
+    local key = category.stat or category.count
+    local values = {}
+    for _, who in ipairs(ChronicleService.StatsNames()) do
+        local numbers = ChronicleService.Stats(who).numbers
+        values[who] = type(numbers) == "table" and tonumber(numbers[key]) or nil
+    end
+    -- A reaction a friend gave everyone counts where they tell it (their
+    -- stats, since the hall of fame); what they gave the player's own entries
+    -- is part of it, so the larger is nearer the truth, and it counts
+    -- before they tell anything.
+    if category.reaction then
+        for who, n in pairs(ReceivedFrom(category.count)) do
+            values[who] = math.max(values[who] or 0, n)
+        end
+    end
+    local own = {}
+    for _, name in ipairs(ChronicleService.Characters()) do
+        own[name] = true
+    end
+    local list = {}
+    for who, value in pairs(values) do
+        if value > 0 and not own[who] and who ~= character then
+            list[#list + 1] = { who = who, value = value }
+        end
+    end
+    list[#list + 1] = { who = character, value = ChronicleService.OwnRank(category), own = true }
+    table.sort(list, function(a, b)
+        if (a.value or -1) ~= (b.value or -1) then
+            return (a.value or -1) > (b.value or -1)
+        end
+        return tostring(a.who) < tostring(b.who)
+    end)
+    for index, place in ipairs(list) do
+        local before = list[index - 1]
+        if place.value then
+            place.place = before and before.value == place.value and before.place or index
+        end
+    end
+    return list
+end
+
+-- The places the window shows of a ranking: the first RANKING_SHOWN; the
+-- player further down takes the last of them, so they always find themselves.
+local RANKING_SHOWN = 6
+
+function ChronicleService.RankingShown(list)
+    local shown, ownShown = {}, false
+    for index = 1, math.min(#list, RANKING_SHOWN) do
+        shown[index] = list[index]
+        ownShown = ownShown or list[index].own == true
+    end
+    if not ownShown then
+        for _, place in ipairs(list) do
+            if place.own then
+                shown[RANKING_SHOWN] = place
+            end
+        end
+    end
+    return shown
 end
 
 -- Notes the highest mark a milestone has passed for this character. True if
@@ -1302,12 +1461,42 @@ ns:On("DATABASE_READY", function()
     PruneClasses(chronicle)
 end)
 
+-- Reactions given before the chronicle noted their giver (`mineBy`) get one,
+-- once: the own character with the entry nearest in time, as reactions are
+-- mostly given in the live feed by whoever is playing.
+-- shortcut: a guess for one given later in the book; fine for a ranking.
+local function AssignGivers(chronicle)
+    local own = {}
+    for _, entry in ipairs(chronicle.entries) do
+        if entry.who == nil and IsPlainText(entry.c) and not entry.demo then
+            own[#own + 1] = entry
+        end
+    end
+    for _, entry in ipairs(chronicle.entries) do
+        if entry.who and entry.mine and not entry.mineBy and not entry.demo then
+            local giver, gap = character, math.huge
+            for _, mine in ipairs(own) do
+                local apart = math.abs(mine.t - entry.t)
+                if apart < gap then
+                    giver, gap = mine.c, apart
+                end
+            end
+            if giver then
+                entry.mineBy = giver
+                AddGiven(chronicle, giver, entry.mine, 1)
+            end
+        end
+    end
+end
+
 ns:On("LOGIN", function()
     character = ns.SocialService.FullName(UnitName("player")) or character
     local _, classFile = UnitClass("player")
     characterClass = ClassFile(classFile)
     -- Only where the chronicle has begun: logging in writes nothing new.
-    if Store() then
+    local chronicle = Store()
+    if chronicle then
         RememberOwnClass()
+        AssignGivers(chronicle)
     end
 end)

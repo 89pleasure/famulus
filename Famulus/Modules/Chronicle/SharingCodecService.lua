@@ -169,7 +169,7 @@ end
 function Codec.EncodeStatistics(level, stats, classFile)
     local parts = {}
     for id, value in pairs(stats) do
-        parts[#parts + 1] = string.format("%d=%d", id, value)
+        parts[#parts + 1] = string.format("%s=%d", id, value)
     end
     table.sort(parts)
     return table.concat({ VERSION, "S", string.format("%d", level), table.concat(parts, ";"), classFile }, "~")
@@ -223,11 +223,22 @@ function Codec.DecodeReaction(when, marks)
     return Codec.Int(when), DecodeFields(marks, Chronicle.MARKS)
 end
 
+-- A statistic is a game ID, or a count of the hall of fame by its key
+-- (ChronicleService.rankings: bank, sad, cheer); older versions skip those.
+local function StatisticKey(id)
+    for _, ranking in ipairs(Chronicle.rankings) do
+        if ranking.count and ranking.count == id then
+            return id
+        end
+    end
+    return Codec.Int(id)
+end
+
 function Codec.DecodeStatistics(level, fields)
     local stats = {}
     for pair in string.gmatch(fields or "", "[^;]+") do
         local id, value = string.match(pair, "^([^=]+)=(.+)$")
-        id, value = Codec.Int(id), Codec.Int(value)
+        id, value = StatisticKey(id), Codec.Int(value)
         if id and value then
             stats[id] = value
         end
