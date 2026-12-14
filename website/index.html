@@ -176,19 +176,28 @@
 
   <main>
     <!-- The addon itself, below the camp: a screenshot of its window
-         (tools/make_shot.js), in English for both languages, in the colour
+         (tools/make_shot.js), in German or English, in the colour
          scheme of the header's world (--shot in styles.css). The script right
          behind it picks the picture, so that only that one is loaded; main.js
-         swaps it when the world changes. -->
+         swaps it when the world or language changes. -->
     <figure class="shot reveal" style="--i:5">
       <div class="shot__frame">
         <img class="shot__window" id="shot-window"
           sizes="(max-width: 1110px) calc(100vw - 48px), 1062px" width="1180" height="730" fetchpriority="high"
-          alt="The Famulus window in WoW Forever, showing the Chronicle as illustrated chapters with level-ups and boss kills."
+          alt="The Friends tab in Famulus shows level-ups and discoveries on a timeline, with each friend’s stats on the right."
           data-i18n-attr="alt:shot_alt">
         <script>
           (() => {
-            const shot = getComputedStyle(document.documentElement).getPropertyValue('--shot').trim() || 'lemon';
+            // Choose the language before fetching the first screenshot. The
+            // language menu is already in the page, the translations load later.
+            const root = document.documentElement;
+            const codes = [...document.querySelectorAll('#langs-menu [data-lang]')].map(item => item.dataset.lang);
+            const known = code => codes.find(value => value === code?.toLowerCase());
+            let saved;
+            try { saved = localStorage.getItem('famulus-lang'); } catch { /* private mode */ }
+            root.lang = known(new URLSearchParams(location.search).get('lang')) || known(saved) || 'en';
+            const scheme = getComputedStyle(root).getPropertyValue('--shot').trim() || 'lemon';
+            const shot = root.lang === 'de' ? 'de-' + scheme : scheme;
             const img = document.getElementById('shot-window');
             img.srcset = `assets/shots/window-${shot}-1180.webp 1180w, assets/shots/window-${shot}-1593.webp 1593w`;
             img.src = `assets/shots/window-${shot}-1180.webp`;
@@ -197,7 +206,7 @@
         <noscript><img class="shot__window" src="assets/shots/window-lemon-1180.webp"
           srcset="assets/shots/window-lemon-1180.webp 1180w, assets/shots/window-lemon-1593.webp 1593w"
           sizes="(max-width: 1110px) calc(100vw - 48px), 1062px" width="1180" height="730"
-          alt="The Famulus window in WoW Forever, showing the Chronicle as illustrated chapters with level-ups and boss kills."></noscript>
+          alt="The Friends tab in Famulus shows level-ups and discoveries on a timeline, with each friend’s stats on the right."></noscript>
       </div>
     </figure>
 
@@ -411,7 +420,7 @@
       <div class="wrap">
         <header class="section__head">
           <h2 class="reveal" style="--i:1" data-i18n="sh_title">What Famulus looks like in the game.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="sh_lead">These screenshots show Famulus in WoW Forever with the addon’s sample data.</p>
+          <p class="lead reveal" style="--i:2" data-i18n="sh_lead">See how Famulus shows your groups, shared adventures and aliases in WoW Forever.</p>
         </header>
         <!-- One screenshot at a time, large: it moves on by itself every few
              seconds (not with reduced motion, not while the mouse or the focus
@@ -425,11 +434,11 @@
               <figcaption data-i18n="sh_fellows">The campfire shows your closest fellows and other players you’ve grouped with.</figcaption>
             </figure>
             <figure class="slide" aria-roledescription="slide">
-              <img src="assets/shots/story-1180.webp" srcset="assets/shots/story-1180.webp 1180w, assets/shots/story-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="Mira’s profile and bond appear on the left. A book of shared sessions is on the right." data-i18n-attr="alt:sh_story_alt">
-              <figcaption data-i18n="sh_story">The book tracks when you played with Mira and which bosses you defeated together.</figcaption>
+              <img src="assets/shots/story-1180.webp" srcset="assets/shots/story-1180.webp 1180w, assets/shots/story-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="Arisa’s profile shows two sessions and four bosses. The timeline on the right lists all four victories." data-i18n-attr="alt:sh_story_alt">
+              <figcaption data-i18n="sh_story">The book tracks when you played with Arisa and which bosses you defeated together.</figcaption>
             </figure>
             <figure class="slide" aria-roledescription="slide">
-              <img src="assets/shots/groups-1180.webp" srcset="assets/shots/groups-1180.webp 1180w, assets/shots/groups-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="The Groups tab lists past sessions and their party members beside the most frequent group." data-i18n-attr="alt:sh_groups_alt">
+              <img src="assets/shots/groups-1180.webp" srcset="assets/shots/groups-1180.webp 1180w, assets/shots/groups-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="The Groups tab shows who joined each session, with weekly stats and the most frequent group on the right." data-i18n-attr="alt:sh_groups_alt">
               <figcaption data-i18n="sh_groups">Open Groups to see who you’ve played with recently and who you group with most often.</figcaption>
             </figure>
             <figure class="slide" aria-roledescription="slide">
@@ -437,8 +446,8 @@
               <figcaption data-i18n="sh_feed">The live feed gives the latest event a full card and keeps older events in shorter rows.</figcaption>
             </figure>
             <figure class="slide" aria-roledescription="slide">
-              <img src="assets/shots/welcome-1180.webp" srcset="assets/shots/welcome-1180.webp 1180w, assets/shots/welcome-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="The welcome page lists Famulus’s four parts on the left and shows an example from the chronicle on the right." data-i18n-attr="alt:sh_welcome_alt">
-              <figcaption data-i18n="sh_welcome">Preview each feature during setup.</figcaption>
+              <img src="assets/shots/welcome-1180.webp" srcset="assets/shots/welcome-1180.webp 1180w, assets/shots/welcome-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="The welcome page shows a chronicle preview and whether Famulus sharing and party chat announcements are on." data-i18n-attr="alt:sh_welcome_alt">
+              <figcaption data-i18n="sh_welcome">Open the chronicle or set up social features from the welcome page.</figcaption>
             </figure>
             <figure class="slide" aria-roledescription="slide">
               <img src="assets/shots/aliases-1180.webp" srcset="assets/shots/aliases-1180.webp 1180w, assets/shots/aliases-1593.webp 1593w" sizes="(max-width: 1228px) calc(100vw - 48px), 1180px" width="1180" height="730" loading="lazy" alt="The alias settings list the features on the left and show a chat preview on the right." data-i18n-attr="alt:sh_aliases_alt">
@@ -464,14 +473,14 @@
           <h3 data-i18n="lk_title">The choice is yours.</h3>
           <p class="looks__lead" data-i18n="lk_lead">Pick one under Settings › Appearance. It changes at once, no reload needed.</p>
           <div class="look look--modern">
-            <img id="looks-modern" src="assets/shots/window-lemon-1180.webp" srcset="assets/shots/window-lemon-1180.webp 1180w, assets/shots/window-lemon-1593.webp 1593w" sizes="(max-width: 760px) calc(100vw - 48px), 680px" width="1180" height="730" loading="lazy" alt="The Famulus window in WoW Forever, showing the Chronicle as illustrated chapters with level-ups and boss kills." data-i18n-attr="alt:shot_alt">
+            <img id="looks-modern" src="assets/shots/window-lemon-1180.webp" srcset="assets/shots/window-lemon-1180.webp 1180w, assets/shots/window-lemon-1593.webp 1593w" sizes="(max-width: 760px) calc(100vw - 48px), 680px" width="1180" height="730" loading="lazy" alt="The Friends tab in Famulus shows level-ups and discoveries on a timeline, with each friend’s stats on the right." data-i18n-attr="alt:shot_alt">
             <div class="look__text">
               <h4 class="look__name" data-i18n="lk_modern">Fabuluz (Modern)</h4>
               <p data-i18n="lk_modern_d">Famulus’s own look: dark cards, fine lines and a colour you choose. Five colour schemes tint the whole window, switches and highlights included.</p>
             </div>
           </div>
           <div class="look look--bronze">
-            <img src="assets/shots/bronze-1180.webp" srcset="assets/shots/bronze-1180.webp 1180w, assets/shots/bronze-1593.webp 1593w" sizes="(max-width: 760px) calc(100vw - 48px), 680px" width="1180" height="754" loading="lazy" alt="The chronicle in Forever bronze: a bronze frame, gold headings and the game’s tabs around the picture book and the friends list." data-i18n-attr="alt:lk_bronze_alt">
+            <img src="assets/shots/bronze-1180.webp" srcset="assets/shots/bronze-1180.webp 1180w, assets/shots/bronze-1593.webp 1593w" sizes="(max-width: 760px) calc(100vw - 48px), 680px" width="1180" height="755" loading="lazy" alt="The chronicle in Forever bronze: a bronze frame, gold headings and the game’s tabs around the picture book and the friends list." data-i18n-attr="alt:lk_bronze_alt">
             <div class="look__text">
               <h4 class="look__name" data-i18n="lk_bronze">Forever (Classic)</h4>
               <p data-i18n="lk_bronze_d">The look of WoW Forever’s own windows: a bronze frame, gold headings and red buttons. Famulus looks as if it came with the game.</p>

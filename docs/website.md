@@ -343,17 +343,29 @@ owner.
     is the real addon, and an image is quickly swapped while the window is still changing;
     Polestar shows screenshots there too. Consequence: game icons and the game's book font
     are visible in the image; until then the page showed no graphics from Blizzard.
-  - **One English image for both languages** (the owner's decision, 2026-11-24:
-    "English is enough"), in two widths and, since 2026-11-27, one per colour scheme (the
-    owner's request, "only the header"; the gallery stays Lemon):
-    `assets/shots/window-<lemon|lilac|rose|mint|amber>-<1180|1593>.webp`. The scheme comes from
+  - **Chronicle screenshots in the header and Modern preview.** Each colour scheme has
+    two widths, `assets/shots/window-<lemon|lilac|rose|mint|amber>-<1180|1593>.webp`.
+    Since 2026-12-14 the German page uses `window-de-<scheme>-<width>.webp`.
+    Other languages use the English captures. The gallery stays in English and Lemon.
+    The scheme comes from
     `--shot` of the world (`:root[data-world]` in `styles.css`). A small script right behind
     the `<img>` in `index.html` sets its `srcset`, so that only the shown world's picture is
-    loaded (a `src` in the HTML would be fetched by the browser's preload scanner first);
-    `showShot()` in `main.js` loads and decodes the next one on a change of world before it
-    swaps; without scripts a `<noscript>` shows Lemon. Only the alt text changes with the
-    language (`shot_alt` in `i18n/`; every language but English adds that it shows the English
-    version, German "englische Fassung").
+    loaded. The script sets the initial language from `?lang=`, the saved language or English,
+    in that order. On a change of world or language, `showShot()` in `main.js` decodes
+    the next picture before swapping it in. Without scripts a `<noscript>` shows English Lemon.
+  - **Current captures (2026-12-14).** The owner's 3840 × 2160 screenshots show the window
+    without its old header (`window-without-header`, PR #215). Use `WoWScrnShot_121426_<time>.jpg`
+    with `tools/make_shot.js`, widths `1180 1593`. Modern crops are 1770 × 1095 at (1044, 347).
+    Chronicle › Friends in Lemon, Mint, Rose, Lilac and Amber respectively comes from
+    `163758`, `163754`, `163748`, `163742`, `163734` in English and
+    `163346`, `163355`, `163404`, `163336`, `163413` in German.
+    Forever bronze (Everyone, `163816`) includes the metal frame, 1778 × 1137 at (1040, 310).
+    Groups `163836`, Fellows `163849`, Arisa's story `163915`, Aliases `163937` and
+    Welcome `163946` complete the set. The feed keeps its 2026-11-30 capture.
+    These show real characters and aliases. Some game names are German even in the English
+    UI. The long third chapter title in Groups is clipped in the game itself.
+    The framed screenshots for both project descriptions use the English set.
+    For the separate gallery uploads see [gallery.md](curseforge/gallery.md).
   - **Producing it:** `node tools/make_shot.js <screenshot> <x> <y> <width> <height>
     website/assets/shots/window-<scheme>` cuts out the window from its outer hairline
     and writes WebP at full width and at 1180; headless Chrome decodes, scales and
@@ -363,7 +375,7 @@ owner.
   - **For the capture:** client and Famulus in English (otherwise item and class names stay
     German, see "Sample entries"), then `/fam chronicle demo` and
     `/fam fellows demo`.
-  - **New captures (2026-11-30, the current look, sample data only):** the owner's saved data
+  - **Earlier captures (2026-11-30, sample data only):** the owner's saved data
     was backed up (`_forever_/WTF/Famulus-Sicherung-2026-11-30/`) and removed, so the window
     held only `/fam chronicle demo` and `/fam fellows demo` (the rail's friends and "Online now"
     still read the real friends list). Screenshots `WoWScrnShot_113026_1042xx`–`1043xx`, 3840 ×
@@ -427,9 +439,9 @@ owner.
   - Checked in the built-in browser at 1440, 1024 and 375 px, German and English; no
     horizontal scrolling. Structure in detail: the assistant's decisions, not yet seen by the
     owner.
-  - The demos' people have the English names of the addon's samples in both languages since
-    2026-11-27 (Mira Stormfeather, Borin Ironbeard, Lysa Morningdew, Ena Silverbrook), so they match
-    the English screenshot; Kaelric, Thessa and Yorick exist only on the page.
+  - The interactive demos use the English names of the addon's samples in every language
+    (Mira Stormfeather, Borin Ironbeard, Lysa Morningdew, Ena Silverbrook).
+    Kaelric, Thessa and Yorick exist only on the page.
 - **Gallery "Screenshots" (2026-11-27, the owner's request: "header and gallery"; layout and
   captions the assistant's decisions, not yet seen by the owner):** section 05 between the
   aliases and the installation, two columns (one below 760 px), each picture a link to its

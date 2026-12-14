@@ -2314,12 +2314,8 @@
 
   renderers.push(() => refresh(false));
 
-  // English unless the reader chose otherwise: ?lang=fr forces a language,
-  // a language switched to before is remembered. The browser's language is
-  // not consulted. Anything unknown is passed over.
-  const known = code => (code && I18N[code.toLowerCase()] ? code.toLowerCase() : null);
-  const asked = known(new URLSearchParams(location.search).get('lang'));
-  setLanguage(asked || known(store.get('famulus-lang')) || 'en', false);
+  // The hero in index.html already chose the language for the first image.
+  setLanguage(root.lang, false);
 
   kindle();
   const depth = Scene.parallax(hero);
@@ -2340,9 +2336,13 @@
   // The window below the header in the world's colour scheme (--shot, as the
   // script behind the picture in index.html picks it at first): the new
   // picture is loaded and decoded before it takes the old one's place.
+  function shotName() {
+    const scheme = getComputedStyle(root).getPropertyValue('--shot').trim() || 'lemon';
+    return lang === 'de' ? 'de-' + scheme : scheme;
+  }
   function showShot() {
     const img = $('#shot-window');
-    const shot = getComputedStyle(root).getPropertyValue('--shot').trim() || 'lemon';
+    const shot = shotName();
     const srcset = `assets/shots/window-${shot}-1180.webp 1180w, assets/shots/window-${shot}-1593.webp 1593w`;
     const modern = $('#looks-modern'); // the section Looks shows the same window
     modern.srcset = srcset;
@@ -2353,12 +2353,13 @@
     next.srcset = srcset;
     next.src = `assets/shots/window-${shot}-1180.webp`;
     next.decode().catch(() => {}).then(() => {
-      if (getComputedStyle(root).getPropertyValue('--shot').trim() !== shot) return; // switched on meanwhile
+      if (shotName() !== shot) return; // the language or world changed while decoding
       img.srcset = srcset;
       img.src = next.src;
     });
   }
   showShot();
+  renderers.push(showShot);
 
   function switchWorld(next) {
     if (next === world) return;
