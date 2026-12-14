@@ -2,7 +2,7 @@
 -- The start shows which channels are active. Setup lets the player choose
 -- sharing before another feature can turn the chronicle's master switch on.
 --
--- It lies over the window below its head, on a ground of its own, and covers
+-- It lies over the whole window, on a ground of its own, and covers
 -- sidebar and content; UI/Window/Options.lua decides when. Built the first time it
 -- is shown. Three views: the start, a step, the end; start and step share
 -- one build (a column at the left, a picture at the right, buttons at the foot),
@@ -163,7 +163,7 @@ local function SumHeight(parts)
     return total
 end
 
--- Builds the page over `window`. size: { width, height, head,
+-- Builds the page over `window`. size: { width, height,
 -- grain } of the window. finish() opens the chronicle.
 -- Returns the page; page:Refresh() lays it out anew (language, state);
 -- page.embers are its sparks, to play while it is shown.

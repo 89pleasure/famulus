@@ -12,9 +12,9 @@ UI.Options = O
 O.WIDTH, O.HEIGHT = 1180, 730
 O.SIDEBAR, O.PAD = 224, 28
 O.CONTENT_W = O.WIDTH - O.SIDEBAR - O.PAD * 2
--- HEAD: the band across the top: logo, the chosen page's name, close.
--- TABS: the page's tabs at the top of the content; HEADER: from there to
--- where the content begins.
+-- HEAD: the sidebar's top: logo, name and tagline. The content starts at the
+-- window's top. TABS: the page's tabs there, close at their right; HEADER:
+-- from the top to where the content begins.
 O.HEAD, O.TABS = 76, 48
 O.HEADER = O.TABS + 20
 -- The chronicle's story tabs: the book, and beside it a rail that stays put

@@ -91,7 +91,7 @@ UI.skins.modern = {
         end,
         Set = function(look, state)
             control.Set(look, state)
-            UI.PlaceClose(look.frame, look.opts.size or 26, look.opts.x or 0, look.opts.y or 0, 1)
+            UI.PlaceClose(look.frame, look.opts.size or 26, look.opts.x or 0, look.opts.y or 0, look.opts.above or 1)
         end,
     },
 
