@@ -1128,8 +1128,7 @@ div.nrow:hover { background-color: transparent; }
 /* The page ends as it began: the sky comes up out of the ground of the page. */
 /* ---------- Looks: the window in each skin ---------- */
 
-/* Columns as wide as their pictures' sides are long (1593 : 986 and 1593 :
-   1018), so both stand equally tall. */
+/* Keep each frame's proportions. The bronze frame is a little taller. */
 .looks { margin-top: clamp(72px, 9vw, 120px); }
 .looks h3 { margin: 0 0 10px; font-size: clamp(1.25rem, 1.8vw, 1.5rem); font-weight: 500; letter-spacing: -0.01em; }
 .looks__lead { margin: 0 0 clamp(36px, 4.5vw, 56px); max-width: 72ch; font-size: 15.5px; line-height: 1.6; color: var(--text-dim); text-wrap: pretty; }
