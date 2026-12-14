@@ -459,6 +459,9 @@ end
 function GetTime()
     return mock.now
 end
+function GetServerTime()
+    return mock.state.serverTime or 1800000000 + math.floor(mock.now)
+end
 function GetLocale()
     return mock.state.locale or "enUS"
 end
@@ -1185,6 +1188,9 @@ ChatFrameUtil = {
     -- Opens the chat input with a whisper to them.
     SendTell = function(name)
         record("ChatFrameUtil.SendTell", name)
+    end,
+    SendTellWithMessage = function(name, draft)
+        record("ChatFrameUtil.SendTellWithMessage", name, draft)
     end,
     -- Opens the chat input with a Battle.net whisper to that account.
     SendBNetTell = function(accountName)

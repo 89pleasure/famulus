@@ -38,10 +38,11 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     its own colours, `gameArt`; checked by `/fam test`, group `media`; the settings' entries,
     the welcome page and the website keep the line icons, the website because Blizzard's art is
     not ours to show there), the name (wraps to a second line if long), and at the right a
-    small live number without a label (12 px, semibold, `textMuted`) (`page.count`: the chronicle's entries, the fellow
-    travellers, the aliases), redrawn with the window's refresh on `CHRONICLE_CHANGED`,
-    `FELLOWS_CHANGED` and `ALIASES_CHANGED`. The owner first chose a live count as a subtitle
-    below the name, then after a look in game the bare number at the right instead, at first larger, then as muted as the subtitle had been. A
+    live count (12 px, semibold). Aliases shows its total in muted text. Chronicle shows
+    new events with a sparkle, Campfire shows others' plans with a flame. Both shortcuts
+    use the accent, hide at zero and explain themselves on hover. They open Friends with
+    the New events filter or Readiness respectively. The rest of each card still opens
+    the last selected tab. A
     switched-off one is greyed out with an "OFF" pill in place of the number; the selected one
     has the fading gradient and the glowing bar. At the bottom after a line "Settings" and
     "About" as plain rows. Seen in game and confirmed by the owner (2026-11-27: "good like this");

@@ -3,7 +3,7 @@
 -- PvP) the game refuses addon messages, so senders wait until it ends.
 --
 --   ChatService.CanWhisper() -> true if the client can open a whisper
---   ChatService.Whisper(name)
+--   ChatService.Whisper(name, draft)
 --       Opens the chat box with a whisper to them, as Blizzard's friends
 --       frame does; the player writes and sends it, the addon sends nothing.
 
@@ -28,8 +28,16 @@ function ChatService.CanWhisper()
     return ChatFrameUtil ~= nil and ChatFrameUtil.SendTell ~= nil
 end
 
-function ChatService.Whisper(name)
+function ChatService.CanDraftWhisper()
+    return ChatService.CanWhisper() and ChatFrameUtil.SendTellWithMessage ~= nil
+end
+
+function ChatService.Whisper(name, draft)
     if ChatService.CanWhisper() and ChatService.IsPlainText(name) then
-        ChatFrameUtil.SendTell(name)
+        if ChatService.CanDraftWhisper() and ChatService.IsPlainText(draft) then
+            ChatFrameUtil.SendTellWithMessage(name, draft)
+        else
+            ChatFrameUtil.SendTell(name)
+        end
     end
 end

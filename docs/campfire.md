@@ -514,11 +514,12 @@ without "Where your people are".
   for in the accent, the bond, "Level 41  +1", the zone; a sunken foot with
   the buttons side by side, centred together (the hand, then the whisper; no accent); the logo in
   the top right corner (the owner, after the first looks in game: the buttons first stood in the
-  top corners, then at the foot's right beside the zone). The choice (`O.nearbyView`) holds on "Nearby" and "Readiness" alike
+  top corners, then at the foot's right beside the zone). The choice (`O.nearbyView`) holds on "Nearby"
   until `/reload`, as the fellows' sort does; it is not saved. A row: crest with the
   bond's ring, the alias or name, below it the name under an alias, class and from where; level and
   the difference to the player's; zone (the player's own in the accent); the bond's badge; a button
-  that opens a whisper. A click on a fellow's row opens "Your story". Beside it "Where
+  that opens a whisper. Each row centres the name and optional second line together
+  beside the crest. A click on a fellow's row opens "Your story". Beside it "Where
   your people are": the zones, the player's first, then the fullest, with the levels there.
   Switched off, the tab says how to switch it on. The search finds nothing here.
 - **"Online now" in the window's sidebar** (since 2026-11-30) reads the same lists while the
@@ -531,10 +532,9 @@ without "Where your people are".
 
 ## Readiness (`readiness`)
 
-Since 2026-12-01: the player sets what they are up for now or in the course of the day; friends
-see it at the campfire and can say they would come along; the live feed shows both. The draft:
-canvas "Lagerfeuer – Entwurf" (claude.ai artifact `PYh4Mg5pTpxbs14Zrz8RRe`). Checked against the
-mock only, not yet seen in game.
+Since 2026-12-01 players can share what they want to do and let others know they would
+come along. The owner saw plans in game on 2026-12-14. The new layout below has been
+checked against the mock only.
 
 - **Structure:** feature `readiness` (`Modules/Campfire/Readiness.lua`, category `campfire`, off by
   default because it sends), no options. Sharing carries it (`1~B`, `1~I`, see "Messages" in
@@ -543,11 +543,11 @@ mock only, not yet seen in game.
   English name, levels; the classic dungeons only, a `shortcut` for Forever's own nine).
 - **What:** up to three kinds (`readiness.KINDS`: dungeon, questing, levelling, professions, PvP,
   company; a fourth chosen pushes the oldest out), a dungeon (any, or one of five made for about
-  the player's level, named by the client, `GetRealZoneText(map)`, else in English). No time
+  the player's level, named by the client, `GetRealZoneText(map)`, else in English). No deadline
   (until 2026-12-03 now, this evening or until the end of the day): it runs until the player
   ends it, or until they were logged out for more than an hour (`readiness.AWAY`: players forget
   to end it, and a relog or another character must not end it). Saved account-wide,
-  `FamulusDB.readiness = { kinds, dungeon, leftAt }`; `PLAYER_LOGOUT` writes `leftAt`, and
+  `FamulusDB.readiness = { kinds, dungeon, updatedAt, leftAt }`. `PLAYER_LOGOUT` writes `leftAt`, and
   `OnEnable` at the next login drops the readiness or clears the mark. Until then `Own()` is
   nil. After a crash the client writes nothing, so the file keeps the state of the last logout
   or `/reload`. No end while the player stays online. Switching the
@@ -557,11 +557,20 @@ mock only, not yet seen in game.
   others and nothing of anyone else is saved: a friend's readiness lives in memory until it ends,
   they go offline (`FRIEND_GONE`) or sharing goes off. Untrusted: three kinds of plain letters at
   most; a kind this version does not know is left out.
-- **Interest:** a click on the hand (row of the campfire, card in the feed) sends `1~I`, once per
-  readiness of theirs (lit afterwards; a changed readiness lets it be said again). The player sees
-  who would like to join on their card ("Mira would like to join."), in the rail ("Who wants to
-  join?", a click invites, or whispers if the player cannot invite) and as a card in the feed.
-  One per friend and readiness; ending one's readiness forgets them.
+- **Plan age (2026-12-14, owner's request):** each explicit save sets `updatedAt` from
+  [GetServerTime](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/SystemTimeDocumentation.lua#L28-L35)
+  (Forever 1.60.1.71037). Queue delays, greetings, replies and quick relogs preserve it.
+  Friends' cards with valid timestamps show a clock and “< 1 h” for the first hour and
+  completed hours thereafter, including past 24 hours. The player's own plan and cards
+  without a usable timestamp omit the clock and reserve no space for it.
+  One timer wakes at the next hour boundary among the displayed cards and stops when
+  the grid hides or no visible card has an age. An old
+  saved plan acquires a timestamp only when saved again. Checked against the mock. Confirm the server
+  clock on two clients in game.
+- **Interest:** the hand in Nearby, the button on a plan or the live feed sends `1~I` once
+  per person and plan. A changed plan allows another reply. Replies appear on the player's
+  own plan with separate whisper and invite actions, and in the live feed. Ending the plan
+  clears the replies.
 - **Sample data (2026-12-02, the owner's request):** `/fam readiness demo` makes three of the
   samples' people (`FellowService.SamplePerson`) up for something (a dungeon, questing and
   levelling, PvP) and a fourth one who would come along with the player's;
@@ -575,24 +584,53 @@ mock only, not yet seen in game.
   An interest: "Would come along", the player's readiness below, invite and whisper
   (`feed.InterestStory`, the answers of "Up for a group"). Not in the feed: ending or changing it.
   `/fam feed test` shows both with one account.
-- **Window:** the tab "Readiness" (`O.ReadinessTab` in `UI/Window/Areas/Readiness.lua`, since
-  2026-12-02 only this; before, the list of "Nearby" too): at the top the player's card (`UI.ReadinessCard` in
-  `UI/Widgets/Readiness.lua`): "What are you up for right now?" with "Show readiness", the chips to set
-  it (what, which dungeon, a line of what it will say, show and cancel; `O.readinessDraft`
-  while set, forgotten with `O.ResetViews`), then "Your plans" with the activities, "End" and
-  "Change". Below it only who is up for something, in one section "Up for something", as rows
-  of "Nearby" (what in the accent below the name, the hand in the logo's place). The
-  list comes from sharing (`readiness.Others`), so it needs no "Nearby"; while that reads the
-  lists, a row has class, level and zone, else name, readiness and whisper only. Nobody: "Nobody
-  is up for anything right now." with `ui_ready_none_desc`. The rail: who would come along
-  (`FansCard`), no zones; each with the class icon, "Level 41  ·  Tanaris" below the name (from
-  the lists while "Nearby" reads them, else "since 21:14"), and a whisper and an invitation at the row's end (since
-  2026-12-02; before, a click on the name invited or whispered). The tab's name carries how many
-  are up for something right now, in the accent ("Readiness 2"; `tab.count`). The sidebar's "Online now"
-  marks them with a flame. From 2026-12-01 to 2026-12-02 a strip above "Closest fellows" on the
-  tab "Fellows" summed the readiness up; with a tab of its own it went (the owner). Left
-  out from the canvas: the closest fellows' foot naming a readiness, the flame in "Everyone
-  else", the line "Questing in Westfall" (the zone does not travel), the box "announce in my
-  friends' feed" (the receiver's switch decides).
+- **Window (2026-12-14, owner's choice of the activity filter and three cards per row):**
+  `O.ReadinessTab` uses the full content width. `UI.ReadinessCard` contains the player's plan,
+  its editor (`O.readinessDraft`) and replies (`UI.LayPeopleRows`, shared with the rail).
+  The published plan occupies one compact bar with room for wrapping. The reply heading
+  sits beside the first person, with additional replies aligned below that person.
+  Without a plan the player can still browse other plans. The tab count always includes
+  everyone else with a plan. The link beside the Campfire title uses the same unfiltered count,
+  even on other pages. It hides at zero and opens Readiness directly. Online rows also
+  mark each person who has a plan with a flame.
+  - `UI.ReadinessGrid` offers only activities that match some but not all people. When none
+    narrow the list, the whole filter row disappears. An empty or universal selection resets
+    to Everyone. The grid has three equal columns, even when a filter leaves fewer plans.
+    Cards are pooled and take the tallest height in each row. The list comes from sharing.
+    Nearby can add class, level, difference and current zone.
+    Cards and replies use the character name followed by the alias in parentheses. Cards
+    dim the alias, show the class in its colour and put the signed difference in a small pill.
+    The lightly tinted header centres the crest and text block vertically, including when
+    the alias or zone wraps or only a name is available. Its bottom divider matches the footer line.
+    Cards sharing the published plan's specific dungeon come first, followed by those
+    sharing any other activity (including two open dungeon choices), then the remaining plans.
+    Within each group, cards sort by absolute level difference, newest update and finally
+    character name. Unknown levels and missing timestamps come last for their respective keys.
+    Without a published plan all cards belong to one group. Differences
+    of up to three levels are green, four to five yellow, and six or more red. Hovering the
+    difference shows the player's level and advice for that range. The class crest shows
+    bond progress, with the tier and time together on hover. A fellow's story is available from the
+    people icon at the bottom right, even if Nearby is off. The story returns
+    to the originating tab, preserving any filter, unfinished plan and scroll position. If the
+    card moved, its new position determines the offset.
+  - Under "Open to", each activity uses its filter icon. Matches with the published plan
+    come first on a lightly tinted row. Hovering the linked rings on the right shows
+    the activity and explains that both players selected it. Long names wrap beside the rings.
+    The age sits opposite "Open to", leaving
+    the full header width beside the crest for the name and alias. The interest button keeps
+    its width after a reply. A check replaces the hand and the tooltip confirms the reply.
+    The footer groups the interest, whisper and optional story buttons on the right.
+    The whisper button shows a speech bubble with a tooltip.
+    Dungeons match on map ID, including two open choices.
+    When only the player named a dungeon, a suggestion on the dungeon row can open
+    a draft via `ChatFrameUtil.SendTellWithMessage` (Forever 1.60.1.71037,
+    [ChatFrameUtil.lua](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua#L342-L359)).
+    Only the player sends it. The recipient's current level must fall within the inclusive
+    range in `Data/Dungeons.lua`. The padding in the player's own editor does not apply here.
+    Hide the suggestion for missing levels, unknown maps, demos, Battle.net whispers and
+    clients without the helper. No extra addon messages. Questing means a shared activity. No quest
+    IDs are exchanged (see "Quest probe" in docs/testing.md).
+  - Check in game with `/fam readiness demo` and another player for long zones, filter wrapping,
+    replies, story navigation and the editable whisper draft.
 - **Open in game:** whether `GetRealZoneText(map)` names a dungeon by its map ID in Forever, and,
   with two accounts, a readiness and an interest arriving.

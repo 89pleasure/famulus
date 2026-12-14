@@ -339,18 +339,27 @@ function layouts.stats(card, spec, width)
     return LayCells(card, spec.stats or {}, BODY_TOP - 4, 20, width)
 end
 
-function layouts.people(card, spec, width)
-    Title(card, spec)
-    local y = BODY_TOP - 4
+-- The player's plan can put a heading beside the rows and supplies its own top divider.
+function UI.LayPeopleRows(card, spec, width, y, left)
+    left = left or 0
     for index, person in ipairs(spec.people or {}) do
         local row = Row(card, index)
-        SetRow(row, person, width, spec.onSelect)
-        row.divider:Show()
+        SetRow(row, person, width - left, spec.onSelect)
+        row.divider:SetShown(left == 0 or index > 1)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -y)
+        row:SetPoint("TOPLEFT", card, "TOPLEFT", left, -y)
         row:Show()
         y = y + ROW
     end
+    for index = #(spec.people or {}) + 1, #card.rows do
+        card.rows[index]:Hide()
+    end
+    return y
+end
+
+function layouts.people(card, spec, width)
+    Title(card, spec)
+    local y = UI.LayPeopleRows(card, spec, width, BODY_TOP - 4)
     if spec.hint then
         card.hintLine:ClearAllPoints()
         card.hintLine:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -y)

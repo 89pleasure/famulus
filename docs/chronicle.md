@@ -20,6 +20,16 @@ picture-book look are built and checked against the mock only.
   `Modules/Chronicle/ChronicleTextService.lua` formats entry headlines, details and friend
   names. Callers use `ChronicleService.Text`, `TextRun`, `Friend` and `Label`.
   Book chapters, feed stories and previews are prepared in `UI/ChronicleEntries.lua`.
+- **New events (2026-12-14):** A new entry from another player gets a local, account-wide
+  `unread` flag when added, even if it arrived late. Existing history, samples, duplicates
+  and the player's own events do not add to the count. A level report replacing a friends
+  list observation inherits its read state. A sparkle beside the time marks cards and light
+  lines containing new events. The count is per event, including those in bundles.
+  The sidebar shortcut opens Friends with the New events filter so delayed entries can
+  be found beyond the normal paging limit. Leaving Friends or closing the window clears
+  the flags for the entries loaded during that visit, across filters and pages. This tracks
+  loaded pages, not individual scroll positions. Everyone can show the same highlights
+  without clearing them. Checked against the mock only.
 - **Limit (since 2026-11-25, the owner's go-ahead after closing issue #12):** at most 2000
   entries (`MAX_ENTRIES`), of them at most 1000 of others (`MAX_OTHERS`, entries with `who`),
   in `Trim` in `ChronicleService.lua`, on every new entry and on loading. Beyond 1000 of others

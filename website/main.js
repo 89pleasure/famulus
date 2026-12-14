@@ -1529,7 +1529,8 @@
     const shown = fellowOf(fellow);
     const back = make('button', 'campfire__back');
     back.type = 'button';
-    back.append(icon('chevron', 14), make('span', '', t('cf_back')));
+    const backLabel = { fellows: 'cf_back', readiness: 'cf_ready_back', nearby: 'cf_tab_nearby' }[campfireView];
+    back.append(icon('chevron', 14), make('span', '', t(backLabel)));
     back.addEventListener('click', () => {
       fellowOpen = null;
       renderCampfire();
@@ -1625,29 +1626,122 @@
     }
   }
 
-  const plans = [[LYSA, 'cf_ready_uldaman'], [MIRA, 'cf_ready_quests'], [GARRICK, 'cf_ready_company']];
+  // A published dungeon plan and a mix of friends' activities. The filter
+  // survives opening a story, and interest can be shown once per person.
+  const plans = [
+    [LYSA, ['dungeon'], 1], [MIRA, ['dungeon', 'quests', 'company'], 0],
+    [YORICK, ['quests'], 2], [GARRICK, ['company']],
+  ];
   const interests = new Set();
+  let readyFilter = 'all';
+
   function readinessView(host) {
-    const list = make('div', 'flist');
-    for (const [who, plan] of plans) {
-      const { colour } = PEOPLE[who];
-      const name = nameOf(who);
-      const row = make('div', 'frow readyrow');
-      const details = make('div', 'frow__name');
-      details.append(make('strong', '', name), make('span', '', t(plan)));
+    const own = make('div', 'ready-plan');
+    own.append(icon('fire', 20), make('strong', '', t('cf_ready_own')), make('span', '', t('cf_ready_uldaman')));
+    const filters = make('div', 'ready-filters');
+    const list = make('div', 'ready-cards');
+    const symbols = { all: 'people', dungeon: 'shield', quests: 'flag', company: 'chat' };
+    for (const kind of Object.keys(symbols)) {
+      const count = plans.filter(([, kinds]) => kind === 'all' || kinds.includes(kind)).length;
+      if (kind !== 'all' && (!count || count === plans.length)) continue;
+      const button = make('button', 'chip chip--ghost', t('cf_ready_' + kind) + ' · ' + count);
+      button.prepend(icon(symbols[kind], 15));
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(kind === readyFilter));
+      button.addEventListener('click', () => {
+        readyFilter = kind;
+        for (const other of filters.children) other.setAttribute('aria-pressed', String(other === button));
+        for (const card of list.children) card.hidden = kind !== 'all' && !card.dataset.kinds.split(' ').includes(kind);
+      });
+      filters.append(button);
+    }
+    const distance = who => Math.abs(PEOPLE[who].level - HERE.level);
+    // All dungeon plans in this demo name the player's destination, Uldaman.
+    const ordered = [...plans].sort(([a, kindsA, hoursA = Infinity], [b, kindsB, hoursB = Infinity]) =>
+      Number(kindsB.includes('dungeon')) - Number(kindsA.includes('dungeon')) ||
+      distance(a) - distance(b) || hoursA - hoursB || a.localeCompare(b));
+    for (const [who, kinds, hours] of ordered) {
+      const { colour, level, cls } = PEOPLE[who];
+      const alias = aliasOf(who);
+      const heading = make('strong', '', who);
+      if (alias && alias !== who) heading.append(make('span', 'ready-alias', ' (' + alias + ')'));
+      const name = heading.textContent;
+      const card = make('article', 'ready-card');
+      card.dataset.kinds = kinds.join(' ');
+      card.hidden = readyFilter !== 'all' && !kinds.includes(readyFilter);
+      const head = make('div', 'ready-head');
+      const details = make('div');
+      const open = make('div', 'ready-open');
+      open.append(make('strong', '', t('cf_ready_open')));
+      const gap = level - HERE.level;
+      const tone = distance(who) <= 3 ? 'close' : distance(who) <= 5 ? 'medium' : 'far';
+      const sign = gap === 0 ? '±' : gap > 0 ? '+' : '−';
+      const delta = make('span', 'ready-gap ready-gap--' + tone, sign + distance(who));
+      delta.title = t('cf_ready_your_level', HERE.level) + '. ' + t('cf_ready_' + tone);
+      if (hours != null) {
+        const age = make('span', 'ready-age', t('cf_ready_age', hours === 0 ? '< 1' : hours));
+        age.prepend(icon('clock', 14));
+        open.append(age);
+      }
+      details.append(heading, joined(make('p'), [
+        [t('cf_ready_level', level) + ' ', delta], classWord(cls), ONLINE.find(person => person.who === who).zone,
+      ]));
+      const fellow = FELLOWS.find(each => each.who === who);
+      const bond = fellow && tierOf(fellow.minutes);
+      const portrait = crest({ progress: bond ? bond.progress : 0, name, colour }, 'small');
+      if (bond) {
+        portrait.title = tierName(bond.tier) + ' · ' + t('cf_day_time', duration(fellow.minutes));
+        portrait.removeAttribute('aria-hidden');
+        portrait.setAttribute('role', 'img');
+        portrait.setAttribute('aria-label', portrait.title);
+      }
+      head.append(portrait, details);
+      const activities = make('ul', 'ready-activities');
+      for (const kind of kinds) {
+        const shared = kind === 'dungeon';
+        const item = make('li', shared ? 'ready-match' : '');
+        const label = shared ? t('cf_ready_uldaman') : t('cf_ready_' + kind);
+        item.append(icon(symbols[kind], 18), make('span', '', label));
+        if (shared) {
+          const link = make('span', 'ready-link');
+          link.title = label + ' — ' + t('cf_ready_shared');
+          link.setAttribute('role', 'img');
+          link.setAttribute('aria-label', t('cf_ready_shared'));
+          link.append(icon('link', 22));
+          item.append(link);
+          activities.prepend(item);
+        } else activities.append(item);
+      }
+      card.append(head, open, activities);
+      const actions = make('div', 'ready-actions');
       const interest = make('button', 'chip chip--ghost', t('cf_ready_interest'));
+      interest.prepend(icon(interests.has(who) ? 'check' : 'wave'));
       interest.type = 'button';
       interest.setAttribute('aria-label', t('cf_ready_interest_for', name));
       interest.setAttribute('aria-pressed', String(interests.has(who)));
       interest.addEventListener('click', () => {
-        if (interests.has(who)) interests.delete(who);
-        else interests.add(who);
-        interest.setAttribute('aria-pressed', String(interests.has(who)));
-        $('#cf-said').textContent = interests.has(who) ? t('cf_ready_interest_said', name) : t('cf_ready_hint');
+        if (interests.has(who)) return;
+        interests.add(who);
+        interest.firstChild.replaceWith(icon('check'));
+        interest.setAttribute('aria-pressed', 'true');
+        $('#cf-said').textContent = t('cf_ready_interest_said', name);
       });
-      row.append(crest({ progress: 0, name, colour }, 'small'), details, interest);
-      list.append(row);
+      actions.append(interest, whisperButton(who));
+      if (fellow) {
+        const storyButton = make('button', 'iconbtn ready-story');
+        storyButton.type = 'button';
+        storyButton.dataset.who = who;
+        storyButton.title = t('cf_story');
+        storyButton.setAttribute('aria-label', t('cf_story_with', name));
+        storyButton.append(icon('people'));
+        storyButton.addEventListener('click', () => openStory(who));
+        actions.append(storyButton);
+      }
+      card.append(actions);
+      list.append(card);
     }
+    host.append(own);
+    if (filters.children.length > 1) host.append(filters);
     host.append(list);
   }
 
@@ -1667,6 +1761,7 @@
 
   for (const tab of $$('#campfire-tabs button')) {
     tab.addEventListener('click', () => {
+      if (campfireView !== tab.dataset.view) readyFilter = 'all';
       campfireView = tab.dataset.view;
       fellowOpen = null; // another tab closes a story, as in the addon
       for (const other of $$('#campfire-tabs button')) chooseTab(other, other === tab);

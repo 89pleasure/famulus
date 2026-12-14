@@ -68,11 +68,13 @@ function O.NearbyData()
     return nearbyLook
 end
 
-local function LevelApart(person, data)
-    if not (person.level and data.level) then
+-- Nearby and Readiness sort by distance and show the signed difference.
+function O.LevelApart(person, data)
+    if not (person and person.level and data and data.level) then
         return 1000
     end
-    return math.abs(person.level - data.level)
+    local diff = person.level - data.level
+    return math.abs(diff), diff ~= 0 and (diff > 0 and "+" or "−") .. math.abs(diff) or nil
 end
 
 function O.NearPerson(person, data)
@@ -107,10 +109,7 @@ function O.NearPerson(person, data)
             famulus = { tip = L.ui_near_famulus_off, off = true }
         end
     end
-    local diff
-    if person.level and data.level and person.level ~= data.level then
-        diff = (person.level > data.level and "+" or "−") .. math.abs(person.level - data.level)
-    end
+    local apart, diff = O.LevelApart(person, data)
     -- Up for something: the line below the name says what, and a button says
     -- the player would come along (once per readiness of theirs).
     local readiness, ready, interest = ns.features.readiness, nil, nil
@@ -142,20 +141,25 @@ function O.NearPerson(person, data)
         place = person.zone or L.ui_near_nowhere,
         here = not person.out and data.here ~= nil and person.zone == data.here,
         out = person.out ~= nil,
-        apart = LevelApart(person, data),
+        apart = apart,
         famulus = famulus,
         source = person,
     }
 end
 
--- The closest bond first, then the nearest level, then by name.
-function O.NearOrder(a, b)
-    if a.seconds ~= b.seconds then
-        return a.seconds > b.seconds
-    elseif a.apart ~= b.apart then
+function O.ByLevel(a, b)
+    if a.apart ~= b.apart then
         return a.apart < b.apart
     end
     return a.label < b.label
+end
+
+-- The closest bond first, then the nearest level, then by name.
+local function NearOrder(a, b)
+    if a.seconds ~= b.seconds then
+        return a.seconds > b.seconds
+    end
+    return O.ByLevel(a, b)
 end
 
 local function NearbyModel()
@@ -176,16 +180,10 @@ local function NearbyModel()
             others[#others + 1] = row
         end
     end
-    table.sort(here, O.NearOrder)
-    table.sort(similar, O.NearOrder)
-    local function ByLevel(a, b)
-        if a.apart ~= b.apart then
-            return a.apart < b.apart
-        end
-        return a.label < b.label
-    end
-    table.sort(others, ByLevel)
-    table.sort(out, ByLevel)
+    table.sort(here, NearOrder)
+    table.sort(similar, NearOrder)
+    table.sort(others, O.ByLevel)
+    table.sort(out, O.ByLevel)
     local sections = {}
     if #here > 0 then
         sections[#sections + 1] = { title = L.ui_near_section_here:format(data.here), note = tostring(#here), people = here }
@@ -276,10 +274,10 @@ local function NearbyRail()
     }
 end
 
--- What a click on a row does, on this tab and on "Readiness": its story,
+-- What a click on a row does: its story,
 -- a whisper, or that the player would come along.
 function O.NearbyAnswers(model)
-    -- Rows or tiles: kept while the game runs, the same on "Nearby" and "Readiness".
+    -- Rows or tiles: kept while the game runs.
     model.view = O.nearbyView or "rows"
     model.onView = function(view)
         O.nearbyView = view
@@ -291,11 +289,7 @@ function O.NearbyAnswers(model)
         end
     end
     model.onWhisper = function(person)
-        if person.source then
-            ns.NearbyService.Whisper(person.source)
-        else
-            ns.ChatService.Whisper(person.full or person.name)
-        end
+        ns.NearbyService.Whisper(person.source)
     end
     model.onInterest = function(person)
         person.interest.give()

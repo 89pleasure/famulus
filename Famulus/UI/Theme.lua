@@ -227,6 +227,8 @@ local washes = {
     bossInk = hex("f2c36a"),
     warning = hex("f5b14c"),
     danger = hex("f06a6a"),
+    levelClose = hex("83dc99"),
+    levelMedium = hex("f6d766"),
     shareInk = hex("7cc4ff"), -- what goes to other players (the welcome page)
     -- The pictures of the settings (UI/Previews/) show the game, not the
     -- window, in the game's own colours: chat, tooltip, menu, Battle.net,

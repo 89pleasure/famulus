@@ -108,6 +108,7 @@ function ChronicleService.AbilityBySpell(spell)
     return nil
 end
 
+local countedEntries, unreadCount
 local function Store(create)
     local global = ns.global
     if not global then
@@ -211,7 +212,7 @@ function ChronicleService.Add(kind, entry)
     -- reaches a level once. The friend's own account stays: it has the time
     -- it happened and can be reacted to.
     local entries = chronicle.entries
-    local replaced = false
+    local replaced
     if entry.who and entry.level ~= nil and (kind == "level" or kind == "friendLevel") then
         for i = #entries, 1, -1 do
             local old = entries[i]
@@ -222,7 +223,7 @@ function ChronicleService.Add(kind, entry)
                     return ToldAgain(old, entry)
                 end
                 table.remove(entries, i)
-                replaced = true
+                replaced = old
             end
         end
     end
@@ -244,7 +245,14 @@ function ChronicleService.Add(kind, entry)
             return ToldAgain(old, entry)
         end
     end
+    -- Arrival, not event time, matters for catch-up. A better report of
+    -- the same level inherits the original's read state.
+    entry.unread = nil
+    if entry.who and not entry.demo and (not replaced or replaced.unread) then
+        entry.unread = true
+    end
     table.insert(entries, index, entry)
+    countedEntries = nil
     Trim(entries)
     -- What took the place of a level seen on the friends list is no news:
     -- the live feed, which listens for the entry, showed that one.
@@ -769,6 +777,27 @@ function ChronicleService.Entries()
     return chronicle and chronicle.entries or {}
 end
 
+-- Sidebar refreshes also run for unrelated roster and settings changes.
+function ChronicleService.UnreadCount()
+    local entries = ChronicleService.Entries()
+    if entries ~= countedEntries then
+        countedEntries, unreadCount = entries, 0
+        for _, entry in ipairs(entries) do
+            if entry.unread then
+                unreadCount = unreadCount + 1
+            end
+        end
+    end
+    return unreadCount
+end
+
+function ChronicleService.MarkRead(presented)
+    for entry in pairs(presented) do
+        entry.unread = nil
+    end
+    countedEntries = nil
+end
+
 local ClassFile = ns.SocialService.ClassFile
 
 -- The class of a friend or of one of the player's characters, by the
@@ -1270,6 +1299,9 @@ ns:On("DATABASE_READY", function()
             end
             if type(entry.heard) ~= "table" then
                 entry.heard = nil
+            end
+            if not entry.who or entry.demo or entry.unread ~= true then
+                entry.unread = nil
             end
             kept[#kept + 1] = entry
         end

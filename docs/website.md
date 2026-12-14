@@ -762,7 +762,23 @@ owner.
     the hero keeps its six events (its death gets the help button). Checked at 800 and 375 px, English and German, no
     horizontal scrolling, no console messages.
   - **Campfire:** tabs "Nearby", "Readiness" and "Fellows" above the demo (`#campfire-tabs`).
-    Nearby opens first. Readiness shows sample plans and lets the visitor try showing interest.
+    Nearby opens first. Readiness shows a sample plan for Uldaman and four cards with activity
+    filters, shared destinations, interest and whisper actions (2026-12-14). The grid fits
+    three columns on desktop and drops to two or one as space narrows. Filtering leaves
+    the column widths intact. Cards show the
+    alias in muted parentheses and colour the level difference. The two Uldaman plans
+    come first. Within each group, level proximity takes precedence over recency.
+    A subtle tint and a full-width divider separate the character details from the activities.
+    Three cards show sample ages opposite "Open to" in whole hours, including one under an hour. The player's
+    own plan and a fourth card without a timestamp have no clock.
+    Shared activities come first on a tinted row with linked rings on the right.
+    Hovering the rings explains that both players selected the activity.
+    The hand marks the main action and turns
+    into a check after a reply. Hovering the crest reveals the bond and time together.
+    Hovering the difference shows the player's level and advice for that range. The people
+    icon opens a story and Back restores the filter. Footer actions align to the right,
+    including on cards without a story. The demo omits the plan editor
+    and incoming replies. Checked in Chrome at 320, 375 and 1280 px in all five languages.
     The confirmation explains what would happen in game. Nearby uses the same groups as
     `UI.NearbyList`: "Here in Tanaris", "Similar level" (up to 5 apart) and "Also online",
     rows with crest, name and below it name, class and where from, level with the difference to
@@ -792,8 +808,8 @@ owner.
   the addon (see "Layout" in docs/window.md), since 2026-11-29 with the Settings page: a head
   across the top (logo and name, then the chosen page's name, without a line below it since
   2026-11-30 as in the addon, close), a sidebar that is the same on every page (search, the three
-  areas as cards with a tile, the name and a muted
-  number at the right: Chronicle 18 and Campfire 6 as the page's demos have them, Aliases the
+  areas as cards with a tile and name. The static Chronicle and Campfire cards show the
+  state without new events or active plans. Aliases has the
   live count, `#alias-count`, "Off" while its main switch is off; below a line Settings and About
   as rows). The Aliases card and the Settings row are buttons (`data-tab`, the chosen one with
   `aria-current`, the fading accent and the glowing bar); Chronicle, Campfire and About do
