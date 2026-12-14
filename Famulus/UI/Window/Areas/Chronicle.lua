@@ -76,6 +76,9 @@ end
 
 local function KindValues()
     local values = { { value = "all", text = L.c_kind_all } }
+    if O.CurrentTab().id == "friends" and (O.chronicleKind == "new" or ns.ChronicleService.UnreadCount() > 0) then
+        values[#values + 1] = { value = "new", text = L.c_kind_new }
+    end
     for _, group in ipairs(KIND_GROUPS) do
         values[#values + 1] = { value = group.id, text = L["c_kind_" .. group.id] }
     end
@@ -265,6 +268,19 @@ local function ChronicleBriefs(friends)
     return cards
 end
 
+-- A visit can span multiple filters, pages and redraws. Only acknowledge
+-- entries actually included in a Friends book during that visit.
+local presented
+function O.LeaveFriends()
+    if presented then
+        ns.ChronicleService.MarkRead(presented)
+        presented = nil
+        if O.chronicleKind == "new" then
+            O.chronicleKind = nil
+        end
+    end
+end
+
 function layouts.chronicle()
     local Chronicle = ns.ChronicleService
     -- people: a tab with friends. Each time it is shown, the friends list and
@@ -277,10 +293,13 @@ function layouts.chronicle()
             local built = O.window.drawn["chronicle:" .. id]
             if not built then
                 local group = O.chronicleKind
-                local shown = group and function(entry)
-                    return GROUP_OF[entry.k] == group and wanted(entry)
-                end or wanted
-                built = { UI.ChronicleBook(shown, O.chronicleWho, O.chroniclePages) }
+                local function shown(entry)
+                    return wanted(entry) and (not group or GROUP_OF[entry.k] == group or group == "new" and entry.unread)
+                end
+                if id == "friends" then
+                    presented = presented or {}
+                end
+                built = { UI.ChronicleBook(shown, O.chronicleWho, O.chroniclePages, id == "friends" and presented) }
                 O.window.drawn["chronicle:" .. id] = built
             end
             return built[1], built[2], built[3] and ShowOlder or nil

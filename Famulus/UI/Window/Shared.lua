@@ -51,7 +51,9 @@ O.searchText = ""
 -- O.journeyCharacter: the own character My journey is narrowed to; nil: the one playing.
 O.journeyAll = false -- My journey shows every own character
 -- O.fellowStory: the fellow whose story is open, or nil.
--- O.readinessDraft: the readiness being set at the campfire ({ kinds, dungeon, when }), or nil.
+-- O.readinessDraft: the readiness being set at the campfire ({ kinds, dungeon }), or nil.
+-- O.readyFilter: activity on the Readiness tab, or nil for everyone.
+-- O.storyReturn: campfire tab and scroll position to restore after a fellow's story.
 O.tidyArmed = false -- the fellows' tidying up asks first, too
 -- O.aliasEditor: input row of the aliases page, once it has been shown.
 
@@ -73,6 +75,7 @@ function O.ResetViews()
     O.chronicleWho, O.chronicleKind, O.chroniclePages, O.fellowStory = nil, nil, nil, nil
     O.journeyCharacter, O.journeyAll = nil, false
     O.readinessDraft = nil
+    O.readyFilter, O.storyReturn = nil, nil
 end
 
 -- Whether any of an area's categories is switched on.

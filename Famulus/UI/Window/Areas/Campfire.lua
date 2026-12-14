@@ -344,7 +344,17 @@ local function ShowChronicleOf(who)
 end
 
 local function ShowStoryOf(guid)
-    O.SelectPage("campfire")
+    local tab = O.currentPage == "campfire" and O.CurrentTab().id
+    if tab == "readiness" or tab == "nearby" then
+        -- Keep the filter and any unfinished plan while reading the story.
+        local grid = tab == "readiness" and O.window.readyGrid
+        O.storyReturn = {
+            tab = tab, scroll = O.window.scroll:GetVerticalScroll(),
+            guid = guid, offset = grid and grid.offsets[guid],
+        }
+    else
+        O.SelectPage("campfire")
+    end
     selectedTabs.campfire = "fellows"
     O.fellowStory = guid
     O.Render()

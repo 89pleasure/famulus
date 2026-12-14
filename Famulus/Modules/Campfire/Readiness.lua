@@ -9,22 +9,23 @@
 -- hello later. Nothing is passed on through others, and nothing is kept of
 -- anyone else: a friend's readiness lasts until they end it or go offline.
 --
--- It has no time: it runs until the player ends it, or until they were
+-- It has no deadline: it runs until the player ends it, or until they were
 -- logged out for longer than AWAY (players forget to end it; a /reload or
 -- another character keeps it).
 --
---   readiness.Own() -> { kinds = { "dungeon", ... }, dungeon } or nil
+--   readiness.Own() -> { kinds = { "dungeon", ... }, dungeon, updatedAt } or nil
 --   readiness.Set(kinds, dungeon) / readiness.End()
 --   readiness.Of(name) -> a friend's readiness, or nil
 --   readiness.Interest(name) -> whether it went out; readiness.Interested(name)
 --   readiness.Fans() -> { { name, at } }: interested in the player's
 --   readiness.Others() -> { [name] = r }: every friend's readiness
+--   readiness.CountOthers() -> number of plans without copying the list
 --   readiness.Text(r) -> "The Deadmines, Questing"
 --   readiness.Demo() / readiness.ClearDemo() -> how many: sample friends up for
 --   something and one who would come along (/fam readiness demo)
 --
--- Saved account-wide: FamulusDB.readiness = { kinds, dungeon, leftAt } while
--- it runs; leftAt is when the player logged out.
+-- Saved account-wide: updatedAt is the last explicit save in server seconds.
+-- leftAt is the logout time used only to decide whether to resume the plan.
 
 local _, ns = ...
 
@@ -49,7 +50,7 @@ for _, kind in ipairs(readiness.KINDS) do
     KNOWN[kind] = true
 end
 
-local others = {} -- key -> { name, kinds, dungeon }
+local others = {} -- key -> { name, kinds, dungeon, updatedAt }
 local interested = {} -- key -> true: the player said they would come along
 local fans = {} -- key -> { name, at }: who would come along with the player
 local shownAt = {} -- key -> GetTime() of their last card
@@ -92,9 +93,28 @@ local function Back()
     end
 end
 
+-- Use one clock across players. If it is unavailable, the plan still works
+-- without an age. No readiness can predate Forever's launch (2026-11-04).
+local LAUNCH = 1793750400
+function readiness.ServerNow()
+    if GetServerTime then
+        local now = GetServerTime()
+        if not ns.IsSecret(now) and type(now) == "number" and now >= LAUNCH and now < 1e10 then
+            return math.floor(now)
+        end
+    end
+end
+
+function readiness.ValidUpdate(stamp, now)
+    if now and not ns.IsSecret(stamp) and type(stamp) == "number" and stamp >= LAUNCH and stamp <= now and stamp == math.floor(stamp) then
+        return stamp
+    end
+end
+
 -- The message of the player's readiness; ended without one.
 local function Message(own)
-    return ns.SharingCodecService.EncodeReadiness(own and own.kinds, own and own.dungeon)
+    local stamp = own and readiness.ValidUpdate(own.updatedAt, readiness.ServerNow())
+    return ns.SharingCodecService.EncodeReadiness(own and own.kinds, own and own.dungeon, stamp)
 end
 
 local function TellAll()
@@ -126,6 +146,7 @@ function readiness.Set(kinds, dungeon)
     FamulusDB.readiness = {
         kinds = list,
         dungeon = hasDungeon and tonumber(dungeon) or nil,
+        updatedAt = readiness.ServerNow(),
     }
     TellAll()
     Changed()
@@ -155,6 +176,16 @@ function readiness.Others()
         end
     end
     return list
+end
+
+function readiness.CountOthers()
+    local count = 0
+    if readiness.enabled then
+        for _ in pairs(others) do
+            count = count + 1
+        end
+    end
+    return count
 end
 
 function readiness.Interested(name)
@@ -204,22 +235,40 @@ function readiness.DungeonName(map)
     return nil
 end
 
+function readiness.Activity(kind, dungeon)
+    local name = kind == "dungeon" and dungeon and readiness.DungeonName(dungeon)
+    return name or ns.L["ui_ready_kind_" .. kind]
+end
+
 -- "The Deadmines, Questing": the kinds, a dungeon by its name.
 function readiness.Text(r)
-    local L, parts = ns.L, {}
+    local parts = {}
     for _, kind in ipairs(r.kinds) do
-        local text = L["ui_ready_kind_" .. kind]
-        if kind == "dungeon" and r.dungeon then
-            text = readiness.DungeonName(r.dungeon) or text
-        end
-        parts[#parts + 1] = text
+        parts[#parts + 1] = readiness.Activity(kind, r.dungeon)
     end
     return table.concat(parts, ", ")
+end
+
+-- A player can deliberately pick a nearby dungeon in the editor. Only
+-- propose it to someone else within its stated range, using a live level.
+function readiness.FitsDungeon(map, level)
+    if ns.IsSecret(level) or type(level) ~= "number" then
+        return false
+    end
+    for _, row in ipairs(ns.FellowService.dungeons) do
+        if row.map == map then
+            return level >= row.low and level <= row.high
+        end
+    end
+    return false
 end
 
 -- The dungeons the window suggests: those made for about the player's level.
 function readiness.Suggested(level)
     local list = {}
+    if ns.IsSecret(level) then
+        return list
+    end
     level = tonumber(level) or 1
     for _, row in ipairs(ns.FellowService.dungeons) do
         if level >= row.low - 3 and level <= row.high + 2 and #list < readiness.SUGGEST then
@@ -268,6 +317,7 @@ function readiness.Demo()
     end
     readiness.ClearDemo()
     local now = time()
+    local server = readiness.ServerNow()
     local level = UnitLevel and UnitLevel("player")
     local count = 0
     for index, kinds in ipairs(DEMO) do
@@ -275,7 +325,7 @@ function readiness.Demo()
         if person then
             local dungeon = kinds[1] == "dungeon" and readiness.Suggested(level)[1] or nil
             others[Key(person.name)] = { name = person.name, class = person.class, kinds = kinds,
-                dungeon = dungeon, demo = true }
+                dungeon = dungeon, demo = true, updatedAt = server and server - (index - 1) * 3600 - 600 }
             count = count + 1
         end
     end
@@ -305,9 +355,10 @@ local function OnReadiness(name, r)
     local key = Key(name)
     local before = others[key]
     -- A kind of a newer version this one cannot name is left out.
-    local known = {}
+    local known, seen = {}, {}
     for _, kind in ipairs(r and r.kinds or {}) do
-        if KNOWN[kind] then
+        if KNOWN[kind] and not seen[kind] then
+            seen[kind] = true
             known[#known + 1] = kind
         end
     end
@@ -317,6 +368,7 @@ local function OnReadiness(name, r)
     if r then
         r.kinds = known
         r.name = name
+        r.updatedAt = readiness.ValidUpdate(r.updatedAt, readiness.ServerNow())
         others[key] = r
     else
         others[key] = nil

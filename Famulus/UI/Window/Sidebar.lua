@@ -10,6 +10,49 @@ local SIDEBAR, HEIGHT, HEAD, NAV_ROW = O.SIDEBAR, O.HEIGHT, O.HEAD, O.NAV_ROW
 local pages, pageOrder, selectedTabs, navButtons, embers = O.pages, O.pageOrder, O.selectedTabs, O.navButtons, O.embers
 local AreaOn = O.AreaOn
 
+-- The icon and count are one shortcut. The rest of the card remembers its tab.
+local function NavShortcut(button, page)
+    local chronicle = page.id == "chronicle"
+    local badge = CreateFrame("Button", nil, button)
+    badge:SetPoint("RIGHT", -8, 0)
+    badge:SetHeight(32)
+    badge.count = UI.Text(badge, 12, "accent", "semibold")
+    badge.count:SetPoint("RIGHT", -6, 0)
+    badge.icon = UI.Icon(badge, chronicle and "sparkle" or "fire", 16, "accent")
+    badge.icon:SetPoint("RIGHT", badge.count, "LEFT", -4, 0)
+    local function hideTip(self)
+        self.hovered = false
+        UI.Ink(self.count, "accent")
+        UI.HideTip(self)
+    end
+    badge:SetScript("OnEnter", function(self)
+        self.hovered = true
+        UI.Ink(self.count, "text")
+        UI.ShowTip(self, self.note)
+    end)
+    badge:SetScript("OnLeave", hideTip)
+    badge:SetScript("OnHide", hideTip)
+    badge:SetScript("OnClick", function(self)
+        hideTip(self)
+        selectedTabs[page.id] = chronicle and "friends" or "readiness"
+        O.SelectPage(page.id, chronicle and "new" or nil)
+    end)
+    function badge:Refresh(count)
+        self:SetShown(count > 0)
+        self.count:SetText(count > 0 and tostring(count) or "")
+        self:SetWidth(count > 0 and 32 + math.ceil(UI.TextWidth(self.count)) or 1)
+        if count > 0 then
+            self.tip = (chronicle and ns.Plural("c_unread", count) or ns.Plural("ui_ready_count", count)):format(count)
+            self.note = chronicle and L.c_open_unread or L.ui_ready_open_tab
+            if self.hovered then
+                UI.ShowTip(self, self.note)
+            end
+        end
+    end
+    badge:Hide()
+    return badge
+end
+
 -- The sidebar lists the pages: the main features at the top (a switched-off
 -- one greyed and marked OFF), the addon's own pages at the bottom.
 local function RefreshNav()
@@ -32,8 +75,12 @@ local function RefreshNav()
             local on = AreaOn(page.area)
             button.label:SetAlpha(on and 1 or 0.45)
             button.icon:SetAlpha(on and 1 or 0.45)
-            local count = page.count
-            button.count:SetText(on and count and tostring(count()) or "")
+            local count = on and page.count and page.count()
+            if button.shortcut then
+                button.shortcut:Refresh(count or 0)
+            else
+                button.count:SetText(count and tostring(count) or "")
+            end
             button.pill:SetShown(not on)
             button.pill:Set(L.ui_category_off, false)
         end
@@ -46,7 +93,7 @@ local function RefreshNav()
 end
 
 -- A page's entry in the sidebar. A main feature is a card: its icon on a
--- tile, its name and below it what it counts (or OFF); the addon's own pages
+-- tile, its name and a count or shortcut on the right. The addon's own pages
 -- are plain rows with icon and name. The chosen one: the accent fading out to
 -- the right, and a glowing bar at its left edge.
 local function CreateNavButton(parent, page)
@@ -86,15 +133,20 @@ local function CreateNavButton(parent, page)
         button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         button.icon:SetPoint("TOPLEFT", inset, -inset)
         button.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
-        button.count = UI.Text(button, 12, "textMuted", "semibold")
-        button.count:SetPoint("RIGHT", -14, 0)
-        button.count:SetJustifyH("RIGHT")
-        button.count:SetJustifyV("MIDDLE")
+        if page.id == "campfire" or page.id == "chronicle" then
+            button.shortcut = NavShortcut(button, page)
+            button.count = button.shortcut.count
+        else
+            button.count = UI.Text(button, 12, "textMuted", "semibold")
+            button.count:SetPoint("RIGHT", -14, 0)
+            button.count:SetJustifyH("RIGHT")
+            button.count:SetJustifyV("MIDDLE")
+        end
         button.pill = UI.Pill(button) -- "OFF" in place of the number
         button.pill:SetPoint("RIGHT", -10, 0)
         button.label = UI.Text(button, 14, "textDim", "heading")
         button.label:SetPoint("LEFT", tile, "RIGHT", 10, 0)
-        button.label:SetPoint("RIGHT", button.count, "LEFT", -8, 0)
+        button.label:SetPoint("RIGHT", button.shortcut or button.count, "LEFT", -8, 0)
         button.label:SetJustifyV("MIDDLE")
     else
         button.icon = UI.Icon(button, page.icon, 16, "textMuted")

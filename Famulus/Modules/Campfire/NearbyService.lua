@@ -20,7 +20,8 @@
 --       player's own zone and level.
 --   NearbyService.Here() -> zone, level
 --       The player's own zone and level, without looking at the lists.
---   NearbyService.Bond(person, now) -> tier, progress, seconds, guid or nil
+--   NearbyService.Fellow(person) -> guid, stored fellow, or nil
+--   NearbyService.Bond(person, now) -> tier, progress, seconds, guid, stored fellow or nil
 --       If the person is a fellow: the bond's tier, the way to
 --       the next one (0..1), the time together and their GUID on the list.
 --   NearbyService.Ask()
@@ -83,7 +84,7 @@ local function Own()
 end
 NearbyService.Here = Own
 
-function NearbyService.Bond(person, now)
+function NearbyService.Fellow(person)
     local Fellows = ns.FellowService
     local guid = person.guid
     local stored = guid and Fellows.Person(guid)
@@ -91,12 +92,20 @@ function NearbyService.Bond(person, now)
         guid = Fellows.Find(person.name)
         stored = guid and Fellows.Person(guid)
     end
+    if stored then
+        return guid, stored
+    end
+end
+
+function NearbyService.Bond(person, now)
+    local Fellows = ns.FellowService
+    local guid, stored = NearbyService.Fellow(person)
     if not stored then
         return nil
     end
     local seconds = Fellows.Seconds(guid, stored, now)
     local tier, progress = Fellows.Tier(seconds)
-    return tier, progress, seconds, guid
+    return tier, progress, seconds, guid, stored
 end
 
 -- The game a Battle.net friend plays on this account: this one, online.

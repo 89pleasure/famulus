@@ -259,7 +259,7 @@ end
 -- newest, one sentence for all; the time in the strip, the place in the
 -- foot (UI/Book/ChronicleCard.lua).
 local SPAN_MIN = 5 * 60 -- a bundle this long or longer names its first and last time
-local function ChronicleRun(run)
+local function ChronicleRun(run, presented)
     local Chronicle = ns.ChronicleService
     local newest = run[1]
     local event = UI.ChronicleEvent(newest)
@@ -268,6 +268,12 @@ local function ChronicleRun(run)
     local found = event.kind == "zone"
     for index, entry in ipairs(run) do
         told[index] = found and entry or Placeless(entry)
+        if entry.unread then
+            event.unread = true
+            if presented then
+                presented[entry] = true
+            end
+        end
         if found or entry.zone ~= zone then
             zone = nil
         end
@@ -401,7 +407,7 @@ end
 -- Returns nil for an empty book, or the chapters, a closing line if older
 -- entries were left out, and whether another page may still be shown.
 -- pages: how many pages of CHRONICLE_ROWS it shows (1).
-function UI.ChronicleBook(wanted, who, pages)
+function UI.ChronicleBook(wanted, who, pages, presented)
     local Chronicle = ns.ChronicleService
     local entries = Chronicle.Entries()
     local now = time()
@@ -445,7 +451,7 @@ function UI.ChronicleBook(wanted, who, pages)
         each.events = {}
         local later -- the hour the card above began in
         for index, eachRun in ipairs(each.runs) do
-            local event = ChronicleRun(eachRun)
+            local event = ChronicleRun(eachRun, presented)
             -- A full hour passed between this card and the one above: its
             -- time stands across the book between them (the newest first).
             if later and Hour(eachRun[1].t) ~= later then

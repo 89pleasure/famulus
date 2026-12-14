@@ -1226,16 +1226,19 @@ function UI.Scroll(parent)
         self:UpdateThumb()
     end
 
-    function scroll:ScrollToTop()
-        self:SetVerticalScroll(0)
+    function scroll:ScrollTo(offset)
+        self:SetVerticalScroll(math.max(0, math.min(Range(), offset)))
         self:UpdateThumb()
+    end
+
+    function scroll:ScrollToTop()
+        self:ScrollTo(0)
     end
 
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", function(self, delta)
         local target = self:GetVerticalScroll() - delta * WHEEL_STEP
-        self:SetVerticalScroll(math.max(0, math.min(Range(), target)))
-        self:UpdateThumb()
+        self:ScrollTo(target)
     end)
     scroll:SetScript("OnSizeChanged", function(self, width)
         content:SetWidth(width)

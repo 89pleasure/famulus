@@ -19,7 +19,7 @@
 --                         taken back); k=v
 --                         tells two entries of one second apart
 --   1~G                   up for a group (who is nearby)
---   1~B~<kinds>~<dungeon>  the sender's readiness
+--   1~B~<kinds>~<dungeon>[~<updatedAt>]  the sender's readiness
 --                         (Modules/Campfire/Readiness.lua): kinds
 --                         "dungeon,quest", a dungeon's map ID or empty; no
 --                         kinds: ended
@@ -177,18 +177,22 @@ end
 
 local READY_KINDS = 3
 
--- A readiness as "1~B~<kinds>~<dungeon>". Without kinds, it ended.
-function Codec.EncodeReadiness(kinds, dungeon)
+-- The optional trailing server time is ignored by older receivers.
+function Codec.EncodeReadiness(kinds, dungeon, updatedAt)
     if not kinds or #kinds == 0 then
         return table.concat({ VERSION, "B", "", "" }, "~")
     end
-    return table.concat({ VERSION, "B", table.concat(kinds, ","), dungeon and string.format("%d", dungeon) or "" }, "~")
+    local fields = { VERSION, "B", table.concat(kinds, ","), dungeon and string.format("%d", dungeon) or "" }
+    if updatedAt then
+        fields[5] = string.format("%d", updatedAt)
+    end
+    return table.concat(fields, "~")
 end
 
 -- Untrusted: only plain words of letters, three at most. A kind this
 -- version does not know is kept here; the feature leaves it out.
 -- Returns nil for a readiness that ended.
-function Codec.DecodeReadiness(kinds, dungeon)
+function Codec.DecodeReadiness(kinds, dungeon, updatedAt)
     local list = {}
     for kind in string.gmatch(kinds or "", "[^,]+") do
         if #list < READY_KINDS and #kind <= 12 and string.match(kind, "^%l+$") then
@@ -198,7 +202,7 @@ function Codec.DecodeReadiness(kinds, dungeon)
     if #list == 0 then
         return nil
     end
-    return { kinds = list, dungeon = Codec.Int(dungeon) }
+    return { kinds = list, dungeon = Codec.Int(dungeon), updatedAt = Codec.Int(updatedAt) }
 end
 
 function Codec.EncodeInterest()

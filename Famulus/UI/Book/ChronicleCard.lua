@@ -44,6 +44,19 @@ local WEIGHTS = {
     high = { picture = 56, title = 15, font = "semibold", number = 26 },
 }
 
+-- The same small mark as in the sidebar, beside the timestamp on either kind of event.
+local function MarkNew(part, stamp, unread)
+    if unread and not part.spark then
+        part.spark = UI.Icon(part, "sparkle", 13, "accent")
+        part.spark:SetPoint("RIGHT", stamp, "LEFT", -3, 0)
+    end
+    if part.spark then
+        part.spark:SetShown(unread == true)
+    end
+    UI.Ink(stamp, unread and "accent" or "textMuted")
+    return unread and 16 or 0
+end
+
 local function Build(part)
     UI.BookPicture(part)
     -- Above the card, outside it: whose event it is, and as quiet at the
@@ -134,9 +147,10 @@ function UI.ChronicleCard(part, story, width)
     -- to the time and is cut off there; the time is never.
     local chip = story.chip or {}
     part.time:SetText(story.when or "")
+    local mark = MarkNew(part, part.time, story.unread)
     part.chipText:ClearAllPoints()
     part.chipText:SetPoint("TOPLEFT", part, "TOPLEFT", 0, 0)
-    part.chipText:SetPoint("RIGHT", part.time, "LEFT", -TIME_GAP, 0)
+    part.chipText:SetPoint("RIGHT", part.time, "LEFT", -TIME_GAP - mark, 0)
     part.chipText:SetText(chip.text or "")
     local top = math.floor(math.max(part.chipText:GetStringHeight(), part.time:GetStringHeight()) + HEAD_GAP + 0.5)
 
@@ -216,9 +230,10 @@ function UI.ChronicleLine(part, story, width)
     UI.SetBookPicture(part, story, LINE_ICON, 14)
     -- The head: the name runs up to the time and is cut off there.
     part.lineWhen:SetText(story.when or "")
+    local mark = MarkNew(part, part.lineWhen, story.unread)
     local when = story.when and UI.TextWidth(part.lineWhen) + 1 or 0
     part.lineWho:SetText(story.whose or "")
-    part.lineWho:SetWidth(math.max(1, width - (when > 0 and LINE_SPACE + when or 0)))
+    part.lineWho:SetWidth(math.max(1, width - mark - (when > 0 and LINE_SPACE + when or 0)))
     local head = math.max(part.lineWho:GetStringHeight(), part.lineWhen:GetStringHeight())
     local top = math.floor(head + HEAD_GAP + 0.5)
     part.picture:ClearAllPoints()

@@ -57,10 +57,8 @@ end
 local function BuildPages()
     -- What an area's card in the sidebar counts.
     local counts = {
-        chronicle = function()
-            return #ns.ChronicleService.Entries()
-        end,
-        campfire = ns.FellowService.Count,
+        chronicle = ns.ChronicleService.UnreadCount,
+        campfire = O.ReadinessCount,
         aliases = ns.AliasService.Count,
     }
     local areaTabs = {}
@@ -265,7 +263,8 @@ local function RefreshTabs()
     bar.line:SetShown(not Bare(page))
     bar.back:SetShown(story)
     if story then
-        bar.back:SetLabel(L.ui_fellow_back)
+        local origin = O.storyReturn and O.storyReturn.tab
+        bar.back:SetLabel(origin == "readiness" and L.ui_ready_back or origin == "nearby" and L.ui_tab_nearby or L.ui_fellow_back)
     end
     local shown = not searching and not story and #page.tabs > 1
     local current = CurrentTab(page).id
@@ -415,8 +414,27 @@ function OpenWelcome()
     Render()
 end
 
+-- A friend may have moved to another row while the story was open.
+local function CloseStory()
+    local origin = O.storyReturn
+    O.fellowStory, O.storyReturn = nil, nil
+    if origin then
+        selectedTabs.campfire = origin.tab
+    end
+    Render()
+    if origin then
+        local grid = window.readyGrid
+        local offset = origin.offset and grid:IsShown() and grid.offsets[origin.guid]
+        window.scroll:ScrollTo(origin.scroll + (offset and offset - origin.offset or 0))
+    end
+end
+
 function Render()
     window.drawn = {}
+    if newsShown or welcoming or O.searchText ~= "" or O.currentPage ~= "chronicle"
+        or CurrentTab().id ~= "friends" or not ns:IsCategoryEnabled("chronicle") then
+        O.LeaveFriends()
+    end
     if newsShown then
         UI.CloseMenu()
         ShowNewsPage()
@@ -476,7 +494,9 @@ function Render()
     local storyPerson, storyChapters
     if not searching and not off and tab.fellows and O.fellowStory then
         storyPerson, storyChapters = O.FellowStory(O.fellowStory)
-        O.fellowStory = storyPerson and O.fellowStory or nil
+        if not storyPerson then
+            return CloseStory()
+        end
     end
 
     -- A story keeps the person's card on the left; the book scrolls beside it.
@@ -517,6 +537,16 @@ function Render()
         window.readiness:Show()
     elseif window.readiness then
         window.readiness:Hide()
+    end
+    if readiness and readiness.grid then
+        window.readyGrid = window.readyGrid or UI.ReadinessGrid(content)
+        local grid = window.readyGrid
+        grid:ClearAllPoints()
+        grid:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        y = y + grid:SetModel(readiness.grid, width, y)
+        grid:Show()
+    elseif window.readyGrid then
+        window.readyGrid:Hide()
     end
     for blockIndex, block in ipairs(blocks) do
         local card = cards[blockIndex]
@@ -631,9 +661,10 @@ function Render()
     RefreshTabs()
 end
 
-function SelectPage(id)
+function SelectPage(id, kind)
     DisarmReset()
     O.ResetViews()
+    O.chronicleKind = kind
     O.currentPage = id
     if O.searchText ~= "" then
         window.search.edit:SetText("") -- triggers Render through the search callback
@@ -729,11 +760,8 @@ local function CreateContentTabs()
         return button
     end
 
-    -- In a fellow's story: the way back to the overview.
-    bar.back = UI.Button(bar, function()
-        O.fellowStory = nil
-        Render()
-    end, "secondary", "chevron")
+    -- A story can also be opened from a filtered list at the campfire.
+    bar.back = UI.Button(bar, CloseStory, "secondary", "chevron")
     bar.back.icon:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) -- the chevron turned to point left
     bar.back:SetPoint("LEFT", 2, 0)
     bar.back:Hide()
@@ -885,6 +913,7 @@ local function Build()
         end)
     end)
     window:SetScript("OnHide", function()
+        O.LeaveFriends()
         UI.CloseMenu()
         -- The news page was asked for once; the next opening shows the window.
         newsShown = false

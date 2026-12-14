@@ -1,6 +1,5 @@
--- The campfire's tab "Readiness": what the player is up for today, who of
--- friends and guild is up for something, and who would come along. The rows
--- are those of "Nearby" (UI/Window/Areas/Nearby.lua).
+-- Readiness: the player's plan and replies, then activity filters and
+-- three cards per row. Sharing supplies the plans even without Nearby.
 
 local _, ns = ...
 local L = ns.L
@@ -29,20 +28,6 @@ local function ReadinessLabels()
     }
 end
 
--- "Borin and Kael would come along."
-local function FansLine(fans)
-    if #fans == 0 then
-        return nil
-    end
-    local names = {}
-    for index, fan in ipairs(fans) do
-        names[index] = ns.AliasService.Short(fan.name)
-    end
-    return L.ui_ready_fans_line:format(ns.NameList(names, 3, function(more)
-        return ns.Plural("ui_near_others", more):format(more)
-    end))
-end
-
 local function Has(list, value)
     for _, each in ipairs(list) do
         if each == value then
@@ -52,7 +37,7 @@ local function Has(list, value)
     return false
 end
 
-local function ReadinessModel()
+local function OwnPlan()
     local readiness = Readiness()
     local labels = ReadinessLabels()
     if not readiness then
@@ -77,7 +62,6 @@ local function ReadinessModel()
                 mode = "view",
                 title = L.ui_ready_title,
                 text = readiness.Text(own),
-                line = FansLine(readiness.Fans()),
                 labels = labels,
                 onEdit = Edit,
                 onStop = function()
@@ -144,23 +128,21 @@ local function ReadinessModel()
     }
 end
 
--- The rail's card of who would come along: a click invites them.
-local function FansCard()
-    local readiness = Readiness()
-    if not readiness then
-        return nil
+-- Always lead with the character. An alias only qualifies the name.
+local function Alias(plain)
+    local alias = ns.AliasService.Get(plain)
+    if alias and alias ~= plain then
+        return "(" .. alias .. ")"
     end
-    if not readiness.Own() then
-        return { kind = "note", title = L.ui_ready_fans_title, text = L.ui_ready_fans_none }
-    end
-    -- Class, level and zone as the lists name them, while they are online.
-    local online, data = {}, O.NearbyData()
-    for _, person in ipairs(data and data.people or {}) do
-        online[ns.SocialService.Key(person.full or person.name)] = person
-    end
+end
+
+-- Replies live inside the plan they refer to.
+local function Replies(readiness, online)
     local people = {}
     for index, fan in ipairs(readiness.Fans()) do
-        local label = ns.AliasService.Get(fan.name) or fan.name
+        local plain = ns.SocialService.Plain(fan.name)
+        local alias = Alias(plain)
+        local label = alias and plain .. " " .. alias or plain
         local name = fan.name
         -- A sample's buttons do nothing: it is no one to write to or invite.
         local actions = {}
@@ -182,7 +164,7 @@ local function FansCard()
         local known = fan.demo and fan or online[ns.SocialService.Key(name)] or {}
         local parts = {}
         if known.level then
-            parts[#parts + 1] = L.c_p_level:format(known.level)
+            parts[#parts + 1] = L.ui_ready_level:format(known.level)
         end
         if known.zone then
             parts[#parts + 1] = known.zone
@@ -197,66 +179,207 @@ local function FansCard()
             actions = actions,
         }
     end
-    if #people == 0 then
-        return { kind = "note", title = L.ui_ready_fans_title, text = L.ui_ready_fans_wait }
+    return people
+end
+
+-- A generic dungeon choice is not a commitment to a specific destination.
+local function Activities(readiness, plan, own)
+    local activities, shared, priority = {}, 0, 0
+    for _, kind in ipairs(plan.kinds) do
+        local text = readiness.Activity(kind, plan.dungeon)
+        local match = own and Has(own.kinds, kind) and (kind ~= "dungeon" or own.dungeon == plan.dungeon)
+        -- Keep the original order within both groups (at most three activities).
+        if match then
+            shared = shared + 1
+            -- Two open dungeon choices are a shared activity, not a named destination.
+            if kind == "dungeon" and plan.dungeon then
+                priority = 2
+            elseif priority == 0 then
+                priority = 1
+            end
+        end
+        table.insert(activities, match and shared or #activities + 1, {
+            kind = kind, icon = readiness.ICONS[kind], shared = match,
+            label = text,
+        })
     end
+    return activities, priority
+end
+
+local function PlanOrder(a, b)
+    if a.priority ~= b.priority then
+        return a.priority > b.priority
+    end
+    if a.apart ~= b.apart then
+        return a.apart < b.apart
+    end
+    if a.updatedAt ~= b.updatedAt then
+        return (a.updatedAt or 0) > (b.updatedAt or 0)
+    end
+    if a.label ~= b.label then
+        return a.label < b.label
+    end
+    return a.full < b.full
+end
+
+local function ReadyPerson(readiness, name, plan, person, data, own)
+    local plain = ns.SocialService.Plain(name)
+    if plan.demo or (person and person.out) then
+        person = nil
+    end
+    local tier, progress, seconds, guid, fellow = ns.NearbyService.Bond(person or { name = plain }, data and data.now or time())
+    local class = person and person.class or plan.class or (fellow and fellow.class)
+    local parts = {}
+    local apart, diff = O.LevelApart(person, data)
+    local level = person and person.level and L.ui_ready_level:format(person.level)
+    local gap
+    if level and data and data.level then
+        local tone, note
+        if apart <= 3 then
+            tone, note = "levelClose", L.ui_ready_close
+        elseif apart <= 5 then
+            tone, note = "levelMedium", L.ui_ready_medium
+        else
+            tone, note = "danger", L.ui_ready_far
+        end
+        gap = {
+            text = diff or "±0", tone = tone,
+            tip = L.ui_ready_your_level:format(data.level),
+            note = note,
+        }
+    end
+    parts[#parts + 1] = O.ClassWord(class)
+    if person then
+        parts[#parts + 1] = person.zone
+    end
+    local suggestion
+    if own and own.dungeon and not plan.dungeon and Has(plan.kinds, "dungeon")
+        and person and not person.bnet and readiness.FitsDungeon(own.dungeon, person.level)
+        and ns.ChatService.CanDraftWhisper() then
+        suggestion = readiness.DungeonName(own.dungeon)
+    end
+    local activities, priority = Activities(readiness, plan, own)
     return {
-        kind = "people",
-        title = L.ui_ready_fans_title,
-        note = tostring(#people),
-        people = people,
+        full = name, label = plain, alias = Alias(plain), class = class, details = table.concat(parts, "  ·  "),
+        guid = guid, progress = progress, bond = tier and L["ui_bond_" .. tier],
+        together = seconds and L.ui_fellow_day_time:format(O.Duration(seconds) or L.ui_fellow_minutes:format(0)),
+        apart = apart, level = level, gap = gap,
+        source = person, demo = plan.demo, interested = readiness.Interested(name),
+        activities = activities, priority = priority, suggestion = suggestion,
     }
 end
 
--- Who is up for something: everyone whose readiness runs, as rows of the
--- tab "Nearby". Sharing brings it, so it needs no "Nearby"; while that reads
--- the lists, a row has their class, level and zone too.
-local function ReadyModel()
-    local readiness = Readiness()
-    local sharing = ns.features.sharing
-    if not (readiness and sharing and sharing.enabled) then
-        return nil
+-- The empty state and the grid share one snapshot per render.
+local function ReadyPlans(readiness)
+    local drawn = O.window.drawn
+    drawn.readyPlans = drawn.readyPlans or readiness.Others()
+    return drawn.readyPlans
+end
+
+-- One wake-up for the first visible plan whose displayed hour will change.
+-- Repeated roster refreshes with the same deadline keep the existing timer.
+local refreshAt
+local function WatchAges(readiness, now, nextHour)
+    if readiness.ticker and nextHour == refreshAt then
+        return
     end
-    local data, online = O.NearbyData(), {}
+    refreshAt = nextHour
+    if not nextHour then
+        readiness:StopTicker()
+        return
+    end
+    readiness:StartTicker(nextHour - now, function()
+        readiness:StopTicker()
+        if O.window.readyGrid:IsVisible() then
+            O.Render()
+        end
+    end)
+end
+
+local function ReadinessModel()
+    local model = OwnPlan()
+    if model.mode == "note" then
+        return model
+    end
+    local readiness = Readiness()
+    local own, data, online = readiness.Own(), O.NearbyData(), {}
     for _, person in ipairs(data and data.people or {}) do
         online[ns.SocialService.Key(person.full or person.name)] = person
     end
-    local rows = {}
-    for name, r in pairs(readiness.Others()) do
-        local person = online[ns.SocialService.Key(name)]
-        if person and not person.out then
-            rows[#rows + 1] = O.NearPerson(person, data)
-        else
-            -- Sharing names them with their realm; the row, as the lists do, without.
-            local plain = ns.SocialService.Plain(name)
-            rows[#rows + 1] = {
-                name = plain,
-                full = name,
-                label = ns.AliasService.Get(plain) or plain,
-                class = r.class,
-                sub = readiness.Text(r),
-                ready = true,
-                interest = {
-                    lit = readiness.Interested(name),
-                    give = function()
-                        readiness.Interest(name)
-                    end,
-                },
-                progress = 0,
-                seconds = -1,
-                level = "",
-                place = "",
-                apart = 1000,
+    if model.mode == "view" then
+        model.people = Replies(readiness, online)
+        model.line = #model.people > 0 and L.ui_ready_fans_title or nil
+    end
+
+    local all, counts, total = ReadyPlans(readiness), {}, 0
+    for _, plan in pairs(all) do
+        total = total + 1
+        for _, kind in ipairs(plan.kinds) do
+            counts[kind] = (counts[kind] or 0) + 1
+        end
+    end
+    -- Count all plans, even when a filter is active. Only offer choices
+    -- that can narrow the list, and always leave a way back to Everyone.
+    if not counts[O.readyFilter] or counts[O.readyFilter] == total then
+        O.readyFilter = nil
+    end
+    if total == 0 then
+        return model
+    end
+    local filters = {}
+    for _, kind in ipairs(readiness.KINDS) do
+        if counts[kind] and counts[kind] < total then
+            if #filters == 0 then
+                filters[1] = { label = L.ui_tab_everyone .. "  ·  " .. total, icon = "people", on = not O.readyFilter }
+            end
+            filters[#filters + 1] = {
+                id = kind, label = L["ui_ready_kind_" .. kind] .. "  ·  " .. counts[kind],
+                icon = readiness.ICONS[kind], on = O.readyFilter == kind,
             }
         end
     end
-    if #rows == 0 then
-        return nil
+    local rows, now, nextHour = {}, readiness.ServerNow()
+    for name, plan in pairs(all) do
+        if not O.readyFilter or Has(plan.kinds, O.readyFilter) then
+            local row = ReadyPerson(readiness, name, plan, online[ns.SocialService.Key(name)], data, own)
+            rows[#rows + 1] = row
+            local stamp = readiness.ValidUpdate(plan.updatedAt, now)
+            if stamp then
+                row.updatedAt = stamp
+                local hours = math.floor((now - stamp) / 3600)
+                row.age = (hours == 0 and "< 1" or tostring(hours)) .. " " .. L.ui_unit_hours
+                local change = stamp + (hours + 1) * 3600
+                nextHour = math.min(nextHour or change, change)
+            end
+        end
     end
-    table.sort(rows, O.NearOrder)
-    return O.NearbyAnswers({
-        sections = { { title = L.ui_near_section_ready, note = tostring(#rows) .. "  ·  " .. L.ui_near_ready_note, people = rows } },
-    })
+    WatchAges(readiness, now, nextHour)
+    table.sort(rows, PlanOrder)
+    model.grid = {
+        filters = filters, rows = rows,
+        onHide = function() readiness:StopTicker() end,
+        onFilter = function(kind)
+            O.readyFilter = kind
+            O.Render()
+        end,
+        onStory = O.ShowStoryOf,
+        onInterest = readiness.Interest,
+        onWhisper = function(row)
+            if row.demo then
+                return
+            elseif row.source then
+                ns.NearbyService.Whisper(row.source)
+            else
+                ns.ChatService.Whisper(row.full)
+            end
+        end,
+        onSuggest = function(row)
+            if row.suggestion then
+                ns.ChatService.Whisper(row.full, L.ui_ready_draft:format(row.suggestion))
+            end
+        end,
+    }
+    return model
 end
 
 local READY_EMPTY_ITEM = {
@@ -269,8 +392,12 @@ local READY_EMPTY_ITEM = {
     end,
 }
 
--- The campfire's tab "Readiness": the player's own at the top, then only who
--- is up for something, and in the rail who would come along with the player.
+-- The tab and sidebar count everyone, regardless of the current filter.
+function O.ReadinessCount()
+    local readiness, sharing = Readiness(), ns.features.sharing
+    return readiness and sharing and sharing.enabled and readiness.CountOthers() or 0
+end
+
 function O.ReadinessTab()
     return {
         id = "readiness",
@@ -280,28 +407,15 @@ function O.ReadinessTab()
         end,
         settings = {},
         -- How many are up for something right now, beside the tab's name.
-        count = function()
-            local readiness, sharing, count = Readiness(), ns.features.sharing, 0
-            if readiness and sharing and sharing.enabled then
-                for _ in pairs(readiness.Others()) do
-                    count = count + 1
-                end
-            end
-            return count
-        end,
+        count = O.ReadinessCount,
         readiness = ReadinessModel,
-        nearby = ReadyModel,
         -- While the player's readiness can run, a card says why nobody stands here.
         blocks = function()
             local readiness, sharing = Readiness(), ns.features.sharing
-            if readiness and sharing and sharing.enabled and not ReadyModel() then
+            if readiness and sharing and sharing.enabled and not next(ReadyPlans(readiness)) then
                 return { { items = { READY_EMPTY_ITEM } } }
             end
             return {}
-        end,
-        rail = function()
-            local fans = FansCard()
-            return fans and { fans } or nil
         end,
         -- The search finds the people on the tab "Fellows", not here.
         search = function()

@@ -3843,11 +3843,12 @@ do
         local readiness = ns.features.readiness
         enable("readiness")
         mock.sent = {}
+        local published = GetServerTime()
         check(readiness.Set({ "dungeon", "chat", "pvp", "level" }, 36), "a readiness is set")
         mock.Advance(1)
         local own = readiness.Own()
         check(#own.kinds == 3 and FamulusDB.readiness == own and mock.sent[1] and mock.sent[1].target == "Jaina Proudmoore"
-            and mock.sent[1].text == "1~B~dungeon,chat,pvp~36",
+            and own.updatedAt == published and mock.sent[1].text == "1~B~dungeon,chat,pvp~36~" .. published,
             "at most three kinds, kept account-wide, told to her at once: " .. sent())
         -- A logout keeps when the player left: back within the hour (a /reload,
         -- another character) it runs on, after more than an hour it ended.
@@ -3855,26 +3856,28 @@ do
         check(type(own.leftAt) == "number" and readiness.Own() == nil, "a logout marks when the player left")
         own.leftAt = time() - 30 * 60
         readiness:OnEnable()
-        check(readiness.Own() == own and own.leftAt == nil, "back after half an hour, it runs on")
+        check(readiness.Own() == own and own.leftAt == nil and own.updatedAt == published,
+            "back after half an hour, the plan and its age survive")
         mock.Fire("PLAYER_LOGOUT")
         own.leftAt = time() - readiness.AWAY - 1
         readiness:OnEnable()
         check(readiness.Own() == nil and FamulusDB.readiness == nil, "back after more than an hour, it ended")
         readiness.Set({ "dungeon", "chat", "pvp" }, 36)
         mock.Advance(1)
+        published = readiness.Own().updatedAt
         mock.sent = {}
         mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~" .. time() .. "~0.7.0", "WHISPER", "Jaina Proudmoore")
         mock.Advance(3)
         local again = false
         for _, message in ipairs(mock.sent) do
-            again = again or message.text:find("^1~B~dungeon") ~= nil
+            again = again or message.text == "1~B~dungeon,chat,pvp~36~" .. published
         end
-        check(again, "her hello brings it again: " .. sent())
+        check(again, "her hello brings the original timestamp again: " .. sent())
         mock.sent = {}
         Feed.Clear()
         mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~dungeon,quest,future~36", "WHISPER", "Jaina Proudmoore")
         local theirs, card = readiness.Of("Jaina Proudmoore"), Feed.Shown()[1]
-        check(theirs and #theirs.kinds == 2 and card and card.title:GetText() == "Up for The Deadmines, Questing"
+        check(theirs and #theirs.kinds == 2 and not theirs.updatedAt and card and card.title:GetText() == "Up for The Deadmines, Questing"
             and card.actionButtons[1].reactionIcon == "wave",
             "hers comes as a card, a kind this version does not know left out: " .. tostring(card and card.title:GetText()))
         card.actionButtons[1].scripts.OnClick(card.actionButtons[1])
@@ -3882,8 +3885,15 @@ do
         check(readiness.Interested("Jaina Proudmoore") and mock.sent[#mock.sent] and mock.sent[#mock.sent].text == "1~I",
             "a click tells her the player would come along: " .. sent())
         Feed.Clear()
-        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~dungeon,quest~36", "WHISPER", "Jaina Proudmoore")
-        check(#Feed.Shown() == 0 and readiness.Interested("Jaina Proudmoore"), "the same again brings no second card, and the interest stays")
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~dungeon,quest~36~" .. published, "WHISPER", "Jaina Proudmoore")
+        check(#Feed.Shown() == 0 and readiness.Interested("Jaina Proudmoore")
+            and readiness.Of("Jaina Proudmoore").updatedAt == published,
+            "a timestamp alone does not repeat the card or clear interest")
+        for _, invalid in ipairs({ "0", "7", "-10", "1e9", "NaN", "99999999999", tostring(GetServerTime() + 3600) }) do
+            mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~dungeon,quest~36~" .. invalid, "WHISPER", "Jaina Proudmoore")
+            local plan = readiness.Of("Jaina Proudmoore")
+            check(plan and plan.dungeon == 36 and not plan.updatedAt, "unusable time leaves a valid plan intact: " .. invalid)
+        end
         mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~I", "WHISPER", "Jaina Proudmoore")
         card = Feed.Shown()[1]
         check(card and card.title:GetText() == "Would come along" and card.head:GetText() == "Jaina Proudmoore"
@@ -4513,7 +4523,8 @@ mock.Click(tabButton("Everyone")) -- the page remembers the tab the window tests
 mock.Advance(0.1)
 check(navButton("Chronicle").selected and tabButton("Everyone").selected and tabButton("Everyone") and tabButton("My journey") and tabButton("Friends") and not tabButton("Settings"),
     "the chronicle has its own page: everyone, my journey, friends; its settings are on the Settings page")
-check(navButton("Chronicle").count:GetText() == tostring(#ns.ChronicleService.Entries()), "the chronicle's card counts its entries: " .. tostring(navButton("Chronicle").count:GetText()))
+check(navButton("Chronicle").count:GetText() == (ns.ChronicleService.UnreadCount() > 0 and tostring(ns.ChronicleService.UnreadCount()) or ""),
+    "the chronicle's card counts only new events")
 -- The entries are told as a picture book: chapters, and events on a line.
 -- A card's content is a frame of its own (event.content); the tests read
 -- the card and its content as one.
@@ -4547,6 +4558,57 @@ local function bookFrames(field)
     end
     return list
 end
+;(function()
+    local service = ns.ChronicleService
+    local saved = FamulusDB.chronicle
+    local shortcut = navButton("Chronicle").shortcut
+    local who, now = "Mira Sturmfeder", time()
+    FamulusDB.chronicle = { entries = { { t = now - 60, k = "level", who = who, level = 30 } } }
+    service.Add("level", { level = 42 })
+    service.Add("zone", { who = who, zone = "Tanaris", demo = true, t = now - 50 })
+    mock.Advance(0.1)
+    check(not shortcut:IsShown(), "legacy, own and sample entries do not light the Chronicle shortcut")
+    service.Add("friendLevel", { who = who, level = 31, t = now - 20 })
+    service.Add("level", { who = who, level = 31, t = now - 21 })
+    service.Add("zone", { who = who, zone = "Desolace", t = now - 86400 })
+    service.Add("zone", { who = who, zone = "Desolace", t = now - 86400 })
+    mock.Advance(0.1)
+    check(shortcut:IsShown() and shortcut.count:GetText() == "2" and shortcut.tip == ns.L.c_unread:format(2),
+        "late arrivals count once, including a level reported twice")
+    mock.Click(shortcut)
+    local stories = bookFrames("story")
+    check(tabButton("Friends").selected and window.kindFilter.dropdown.text:GetText() == ns.L.c_kind_new
+        and #stories == 2 and stories[1].spark:IsShown() and stories[2].spark:IsShown(),
+        "the shortcut opens new events and highlights cards and light lines")
+    window.kindFilter.choose("progress")
+    service.Add("death", { who = who, t = now - 10 })
+    mock.Advance(0.1)
+    check(shortcut.count:GetText() == "3" and #bookFrames("story") == 1, "filters do not reset new events")
+    mock.Click(tabButton("Everyone"))
+    check(shortcut.count:GetText() == "1" and service.UnreadCount() == 1,
+        "leaving Friends only acknowledges entries loaded during that visit")
+    mock.Click(shortcut)
+    window:Hide()
+    check(service.UnreadCount() == 0, "closing the window acknowledges the Friends book")
+    window:Show()
+    check(not shortcut:IsShown() and not bookFrames("story")[1].spark:IsShown(),
+        "the next visit restores all events without stale highlights")
+    mock.Click(tabButton("Everyone"))
+    for i = 1, 51 do
+        service.Add("zone", { who = who, t = now - 1000 - i, zone = "Zone " .. i })
+    end
+    mock.Advance(0.1)
+    mock.Click(shortcut)
+    check(shortcut.count:GetText() == "51" and bookFrames("story")[1].story.count == 50,
+        "each new event in a bundle counts and the first page still has its limit")
+    mock.Click(tabButton("Everyone"))
+    check(shortcut.count:GetText() == "1", "unloaded entries stay new")
+    mock.Click(shortcut)
+    check(#bookFrames("story") == 1, "the shortcut finds the remaining event after newer events were read")
+    mock.Click(tabButton("Everyone"))
+    FamulusDB.chronicle = saved
+    mock.Click(tabButton("Everyone"))
+end)()
 local events, heads = bookFrames("story"), bookFrames("chapter")
 check(#visibleRows() == 0 and #events == 6 and events[1].story.title == "Reached level 20"
     and events[1].story.chip.text == "Jaina Proudmoore",
@@ -5881,7 +5943,7 @@ mock.Advance(0.1)
 check(window.fellows:GetHeight() > 200, "the overview has a height, so the client can place what is in it")
 check(window.fellows:GetWidth() == 1180 - 224 - 2 * 28 and not window.fellows.card:IsShown(),
     "the overview takes the content's width; no card beside it")
-check(navButton("Campfire").count:GetText() == tostring(ns.FellowService.Count()), "the sidebar card counts the fellows: " .. tostring(navButton("Campfire").count:GetText()))
+check(navButton("Campfire").count:GetText() == "", "the sidebar omits the fellow total")
 local overview = window.fellows
 check(overview and overview:IsShown() and overview.tiles[1].guid == "Player-1-MIRA" and overview.tiles[2].guid == "Player-1-TOM"
     and not (overview.tiles[3] and overview.tiles[3]:IsShown()) and not overview.list:IsShown(),
@@ -7001,6 +7063,19 @@ do
         and sections[3].title:GetText() == "Also online  ·  1" and sections[4].title:GetText() == "Out of reach  ·  2  ·  other realm or faction",
         "here, then a similar level, then everyone else, and last who is out of reach: " .. sections[1].title:GetText())
     local rows = list.rows
+    ;(function()
+        local model = list.model
+        list:SetModel({ sections = { { title = "Nearby", people = { { name = "Mira Sturmfeder" } } } } }, list:GetWidth())
+        check(rows[1].name.mockPoint[2] == rows[1].crest and rows[1].name.mockPoint[3] == "RIGHT"
+            and rows[1].name.mockPoint[5] == rows[1].name:GetStringHeight() / 2,
+            "a name without details is centred on the Nearby crest")
+        list:SetModel(model, list:GetWidth())
+        for _, row in ipairs(rows) do
+            check(row.name.mockPoint[2] == row.crest and row.name.mockPoint[3] == "RIGHT"
+                and row.name.mockPoint[5] * 2 == row.name:GetStringHeight() - row.sub.mockPoint[5] + row.sub:GetStringHeight(),
+                "the name and details are centred together in each Nearby section")
+        end
+    end)()
     check(rows[1].name:GetText() == "Mira Sturmfeder" and rows[1].sub:GetText() == ns.UI.Colored("classMAGE", "Mage") .. "  ·  Friends list" and rows[1].level:GetText() == "41"
         and rows[1].diff:GetText() == "+1" and rows[1].place:GetText() == "Tanaris" and rows[1].badge:IsShown()
         and rows[1].badge.text:GetText() == "Trusted", "a fellow first, with the bond")
@@ -7047,7 +7122,7 @@ do
     local places = window.rail.cards[1].places
     check(window.rail.cards[1].note:GetText() == "5 online" and places[1].name:GetText() == "Tanaris" and places[1].count:GetText() == "2"
         and places[1].line:GetText() == "Level 41–42" and places[2].count:GetText() == "1", "where your people are: the player's zone first")
-    ;(function() -- the list as tiles: the buttons at its top right switch it, on both tabs
+    ;(function() -- Nearby can also show tiles
         local views = list.views
         check(views[1]:IsShown() and views[1].lit and not views[2].lit and views[2].tip == "As tiles",
             "the list shows rows; two buttons at its top right switch the view")
@@ -7094,9 +7169,10 @@ do
     check(window.fellows.card:IsShown() and window.fellows.card.name:GetText() == "Mira Sturmfeder",
         "a click on a fellow opens your story")
     mock.Click(window.tabs.back)
+    check(pageTab("Nearby").selected, "a story opened from Nearby goes back there")
     mock.Click(pageTab("Readiness"))
     -- (a function of its own: the main chunk is at Lua's 200 locals)
-    ;(function() -- readiness: the player's at the top of the campfire, a friend's in a section of its own
+    ;(function() -- Readiness: a plan with replies, filters and friends' cards
         local readiness, sharing = ns.features.readiness, ns.features.sharing
         local real, told = { sharing.enabled, sharing.Tell, sharing.TellAll }, {}
         sharing.enabled = true
@@ -7129,32 +7205,278 @@ do
         mock.Click(card.primary)
         mock.Advance(0.1)
         local own = readiness.Own()
-        check(own and own.dungeon == 90 and told[#told] == "all:1~B~dungeon,quest~90",
+        check(own and own.dungeon == 90 and own.updatedAt and told[#told] == "all:1~B~dungeon,quest~90~" .. own.updatedAt,
             "shown: kept and told to everyone whose Famulus answered: " .. tostring(told[#told]))
-        check(card.title:GetText() == ns.Upper(ns.L.ui_ready_title) and card.text:GetText() == "Gnomeregan, Questing"
+        check(card.title:GetText() == ns.L.ui_ready_title and card.text:GetText() == "Gnomeregan, Questing"
             and card.second.label:GetText() == "End" and card.third.label:GetText() == "Change",
             "then the card says what, with end and change: " .. card.text:GetText())
         check(not window.nearby:IsShown() and visibleRows()[1] and visibleRows()[1].label:GetText() == ns.L.ui_ready_strip_none
-            and window.rail.cards[1].title:GetText() == ns.L.ui_ready_fans_title and not (window.rail.cards[2] and window.rail.cards[2]:IsShown()),
-            "nobody up for something yet: the tab says so; its rail is who would come along, not the zones")
-        ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", ns.SharingCodecService.DecodeReadiness("pvp", ""))
+            and not window.railScroll:IsShown() and not card.line:IsShown() and not card.divider:IsShown()
+            and card:GetWidth() == 900 and card:GetHeight() == 48 and card.fire:IsShown() and not card.tile:IsShown(),
+            "the compact plan uses one line until someone replies")
+        check(not card.age and not card.clock and not readiness.ticker,
+            "your own published plan needs no clock or timer")
+        -- Simulate a saved plan from before timestamps were introduced.
+        local published = own.updatedAt
+        own.updatedAt = nil
+        local function plan(name, kinds, dungeon, updatedAt)
+            ns:Fire("FRIEND_READINESS", name, kinds and ns.SharingCodecService.DecodeReadiness(kinds, dungeon or "", updatedAt and tostring(updatedAt)))
+            mock.Advance(0.1)
+        end
+        local campfire = navButton("Campfire")
+        local badge = campfire.shortcut
+        check(not badge:IsShown(), "the player's own plan never lights the Campfire badge")
+        mock.Click(pageTab("Nearby"))
+        mock.Click(navButton("Aliases"))
+        plan("Kael Dornhain-Realm", "pvp")
+        check(badge:IsShown() and badge.count:GetText() == "1" and campfire.count == badge.count,
+            "a new plan lights the shortcut on another page")
+        check(badge:GetParent() == campfire and badge.mockPoint[1] == "RIGHT"
+            and campfire.label.mockPoint[2] == badge and campfire.label.mockPoint[5] == 0,
+            "the shortcut sits to the right of the centred title")
+        mock.Click(campfire)
+        check(pageTab("Nearby").selected, "the rest of the Campfire button still opens the last tab")
+        mock.Click(navButton("Aliases"))
+        badge.scripts.OnEnter(badge)
+        check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "1 friend or guildmate is ready."
+            and ns.UI.tip.note:GetText() == ns.L.ui_ready_open_tab, "the badge explains its count and shortcut")
+        plan("Mira Sturmfeder", "quest")
+        check(ns.UI.tip.text:GetText() == "2 friends or guildmates are ready.",
+            "an open tooltip follows changes to the number of plans")
+        plan("Mira Sturmfeder", nil)
+        mock.Click(badge)
+        check(not ns.UI.tip:IsShown() and campfire.selected and pageTab("Readiness").selected and card:IsShown(),
+            "the badge goes directly to Readiness from another page")
+        local grid = window.readyGrid
+        local cards = grid.cards
+        local first = cards[1]
+        local function centredHeader(card)
+            local crest, name = card.crest.mockPoint, card.name.mockPoint
+            local height = card.name:GetStringHeight()
+            if card.alias:IsShown() then
+                height = math.max(height, card.alias:GetStringHeight() - card.alias.mockPoint[5])
+            end
+            if card.level:GetText() ~= "" then
+                height = math.max(height, card.level:GetStringHeight() - card.level.mockPoint[5])
+            end
+            if card.details:GetText() ~= "" then
+                height = math.max(height, card.details:GetStringHeight() - card.details.mockPoint[5])
+            end
+            return crest[1] == "LEFT" and crest[2] == card.header and crest[3] == "LEFT" and crest[5] == 0
+                and name[1] == "TOPLEFT" and name[2] == card.crest and name[3] == "RIGHT" and name[5] == height / 2
+        end
+        check(grid:IsShown() and not window.nearby:IsShown() and first:GetWidth() == 292
+            and first.name:GetText() == "Kael Dornhain" and first.alias:GetText() == "(Kiki)" and first.alias:IsShown()
+            and first.activities[1].label:GetText() == "PvP" and first.interest:IsShown()
+            and first.open:GetText() == ns.L.ui_ready_open and first.person.activities[1].icon == readiness.ICONS.pvp
+            and first.level:GetText() == "Level 42" and first.diff.text:GetText() == "+2" and first.diff.ground.token == "levelClose"
+            and first.details:GetText():find("Tanaris") and not first.details:GetText():find("Kael")
+            and not first.story:IsShown() and not first.crest.tip, "a full card, without a story or bond for a stranger")
+        check(centredHeader(first), "the name and details share the vertical centre of the class crest")
+        check(#grid.model.filters == 0 and first.mockPoint[5] == -grid.title:GetStringHeight() - 10,
+            "a single plan needs neither filters nor a gap for them")
+        check(first.interest.ground.state == "chosen" and not first.whisper.ground.state
+            and first.whisper.iconOnly == 28 and first.whisper.tip == ns.L.ui_near_whisper,
+            "only the interest action is accented and the square whisper button has a tooltip")
+        check(first.whisper.mockPoint[1] == "BOTTOMRIGHT" and first.interest.mockPoint[2] == first.whisper
+            and first.interest.mockPoint[3] == "LEFT", "without a story the footer ends at the whisper button")
+        check(not first.age:IsShown() and not first.clock:IsShown() and not readiness.ticker
+            and first.name:GetWidth() == first:GetWidth() - 54 - 24,
+            "without a timestamp the name has the full width and no timer runs")
+        local server = GetServerTime()
+        mock.state.serverTime = server
+        plan("Kael Dornhain-Realm", "pvp", nil, server - 3599)
+        check(first.age:IsShown() and first.clock:IsShown() and first.age:GetText() == "< 1 h"
+            and readiness.ticker and readiness.ticker.interval == 1, "the age wakes at the next complete hour")
+        mock.state.serverTime = server + 1
+        mock.Advance(1)
+        check(first.age:GetText() == "1 h" and readiness.ticker.interval == 3600, "an open plan crosses the hour by itself")
+        plan("Kael Dornhain-Realm", "pvp", nil, server - 27 * 3600)
+        check(first.age:GetText() == "27 h", "whole hours continue past a day")
+        local headerHeight, openY = first.header:GetHeight(), first.open.mockPoint[3]
+        Aliases.Set("Kael Dornhain", "A long alias that needs more room in the header")
         mock.Advance(0.1)
-        local rows = window.nearby.rows
-        check(window.nearby.sections[1].title:GetText() == "Up for something  ·  1  ·  who would like to meet up"
-            and rows[1].name:GetText() == "Kiki" and rows[1].sub:GetText() == "PvP" and rows[1].interest:IsShown()
-            and not rows[1].famulus:IsShown() and not rows[2]:IsShown() and not window.nearby.sections[2].title:IsShown(),
-            "only who is up for something, what they are up for below the name: " .. rows[1].sub:GetText())
-        mock.Click(window.nearby.views[2])
+        check(first.alias.mockPoint[4] + first.alias:GetWidth() == first:GetWidth() - 54 - 24
+            and first.alias:GetStringHeight() > first.name:GetStringHeight()
+            and first.age.mockPoint[3] == first.open.mockPoint[3] and first.age.mockPoint[1] == "TOPRIGHT",
+            "a long alias wraps in the header and the clock stays beside the activity heading")
+        check(centredHeader(first) and first.header:GetHeight() > headerHeight
+            and first.header:GetHeight() - headerHeight == openY - first.open.mockPoint[3],
+            "the header tint and divider follow wrapped text and keep the activity spacing")
+        Aliases.Set("Kael Dornhain", "Kiki")
+        mock.Click(pageTab("Nearby"))
+        check(not readiness.ticker, "leaving Readiness stops its clock")
+        mock.Click(pageTab("Readiness"))
+        check(first.age:GetText() == "27 h" and readiness.ticker, "returning resumes a visible age")
+        check(centredHeader(first) and first.header:GetHeight() == headerHeight and first.open.mockPoint[3] == openY,
+            "a shorter header restores the original activity position")
+        local zone = mock.state.guild[1].zone
+        mock.state.guild[1].zone = string.rep("Long zone name ", 6)
+        plan("Kael Dornhain-Realm", "pvp")
+        check(centredHeader(first) and first.header:GetHeight() > headerHeight and first.open.mockPoint[3] < openY,
+            "a wrapped zone stays inside the tinted header")
+        mock.state.guild[1].zone = zone
+        plan("Kael Dornhain-Realm", "pvp")
+        check(not first.age:IsShown() and not first.clock:IsShown() and first.age:GetText() == ""
+            and first.name:GetWidth() == first:GetWidth() - 54 - 24 and not readiness.ticker,
+            "a recycled card clears its age and restores the name width")
+        mock.Click(card.third)
+        mock.Click(card.primary)
         mock.Advance(0.1)
-        local tile = window.nearby.tiles[1]
-        check(tile:IsShown() and tile.name:GetText() == "Kiki" and tile.sub:GetText() == "PvP"
-            and tile.interest:IsShown() and tile.interest:GetParent() == tile.footFrame
-            and tile.whisper:GetParent() == tile.footFrame,
-            "as a tile: what they are up for below the name, the hand and the whisper at the foot")
-        check(tile.interest.mockPoint[4] == -19 and tile.whisper.mockPoint[4] == 19 and tile.whisper.mockPoint[3] == "CENTER"
-            and tile.whisper.variant == nil, "both buttons together in the foot's middle, the whisper not in the accent")
-        mock.Click(window.nearby.views[1])
+        own = readiness.Own()
+        check(own.updatedAt == server + 1 and own.updatedAt > published and not card.clock and not readiness.ticker
+            and told[#told] == "all:1~B~dungeon,quest~90~" .. own.updatedAt,
+            "saving a legacy plan shares its age without starting a local clock")
+        mock.state.serverTime = nil
+        for _, case in ipairs({
+            { 40, "±0", "levelClose" }, { 37, "−3", "levelClose" }, { 43, "+3", "levelClose" },
+            { 36, "−4", "levelMedium" }, { 45, "+5", "levelMedium" }, { 34, "−6", "danger" },
+            { 30, "−10", "danger" }, { 51, "+11", "danger" },
+        }) do
+            mock.state.guild[1].level = case[1]
+            plan("Kael Dornhain-Realm", "pvp")
+            check(first.diff:IsShown() and first.diff.text:GetText() == case[2] and first.diff.ground.token == case[3],
+                "readiness colours the signed difference " .. case[2])
+            first.diff.scripts.OnEnter(first.diff)
+            local hint = ({ levelClose = ns.L.ui_ready_close, levelMedium = ns.L.ui_ready_medium, danger = ns.L.ui_ready_far })[case[3]]
+            check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == ns.L.ui_ready_your_level:format(40)
+                and ns.UI.tip.note:GetText() == hint, "hover explains the gap " .. case[2])
+            first.diff.scripts.OnLeave(first.diff)
+            check(not ns.UI.tip:IsShown(), "leaving the difference hides the hint")
+        end
+        mock.state.guild[1].level = 42
+        local changed = GetServerTime()
+        plan("Mira Sturmfeder", "quest", nil, changed)
+        plan("Kael Dornhain-Realm", "dungeon", "90", changed - 7200)
+        check(first.name:GetText() == "Kael Dornhain", "a named dungeon in common beats a closer, newer quest plan")
+        plan("Mira Sturmfeder", "pvp", nil, changed)
+        plan("Kael Dornhain-Realm", "quest", nil, changed - 7200)
+        check(first.name:GetText() == "Kael Dornhain", "any activity in common beats a closer unrelated plan")
+        plan("Mira Sturmfeder", "quest", nil, changed - 7200)
+        plan("Kael Dornhain-Realm", "quest", nil, changed)
+        check(first.name:GetText() == "Mira Sturmfeder", "level proximity comes before age within a group")
+        mock.state.guild[1].level = 41
+        plan("Mira Sturmfeder", "quest", nil, changed - 1)
+        check(first.name:GetText() == "Kael Dornhain", "the newer plan breaks a level tie")
+        plan("Kael Dornhain-Realm", "quest")
+        check(first.name:GetText() == "Mira Sturmfeder", "a missing timestamp sorts after a known one")
+        mock.state.guild[1].level = 42
+        plan("Kael Dornhain-Realm", "pvp")
+        plan("Mira Sturmfeder", "quest,dungeon,quest", "90")
+        check(first.name:GetText() == "Mira Sturmfeder" and not first.alias:IsShown() and first.story:IsShown()
+            and first.story.mockPoint[1] == "BOTTOMRIGHT" and first.story.tip == ns.L.ui_fellow_story
+            and first.whisper.mockPoint[2] == first.story and first.whisper.mockPoint[3] == "LEFT"
+            and not first.details:GetText():find("Trusted") and first.crest.icon:IsShown()
+            and first.activities[1].label:GetText() == "Questing"
+            and first.activities[2].label:GetText() == "Gnomeregan"
+            and first.activities[1].match:IsShown() and first.activities[2].match:IsShown()
+            and first.activities[1].link:IsShown() and first.activities[2].link:IsShown()
+            and not first.suggest:IsShown() and first:GetHeight() == cards[2]:GetHeight()
+            and cards[2].mockPoint[4] == 304 and cards[2].mockPoint[5] == first.mockPoint[5],
+            "two plans keep their column widths and show the shared destination")
+        local link = first.activities[2].link
+        link.scripts.OnEnter(link)
+        check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Gnomeregan"
+            and ns.UI.tip.note:GetText() == ns.L.ui_ready_shared, "hovering the rings explains the shared activity")
+        link.scripts.OnLeave(link)
+        check(not ns.UI.tip:IsShown(), "leaving the rings hides the explanation")
+        first.crest.scripts.OnEnter(first.crest)
+        check(first.crest.swipe.progress > 0 and ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Trusted"
+            and ns.UI.tip.note:IsShown(), "the crest shows progress and reveals the bond and time on hover")
+        first.crest.scripts.OnLeave(first.crest)
+        check(first.details:GetText():find(ns.UI.Colored("classMAGE", "Mage"), 1, true)
+            and first.activities[1].icon:GetWidth() == 18, "class colour and larger activity icons")
+        check(grid.filters[1].label:GetText() == "Everyone  ·  2" and grid.filters[2].kind == "dungeon"
+            and grid.filters[3].label:GetText() == "Questing  ·  1", "count people once, even with repeated kinds")
+        mock.Click(grid.filters[3])
+        check(grid.filters[3].on and not cards[2]:IsShown() and pageTab("Readiness").count:GetText() == "2",
+            "filtering by activity keeps the overall count")
+        mock.Click(card.third)
+        window.scroll:SetVerticalScroll(54)
+        mock.Click(first.story)
+        check(window.fellows.card:IsShown() and window.tabs.back.label:GetText() == "Back to Readiness"
+            and not grid:IsShown(), "only the separate story link leaves the grid")
+        mock.Click(window.tabs.back)
+        check(pageTab("Readiness").selected and grid:IsShown() and grid.filters[3].on and window.scroll:GetVerticalScroll() == 54
+            and card.kindChips[1]:IsShown() and card.dungeonChips[2].on, "back restores the filter, scroll and pending plan")
+        mock.Click(card.second)
+        -- A reply makes the plan taller while the grid is hidden.
+        local before = grid.offsets["Player-1-MIRA"]
+        window.scroll:SetVerticalScroll(36)
+        mock.Click(first.story)
+        ns:Fire("FRIEND_INTEREST", "Mira Sturmfeder")
         mock.Advance(0.1)
+        mock.Click(window.tabs.back)
+        check(grid.offsets["Player-1-MIRA"] > before
+            and grid.offsets["Player-1-MIRA"] - window.scroll:GetVerticalScroll() == before - 36,
+            "a new reply above the grid keeps the same person in view on return")
+        local previous = first.activities[1].link
+        previous.scripts.OnEnter(previous)
+        plan("Mira Sturmfeder", "dungeon", "36")
+        check(grid.filters[1].on and cards[2]:IsShown() and not first.person.activities[1].shared
+            and not first.activities[1].match:IsShown() and not previous:IsShown()
+            and not previous.tip and not previous.note and not ns.UI.tip:IsShown()
+            and not first.activities[2]:IsShown() and not first.suggest:IsShown(),
+            "a disappearing filter falls back to everyone and different dungeons do not match")
+        plan("Mira Sturmfeder", "dungeon")
+        check(not first.suggest:IsShown(), "level 41 is too high for Gnomeregan")
+        check(readiness.FitsDungeon(43, 17) and readiness.FitsDungeon(43, 21) and readiness.FitsDungeon(43, 24)
+            and not readiness.FitsDungeon(43, 16) and not readiness.FitsDungeon(43, 25) and not readiness.FitsDungeon(43, 36)
+            and not readiness.FitsDungeon(43, nil) and not readiness.FitsDungeon(43, mock.SECRET)
+            and not readiness.FitsDungeon(999999, 21), "dungeon suggestions require a known level inside the inclusive range")
+        -- Two open dungeon choices, but only the closer player is in range.
+        mock.state.level, mock.state.friends[1].level, mock.state.guild[1].level = 25, 36, 21
+        readiness.Set({ "dungeon", "quest" }, 43)
+        check(readiness.Own().updatedAt > own.updatedAt and readiness.Own().updatedAt == GetServerTime(),
+            "saving a change starts the new age")
+        plan("Kael Dornhain-Realm", "level,craft,dungeon")
+        check(first.name:GetText() == "Kael Dornhain" and first.alias:GetText() == "(Kiki)" and first.suggest:IsShown()
+            and first.diff.text:GetText() == "−4" and first.diff.ground.token == "levelMedium"
+            and first.activities[3]:IsShown() and first.person.activities[3].icon == readiness.ICONS.dungeon
+            and first.suggest.mockPoint[2] == first.activities[3] and not first.activities[3].link:IsShown()
+            and not first.crest.tip and first.crest.swipe.progress == 0
+            and cards[2].name:GetText() == "Mira Sturmfeder" and not cards[2].suggest:IsShown()
+            and cards[2].diff.text:GetText() == "+11" and cards[2].diff.ground.token == "danger",
+            "at level 25 the level 21 player comes first and can be offered Wailing Caverns, the level 36 fellow cannot")
+        mock.Click(first.suggest)
+        local draft = mock.calls[#mock.calls]
+        check(draft[1] == "ChatFrameUtil.SendTellWithMessage" and draft[2] == "Kael Dornhain-Realm" and draft[3] == "Up for Wailing Caverns?",
+            "suggestion opens a whisper draft addressed to the right player")
+        local sendDraft = ChatFrameUtil.SendTellWithMessage
+        ChatFrameUtil.SendTellWithMessage = nil
+        plan("Kael Dornhain-Realm", "dungeon")
+        check(not first.suggest:IsShown() and first.whisper:IsShown(), "draft support is optional")
+        ChatFrameUtil.SendTellWithMessage = sendDraft
+        check(#grid.model.filters == 0 and not grid.filters[1]:IsShown(), "identical activities need no filter")
+        plan("Kael Dornhain-Realm", "dungeon,quest,level")
+        check(grid.filters[2].kind == "quest" and #grid.model.filters == 3 and grid.filters[1]:IsShown(),
+            "skip a universal activity while keeping the other filters")
+        check(first.activities[1].link:IsShown() and first.person.activities[1].kind == "quest"
+            and first.suggest.mockPoint[2] == first.activities[2] and first.person.activities[3].kind == "level",
+            "shared activities first, remaining choices in order, suggestion on the dungeon")
+        local names = mock.state.instanceNames
+        mock.state.instanceNames = { [43] = string.rep("Long dungeon name ", 6) }
+        plan("Kael Dornhain-Realm", "dungeon,quest,level")
+        check(first.suggest.label:GetText() == ns.L.ui_ready_suggest_short and first.suggest.mockPoint[3] == "BOTTOMLEFT"
+            and first.activities[2].mockPoint[3] - first.activities[3].mockPoint[3] >= first.activities[2]:GetHeight() + first.suggest:GetHeight(),
+            "long dungeon suggestions wrap below their activity without covering the next one")
+        plan("Kael Dornhain-Realm", "dungeon,quest", "43")
+        local shared = first.activities[1]
+        check(shared:GetHeight() > 18 and shared.link:IsShown() and shared.link.mockPoint[1] == "RIGHT"
+            and shared.label:GetWidth() + shared.link:GetWidth() + 34 == shared:GetWidth()
+            and shared.mockPoint[3] - first.activities[2].mockPoint[3] >= shared:GetHeight(),
+            "long shared destinations wrap beside the rings without covering the next activity")
+        mock.state.instanceNames = names
+        plan("Kael Dornhain-Realm", "dungeon,quest,level")
+        mock.Click(grid.filters[2])
+        plan("Mira Sturmfeder", "quest,dungeon")
+        check(grid.filters[1].on and grid.filters[2].kind == "level" and cards[2]:IsShown(),
+            "a selected activity shared by everyone resets the filter")
+        mock.state.level, mock.state.friends[1].level, mock.state.guild[1].level = 40, 41, 42
+        plan("Kael Dornhain-Realm", "pvp")
+        plan("Mira Sturmfeder", nil)
+        check(not first.story:IsShown() and not first.suggest:IsShown() and not grid.filters[3]:IsShown(),
+            "reused cards and chips clear old actions")
         mock.Click(pageTab("Nearby"))
         mock.Advance(0.1)
         check(window.nearby.sections[1].title:GetText() == "Here in Tanaris  ·  2" and rows[2].name:GetText() == "Kiki"
@@ -7163,23 +7485,34 @@ do
         enable("nearbyFriends", false)
         mock.Click(pageTab("Readiness"))
         mock.Advance(0.1)
-        check(window.nearby:IsShown() and rows[1].name:GetText() == "Kiki" and rows[1].sub:GetText() == "PvP"
-            and rows[1].level:GetText() == "" and rows[1].interest:IsShown(),
-            "readiness comes by sharing: without Nearby they stand here all the same, without level and zone")
-        mock.Click(rows[1].whisper)
+        check(grid:IsShown() and first.name:GetText() == "Kael Dornhain" and first.alias:GetText() == "(Kiki)"
+            and first.activities[1].label:GetText() == "PvP" and not first.activities[1].link:IsShown()
+            and not first.diff:IsShown() and first.level:GetText() == "" and not first.activities[3]:IsShown()
+            and first.details:GetText() == "" and first.interest:IsShown(),
+            "sharing works without Nearby and omits unavailable level and zone")
+        check(centredHeader(first), "without a level, class or zone the title alone is centred on the crest")
+        plan("Kael Dornhain-Realm", "dungeon")
+        check(not first.suggest:IsShown(), "a missing live level hides the suggestion")
+        plan("Kael Dornhain-Realm", "pvp")
+        mock.Click(first.whisper)
         check(mock.calls[#mock.calls][1] == "ChatFrameUtil.SendTell" and mock.calls[#mock.calls][2] == "Kael Dornhain-Realm",
             "and the whisper goes to them with their realm")
         enable("nearbyFriends")
         mock.Advance(0.1)
-        mock.Click(rows[1].interest)
+        mock.Click(first.interest)
         mock.Advance(0.1)
-        check(told[#told] == "Kael Dornhain-Realm:1~I" and readiness.Interested("Kael Dornhain-Realm") and rows[1].interest.lit,
-            "the hand tells them the player would come along, and stays lit")
-        ns:Fire("FRIEND_INTEREST", "Mira Sturmfeder")
-        mock.Advance(0.1)
-        local fans = window.rail.cards[1]
-        check(fans.title:GetText() == ns.L.ui_ready_fans_title and fans.rows[1].name:GetText() == "Mira Sturmfeder"
-            and card.line:GetText() == "Mira would like to join.", "who would come along: in the rail and on the card")
+        check(told[#told] == "Kael Dornhain-Realm:1~I" and readiness.Interested("Kael Dornhain-Realm")
+            and first.interest.tip == ns.L.ui_ready_interested and not first.interest.ground.state
+            and first.interest.label:GetText() == ns.L.ui_ready_interest,
+            "sent interest stays visible as a confirmation")
+        local replies = #told
+        mock.Click(first.interest)
+        check(#told == replies, "interest is sent once")
+        local fans = card
+        check(fans.rows[1]:GetParent() == card and fans.rows[1].name:GetText() == "Mira Sturmfeder"
+            and card.line:GetText() == ns.L.ui_ready_fans_title and card.line:IsShown() and card.divider:IsShown()
+            and card.line.mockPoint[2] == fans.rows[1] and card:GetHeight() == 48 + fans.rows[1]:GetHeight(),
+            "the first reply shares a row with its heading")
         check(pageTab("Readiness").count:IsShown() and pageTab("Readiness").count:GetText() == "1"
             and not pageTab("Nearby").count:IsShown(), "the tab counts who is up for something: " .. pageTab("Readiness").count:GetText())
         check(fans.rows[1].actions[1]:IsShown() and fans.rows[1].actions[1].tip == "Whisper"
@@ -7205,19 +7538,30 @@ do
         mock.Advance(0.1)
         local second = ns.FellowService.SamplePerson(2).name
         local demoRow
-        for _, row in ipairs(rows) do
+        for _, row in ipairs(cards) do
             if row:IsShown() and row.name:GetText() == second then
                 demoRow = row
             end
         end
         check(lastChat():find("3 sample friends are up for something now.", 1, true) ~= nil
-            and window.nearby.sections[1].title:GetText():find("^Up for something  ·  4") ~= nil
-            and demoRow and demoRow.sub:GetText():find("Questing", 1, true) ~= nil
+            and grid.filters[1].label:GetText() == "Everyone  ·  4"
+            and demoRow and demoRow.activities[1].label:GetText() == "Questing"
+            and demoRow.activities[1].link:IsShown() and demoRow.activities[1].match:IsShown()
+            and not card.rows[1].divider:IsShown() and card.rows[2].divider:IsShown()
+            and demoRow.age:GetText() == "1 h" and demoRow.clock:IsShown()
             and #readiness.Fans() == 2 and #told == sent,
             "/fam readiness demo: three sample friends up for something, one more interested, nothing sent")
+        check(cards[3].mockPoint[4] == 608 and cards[3].mockPoint[4] + cards[3]:GetWidth() == grid:GetWidth()
+            and cards[3].mockPoint[5] == first.mockPoint[5] and cards[3]:GetHeight() == first:GetHeight()
+            and cards[2]:GetHeight() == first:GetHeight() and cards[4].mockPoint[4] == 0
+            and cards[4].mockPoint[5] == first.mockPoint[5] - first:GetHeight() - 12
+            and cards[4]:GetWidth() == first:GetWidth(),
+            "three equal-height cards fill the row and a fourth starts a new row at the same width")
         check(pageTab("Readiness").count:GetText() == "4", "the tab's number counts them too")
+        check(badge.count:GetText() == "4" and badge.tip == "4 friends or guildmates are ready.",
+            "the badge includes sample plans and uses the plural")
         local sampleFan
-        for _, row in ipairs(window.rail.cards[1].rows) do
+        for _, row in ipairs(card.rows) do
             if row:IsShown() and row.name:GetText() == ns.FellowService.SamplePerson(4).name then
                 sampleFan = row
             end
@@ -7231,21 +7575,67 @@ do
         check(#mock.calls == calls, "a sample's whisper and invitation do nothing")
         mock.Click(demoRow.interest)
         mock.Advance(0.1)
-        check(readiness.Interested(second) and demoRow.interest.lit and #told == sent,
+        check(readiness.Interested(second) and demoRow.person.interested and #told == sent,
             "the hand on a sample friend only lights up")
+        plan("Lysa Morgentau", "chat,craft,level")
+        for _, language in ipairs({ "deDE", "esES", "frFR", "itIT", "enUS" }) do
+            ns:SetOption("general", "language", language)
+            mock.Advance(0.1)
+            check(grid.title:GetText() == ns.L.ui_ready_plans and grid.filters[7]:IsShown(),
+                language .. ": all six activities and the overall filter")
+            for _, tile in ipairs(cards) do
+                if tile:IsShown() and tile.person.demo then
+                    check(tile.age:IsShown() and tile.age:GetText():find(ns.L.ui_unit_hours, 1, true),
+                        language .. ": sample age uses the active language")
+                end
+            end
+            for _, chip in ipairs(grid.filters) do
+                check(chip.mockPoint[4] + chip:GetWidth() <= grid:GetWidth()
+                    and chip:GetWidth() >= ns.UI.TextWidth(chip.label) + 41, language .. ": filter fits its label and grid")
+            end
+            for _, tile in ipairs(cards) do
+                check(tile.interest:GetWidth() + tile.whisper:GetWidth() + tile.story:GetWidth() + 48 <= tile:GetWidth(),
+                    language .. ": all three actions fit in the footer")
+            end
+        end
+        ns:SetOption("general", "language", "auto")
+        plan("Lysa Morgentau", nil)
         SlashCmdList.FAMULUS("readiness demo clear")
         mock.Advance(0.1)
         check(lastChat():find("Removed the readiness of 3 sample friends.", 1, true) ~= nil
-            and window.nearby.sections[1].title:GetText():find("^Up for something  ·  1") ~= nil and #readiness.Fans() == 1,
+            and badge.count:GetText() == "1"
+            and not grid.filters[1]:IsShown() and #readiness.Fans() == 1 and not card.rows[2]:IsShown(),
             "and clear takes them away again, the real ones stay")
         mock.Click(card.second)
         mock.Advance(0.1)
         check(readiness.Own() == nil and told[#told] == "all:1~B~~" and card.title:GetText() == "What are you up for right now?",
             "ended: told, and the card asks again")
+        local clock = GetServerTime
+        GetServerTime = nil
+        readiness.Set({ "quest" })
+        mock.Advance(0.1)
+        plan("Kael Dornhain-Realm", "pvp", nil, server)
+        check(not first.age:IsShown() and not first.clock:IsShown() and not readiness.ticker,
+            "unavailable server time leaves a friend's card without an age")
+        check(not readiness.Own().updatedAt and told[#told] == "all:1~B~quest~", "without server time the old format still works")
+        GetServerTime = clock
+        ns:Fire("FRIEND_HELLO", "Mira Sturmfeder")
+        check(told[#told] == "Mira Sturmfeder:1~B~quest~", "a hello does not invent an age for an older saved plan")
+        mock.state.serverTime = mock.SECRET
+        readiness.Set({ "pvp" })
+        check(told[#told] == "all:1~B~pvp~", "a secret clock value is neither used nor sent")
+        mock.state.serverTime = nil
+        readiness.Set({ "pvp" })
+        check(told[#told] == "all:1~B~pvp~~" .. GetServerTime(), "an empty dungeon field preserves the timestamp")
+        badge.scripts.OnEnter(badge)
+        plan("Kael Dornhain-Realm", nil)
+        check(not badge:IsShown() and not ns.UI.tip:IsShown() and campfire.label.mockPoint[5] == 0,
+            "when the last plan ends the shortcut disappears and the title returns to the centre")
+        plan("Kael Dornhain-Realm", "pvp")
         enable("readiness", false)
         sharing.enabled, sharing.Tell, sharing.TellAll = real[1], real[2], real[3]
         mock.Advance(0.1)
-        check(card:IsShown() and card.text:GetText() == "Turn on “Readiness” in " .. ns.UI.Colored("accent", "Settings » Campfire")
+        check(not badge:IsShown() and card:IsShown() and card.text:GetText() == "Turn on “Readiness” in " .. ns.UI.Colored("accent", "Settings » Campfire")
             .. " to let friends know what you’d like to do."
             and not card.primary:IsShown(), "switched off, the card says how to switch it on: " .. card.text:GetText())
         mock.Advance(65) -- the wait for the new texts' fonts ends

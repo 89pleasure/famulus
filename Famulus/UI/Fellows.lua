@@ -540,7 +540,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Nearby: friends and guild who are online, in sections ("Here in Tanaris",
--- "Similar level", "Also online", "Out of reach"), each a list. UI/Window/Areas/Readiness.lua builds
+-- "Similar level", "Also online", "Out of reach"), each a list. UI/Window/Areas/Nearby.lua builds
 -- the model.
 --
 --   local list = UI.NearbyList(parent)
@@ -564,6 +564,7 @@ end
 ---------------------------------------------------------------------------
 
 local NEAR_ROW = 52
+local NEAR_TEXT_GAP = 4
 local NEAR_COLUMNS = { level = 0.45, place = 0.56, bond = 0.73 } -- share of the width
 local SECTION_SPACE = 22 -- between two sections
 local NEAR_FAINT = 0.6 -- a row of someone out of reach
@@ -583,10 +584,9 @@ local function CreateNearRow(list)
     row.crest = UI.Crest(row, 36)
     row.crest:SetPoint("LEFT", 14, 0)
     row.name = UI.Text(row, 13, "text", "medium")
-    row.name:SetPoint("TOPLEFT", row.crest, "TOPRIGHT", 12, -1)
     row.name:SetWordWrap(false)
     row.sub = UI.Text(row, 11, "textMuted")
-    row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -4)
+    row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -NEAR_TEXT_GAP)
     row.sub:SetWordWrap(false)
     row.level = UI.Text(row, 12, "textDim", "medium")
     row.level:SetJustifyV("MIDDLE")
@@ -648,8 +648,17 @@ local function FillNearRow(row, person, first, width)
     row:SetAlpha(person.out and NEAR_FAINT or 1)
     row.crest:SetPerson(person.name, person.class)
     row.crest:SetProgress(person.progress or 0)
+    local textWidth = width * NEAR_COLUMNS.level - 72
+    row.name:SetWidth(textWidth)
+    row.sub:SetWidth(textWidth)
     row.name:SetText(person.label or person.name)
     row.sub:SetText(person.sub or "")
+    local textHeight = row.name:GetStringHeight()
+    if person.sub and person.sub ~= "" then
+        textHeight = textHeight + NEAR_TEXT_GAP + row.sub:GetStringHeight()
+    end
+    row.name:ClearAllPoints()
+    row.name:SetPoint("TOPLEFT", row.crest, "RIGHT", 12, textHeight / 2)
     UI.Ink(row.sub, person.ready and "accent" or "textMuted")
     local interest = person.interest
     row.interest:SetShown(interest ~= nil)
@@ -659,8 +668,6 @@ local function FillNearRow(row, person, first, width)
         row.interest.ground:Set(interest.lit and "chosen" or nil)
         UI.Tint(row.interest.icon, interest.lit and "accent" or "textMuted")
     end
-    row.name:SetWidth(width * NEAR_COLUMNS.level - 72)
-    row.sub:SetWidth(width * NEAR_COLUMNS.level - 72)
     local famulus = person.famulus
     row.famulus:SetShown(famulus ~= nil)
     if famulus then
