@@ -51,19 +51,7 @@ local function KnowExplored()
         and exploration and exploration.GetExploredMapTextures) then
         return true -- this client cannot tell; nothing to wait for
     end
-    local id, root = map.GetBestMapForUnit("player"), nil
-    for _ = 1, 8 do
-        local info = id and map.GetMapInfo(id)
-        if not info then
-            break
-        end
-        root, id = info.mapID or id, info.parentMapID
-        if not id or id == 0 then
-            break
-        end
-    end
-    local zoneType = Enum and Enum.UIMapType and Enum.UIMapType.Zone
-    local zones = root and map.GetMapChildrenInfo(root, zoneType, true)
+    local zones = ns.WorldZones()
     if type(zones) ~= "table" or #zones == 0 then
         return false
     end

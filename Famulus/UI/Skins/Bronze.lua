@@ -155,8 +155,9 @@ UI.skins.bronze = {
     -- The game's tooltip: its border round the card's ground, darkened
     -- (gameEdge). "chosen": the border in gold; "none": not drawn.
     card = {
-        Draw = function(frame)
-            local look = { frame = frame, parts = NineSlice(frame, "TooltipDefaultLayout") }
+        Draw = function(frame, opts)
+            local look = { frame = frame, parts = NineSlice(frame, "TooltipDefaultLayout"),
+                edge = opts.tooltip and "gameArt" or "gameEdge" }
             if frame.Center then
                 UI.Tint(frame.Center, "card")
             end
@@ -166,7 +167,7 @@ UI.skins.bronze = {
             for _, part in ipairs(look.parts) do
                 part:SetShown(state ~= "none")
             end
-            TintEdges(look.frame, state == "chosen" and "accent" or "gameEdge")
+            TintEdges(look.frame, state == "chosen" and "accent" or look.edge)
         end,
     },
 

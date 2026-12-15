@@ -21,6 +21,8 @@ the index there says which file it is in.
   of the client's font object, and on an English or German client that file has Latin-1 only
   (no ł, ę, ż, no Cyrillic); the font object's family with its other alphabets is lost. The
   stand-in while Commissioner loads (`STANDARD_TEXT_FONT`) is such a file too.
+- **German terminology:** Use “Level” and “Levelaufstieg” throughout the German
+  addon and website, including previews and sample text. Use “Rang” for a bond tier.
 - **Which language speaks:** the option "Language" (`general.language`, default "auto" = the
   client's `GetLocale()`). `enGB` speaks English, `esMX` Spanish (`SAME_AS` in
   `Core/Locale.lua`). WoW has no Polish or Ukrainian client: those players use another one
@@ -52,8 +54,10 @@ the index there says which file it is in.
   language they lack. Not in them: U+02BC, the Ukrainian apostrophe as a letter; write ’. The
   game's fonts (the pictures of chat, tooltip and menu) are font families with Cyrillic.
 - **Writing the texts** (the rules the translations follow):
-  - Put guild play first when describing Famulus and its shared features. Distinguish guildmates,
-    reciprocal WoW friends and Battle.net friends when their access to a feature differs.
+  - In general addon copy, use “other players” (German “Mitspieler”) for guildmates
+    and friends together. Keep the specific groups in settings, sharing disclosures,
+    eligibility rules and cleanup confirmations. Distinguish reciprocal WoW friends
+    from Battle.net friends where their access differs.
   - The placeholders of enUS, in the same order. No `%1$s`: the client knows it, the mock's Lua
     does not.
   - No gendered forms for the player or other people: friends' events in the present tense

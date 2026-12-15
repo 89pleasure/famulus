@@ -1,10 +1,11 @@
 -- Readiness: the player's plan and replies, then activity filters and
--- three cards per row. Sharing supplies the plans even without Nearby.
+-- three columns of cards. Sharing supplies the plans even without Nearby.
 
 local _, ns = ...
 local L = ns.L
 local UI = ns.UI
 local O = UI.Options
+local Quests = ns.ReadinessQuestService
 
 ---------------------------------------------------------------------------
 -- Readiness: the player's own at the top of the campfire, set with chips
@@ -23,7 +24,6 @@ local function ReadinessLabels()
         edit = L.ui_ready_edit,
         stop = L.ui_ready_stop,
         show = L.ui_ready_show,
-        save = L.ui_ready_show,
         cancel = L.ui_ready_cancel,
     }
 end
@@ -37,6 +37,21 @@ local function Has(list, value)
     return false
 end
 
+local function LevelRange(low, high)
+    if ns.IsSecret(low) or ns.IsSecret(high) or type(low) ~= "number" or type(high) ~= "number"
+        or low < 1 or high < low then return end
+    if low == high then return L.ui_ready_level:format(low) end
+    return L.ui_near_range:format(low, high)
+end
+
+local function DestinationDetail(range, count)
+    if count and count > 0 then
+        if range then return range .. " · " .. ns.Plural("ui_ready_quests", count):format(count) end
+        return ns.Plural("ui_ready_open_quests", count):format(count)
+    end
+    return range
+end
+
 local function OwnPlan()
     local readiness = Readiness()
     local labels = ReadinessLabels()
@@ -48,11 +63,13 @@ local function OwnPlan()
         return { mode = "note", title = L.ui_ready_empty, text = L.ui_ready_needs_sharing, labels = labels }
     end
     local own, draft = readiness.Own(), O.readinessDraft
+    labels.save = own and L.ui_ready_save_changes or L.ui_ready_show
     local function Edit()
         local from = readiness.Own()
         O.readinessDraft = {
             kinds = from and { unpack(from.kinds) } or {},
             dungeon = from and from.dungeon,
+            zone = from and from.zone,
         }
         O.Render()
     end
@@ -85,14 +102,42 @@ local function OwnPlan()
             list[#list + 1] = draft.dungeon
         end
         for _, map in ipairs(list) do
-            dungeons[#dungeons + 1] = { id = map, label = readiness.DungeonName(map) or tostring(map), icon = "shield", on = draft.dungeon == map }
+            local quests = readiness.DungeonQuests(map)
+            local range = LevelRange(readiness.DungeonRange(map))
+            dungeons[#dungeons + 1] = {
+                id = map, label = readiness.DungeonName(map) or tostring(map), icon = "shield", on = draft.dungeon == map,
+                detail = DestinationDetail(range, quests and #quests),
+            }
         end
+    end
+    local zones
+    if Has(draft.kinds, "quest") then
+        zones = { { id = 0, label = L.ui_ready_any_zone, icon = "flag", on = not draft.zone } }
+        local found
+        for _, zone in ipairs(Quests.Zones(readiness.QuestIndex())) do
+            local range = LevelRange(ns.ReadinessLevelService.Zone(zone.id, zone.name))
+            zones[#zones + 1] = { id = zone.id, label = zone.name, detail = DestinationDetail(range, zone.count),
+                icon = "flag", on = draft.zone == zone.id }
+            found = found or draft.zone == zone.id
+        end
+        if draft.zone and not found then
+            draft.zone, zones[1].on = nil, true
+        end
+    end
+    local summary = {}
+    for i, kind in ipairs(draft.kinds) do
+        summary[i] = { icon = readiness.ICONS[kind], label = readiness.Activity(kind, draft.dungeon, draft.zone) }
     end
     return {
         mode = "edit",
+        zones = zones,
+        onZone = function(id)
+            draft.zone = id ~= 0 and id or nil
+            O.Render()
+        end,
         kinds = kinds,
         dungeons = dungeons,
-        summary = #draft.kinds > 0 and readiness.Text(draft) or L.ui_ready_pick,
+        summary = summary,
         canSave = #draft.kinds > 0,
         labels = labels,
         onKind = function(kind)
@@ -110,6 +155,8 @@ local function OwnPlan()
                 end
             end
             draft.kinds = list
+            if not Has(list, "quest") then draft.zone = nil end
+            if not Has(list, "dungeon") then draft.dungeon = nil end
             O.Render()
         end,
         onDungeon = function(map)
@@ -118,7 +165,7 @@ local function OwnPlan()
         end,
         onSave = function()
             O.readinessDraft = nil
-            readiness.Set(draft.kinds, draft.dungeon)
+            readiness.Set(draft.kinds, draft.dungeon, draft.zone)
             O.Render()
         end,
         onCancel = function()
@@ -186,8 +233,25 @@ end
 local function Activities(readiness, plan, own)
     local activities, shared, priority = {}, 0, 0
     for _, kind in ipairs(plan.kinds) do
-        local text = readiness.Activity(kind, plan.dungeon)
+        local text = readiness.Activity(kind, plan.dungeon, plan.zone)
+        local range
+        if kind == "dungeon" and plan.dungeon then
+            range = LevelRange(readiness.DungeonRange(plan.dungeon))
+        elseif kind == "quest" and plan.zone then
+            range = LevelRange(ns.ReadinessLevelService.Zone(plan.zone, Quests.ZoneName(plan.zone)))
+        end
+        local ids = kind == "quest" and plan.outdoor or kind == "dungeon" and plan.instance
+        local quests = ids and Quests.Shared(readiness.QuestIndex(), ids)
+        if plan.demo and not ids and (kind == "quest" or kind == "dungeon") then
+            local samples = ns.FellowService.DEMO_QUESTS
+            local titles = (samples[ns:GetLocaleCode()] or samples.enUS)[kind]
+            quests = {}
+            for i, title in ipairs(titles) do
+                quests[i] = { title = title, level = samples.levels[kind][i] }
+            end
+        end
         local match = own and Has(own.kinds, kind) and (kind ~= "dungeon" or own.dungeon == plan.dungeon)
+            and (kind ~= "quest" or own.zone == plan.zone)
         -- Keep the original order within both groups (at most three activities).
         if match then
             shared = shared + 1
@@ -200,7 +264,7 @@ local function Activities(readiness, plan, own)
         end
         table.insert(activities, match and shared or #activities + 1, {
             kind = kind, icon = readiness.ICONS[kind], shared = match,
-            label = text,
+            label = text, quests = quests, range = range,
         })
     end
     return activities, priority
@@ -231,9 +295,10 @@ local function ReadyPerson(readiness, name, plan, person, data, own)
     local class = person and person.class or plan.class or (fellow and fellow.class)
     local parts = {}
     local apart, diff = O.LevelApart(person, data)
-    local level = person and person.level and L.ui_ready_level:format(person.level)
+    local playerLevel = plan.demo and plan.level or (person and person.level)
+    local level = playerLevel and L.c_p_level:format(playerLevel)
     local gap
-    if level and data and data.level then
+    if person and level and data and data.level then
         local tone, note
         if apart <= 3 then
             tone, note = "levelClose", L.ui_ready_close
@@ -362,6 +427,7 @@ local function ReadinessModel()
             O.readyFilter = kind
             O.Render()
         end,
+        onToggleQuests = O.Render,
         onStory = O.ShowStoryOf,
         onInterest = readiness.Interest,
         onWhisper = function(row)

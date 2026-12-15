@@ -127,6 +127,15 @@ guild channel), only known fields; `|` and control characters are removed.
   timestamps leave the plan intact without an age. A timestamp change alone preserves interest
   and does not trigger a new live feed card. Ending a plan still sends `1~B~~`. No deadline
   has been sent since 2026-12-03.
+  - Optional last field (2026-12-14, mock only) `~zone:outdoorIDs:instanceIDs`. The zone
+    is a UI map ID. The two comma-separated lists contain only open quest IDs for
+    explicitly chosen destinations. No titles, objectives, character GUID or completed
+    quests travel. Recipients receive all these IDs and display the intersection locally.
+    Empty fields are allowed. A missing timestamp keeps its empty slot. Old clients
+    ignore this field. Encoding stops at whole IDs within 255 bytes.
+  - Readiness batches `QUEST_LOG_UPDATE` for half a second and compares the encoded
+    plan before broadcasting. A newer plan or end replaces any pending plan for
+    the same recipient, including during lockdown. No relay or quest history.
 - **Up for a group (since 2026-11-30; checked against the mock only):** `sharing.CanOffer(name)`
   (linked this session, `reactions` on) and `sharing.OfferGroup(name)` (sent at once, never kept
   for a later hello: an offer is for now) are what "Nearby" calls; the transport stays with

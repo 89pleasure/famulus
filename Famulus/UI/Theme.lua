@@ -459,6 +459,10 @@ function UI.Ink(fontString, token, alpha)
     Paint("ink", fontString, token, alpha)
 end
 
+local function ColoredText(text, r, g, b)
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), text)
+end
+
 -- A word in its own colour within a line ("Mage" in "Mage · Guild"), as the
 -- game's colour code. Only for fixed tokens (classes, factions): a word
 -- written this way does not follow a change of scheme. Without a word, nil.
@@ -466,8 +470,38 @@ function UI.Colored(token, text)
     if text == nil or text == "" then
         return text
     end
-    local r, g, b = UI.Color(token)
-    return string.format("|cff%02x%02x%02x%s|r", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), text)
+    return ColoredText(text, UI.Color(token))
+end
+
+function UI.QuestRewardName(name, quality)
+    local color = quality and ColorManager and ColorManager.GetColorDataForItemQuality
+        and ColorManager.GetColorDataForItemQuality(quality)
+    if color then
+        return ColoredText(name, color.r, color.g, color.b)
+    end
+    return name
+end
+
+-- Use the same player-relative difficulty as Forever's quest log. Fictional
+-- demo quests have a level but no ID to look up.
+function UI.QuestLevel(id, level)
+    local text = string.format("[%d]", level)
+    local color
+    if id and C_PlayerInfo and C_PlayerInfo.GetContentDifficultyQuestForPlayer and GetDifficultyColor then
+        local difficulty = C_PlayerInfo.GetContentDifficultyQuestForPlayer(id)
+        if not ns.IsSecret(difficulty) and difficulty ~= nil then
+            color = GetDifficultyColor(difficulty)
+        end
+    end
+    if ns.IsSecret(color) then return text end
+    if not color and GetQuestDifficultyColor then
+        color = GetQuestDifficultyColor(level)
+    end
+    if not ns.IsSecret(color) and color and not ns.IsSecret(color.r) and not ns.IsSecret(color.g)
+        and not ns.IsSecret(color.b) and color.r and color.g and color.b then
+        return ColoredText(text, color.r, color.g, color.b)
+    end
+    return text
 end
 
 -- A path through the window in a text, written {Settings » Appearance} in the
