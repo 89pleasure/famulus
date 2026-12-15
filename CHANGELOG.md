@@ -3,6 +3,34 @@
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
 That section becomes the changelog of the file on CurseForge and Wago.
 
+## 0.8.0
+
+Find quests you can do together, catch up on friends’ news and look back on each group
+in its own chapter.
+
+### Campfire
+- Under Campfire › Readiness, pick a zone or dungeon. See recommended levels and how
+  many open quests you have there before you choose.
+- Saving a specific destination shares the IDs of your character’s open quests there
+  with players who receive your plan. Save an existing plan again to start sharing.
+  Choosing any zone or any dungeon keeps that activity’s quest list private.
+- A friend’s card lists the quests you have in common. Expand the list to see them all
+  or hover over a title to check your objectives and progress.
+
+### Chronicle
+- Click the new event count in the sidebar to see what your friends have been up to.
+  A sparkle marks new entries, including ones that arrived late.
+- Filter the book by event type. Hour markers and simpler cards make it easier to
+  follow a session and spot the moments you’re looking for.
+- Open Groups to see who joined each run, where you went and how long you played.
+  Each chapter includes bosses, deaths and completed dungeons.
+- Learning Ghost Wolf now appears in a shaman’s journey.
+
+### Live feed and window
+- When several friends react the same way to an event within a minute, their names
+  share one live feed card. Offers of help stay separate so you can reply individually.
+- The close button now sits beside the tabs, leaving more room for content.
+
 ## 0.7.0
 
 Tell your guildmates and WoW friends what you’re up for and see who wants to join. The Campfire

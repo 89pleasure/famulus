@@ -15,7 +15,7 @@ local _, ns = ...
 local News = {}
 ns.NewsService = News
 
-News.RELEASE = "0.7.0"
+News.RELEASE = "0.8.0"
 -- One per piece of news: its kind (new, improved, fixed: ui_news_kind_<kind>),
 -- its icon (a name from UI.media) and the picture the news page shows for it
 -- (a scene of UI/Previews/, pointed at focus; without one the page shows only
@@ -23,7 +23,7 @@ News.RELEASE = "0.7.0"
 -- for the news page's rows, the whole text ui_news_<n>.
 News.ITEMS = {
     { kind = "new", icon = "fire", preview = "readiness" },
-    { kind = "improved", icon = "bell", preview = "feed", focus = "boss" },
+    { kind = "new", icon = "bell", preview = "friends" },
     { kind = "improved", icon = "people" },
 }
 News.COUNT = #News.ITEMS
