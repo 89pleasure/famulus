@@ -19,7 +19,7 @@
 --                         taken back); k=v
 --                         tells two entries of one second apart
 --   1~G                   up for a group (who is nearby)
---   1~B~<kinds>~<dungeon>[~<updatedAt>]  the sender's readiness
+--   1~B~<kinds>~<dungeon>[~<updatedAt>[~<zone>:<questIDs>:<dungeonQuestIDs>]]  the sender's readiness
 --                         (Modules/Campfire/Readiness.lua): kinds
 --                         "dungeon,quest", a dungeon's map ID or empty; no
 --                         kinds: ended
@@ -178,7 +178,7 @@ end
 local READY_KINDS = 3
 
 -- The optional trailing server time is ignored by older receivers.
-function Codec.EncodeReadiness(kinds, dungeon, updatedAt)
+function Codec.EncodeReadiness(kinds, dungeon, updatedAt, zone, outdoor, instance)
     if not kinds or #kinds == 0 then
         return table.concat({ VERSION, "B", "", "" }, "~")
     end
@@ -186,13 +186,40 @@ function Codec.EncodeReadiness(kinds, dungeon, updatedAt)
     if updatedAt then
         fields[5] = string.format("%d", updatedAt)
     end
-    return table.concat(fields, "~")
+    local base = table.concat(fields, "~")
+    if not zone and not instance then
+        return base
+    end
+    -- One optional field. Older readers stop at updatedAt. Only append
+    -- whole IDs, even if a future client allows a much larger quest log.
+    local text = base .. (updatedAt and "~" or "~~") .. (zone or "")
+    for _, ids in ipairs({ outdoor or {}, instance or {} }) do
+        text = text .. ":"
+        for i, id in ipairs(ids) do
+            local item = (i == 1 and "" or ",") .. id
+            if #text + #item > 254 then break end
+            text = text .. item
+        end
+    end
+    return text
+end
+
+local function QuestIDs(value)
+    local ids, seen = {}, {}
+    for token in string.gmatch(value, "[^,]+") do
+        local id = Codec.Int(token)
+        if id and id > 0 and not seen[id] then
+            ids[#ids + 1] = id
+            seen[id] = true
+        end
+    end
+    return ids
 end
 
 -- Untrusted: only plain words of letters, three at most. A kind this
 -- version does not know is kept here; the feature leaves it out.
 -- Returns nil for a readiness that ended.
-function Codec.DecodeReadiness(kinds, dungeon, updatedAt)
+function Codec.DecodeReadiness(kinds, dungeon, updatedAt, quests)
     local list = {}
     for kind in string.gmatch(kinds or "", "[^,]+") do
         if #list < READY_KINDS and #kind <= 12 and string.match(kind, "^%l+$") then
@@ -202,7 +229,19 @@ function Codec.DecodeReadiness(kinds, dungeon, updatedAt)
     if #list == 0 then
         return nil
     end
-    return { kinds = list, dungeon = Codec.Int(dungeon), updatedAt = Codec.Int(updatedAt) }
+    local plan = { kinds = list, dungeon = Codec.Int(dungeon), updatedAt = Codec.Int(updatedAt) }
+    local zone, outdoor, instance = string.match(quests or "", "^(%d*):([%d,]*):([%d,]*)$")
+    if zone then
+        local id = Codec.Int(zone)
+        for _, kind in ipairs(list) do
+            if kind == "quest" and id and id > 0 and id < 2147483648 then
+                plan.zone, plan.outdoor = id, QuestIDs(outdoor)
+            elseif kind == "dungeon" and plan.dungeon then
+                plan.instance = QuestIDs(instance)
+            end
+        end
+    end
+    return plan
 end
 
 function Codec.EncodeInterest()

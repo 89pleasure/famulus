@@ -259,7 +259,7 @@ end
 -- A lane of the queue: first come, first served. others: how many of the
 -- waiting messages carry no own entry; only they count against max.
 local function NewLane(max)
-    return { head = 1, tail = 0, max = max, others = 0 }
+    return { head = 1, tail = 0, max = max, others = 0, plans = {} }
 end
 
 local nowLane, laterLane = NewLane(MAX_NOW), NewLane(MAX_LATER)
@@ -398,6 +398,9 @@ local function Flush()
         if not item.t then
             lane.others = lane.others - 1
         end
+        if lane.plans[item.key] == item then
+            lane.plans[item.key] = nil
+        end
         lane[lane.head] = nil
         lane.head = lane.head + 1
         if continueFrom and item.relay then
@@ -423,6 +426,13 @@ local function Queue(key, text, channel, urgent, entryTime, always)
     if not text or (type(text) == "string" and #text > 255) then
         return
     end
+    -- A later plan (including an end) supersedes pending quest IDs even
+    -- during a lockdown or when the lane has no room for another message.
+    local plan = urgent and key and Codec.KindOf(text) == "B"
+    if plan and lane.plans[key] then
+        lane.plans[key].text = text
+        return lane.plans[key]
+    end
     if not (entryTime or always) and lane.others >= lane.max then
         Trace("turned away %s to %s: the queue is full", Codec.KindOf(text), Tag(key))
         return
@@ -433,6 +443,7 @@ local function Queue(key, text, channel, urgent, entryTime, always)
     local item = { key = key, text = text, channel = channel, t = entryTime }
     lane.tail = lane.tail + 1
     lane[lane.tail] = item
+    if plan then lane.plans[key] = item end
     if not sharing.ticker then
         sharing:StartTicker(SEND_INTERVAL, Flush)
     end
@@ -718,8 +729,8 @@ end
 
 -- A friend's readiness ("1~B~...", Modules/Campfire/Readiness.lua), nil when
 -- it ended; the feature decides what to show.
-function handlers.B(key, kinds, dungeon, updatedAt)
-    ns:Fire("FRIEND_READINESS", online[key], Codec.DecodeReadiness(kinds, dungeon, updatedAt))
+function handlers.B(key, kinds, dungeon, updatedAt, quests)
+    ns:Fire("FRIEND_READINESS", online[key], Codec.DecodeReadiness(kinds, dungeon, updatedAt, quests))
 end
 
 -- A friend would come along with the player's readiness ("1~I").

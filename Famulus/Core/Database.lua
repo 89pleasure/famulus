@@ -240,6 +240,8 @@ local MIGRATIONS = {
             end
         end
     end, character = RenameSections },
+    -- 6: retire the temporary Group Finder catalogue snapshots.
+    { account = function(db) db.devLfg = nil end },
 }
 ns.MIGRATIONS = MIGRATIONS
 ns.DATA_VERSION = #MIGRATIONS

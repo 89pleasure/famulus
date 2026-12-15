@@ -45,7 +45,7 @@ for name in
     SetClampedToScreen SetMovable RegisterForDrag RegisterForClicks
     StartMoving StopMovingOrSizing SetColorTexture SetTexture SetTexCoord
     SetVertexColor SetShadowOffset SetShadowColor SetTextColor
-    SetJustifyH SetJustifyV SetWordWrap SetSpacing SetAutoFocus SetMaxLetters
+    SetJustifyV SetWordWrap SetSpacing SetAutoFocus SetMaxLetters
     EnableMouseWheel SetScrollChild AddMessage AddLine
     AddDoubleLine SetOwner
     SetGradient SetHorizTile SetVertTile
@@ -59,6 +59,10 @@ do
 end
 
 local Widget = {}
+
+function Widget:SetJustifyH(alignment)
+    self.mockJustifyH = alignment
+end
 
 -- Keeps the last anchor, so that tests can compare where things stand
 -- (mockPoint = { point, relativeTo, relativePoint, x, y }).
@@ -887,7 +891,11 @@ C_Map = {
         elseif around and mapID == 2 then
             return { mapID = 2, name = around, mapType = 3, parentMapID = 900 }
         end
-        local named = ({ [1450] = "Moonglade", [1416] = "Alterac Mountains" })[mapID]
+        if mapID >= 101 and mapID <= 104 then
+            local zone = C_Map.GetMapChildrenInfo(900)[mapID - 100]
+            return { mapID = mapID, name = zone.name, mapType = 3, parentMapID = 900 }
+        end
+        local named = ({ [1450] = "Moonglade", [1416] = "Alterac Mountains", [1431] = "Duskwood" })[mapID]
         if named then
             return { mapID = mapID, name = named, mapType = 3, parentMapID = 0 }
         end
@@ -1069,7 +1077,11 @@ C_QuestLog = {
     end,
     GetInfo = function(index)
         local id = (mock.state.quests or {})[index]
+        if type(id) == "table" then return id end
         return id and { questID = id, isHeader = false } or nil
+    end,
+    IsComplete = function(id)
+        return mock.state.completed and mock.state.completed[id] or false
     end,
     IsUnitOnQuest = function(unit, questID)
         local member = GroupMember(unit)

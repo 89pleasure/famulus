@@ -390,6 +390,8 @@ do
     check(ns.MigrateSaved(old, "account") == old, "an old file is migrated in place")
     check(old.dataVersion == ns.DATA_VERSION, "an old file without a version runs up to the current one")
     check(old.journal == nil, "step 1 drops the removed journal")
+    local probe = ns.MigrateSaved({ dataVersion = 5, devLfg = { "sample" }, dev = true }, "account")
+    check(probe.devLfg == nil and probe.dev, "retiring the catalogue probe keeps developer mode enabled")
     check(old.profile.general.accent == "ember" and old.seen == true, "migrating keeps the player's settings")
 
     local newer = { dataVersion = ns.DATA_VERSION + 1, journal = { "kept" } }
@@ -3844,6 +3846,7 @@ do
         enable("readiness")
         mock.sent = {}
         local published = GetServerTime()
+        sharing.TellAll("1~B~quest~~~103:101,56:")
         check(readiness.Set({ "dungeon", "chat", "pvp", "level" }, 36), "a readiness is set")
         mock.Advance(1)
         local own = readiness.Own()
@@ -3889,6 +3892,11 @@ do
         check(#Feed.Shown() == 0 and readiness.Interested("Jaina Proudmoore")
             and readiness.Of("Jaina Proudmoore").updatedAt == published,
             "a timestamp alone does not repeat the card or clear interest")
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~dungeon,quest~36~" .. published .. "~::386,386,0,387",
+            "WHISPER", "Jaina Proudmoore")
+        check(table.concat(readiness.Of("Jaina Proudmoore").instance, ",") == "386,387"
+            and #Feed.Shown() == 0 and readiness.Interested("Jaina Proudmoore"),
+            "quest changes preserve interest and carry distinct dungeon IDs through sharing")
         for _, invalid in ipairs({ "0", "7", "-10", "1e9", "NaN", "99999999999", tostring(GetServerTime() + 3600) }) do
             mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~dungeon,quest~36~" .. invalid, "WHISPER", "Jaina Proudmoore")
             local plan = readiness.Of("Jaina Proudmoore")
@@ -7187,7 +7195,7 @@ do
         mock.Advance(0.1)
         local card = window.readiness
         check(card:IsShown() and card.title:GetText() == "What are you up for right now?" and card.primary:IsShown()
-            and card.primary.label:GetText() == "Show readiness", "switched on, the campfire asks what the player is up for")
+            and card.primary.label:GetText() == "Post plan", "switched on, the campfire asks what the player is up for")
         mock.Click(card.primary)
         mock.Advance(0.1)
         check(card.kindChips[6]:IsShown() and card.primary.disabled and not card.title:IsShown(),
@@ -7195,19 +7203,62 @@ do
         mock.Click(card.kindChips[1])
         mock.Advance(0.1)
         check(card.dungeonChips[1].on and card.dungeonChips[1].label:GetText() == "Any"
-            and card.dungeonChips[2].label:GetText() == "Gnomeregan" and card.dungeonChips[6]:IsShown() and not card.dungeonChips[7],
-            "a dungeon: any, or five made for about the player's level: " .. card.dungeonChips[2].label:GetText())
+            and card.dungeonChips[2].label:GetText() == "Gnomeregan" and card.dungeonChips[2].detail:GetText() == "Level 29–38"
+            and not card.dungeonChips[1].detail
+            and card.dungeonChips[8]:IsShown() and card.dungeonChips[8].id == 70,
+            "dungeon choices include all nearby levels even with the new Forever instances")
+        for _, language in ipairs({ "deDE", "esES", "frFR", "itIT", "enUS", "auto" }) do
+            ns:SetOption("general", "language", language)
+            mock.Advance(0.1)
+            local chip = card.dungeonChips[2]
+            local detail = chip.detail
+            check(detail:GetText() == ns.L.ui_near_range:format(29, 38) and detail.mockJustifyH == "LEFT"
+                and detail.mockPoint[2] == chip.label.mockPoint[2]
+                and chip.label.mockPoint[3] - detail.mockPoint[3] == chip.label:GetStringHeight() + 4
+                and ns.UI.TextWidth(detail) <= detail:GetWidth(),
+                language .. ": dungeon levels line up below the title without an empty quest count")
+        end
         mock.Click(card.dungeonChips[2])
         mock.Click(card.kindChips[2])
         mock.Advance(0.1)
-        check(card.summary:GetText() == "Gnomeregan, Questing" and not card.primary.disabled,
-            "what it will say stands below: " .. card.summary:GetText())
+        check(card.summary[1].label:GetText() == "Gnomeregan" and card.summary[2].label:GetText() == "Questing"
+            and card.summary[1].icon:IsShown() and card.summary[2].icon:IsShown() and not card.primary.disabled,
+            "the preview lists the selected activities and their icons in order")
+        local split = math.floor(card:GetWidth() * 0.7)
+        check(card.split:IsShown() and not card.divider:IsShown()
+            and card.kindChips[3].mockPoint[4] + card.kindChips[3]:GetWidth() <= split
+            and card.summary[1].mockPoint[4] > split and card.noticeIcon.mockPoint[4] > split
+            and card.primary:GetWidth() == card:GetWidth() - split - 32
+            and card.second:GetWidth() == card.primary:GetWidth()
+            and card.primary.label:GetText() == "Post plan"
+            and card.second.mockPoint[1] == "BOTTOMRIGHT" and card.second.mockPoint[5] == 16
+            and card.primary.mockPoint[1] == "BOTTOMRIGHT"
+            and card.primary.mockPoint[5] == 16 + card.second:GetHeight() + 8
+            and card:GetHeight() - card.primary.mockPoint[5] - card.primary:GetHeight()
+                >= -card.noticeIcon.mockPoint[5] + card.notice:GetStringHeight() + 16,
+            "choices stay left, while the summary, disclosure and stacked actions fit the right column")
+        do
+            local names = mock.state.instanceNames
+            local normalHeight = card.dungeonChips[2]:GetHeight()
+            mock.state.instanceNames = { [90] = "A very long localized dungeon name that needs several lines" }
+            mock.Click(card.kindChips[3])
+            mock.Advance(0.1)
+            check(card.dungeonChips[2]:GetHeight() > normalHeight and card.dungeonChips[1]:GetHeight() == card.dungeonChips[2]:GetHeight()
+                and card.summary[1]:GetHeight() > 18 and card.summary[3]:IsShown(),
+                "long destinations grow the chip row and the preview independently")
+            mock.state.instanceNames = names
+            mock.Click(card.kindChips[3])
+            mock.Advance(0.1)
+            check(not card.summary[3]:IsShown() and card.dungeonChips[2]:GetHeight() == normalHeight,
+                "shorter selections release the extra height and hide unused preview rows")
+        end
         mock.Click(card.primary)
         mock.Advance(0.1)
         local own = readiness.Own()
         check(own and own.dungeon == 90 and own.updatedAt and told[#told] == "all:1~B~dungeon,quest~90~" .. own.updatedAt,
             "shown: kept and told to everyone whose Famulus answered: " .. tostring(told[#told]))
-        check(card.title:GetText() == ns.L.ui_ready_title and card.text:GetText() == "Gnomeregan, Questing"
+        check(not card.split:IsShown() and not card.summary[1]:IsShown() and not card.headings[4]:IsShown()
+            and card.title:GetText() == ns.L.ui_ready_title and card.text:GetText() == "Gnomeregan, Questing"
             and card.second.label:GetText() == "End" and card.third.label:GetText() == "Change",
             "then the card says what, with end and change: " .. card.text:GetText())
         check(not window.nearby:IsShown() and visibleRows()[1] and visibleRows()[1].label:GetText() == ns.L.ui_ready_strip_none
@@ -7238,10 +7289,10 @@ do
         check(pageTab("Nearby").selected, "the rest of the Campfire button still opens the last tab")
         mock.Click(navButton("Aliases"))
         badge.scripts.OnEnter(badge)
-        check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "1 friend or guildmate is ready."
+        check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "1 player is ready."
             and ns.UI.tip.note:GetText() == ns.L.ui_ready_open_tab, "the badge explains its count and shortcut")
         plan("Mira Sturmfeder", "quest")
-        check(ns.UI.tip.text:GetText() == "2 friends or guildmates are ready.",
+        check(ns.UI.tip.text:GetText() == "2 players are ready.",
             "an open tooltip follows changes to the number of plans")
         plan("Mira Sturmfeder", nil)
         mock.Click(badge)
@@ -7273,6 +7324,9 @@ do
             and first.details:GetText():find("Tanaris") and not first.details:GetText():find("Kael")
             and not first.story:IsShown() and not first.crest.tip, "a full card, without a story or bond for a stranger")
         check(centredHeader(first), "the name and details share the vertical centre of the class crest")
+        check(first.openDivider.mockPoint[3] == first.open.mockPoint[3] - first.open:GetStringHeight() - 8
+            and first.activities[1].mockPoint[3] == first.openDivider.mockPoint[3] - 8,
+            "the divider has equal space below Open to and above the first activity")
         check(#grid.model.filters == 0 and first.mockPoint[5] == -grid.title:GetStringHeight() - 10,
             "a single plan needs neither filters nor a gap for them")
         check(first.interest.ground.state == "chosen" and not first.whisper.ground.state
@@ -7371,7 +7425,7 @@ do
             and first.activities[2].label:GetText() == "Gnomeregan"
             and first.activities[1].match:IsShown() and first.activities[2].match:IsShown()
             and first.activities[1].link:IsShown() and first.activities[2].link:IsShown()
-            and not first.suggest:IsShown() and first:GetHeight() == cards[2]:GetHeight()
+            and not first.suggest:IsShown() and first:GetHeight() >= 180 and cards[2]:GetHeight() >= 180
             and cards[2].mockPoint[4] == 304 and cards[2].mockPoint[5] == first.mockPoint[5],
             "two plans keep their column widths and show the shared destination")
         local link = first.activities[2].link
@@ -7385,7 +7439,7 @@ do
             and ns.UI.tip.note:IsShown(), "the crest shows progress and reveals the bond and time on hover")
         first.crest.scripts.OnLeave(first.crest)
         check(first.details:GetText():find(ns.UI.Colored("classMAGE", "Mage"), 1, true)
-            and first.activities[1].icon:GetWidth() == 18, "class colour and larger activity icons")
+            and first.activities[1].icon:GetWidth() == 14, "class colour and compact activity icons")
         check(grid.filters[1].label:GetText() == "Everyone  ·  2" and grid.filters[2].kind == "dungeon"
             and grid.filters[3].label:GetText() == "Questing  ·  1", "count people once, even with repeated kinds")
         mock.Click(grid.filters[3])
@@ -7463,7 +7517,7 @@ do
         plan("Kael Dornhain-Realm", "dungeon,quest", "43")
         local shared = first.activities[1]
         check(shared:GetHeight() > 18 and shared.link:IsShown() and shared.link.mockPoint[1] == "RIGHT"
-            and shared.label:GetWidth() + shared.link:GetWidth() + 34 == shared:GetWidth()
+            and shared.icon:GetWidth() + 6 + shared.label:GetWidth() + 8 + shared.link:GetWidth() == shared:GetWidth()
             and shared.mockPoint[3] - first.activities[2].mockPoint[3] >= shared:GetHeight(),
             "long shared destinations wrap beside the rings without covering the next activity")
         mock.state.instanceNames = names
@@ -7537,29 +7591,57 @@ do
         SlashCmdList.FAMULUS("readiness demo")
         mock.Advance(0.1)
         local second = ns.FellowService.SamplePerson(2).name
-        local demoRow
+        local demoRow, dungeonRow
         for _, row in ipairs(cards) do
             if row:IsShown() and row.name:GetText() == second then
                 demoRow = row
+            elseif row:IsShown() and row.name:GetText() == ns.FellowService.SamplePerson(1).name then
+                dungeonRow = row
             end
         end
         check(lastChat():find("3 sample friends are up for something now.", 1, true) ~= nil
             and grid.filters[1].label:GetText() == "Everyone  ·  4"
-            and demoRow and demoRow.activities[1].label:GetText() == "Questing"
-            and demoRow.activities[1].link:IsShown() and demoRow.activities[1].match:IsShown()
+            and demoRow and demoRow.activities[1].label:GetText() == "Questing · Duskwood"
+            and not demoRow.activities[1].link:IsShown() and not demoRow.activities[1].match:IsShown()
             and not card.rows[1].divider:IsShown() and card.rows[2].divider:IsShown()
             and demoRow.age:GetText() == "1 h" and demoRow.clock:IsShown()
             and #readiness.Fans() == 2 and #told == sent,
             "/fam readiness demo: three sample friends up for something, one more interested, nothing sent")
-        check(cards[3].mockPoint[4] == 608 and cards[3].mockPoint[4] + cards[3]:GetWidth() == grid:GetWidth()
-            and cards[3].mockPoint[5] == first.mockPoint[5] and cards[3]:GetHeight() == first:GetHeight()
-            and cards[2]:GetHeight() == first:GetHeight() and cards[4].mockPoint[4] == 0
-            and cards[4].mockPoint[5] == first.mockPoint[5] - first:GetHeight() - 12
-            and cards[4]:GetWidth() == first:GetWidth(),
-            "three equal-height cards fill the row and a fourth starts a new row at the same width")
+        check(demoRow.level:GetText() == "Level " .. ns.FellowService.SamplePerson(2).level
+            and dungeonRow.level:GetText() == "Level " .. ns.FellowService.SamplePerson(1).level
+            and not demoRow.diff:IsShown() and not dungeonRow.diff:IsShown(),
+            "sample cards show their own levels before the class without a live level difference")
+        check(dungeonRow and dungeonRow.activities[1].label:GetText() == "The Stockade"
+            and dungeonRow.activities[1].lines[1].label:GetText():find("[25] The Jailer", 1, true)
+            and dungeonRow.activities[1].more:IsShown() and demoRow.activities[1].more:IsShown()
+            and demoRow.activities[1].lines[1].label:GetText():find("[24] Lanterns in the Mist", 1, true)
+            and not demoRow.activities[1].lines[1].questID
+            and (not demoRow.activities[2].lines or not demoRow.activities[2].lines[1]:IsShown()),
+            "an empty log still previews both quest lists, only under their own activities")
+        local function checkBoard()
+            local shortest, bottom = first, 0
+            for i = 1, 4 do
+                local tile = cards[i]
+                if i < 4 and tile:GetHeight() < shortest:GetHeight() then shortest = tile end
+                bottom = math.max(bottom, -tile.mockPoint[5] + tile:GetHeight())
+            end
+            check(cards[3].mockPoint[4] == 608 and cards[3].mockPoint[4] + cards[3]:GetWidth() == grid:GetWidth()
+                and cards[3].mockPoint[5] == first.mockPoint[5] and shortest:GetHeight() == 180
+                and demoRow:GetHeight() > shortest:GetHeight() and cards[4].mockPoint[4] == shortest.mockPoint[4]
+                and cards[4].mockPoint[5] == shortest.mockPoint[5] - shortest:GetHeight() - 12
+                and cards[4]:GetWidth() == first:GetWidth() and grid:GetHeight() == bottom + 12,
+                "short cards stay compact, the fourth fills the shortest column and the grid covers every footer")
+        end
+        checkBoard()
         check(pageTab("Readiness").count:GetText() == "4", "the tab's number counts them too")
-        check(badge.count:GetText() == "4" and badge.tip == "4 friends or guildmates are ready.",
+        check(badge.count:GetText() == "4" and badge.tip == "4 players are ready.",
             "the badge includes sample plans and uses the plural")
+        mock.Click(demoRow.activities[1].more)
+        mock.Click(dungeonRow.activities[1].more)
+        checkBoard()
+        check(demoRow.activities[1].lines[4].label:GetText():find("The Last Night Watch", 1, true)
+            and dungeonRow.activities[1].lines[4].label:GetText():find("The Secret Passage", 1, true) and #told == sent,
+            "both sample lists expand independently without sending anything")
         local sampleFan
         for _, row in ipairs(card.rows) do
             if row:IsShown() and row.name:GetText() == ns.FellowService.SamplePerson(4).name then
@@ -7631,12 +7713,303 @@ do
         plan("Kael Dornhain-Realm", nil)
         check(not badge:IsShown() and not ns.UI.tip:IsShown() and campfire.label.mockPoint[5] == 0,
             "when the last plan ends the shortcut disappears and the title returns to the centre")
+        do -- One zone and one instance, with collapsed headings and unrelated quests.
+            local savedQuests, savedDone = mock.state.quests, mock.state.completed
+            mock.state.quests = {
+                { isHeader = true, title = "Duskwood", isCollapsed = true },
+                { questID = 101, title = "First", level = 25 }, { questID = 56, title = "Second", level = mock.SECRET },
+                { questID = 96139, title = "Third", level = -1 }, { questID = 173, title = "Fourth" },
+                { questID = 67, title = "Finished" }, { questID = mock.SECRET },
+                { isHeader = true, title = "Gnomeregan" }, { questID = 386, title = "Inside", level = 32 },
+                { isHeader = true, title = "Crafting" }, { questID = 94242, title = "Craft" },
+                { isHeader = true, title = "Westfall" }, { questID = 120, title = "Other" },
+            }
+            mock.state.completed = { [67] = true }
+            local oldFinder, reads = C_LFGList, 0
+            C_LFGList = {
+                GetAvailableActivities = function(category, group)
+                    reads = reads + 1
+                    if category == 116 then return { 855, 876, 890, mock.SECRET } end
+                    if category == 2 then return group and { 805, 828 } or { 805, 796, 803 } end
+                end,
+                GetAvailableActivityGroups = function(category) return category == 2 and { 285 } or {} end,
+                GetActivityInfoTable = function(id)
+                    return ({
+                        [855] = { mapID = 0, shortName = "Duskwood", minLevel = 0, minLevelSuggestion = 18, maxLevelSuggestion = 34 },
+                        [876] = { mapID = 1, shortName = "Brachland", minLevelSuggestion = 8, maxLevelSuggestion = 30 },
+                        [890] = { mapID = 1, shortName = mock.SECRET, fullName = "Winterspring", minLevelSuggestion = 53, maxLevelSuggestion = 63 },
+                        [805] = { mapID = 189, minLevelSuggestion = 30, maxLevelSuggestion = 38 },
+                        [828] = { mapID = 189, minLevelSuggestion = 38, maxLevelSuggestion = 46 },
+                        [796] = { mapID = 43, minLevelSuggestion = 15, maxLevelSuggestion = 24 },
+                        [803] = { mapID = 90, minLevelSuggestion = mock.SECRET, maxLevelSuggestion = 38 },
+                    })[id]
+                end,
+            }
+            local levels = ns.ReadinessLevelService
+            do
+                local get, clock = C_LFGList.GetAvailableActivities, GetTime
+                local now, attempts = clock(), 0
+                GetTime = function() return now end
+                C_LFGList.GetAvailableActivities = function()
+                    attempts = attempts + 1
+                    error("catalogue not loaded")
+                end
+                check(not levels.Zone(103, "Duskwood") and not levels.Zone(104, "Westfall") and attempts == 1,
+                    "a failed catalogue read is safe and not repeated for each zone")
+                C_LFGList.GetAvailableActivities = get
+                now = now + 11
+                check(levels.Zone(103, "Duskwood") == 18, "a later request recovers without a timer or reload")
+                GetTime = clock
+            end
+            local low, high = levels.Zone(1452, "Winterspring")
+            check(low == 53 and high == 60 and levels.Zone(1413, "Das Brachland") == 8,
+                "zone suggestions use the game name or Barrens activity ID and stop at level 60")
+            low, high = readiness.DungeonRange(189)
+            check(low == 30 and high == 46 and readiness.FitsDungeon(43, 15) and readiness.FitsDungeon(389, 13)
+                and readiness.FitsDungeon(2998, 26) and readiness.FitsDungeon(3001, 60),
+                "combine wings and fall back for both classic and Forever instances")
+            readiness.Set({ "quest", "dungeon" })
+            mock.Advance(0.1)
+            check(not told[#told]:find(":", 5, true), "open destinations share no IDs")
+            mock.Click(card.third)
+            mock.Advance(0.1)
+            check(card.primary.label:GetText() == "Save changes", "editing has a distinct save action")
+            check(card.noticeIcon:IsShown() and card.notice:IsShown() and card.noticeIcon:GetWidth() == 18
+                and card.notice:GetWidth() + card.noticeIcon:GetWidth() < card:GetWidth() - 32,
+                "the sharing notice leaves room for its information icon and gap")
+            check(card.notice:GetText() == ns.L.ui_ready_quest_notice
+                and card.noticeIcon.note == ns.L.ui_ready_quest_notice_desc,
+                "the editor keeps the explanation of shared data on the info icon")
+            check(card.zoneChips[1].on and card.zoneChips[2].label:GetText() == "Duskwood"
+                and card.zoneChips[2].detail:GetText() == "Level 18–34 · 4 quests"
+                and card.zoneChips[3].label:GetText() == "Westfall" and card.zoneChips[3].detail:GetText() == "1 open quest"
+                and not card.zoneChips[4],
+                "only zones with open quests appear, even under collapsed headings")
+            mock.Click(card.zoneChips[2])
+            mock.Click(card.dungeonChips[2])
+            mock.Click(card.primary)
+            mock.Advance(0.1)
+            local stamp = readiness.Own().updatedAt
+            check(card.dungeonChips[2].label:GetText() == "Gnomeregan" and card.dungeonChips[2].detail.fontSize == 11
+                and card.dungeonChips[2].detail:GetText() == "Level 29–38 · 1 quest"
+                and card.dungeonChips[2]:GetHeight() == card.zoneChips[2]:GetHeight(),
+                "the level range and quest count share one muted line like the zone details")
+            check(not card.noticeIcon:IsShown() and not card.notice:IsShown(), "the notice and icon hide after saving")
+            check(told[#told] == "all:1~B~quest,dungeon~90~" .. stamp .. "~103:101,56,96139,173:386",
+                "the explicit save splits zone and dungeon IDs and omits unrelated quests: " .. told[#told])
+            local sentBeforeDemo, publishedPlan = #told, readiness.Own()
+            SlashCmdList.FAMULUS("readiness demo")
+            mock.Advance(0.1)
+            local dungeonDemo = readiness.Of(ns.FellowService.SamplePerson(1).name)
+            local zoneDemo = readiness.Of(ns.FellowService.SamplePerson(2).name)
+            check(dungeonDemo.dungeon == 90 and table.concat(dungeonDemo.instance, ",") == "386"
+                and zoneDemo.zone == 103 and table.concat(zoneDemo.outdoor, ",") == "101,56,96139,173",
+                "sample plans use the character's open quests for both selected destinations")
+            SlashCmdList.FAMULUS("readiness demo clear")
+            mock.Advance(0.1)
+            check(#told == sentBeforeDemo and readiness.Own() == publishedPlan and not readiness.Of(second),
+                "previewing quests and clearing samples leaves the published plan alone and sends nothing")
+            local codec = ns.SharingCodecService
+            local friend = codec.DecodeReadiness("quest,dungeon", "90", nil, "103:101,56,96139,173,67,999:386")
+            local playerInfo, difficulty = C_PlayerInfo, GetDifficultyColor
+            C_PlayerInfo = { GetContentDifficultyQuestForPlayer = function(id)
+                return id == 101 and 2 or mock.SECRET
+            end }
+            GetDifficultyColor = function(value)
+                assert(value == 2)
+                return { r = 1, g = 1, b = 0 }
+            end
+            local oldLevels = C_Map.GetMapLevels
+            C_Map.GetMapLevels = function(id)
+                if id == 103 then return 18, 30, 1, 2 end
+            end
+            ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", friend)
+            mock.Advance(0.1)
+            local rows = grid.cards[1].activities
+            check(rows[1].range:GetText() == "Level 18–34" and rows[2].range:GetText() == "Level 29–38" and reads == 3,
+                "cards and editor share cached Group Finder recommendations and ignore secret levels")
+            C_LFGList = oldFinder
+            levels.Clear()
+            check(levels.Zone(103, "Duskwood") == 18, "map levels remain a fallback without Group Finder")
+            C_Map.GetMapLevels = function() return 0, 0, 0, 0 end
+            ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", friend)
+            mock.Advance(0.1)
+            check(not rows[1].range:IsShown() and rows[2].range:IsShown(),
+                "Forever's zero map levels never produce a level zero label")
+            C_Map.GetMapLevels = function() return mock.SECRET, 30 end
+            ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", friend)
+            mock.Advance(0.1)
+            check(not rows[1].range:IsShown() and rows[2].range:IsShown(),
+                "reused rows hide an unreadable zone range without losing the dungeon range")
+            C_Map.GetMapLevels = oldLevels
+            local lines = rows[1].lines
+            local activity = rows[1]
+            local inset = activity.icon:GetWidth() + activity.label.mockPoint[4]
+            check(activity.questHeading.mockPoint[4] == activity.mockPoint[2] + inset
+                and lines[1].mockPoint[4] == activity.questHeading.mockPoint[4]
+                and lines[1].label:GetWidth() == activity:GetWidth() - inset
+                and lines[1]:GetWidth() == lines[1].label:GetWidth(),
+                "quest headings and titles align with the activity text and use the full remaining width")
+            check(rows[1].questHeading:GetText() == "Quests in common (4)"
+                and lines[1].label:GetText() == "|cffffff00[25]|r First" and lines[2].label:GetText() == "Second"
+                and lines[3].label:GetText() == "Third" and rows[1].more:IsShown()
+                and rows[2].questHeading:GetText() == "Quests in common (1)" and rows[2].lines[1].label:GetText() == "[32] Inside",
+                "only the level uses the quest difficulty colour, secret difficulty leaves a plain level")
+            C_PlayerInfo, GetDifficultyColor = playerInfo, difficulty
+            do
+                local log, previousTip = C_QuestLog, GameTooltip.mockOwner
+                local oldObjectives, oldIndex = log.GetQuestObjectives, log.GetLogIndexForQuestID
+                log.GetLogIndexForQuestID = function(id) return id == 101 and 2 or nil end
+                GetQuestLogQuestText = function(index)
+                    assert(index == 2)
+                    return "Long story", "Recover the missing supplies."
+                end
+                local supplies = { text = "Supplies: 2/5", numFulfilled = 2, numRequired = 5, finished = false }
+                log.GetQuestObjectives = function(id)
+                    if id == 101 then
+                        return {
+                            supplies,
+                            { text = "1/1 Report back", numFulfilled = 1, numRequired = 1, finished = true },
+                            { text = mock.SECRET },
+                        }
+                    end
+                    return { { text = "Another objective", numFulfilled = mock.SECRET, numRequired = 3 } }
+                end
+                GetQuestLogRewardXP = function(id) return id == 101 and 4400 or 0 end
+                GetQuestLogRewardMoney = function(id) return id == 101 and 1500 or mock.SECRET end
+                GetMoneyString = function(money) return money .. " copper" end
+                GetNumQuestLogRewards = function(id) return id == 101 and 2 or 0 end
+                GetQuestLogRewardInfo = function(i, id) return "Item " .. i, 50, 2, 2 end
+                GetNumQuestLogChoices = function(id) return id == 101 and 3 or id == 96139 and 2 or 0 end
+                GetQuestLogChoiceInfo = function(i, id) return "Choice " .. i, 51, 1, 2 end
+                ColorManager = { GetColorDataForItemQuality = function(quality)
+                    assert(quality == 2)
+                    return { r = 0, g = 1, b = 0 }
+                end }
+                local screenWidth = UIParent.GetWidth
+                UIParent.GetWidth = function() return 1600 end
+                lines[1].scripts.OnEnter(lines[1])
+                local tip = ns.UI.questTip
+                check(tip.mockPoint[1] == "LEFT" and tip.mockPoint[3] == "RIGHT", "the tooltip opens to the right when it fits")
+                local parts = tip.rows
+                check(tip:IsShown() and tip.owner == lines[1] and GameTooltip.mockOwner == previousTip
+                    and parts[1].text:GetText() == lines[1].label:GetText()
+                    and parts[2].text:GetText() == "Recover the missing supplies.",
+                    "the Famulus tooltip shows the coloured title and brief without changing GameTooltip")
+                check(parts[3].text:GetText() == "Objectives" and parts[4].text:GetText() == "Supplies"
+                    and parts[4].count:GetText() == "2/5" and not parts[4].icon:IsShown()
+                    and parts[5].text:GetText() == "Report back" and parts[5].icon:IsShown(),
+                    "local progress appears once with a check for finished objectives")
+                check(tip.divider:IsShown() and parts[6].text:GetText() == "Rewards"
+                    and parts[7].text:GetText() == "4400 XP" and parts[7].count:GetText() == "1500 copper"
+                    and parts[8].text:GetText() == "|cff00ff00Item 1|r" and parts[8].count:GetText() == "×2"
+                    and parts[9].icon:IsShown() and parts[10].text:GetText() == "Choose one item"
+                    and parts[13].text:GetText() == "|cff00ff00Choice 3|r" and not parts[13].count:IsShown(),
+                    "the divider precedes XP, coins, guaranteed items and spaced quality-coloured choices")
+                local UI, colors = ns.UI, {}
+                local function record(region, r, g, b)
+                    colors[region] = { r, g, b }
+                end
+                local function matches(region, token)
+                    local c, expected = colors[region], UI.colors[token]
+                    return c and c[1] == expected[1] and c[2] == expected[2] and c[3] == expected[3]
+                end
+                local title, partial, done = parts[1].text, parts[4].count, parts[5].count
+                title.SetTextColor, partial.SetTextColor, done.SetTextColor = record, record, record
+                for _, skin in ipairs({ "bronze", "modern" }) do
+                    UI.SetSkin(skin)
+                    supplies.text, supplies.numFulfilled = "Supplies: 0/5", 0
+                    UI.ShowQuestTip(lines[1])
+                    check(matches(partial, "textDim") and matches(done, "levelClose"),
+                        skin .. " dims untouched counters and marks finished ones green")
+                    supplies.text, supplies.numFulfilled = "Supplies: 2/5", 2
+                    UI.ShowQuestTip(lines[1])
+                    check(matches(partial, "accent") and matches(title, "title")
+                        and title.font == (skin == "bronze" and STANDARD_TEXT_FONT or UI.fonts.semibold),
+                        skin .. " uses its title colour, font and progress accent")
+                    local aligned = title.fontSize == 15
+                    for i = 2, tip.used do
+                        aligned = aligned and parts[i].text.fontSize == lines[1].label.fontSize
+                            and parts[i].count.fontSize == lines[1].label.fontSize
+                    end
+                    check(aligned, skin .. " matches quest tooltip text sizes to the readiness card")
+                end
+                title.SetTextColor, partial.SetTextColor, done.SetTextColor = nil, nil, nil
+                local height = tip:GetHeight()
+                lines[2].scripts.OnEnter(lines[2])
+                lines[1].scripts.OnLeave(lines[1])
+                check(tip:IsShown() and tip.owner == lines[2] and tip:GetHeight() < height and not tip.divider:IsShown()
+                    and parts[3].text:GetText() == "Another objective" and not parts[3].count:IsShown()
+                    and not parts[4]:IsShown() and not parts[13]:IsShown(),
+                    "moving to a shorter quest clears previous rewards and ignores a late leave")
+                lines[2].scripts.OnHide(lines[2])
+                check(not tip:IsShown() and not tip.owner, "hiding the active line closes the tooltip")
+                UIParent.GetWidth = function() return 700 end
+                lines[3].scripts.OnEnter(lines[3])
+                check(tip.mockPoint[1] == "RIGHT" and tip.mockPoint[3] == "LEFT"
+                    and tip.divider:IsShown() and parts[4].text:GetText() == "Choose one item" and tip.used == 6,
+                    "near the right edge, choices appear on the left without an empty fixed rewards section")
+                lines[3].scripts.OnLeave(lines[3])
+                UIParent.GetWidth = screenWidth
+                log.GetQuestObjectives, log.GetLogIndexForQuestID = oldObjectives, oldIndex
+                GetQuestLogQuestText, GetQuestLogRewardXP, GetQuestLogRewardMoney, GetMoneyString, ColorManager = nil, nil, nil, nil, nil
+                GetNumQuestLogRewards, GetQuestLogRewardInfo, GetNumQuestLogChoices, GetQuestLogChoiceInfo = nil, nil, nil, nil
+            end
+            local toggle, tone, arrowTop = rows[1].more
+            local setTone = toggle.SetTone
+            toggle.SetTone = function(self, token)
+                tone = token
+                setTone(self, token)
+            end
+            toggle.icon.SetTexCoord = function(_, left, right, top) arrowTop = top end
+            toggle.scripts.OnEnter(toggle)
+            check(tone == "accent" and not toggle.ground, "the quest toggle highlights on hover without a frame")
+            mock.Click(toggle)
+            check(arrowTop == 1 and toggle.label:GetText() == ns.L.ui_ready_less, "expanded quests point up")
+            toggle.scripts.OnLeave(toggle)
+            mock.Click(toggle)
+            check(tone == "textDim" and arrowTop == 0 and not lines[4]:IsShown(),
+                "the collapsed toggle points down and returns to dim text on leave")
+            mock.Click(toggle)
+            toggle.SetTone, toggle.icon.SetTexCoord = setTone, nil
+            check(lines[4]:IsShown() and lines[4].label:GetText() == "Fourth" and not lines[5],
+                "expanding lists the remaining shared open quests")
+            local before = #told
+            mock.state.completed[101] = true
+            mock.Fire("QUEST_LOG_UPDATE")
+            mock.Fire("QUEST_LOG_UPDATE")
+            mock.Advance(0.8)
+            check(#told == before + 1 and told[#told] == "all:1~B~quest,dungeon~90~" .. stamp .. "~103:56,96139,173:386"
+                and lines[1].questID == 56 and not rows[1].more:IsShown(),
+                "completion updates both directions once without republishing the plan")
+            mock.Fire("QUEST_LOG_UPDATE")
+            mock.Advance(0.8)
+            check(#told == before + 1, "unchanged quest sets stay silent")
+            readiness.Own().questOwner = "Player-1-OTHER"
+            readiness:OnEnable()
+            ns:Fire("FRIEND_HELLO", "Mira")
+            check(not readiness.Own().zone and told[#told] == "Mira:1~B~quest,dungeon~90~" .. stamp,
+                "another character keeps the activities but shares no quests")
+            local bad = codec.DecodeReadiness("quest", "", nil, "103:12e5:34")
+            check(not bad.zone and not bad.outdoor and not bad.instance, "invalid IDs do not invalidate the base plan")
+            local ids = {}
+            for i = 1, 100 do ids[i] = 100000 + i end
+            local wire = codec.EncodeReadiness({ "quest", "dungeon" }, 90, stamp, 103, ids, ids)
+            check(#wire <= 255 and wire:match("%d%d%d%d%d%d:$"), "oversize messages end on whole IDs")
+            local locale = mock.state.locale
+            mock.state.locale = "deDE"
+            mock.state.quests = { { isHeader = true, title = "Das Verlies" }, { questID = 387, title = "Inside" } }
+            readiness.Set({ "dungeon" }, 34)
+            check(told[#told]:find("~::387", 1, true), "the German Stockade header works with an English addon")
+            mock.state.locale = locale
+            mock.state.quests, mock.state.completed = savedQuests, savedDone
+        end
         plan("Kael Dornhain-Realm", "pvp")
         enable("readiness", false)
         sharing.enabled, sharing.Tell, sharing.TellAll = real[1], real[2], real[3]
         mock.Advance(0.1)
         check(not badge:IsShown() and card:IsShown() and card.text:GetText() == "Turn on “Readiness” in " .. ns.UI.Colored("accent", "Settings » Campfire")
-            .. " to let friends know what you’d like to do."
+            .. " to let other players know what you’d like to do."
             and not card.primary:IsShown(), "switched off, the card says how to switch it on: " .. card.text:GetText())
         mock.Advance(65) -- the wait for the new texts' fonts ends
     end)()

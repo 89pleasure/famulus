@@ -7,10 +7,10 @@
 --   model = {
 --       mode = "note" | "empty" | "view" | "edit",
 --       title, text, line, people, -- plan, replies and their actions
---       kinds = { { id, label, icon, on } }, dungeons = { { id, label, on } } or nil,
---       summary, canSave,   -- edit
+--       kinds = { { id, label, icon, on } }, dungeons = { { id, label, on, detail } } or nil,
+--       zones = { { id, label, on, detail } } or nil, summary, canSave,   -- edit
 --       labels = { what, which, edit, stop, show, save, cancel },
---       onEdit(), onStop(), onKind(id), onDungeon(id), onSave(), onCancel(),
+--       onEdit(), onStop(), onKind(id), onDungeon(id), onZone(id), onSave(), onCancel(),
 --   }
 
 local _, ns = ...
@@ -31,33 +31,65 @@ local function Tile(parent)
     return tile
 end
 
+-- Leave the icon beside the title even when a destination has extra lines.
+local function ChipContent(chip, spec, width)
+    local left = 11 + chip.icon:GetWidth() + GAP
+    local room = width - left - GAP
+    chip.label:SetWidth(room)
+    chip.label:ClearAllPoints()
+    chip.icon:ClearAllPoints()
+    local height = chip.label:GetStringHeight() + 12
+    if chip.detail then chip.detail:Hide() end
+    if not spec.detail then
+        chip.icon:SetPoint("LEFT", 11, 0)
+        chip.label:SetPoint("LEFT", chip.icon, "RIGHT", GAP, 0)
+        return height
+    end
+    chip.icon:SetPoint("TOPLEFT", 11, -6)
+    chip.label:SetPoint("TOPLEFT", left, -6)
+    chip.detail = chip.detail or UI.Text(chip, 11, "textMuted")
+    chip.detail:ClearAllPoints()
+    chip.detail:SetPoint("TOPLEFT", left, -(height - 6 + 4))
+    chip.detail:SetWidth(room)
+    chip.detail:SetText(spec.detail)
+    chip.detail:Show()
+    return height + 4 + chip.detail:GetStringHeight()
+end
+
 -- Chips of a pool, laid out three to a row from y; returns where they end.
 local function LayChips(card, pool, specs, y, width, onClick)
     local column = (width - PAD * 2 - GAP * 2) / 3
+    local height = CHIP_H
     for index, spec in ipairs(specs) do
         local chip = pool[index]
         if not chip then
             chip = UI.Chip(card, function(self)
                 self.onClick(self.id)
             end)
+            chip.label:ClearAllPoints()
+            chip.label:SetWordWrap(true)
             pool[index] = chip
         end
         chip.id, chip.onClick = spec.id, onClick
         chip:Set(spec.label, spec.icon or "circle", spec.on)
         chip:SetWidth(column)
-        chip:ClearAllPoints()
-        local row, col = math.floor((index - 1) / 3), (index - 1) % 3
-        chip:SetPoint("TOPLEFT", card, "TOPLEFT", PAD + col * (column + GAP), -(y + row * (CHIP_H + GAP)))
-        chip:Show()
+        height = math.max(height, ChipContent(chip, spec, column))
+        if index % 3 == 0 or index == #specs then
+            local first = index - (index - 1) % 3
+            for i = first, index do
+                local part = pool[i]
+                part:SetHeight(height)
+                part:ClearAllPoints()
+                part:SetPoint("TOPLEFT", card, "TOPLEFT", PAD + (i - first) * (column + GAP), -y)
+                part:Show()
+            end
+            y, height = y + height + GAP, CHIP_H
+        end
     end
-    for index = #specs + 1, #pool do
-        pool[index]:Hide()
-    end
-    local rows = math.ceil(#specs / 3)
-    return y + rows * CHIP_H + math.max(0, rows - 1) * GAP
+    return y - GAP
 end
 
-local function Heading(card, index, text, y)
+local function Heading(card, index, text, y, x)
     local heading = card.headings[index]
     if not heading then
         heading = UI.Text(card, 11, "textMuted", "medium")
@@ -65,9 +97,37 @@ local function Heading(card, index, text, y)
     end
     heading:SetText(text and ns.Upper(text) or "")
     heading:ClearAllPoints()
-    heading:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+    heading:SetPoint("TOPLEFT", card, "TOPLEFT", x or PAD, -y)
     heading:Show()
     return y + HEADING
+end
+
+local function PlanSummary(card, summary, x, width)
+    local y = Heading(card, 4, ns.L.ui_ready_title, PAD, x)
+    for i = 1, math.max(1, #summary) do
+        local spec, row = summary[i], card.summary[i]
+        if not row then
+            row = CreateFrame("Frame", nil, card)
+            row.icon = UI.Icon(row, "fire", 18, "accent")
+            row.icon:SetPoint("TOPLEFT")
+            row.label = UI.Text(row, 13, "text", "medium")
+            card.summary[i] = row
+        end
+        local inset = spec and row.icon:GetWidth() + GAP or 0
+        row.icon:SetShown(spec ~= nil)
+        if spec then row.icon:SetTexture(UI.media[spec.icon]) end
+        row.label:ClearAllPoints()
+        row.label:SetPoint("TOPLEFT", inset, -1)
+        row.label:SetWidth(width - inset)
+        row.label:SetText(spec and spec.label or ns.L.ui_ready_pick)
+        UI.Ink(row.label, spec and "text" or "textDim")
+        row:SetSize(width, math.max(18, row.label:GetStringHeight() + 1))
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", card, "TOPLEFT", x, -y)
+        row:Show()
+        y = y + row:GetHeight() + GAP
+    end
+    return y + PAD - GAP
 end
 
 local function WithTip(frame)
@@ -96,12 +156,18 @@ function UI.ReadinessCard(parent)
     card.title = UI.Text(card, 13, "text", "semibold")
     card.text = UI.Text(card, 12, "textDim")
     card.text:SetSpacing(2)
-    card.line = UI.Text(card, 12, "textMuted")
+    card.line = UI.Text(card, 12, "text", "medium")
     card.line:SetWordWrap(false)
     card.divider = UI.Line(card, "divider")
-    card.summary = UI.Text(card, 12, "textDim")
-    card.summary:SetWordWrap(false)
-    card.headings, card.kindChips, card.dungeonChips = {}, {}, {}
+    card.split = UI.VLine(card)
+    card.summary = {}
+    card.headings, card.kindChips, card.dungeonChips, card.zoneChips = {}, {}, {}, {}
+    card.noticeIcon = WithTip(CreateFrame("Frame", nil, card))
+    card.noticeIcon:SetSize(18, 18)
+    UI.Icon(card.noticeIcon, "info", 18, "accent"):SetPoint("CENTER")
+    card.notice = UI.Text(card, 13, "text", "medium")
+    card.notice:SetSpacing(3)
+    card.notice:SetPoint("TOPLEFT", card.noticeIcon, "TOPRIGHT", GAP, -1)
     card.rows = {}
     -- The main step in the accent, the others outlined.
     local function Click(self)
@@ -112,9 +178,9 @@ function UI.ReadinessCard(parent)
     card.third = UI.Button(card, Click)
 
     -- list: { { button = "primary" | "second" | "third", label, click, disabled } },
-    -- right to left from the card's right edge, y down. Returns the room they take.
-    local function Buttons(list, y)
-        local right, used = -PAD, {}
+    -- Rows run right to left. Editor actions stack from the bottom up.
+    local function Buttons(list, y, stackWidth)
+        local right, bottom, used = -PAD, PAD, {}
         for _, spec in ipairs(list) do
             local each = card[spec.button]
             used[each] = true
@@ -122,15 +188,22 @@ function UI.ReadinessCard(parent)
             each:SetLabel(spec.label or "")
             each:SetDisabled(spec.disabled)
             each:ClearAllPoints()
-            each:SetPoint("TOPRIGHT", card, "TOPRIGHT", right, -y)
+            if stackWidth then
+                each:SetWidth(stackWidth)
+                each:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -PAD, bottom)
+                bottom = bottom + each:GetHeight() + GAP
+            else
+                each:SetPoint("TOPRIGHT", card, "TOPRIGHT", right, -y)
+                right = right - each:GetWidth() - GAP
+            end
             each:Show()
-            right = right - each:GetWidth() - GAP
         end
         for _, each in ipairs({ card.primary, card.second, card.third }) do
             if not used[each] then
                 each:Hide()
             end
         end
+        if stackWidth then return bottom - GAP end
         return #list > 0 and -right - PAD - GAP or 0
     end
 
@@ -139,8 +212,8 @@ function UI.ReadinessCard(parent)
         local mode = model.mode
         local labels = model.labels or {}
         self.shape:Set(mode == "view" and "chosen" or nil)
-        for _, list in ipairs({ self.headings, self.kindChips, self.dungeonChips }) do
-            for _, part in ipairs(list) do
+        for _, list in ipairs({ self.headings, self.kindChips, self.dungeonChips, self.zoneChips, self.summary }) do
+            for _, part in pairs(list) do
                 part:Hide()
             end
         end
@@ -149,7 +222,9 @@ function UI.ReadinessCard(parent)
         for _, row in ipairs(self.rows) do
             row:Hide()
         end
-        self.summary:Hide()
+        self.split:Hide()
+        self.noticeIcon:Hide()
+        self.notice:Hide()
         self.tile:SetShown(mode == "note" or mode == "empty")
         self.fire:SetShown(mode == "view")
         self.title:SetShown(mode ~= "edit")
@@ -217,29 +292,40 @@ function UI.ReadinessCard(parent)
             return y
         end
 
-        -- The editor: what, which dungeon; below, what it says and the buttons.
+        -- Both columns start at the top and grow independently.
+        local left = math.floor(width * 0.7)
+        local x, room = left + PAD, width - left - 2 * PAD
+        self.split:ClearAllPoints()
+        self.split:SetPoint("TOPLEFT", self, "TOPLEFT", left, -PAD)
+        self.split:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", left, PAD)
+        self.split:Show()
         local y = PAD
         y = Heading(self, 1, labels.what, y)
-        y = LayChips(self, self.kindChips, model.kinds, y, width, model.onKind) + 16
+        y = LayChips(self, self.kindChips, model.kinds, y, left, model.onKind) + PAD
         if model.dungeons then
             y = Heading(self, 2, labels.which, y)
-            y = LayChips(self, self.dungeonChips, model.dungeons, y, width, model.onDungeon) + 16
+            y = LayChips(self, self.dungeonChips, model.dungeons, y, left, model.onDungeon) + PAD
         end
-        self.divider:ClearAllPoints()
-        self.divider:SetPoint("TOPLEFT", self, "TOPLEFT", PAD, -y)
-        self.divider:SetPoint("TOPRIGHT", self, "TOPRIGHT", -PAD, -y)
-        self.divider:Show()
-        y = y + 12
-        local room = Buttons({
-            { button = "primary", label = labels.save, click = model.onSave, disabled = not model.canSave },
+        if model.zones then
+            y = Heading(self, 3, ns.L.ui_ready_zone, y)
+            y = LayChips(self, self.zoneChips, model.zones, y, left, model.onZone) + PAD
+        end
+        local right = PlanSummary(self, model.summary, x, room)
+        if model.zones or model.dungeons then
+            self.noticeIcon:ClearAllPoints()
+            self.noticeIcon:SetPoint("TOPLEFT", self, "TOPLEFT", x, -right)
+            SetTip(self.noticeIcon, ns.L.ui_ready_common, ns.L.ui_ready_quest_notice_desc)
+            self.noticeIcon:Show()
+            self.notice:SetWidth(room - self.noticeIcon:GetWidth() - GAP)
+            self.notice:SetText(ns.L.ui_ready_quest_notice)
+            self.notice:Show()
+            right = right + math.max(self.noticeIcon:GetHeight(), self.notice:GetStringHeight() + 1) + PAD
+        end
+        local actions = Buttons({
             { button = "second", label = labels.cancel, click = model.onCancel },
-        }, y)
-        self.summary:SetText(model.summary or "")
-        self.summary:SetWidth(width - PAD * 2 - room - 12)
-        self.summary:ClearAllPoints()
-        self.summary:SetPoint("LEFT", self, "TOPLEFT", PAD, -(y + 14))
-        self.summary:Show()
-        y = y + 28 + PAD
+            { button = "primary", label = labels.save, click = model.onSave, disabled = not model.canSave },
+        }, nil, room)
+        y = math.max(y, right + actions)
         self:SetHeight(y)
         return y
     end
@@ -248,11 +334,13 @@ function UI.ReadinessCard(parent)
 end
 
 ---------------------------------------------------------------------------
--- Friends' plans. Measure the whole row before placing the next one so that
--- longer translations wrap and the actions stay aligned across each row.
+-- Friends' plans. Each column grows independently, in plan priority order.
 ---------------------------------------------------------------------------
 
 local COLUMNS, CARD_GAP = 3, 12
+local MIN_CARD_HEIGHT = 180
+local ACTIVITY_ICON, ICON_GAP = 14, 6
+local ACTIVITY_INSET = ACTIVITY_ICON + ICON_GAP
 local SIDE_PAD, HEADER_PAD, FOOTER_PAD = 12, 10, 8
 local FOOTER_HEIGHT = 28 + FOOTER_PAD * 2
 
@@ -278,7 +366,8 @@ local function PlanCard(grid)
     card.diff = WithTip(UI.Pill(card))
     card.diff:SetPoint("LEFT", card.level, "RIGHT", 6, 0)
     card.details = UI.Text(card, 12, "textDim")
-    card.open = UI.Text(card, 12, "textDim", "semibold")
+    card.open = UI.Text(card, 12, "textDim")
+    card.openDivider = UI.Line(card, "divider")
     card.activities = {}
     card.story = UI.IconButton(card, "people", function()
         if card.person.guid then
@@ -354,7 +443,7 @@ local function PlanHeader(card, person, room)
     card.name:SetPoint("TOPLEFT", card.crest, "RIGHT", 12, height / 2)
     local bottom = HEADER_PAD * 2 + math.max(card.crest:GetHeight(), height)
     card.header:SetHeight(bottom - UI.Pixel(card))
-    return bottom + 12
+    return bottom + GAP
 end
 
 -- Keep the draft action with its dungeon, including when a long name
@@ -365,16 +454,99 @@ local function PlaceSuggestion(card, row, width)
     button.tip = ns.L.ui_ready_draft:format(name)
     button:ClearAllPoints()
     button:Show()
-    if button:GetWidth() + UI.TextWidth(row.label) + 26 + GAP <= width then
+    if button:GetWidth() + UI.TextWidth(row.label) + ACTIVITY_INSET + GAP <= width then
         button:SetPoint("RIGHT", row, "RIGHT", 0, 0)
         row:SetHeight(math.max(row:GetHeight(), button:GetHeight()))
         return 0
     end
-    if button:GetWidth() > width - 26 then
+    if button:GetWidth() > width - ACTIVITY_INSET then
         button:SetLabel(ns.L.ui_ready_suggest_short)
     end
     button:SetPoint("TOPLEFT", row, "BOTTOMLEFT", 16, 0)
     return button:GetHeight()
+end
+
+local function QuestLine(parent)
+    local line = CreateFrame("Frame", nil, parent)
+    line.label = UI.Text(line, 12, "textDim")
+    line.label:SetPoint("TOPLEFT", 0, -3)
+    line.label:SetSpacing(2)
+    line:SetScript("OnEnter", UI.ShowQuestTip)
+    line:SetScript("OnLeave", UI.HideQuestTip)
+    line:SetScript("OnHide", UI.HideQuestTip)
+    return line
+end
+
+local function SharedQuests(card, row, spec, width, y)
+    local quests = spec.quests
+    if not quests or #quests == 0 then
+        if row.lines then
+            row.questHeading:Hide()
+            for _, line in ipairs(row.lines) do line:Hide() end
+            row.more:Hide()
+        end
+        row.expanded = false
+        return y
+    end
+    if not row.lines then
+        row.questHeading = UI.Text(row, 12, "accent", "semibold")
+        row.lines = {}
+        row.more = UI.Button(row, function()
+            row.expanded = not row.expanded
+            card:GetParent().model.onToggleQuests()
+        end, "ghost", "chevron")
+        -- Only the label and arrow respond to hover, without a background.
+        local function Rest(button)
+            button:SetTone("textDim")
+        end
+        row.more:SetScript("OnEnter", function(button) button:SetTone("accent") end)
+        row.more:SetScript("OnLeave", Rest)
+        row.more:HookScript("OnHide", Rest)
+    end
+    if row.owner ~= card.person.full or row.kind ~= spec.kind then
+        row.expanded = false
+    end
+    row.owner, row.kind = card.person.full, spec.kind
+    y = y + 5
+    local left, room = SIDE_PAD + ACTIVITY_INSET, width - ACTIVITY_INSET
+    row.questHeading:SetWidth(room)
+    row.questHeading:SetText(ns.L.ui_ready_common .. " (" .. #quests .. ")")
+    row.questHeading:ClearAllPoints()
+    row.questHeading:SetPoint("TOPLEFT", card, "TOPLEFT", left, -y)
+    row.questHeading:Show()
+    y = y + row.questHeading:GetStringHeight() + 3
+    local count = row.expanded and #quests or math.min(#quests, 3)
+    for i = 1, count do
+        local quest = quests[i]
+        local line = row.lines[i] or QuestLine(row)
+        row.lines[i] = line
+        if line.questID ~= quest.id then UI.HideQuestTip(line) end
+        line.questID = quest.id
+        line:EnableMouse(quest.id ~= nil)
+        local prefix = quest.level and UI.QuestLevel(quest.id, quest.level) .. " " or ""
+        line.label:SetWidth(room)
+        line.label:SetText(prefix .. quest.title)
+        line:SetSize(room, math.max(20, line.label:GetStringHeight() + 6))
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", card, "TOPLEFT", left, -y)
+        line:Show()
+        if UI.questTip and UI.questTip.owner == line then UI.ShowQuestTip(line) end
+        y = y + line:GetHeight()
+    end
+    for i = count + 1, #row.lines do row.lines[i]:Hide() end
+    y = y + GAP - 3
+    if #quests > 3 then
+        row.more.icon:SetTexCoord(0, 1, row.expanded and 1 or 0, row.expanded and 0 or 1)
+        row.more:SetLabel(row.expanded and ns.L.ui_ready_less or ns.L.ui_ready_more .. " (+" .. (#quests - 3) .. ")")
+        row.more:SetSize(width, 24)
+        row.more:ClearAllPoints()
+        row.more:SetPoint("TOPLEFT", card, "TOPLEFT", SIDE_PAD, -y)
+        row.more:Show()
+        y = y + 24 + GAP
+    else
+        row.more:Hide()
+    end
+    return y
 end
 
 local function PlanActivities(card, activities, width, y)
@@ -389,6 +561,10 @@ local function PlanActivities(card, activities, width, y)
     card.age:SetShown(card.person.age ~= nil)
     card.clock:SetShown(card.person.age ~= nil)
     y = y + card.open:GetStringHeight() + GAP
+    card.openDivider:ClearAllPoints()
+    card.openDivider:SetPoint("TOPLEFT", 0, -y)
+    card.openDivider:SetPoint("TOPRIGHT", 0, -y)
+    y = y + GAP
     for index, spec in ipairs(activities) do
         local row = card.activities[index]
         if not row then
@@ -397,14 +573,14 @@ local function PlanActivities(card, activities, width, y)
             row.match:SetPoint("TOPLEFT", -GAP, 3)
             row.match:SetPoint("BOTTOMRIGHT", GAP, -3)
             UI.Paint(row.match, "accentSoft", 0.7)
-            row.icon = UI.Icon(row, spec.icon, 18)
+            row.icon = UI.Icon(row, spec.icon, ACTIVITY_ICON)
             row.icon:SetPoint("LEFT")
             row.label = UI.Text(row, 13, "text", "medium")
-            row.label:SetPoint("LEFT", row.icon, "RIGHT", GAP, 0)
+            row.label:SetPoint("LEFT", row.icon, "RIGHT", ICON_GAP, 0)
             row.link = WithTip(CreateFrame("Frame", nil, row))
             row.link:SetSize(24, 24)
             row.link:SetPoint("RIGHT")
-            UI.Icon(row.link, "link", 22, "accent"):SetPoint("CENTER")
+            UI.Icon(row.link, "link", ACTIVITY_ICON, "accent"):SetPoint("CENTER")
             card.activities[index] = row
         end
         row.icon:SetTexture(UI.media[spec.icon])
@@ -414,7 +590,7 @@ local function PlanActivities(card, activities, width, y)
         row.match:SetShown(shared)
         SetTip(row.link, shared and spec.label or nil, shared and ns.L.ui_ready_shared or nil)
         row.link:SetShown(shared)
-        row.label:SetWidth(width - 26 - (shared and row.link:GetWidth() + GAP or 0))
+        row.label:SetWidth(width - ACTIVITY_INSET - (shared and row.link:GetWidth() + GAP or 0))
         row.label:SetText(spec.label)
         row:SetSize(width, math.max(18, row.label:GetStringHeight()))
         row:ClearAllPoints()
@@ -424,6 +600,18 @@ local function PlanActivities(card, activities, width, y)
         end
         row:Show()
         y = y + row:GetHeight() + GAP
+        if spec.range then
+            row.range = row.range or UI.Text(row, 11, "textMuted")
+            row.range:ClearAllPoints()
+            row.range:SetPoint("TOPLEFT", card, "TOPLEFT", SIDE_PAD + ACTIVITY_INSET, -(y - GAP + 4))
+            row.range:SetWidth(width - ACTIVITY_INSET)
+            row.range:SetText(spec.range)
+            row.range:Show()
+            y = y + 4 + row.range:GetStringHeight()
+        elseif row.range then
+            row.range:Hide()
+        end
+        y = SharedQuests(card, row, spec, width, y)
     end
     for index = #activities + 1, #card.activities do
         card.activities[index]:Hide()
@@ -453,7 +641,7 @@ local function FillPlan(card, person, width)
     card.interest:SetTone(person.interested and "textDim" or "accent")
     card.interest.ground:Set(not person.interested and "chosen" or nil)
     card.whisper:SetLabel(L.ui_near_whisper)
-    return y + 4 + FOOTER_HEIGHT
+    return y + FOOTER_HEIGHT
 end
 
 function UI.ReadinessGrid(parent)
@@ -500,24 +688,31 @@ function UI.ReadinessGrid(parent)
             y = y + CHIP_H + 12
         end
         local column = (width - (COLUMNS - 1) * CARD_GAP) / COLUMNS
-        for first = 1, #model.rows, COLUMNS do
-            local last, height = math.min(first + COLUMNS - 1, #model.rows), 0
-            for index = first, last do
-                local card = self.cards[index] or PlanCard(self)
-                self.cards[index] = card
-                local guid = model.rows[index].guid
-                if guid then
-                    self.offsets[guid] = top + y
+        local nextY = {}
+        for i = 1, COLUMNS do
+            nextY[i] = y
+        end
+        for index, person in ipairs(model.rows) do
+            -- Fill the highest free spot first, breaking ties left to right.
+            local slot = 1
+            for i = 2, COLUMNS do
+                if nextY[i] < nextY[slot] then
+                    slot = i
                 end
-                card:ClearAllPoints()
-                card:SetPoint("TOPLEFT", self, "TOPLEFT", (index - first) * (column + CARD_GAP), -y)
-                height = math.max(height, FillPlan(card, model.rows[index], column))
-                card:Show()
             end
-            for index = first, last do
-                self.cards[index]:SetHeight(height)
+            local card = self.cards[index] or PlanCard(self)
+            self.cards[index] = card
+            local offset = nextY[slot]
+            if person.guid then
+                self.offsets[person.guid] = top + offset
             end
-            y = y + height + CARD_GAP
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT", self, "TOPLEFT", (slot - 1) * (column + CARD_GAP), -offset)
+            local height = math.max(MIN_CARD_HEIGHT, FillPlan(card, person, column))
+            card:SetHeight(height)
+            card:Show()
+            nextY[slot] = offset + height + CARD_GAP
+            y = math.max(y, nextY[slot])
         end
         for index = #model.rows + 1, #self.cards do
             self.cards[index]:Hide()

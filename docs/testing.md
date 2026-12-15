@@ -231,6 +231,27 @@ at `D:\Games\World of Warcraft\_forever_`, the repo at `E:\Develop\wow\famulus`;
   payload argument (fixed and checked against the mock on 2026-11-29). Since 2026-11-25 sharing also
   writes every step of the exchange into `FamulusDB.devTrace` (see "Trace" under "Sharing"). Off by
   default, then it costs nothing. Switching it off clears log and trace.
+- **Group Finder levels (2026-12-15):** Three deDE snapshots at level 26 on
+  build 71346 showed the same 80 activities. Group Finder was already loaded
+  before the first measurement. Category 116 returned 40 zone recommendations
+  with continent IDs 0/1. Category 2 returned 34 activities across 27 instance
+  IDs, including nine Forever additions but no Ragefire Chasm. Replaying these
+  74 entries locally matched all 40 zones and 27 instances. The temporary
+  command was removed and migration 6 drops its snapshots. In game, check
+  Duskwood (18–34), The Barrens (8–30), Winterspring (53–60 after capping)
+  and the new dungeons in the editor and on cards.
+- **Zone levels (2026-12-15):** On Forever 1.60.1.71346 (deDE),
+  `C_Map.GetMapLevels` returned four numeric zeros for all 50 zone maps tested,
+  including Duskwood (1431). Both player and pet ranges were zero. The temporary
+  developer probe has been removed. The mock also covers positive and secret values.
+- **Readiness quests (2026-12-14):** Four snapshots on Forever 1.60.1.71346 (deDE)
+  showed the same 25 IDs, eight headings and completion flags through folding and
+  travel. In Duskwood the map reported eight of nine quests under its heading.
+  In Stormwind the sole map match belonged to Redridge. Use log headings for plans.
+  The temporary zone command has been removed. The separate party probe below remains.
+  To check with two clients, save Duskwood and The Stockade together with some
+  shared and some different quests. Check the two lists, local titles, completion
+  updates and withdrawal on switching to open destinations or another character.
 - **Quest probe (since 2026-11-29, temporary):** in developer mode the trace also gets lines of
   kind `QUEST`, by unit token and quest ID only: `UNIT_QUEST_LOG_CHANGED` of a party member with
   which of the player's quests it gained or lost (`C_QuestLog.IsUnitOnQuest`, also for a quest the

@@ -6,6 +6,42 @@
 local _, ns = ...
 local FellowService = ns.FellowService
 
+-- Fictional titles for the readiness cards when the character has no
+-- matching quests. These never enter the quest index or a message.
+FellowService.DEMO_QUESTS = {
+    zone = 1431, -- Duskwood
+    dungeon = 34, -- The Stockade
+    levels = { quest = { 24, 25, 27, 29 }, dungeon = { 25, 26, 27, 29 } },
+    enUS = {
+        quest = { "Lanterns in the Mist", "The Missing Courier", "Tracks by the Mill", "The Last Night Watch" },
+        dungeon = { "The Jailer’s Keys", "A Letter from Cell Seven", "Quell the Riot", "The Secret Passage" },
+    },
+    deDE = {
+        quest = { "Laternen im Nebel", "Der vermisste Bote", "Spuren an der Mühle", "Die letzte Nachtwache" },
+        dungeon = { "Die Schlüssel des Kerkermeisters", "Ein Brief aus Zelle sieben", "Schlagt den Aufstand nieder", "Der Geheimgang" },
+    },
+    esES = {
+        quest = { "Faroles en la niebla", "El mensajero desaparecido", "Huellas junto al molino", "La última guardia nocturna" },
+        dungeon = { "Las llaves del carcelero", "Una carta de la celda siete", "Sofoca el motín", "El pasadizo secreto" },
+    },
+    frFR = {
+        quest = { "Des lanternes dans la brume", "Le messager disparu", "Des traces près du moulin", "La dernière garde de nuit" },
+        dungeon = { "Les clés du geôlier", "Une lettre de la cellule sept", "Matez la révolte", "Le passage secret" },
+    },
+    itIT = {
+        quest = { "Lanterne nella nebbia", "Il messaggero scomparso", "Tracce al mulino", "L’ultima guardia notturna" },
+        dungeon = { "Le chiavi del carceriere", "Una lettera dalla cella sette", "Seda la rivolta", "Il passaggio segreto" },
+    },
+    plPL = {
+        quest = { "Latarnie we mgle", "Zaginiony posłaniec", "Ślady przy młynie", "Ostatnia nocna straż" },
+        dungeon = { "Klucze strażnika", "List z celi numer siedem", "Stłum bunt", "Tajne przejście" },
+    },
+    ukUA = {
+        quest = { "Ліхтарі в тумані", "Зниклий гонець", "Сліди біля млина", "Остання нічна варта" },
+        dungeon = { "Ключі наглядача", "Лист із сьомої камери", "Придушіть бунт", "Таємний прохід" },
+    },
+}
+
 FellowService.DEMO_ZONES = {
     enUS = { "Badlands", "Uldaman", "Stranglethorn Vale", "Tanaris", "Westfall", "The Deadmines" },
     deDE = { "Ödland", "Uldaman", "Schlingendorntal", "Tanaris", "Westfall", "Die Todesminen" },

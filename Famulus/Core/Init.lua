@@ -146,10 +146,32 @@ local function ZoneName(name)
     return name
 end
 
+local ZONE_MAP = 3 -- Enum.UIMapType.Zone
+
+-- Zone maps under the current world, shared by exploration and the quest editor.
+function ns.WorldZones()
+    local map = C_Map
+    if not (map and map.GetBestMapForUnit and map.GetMapInfo and map.GetMapChildrenInfo) then
+        return nil
+    end
+    local id, root = map.GetBestMapForUnit("player"), nil
+    for _ = 1, 8 do
+        if ns.IsSecret(id) or not id or id == 0 then
+            break
+        end
+        local info = map.GetMapInfo(id)
+        if ns.IsSecret(info) or not info or ns.IsSecret(info.mapID) then
+            break
+        end
+        root, id = info.mapID or id, info.parentMapID
+    end
+    local zoneType = Enum and Enum.UIMapType and Enum.UIMapType.Zone or ZONE_MAP
+    return root and map.GetMapChildrenInfo(root, zoneType, true)
+end
+
 -- The zone around the player as the world map names it, and its map ID, or
 -- nil inside an instance or when the map does not tell: the first map of type
 -- Zone from the player's map upwards.
-local ZONE_MAP = 3 -- Enum.UIMapType.Zone; above it Continent, World, Cosmic
 local function MapZone()
     local map = C_Map
     if not (map and map.GetBestMapForUnit and map.GetMapInfo) then

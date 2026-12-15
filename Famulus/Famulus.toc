@@ -69,6 +69,9 @@ Modules\Campfire\Data\Dungeons.lua
 Modules\Campfire\RememberFellows.lua
 Modules\Campfire\NearbyService.lua
 Modules\Campfire\NearbyFriends.lua
+Modules\Campfire\ReadinessQuestService.lua
+Modules\Campfire\ReadinessLevelService.lua
+Modules\Campfire\Data\ZoneActivities.lua
 Modules\Campfire\Readiness.lua
 
 UI\Theme.lua
@@ -78,6 +81,7 @@ UI\Skins\Bronze.lua
 UI\Widgets\Reactions.lua
 UI\Widgets\People.lua
 UI\Widgets\OnlineNow.lua
+UI\Widgets\QuestTooltip.lua
 UI\Widgets\Readiness.lua
 UI\Book\Sessions.lua
 UI\Book\Layout.lua

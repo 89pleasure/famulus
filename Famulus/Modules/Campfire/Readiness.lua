@@ -13,8 +13,8 @@
 -- logged out for longer than AWAY (players forget to end it; a /reload or
 -- another character keeps it).
 --
---   readiness.Own() -> { kinds = { "dungeon", ... }, dungeon, updatedAt } or nil
---   readiness.Set(kinds, dungeon) / readiness.End()
+--   readiness.Own() -> { kinds = { "dungeon", ... }, dungeon, zone, updatedAt } or nil
+--   readiness.Set(kinds, dungeon, zone) / readiness.End()
 --   readiness.Of(name) -> a friend's readiness, or nil
 --   readiness.Interest(name) -> whether it went out; readiness.Interested(name)
 --   readiness.Fans() -> { { name, at } }: interested in the player's
@@ -41,7 +41,6 @@ local readiness = ns:NewFeature({
 readiness.KINDS = { "dungeon", "quest", "level", "craft", "pvp", "chat" }
 readiness.ICONS = { dungeon = "shield", quest = "flag", level = "star", craft = "hammer", pvp = "swords", chat = "chat" }
 readiness.MAX = 3 -- kinds at once
-readiness.SUGGEST = 5 -- dungeons the window suggests besides "any"
 readiness.AWAY = 60 * 60 -- seconds logged out after which the player's readiness ends
 
 local CARD_SPAN = 60 -- seconds: one card per friend at most in this
@@ -111,22 +110,46 @@ function readiness.ValidUpdate(stamp, now)
     end
 end
 
+local Quests = ns.ReadinessQuestService
+local index, pending, lastMessage
+
+function readiness.QuestIndex()
+    index = index or Quests.Scan()
+    return index
+end
+
+local function Character()
+    local guid = UnitGUID and UnitGUID("player")
+    return not ns.IsSecret(guid) and guid or nil
+end
+
 -- The message of the player's readiness; ended without one.
 local function Message(own)
     local stamp = own and readiness.ValidUpdate(own.updatedAt, readiness.ServerNow())
-    return ns.SharingCodecService.EncodeReadiness(own and own.kinds, own and own.dungeon, stamp)
+    local outdoor, instance
+    if own and own.questOwner and own.questOwner == Character() then
+        local groups = readiness.QuestIndex().groups
+        outdoor = own.zone and groups[Quests.ZoneName(own.zone)]
+        instance = own.dungeon and readiness.DungeonQuests(own.dungeon)
+    end
+    return ns.SharingCodecService.EncodeReadiness(own and own.kinds, own and own.dungeon, stamp,
+        own and own.zone, outdoor, instance)
 end
 
-local function TellAll()
+local function TellAll(onlyChanges)
     local sharing = Sharing()
     if sharing then
-        sharing.TellAll(Message(readiness.Own()))
+        local message = Message(readiness.Own())
+        if not onlyChanges or message ~= lastMessage then
+            lastMessage = message
+            sharing.TellAll(message)
+        end
     end
 end
 
 -- kinds: up to MAX of KINDS; dungeon: a map ID of FellowService.dungeons or
 -- nil (any).
-function readiness.Set(kinds, dungeon)
+function readiness.Set(kinds, dungeon, zone)
     if not readiness.enabled or type(FamulusDB) ~= "table" then
         return false
     end
@@ -139,13 +162,19 @@ function readiness.Set(kinds, dungeon)
     if #list == 0 then
         return false
     end
-    local hasDungeon = false
+    local hasDungeon, hasQuest = false, false
     for _, kind in ipairs(list) do
         hasDungeon = hasDungeon or kind == "dungeon"
+        hasQuest = hasQuest or kind == "quest"
     end
+    dungeon = hasDungeon and tonumber(dungeon) or nil
+    zone = hasQuest and tonumber(zone) or nil
+    index = nil
     FamulusDB.readiness = {
         kinds = list,
-        dungeon = hasDungeon and tonumber(dungeon) or nil,
+        dungeon = dungeon,
+        zone = zone,
+        questOwner = (zone or dungeon) and Character() or nil,
         updatedAt = readiness.ServerNow(),
     }
     TellAll()
@@ -224,9 +253,11 @@ end
 -- The name of a dungeon as the client names it, else as the table does.
 function readiness.DungeonName(map)
     local name = GetRealZoneText and GetRealZoneText(map)
-    if type(name) == "string" and name ~= "" and not ns.IsSecret(name) then
+    if not ns.IsSecret(name) and type(name) == "string" and name ~= "" then
         return name
     end
+    local activity = ns.ReadinessLevelService.Dungeon(map)
+    if activity and activity.name then return activity.name end
     for _, row in ipairs(ns.FellowService.dungeons) do
         if row.map == map then
             return row.name
@@ -235,7 +266,24 @@ function readiness.DungeonName(map)
     return nil
 end
 
-function readiness.Activity(kind, dungeon)
+-- Quest headers use the game locale even when Famulus uses another one.
+function readiness.DungeonQuests(map)
+    local groups = readiness.QuestIndex().groups
+    for _, row in ipairs(ns.FellowService.dungeons) do
+        if row.map == map then
+            local header = row.questHeader and row.questHeader[GetLocale()]
+            return groups[header] or groups[readiness.DungeonName(map)] or groups[row.name]
+        end
+    end
+end
+
+function readiness.Activity(kind, dungeon, zone)
+    if kind == "quest" and zone then
+        local name = Quests.ZoneName(zone)
+        if name then
+            return ns.L.ui_ready_kind_quest .. " · " .. name
+        end
+    end
     local name = kind == "dungeon" and dungeon and readiness.DungeonName(dungeon)
     return name or ns.L["ui_ready_kind_" .. kind]
 end
@@ -244,9 +292,19 @@ end
 function readiness.Text(r)
     local parts = {}
     for _, kind in ipairs(r.kinds) do
-        parts[#parts + 1] = readiness.Activity(kind, r.dungeon)
+        parts[#parts + 1] = readiness.Activity(kind, r.dungeon, r.zone)
     end
     return table.concat(parts, ", ")
+end
+
+function readiness.DungeonRange(map)
+    local activity = ns.ReadinessLevelService.Dungeon(map)
+    if activity then return activity.low, activity.high end
+    for _, row in ipairs(ns.FellowService.dungeons) do
+        if row.map == map then
+            return row.low, row.high
+        end
+    end
 end
 
 -- A player can deliberately pick a nearby dungeon in the editor. Only
@@ -255,12 +313,8 @@ function readiness.FitsDungeon(map, level)
     if ns.IsSecret(level) or type(level) ~= "number" then
         return false
     end
-    for _, row in ipairs(ns.FellowService.dungeons) do
-        if row.map == map then
-            return level >= row.low and level <= row.high
-        end
-    end
-    return false
+    local low, high = readiness.DungeonRange(map)
+    return low ~= nil and level >= low and level <= high
 end
 
 -- The dungeons the window suggests: those made for about the player's level.
@@ -271,7 +325,8 @@ function readiness.Suggested(level)
     end
     level = tonumber(level) or 1
     for _, row in ipairs(ns.FellowService.dungeons) do
-        if level >= row.low - 3 and level <= row.high + 2 and #list < readiness.SUGGEST then
+        local activity = ns.ReadinessLevelService.Dungeon(row.map) or row
+        if level >= activity.low - 3 and level <= activity.high + 2 then
             list[#list + 1] = row.map
         end
     end
@@ -311,6 +366,32 @@ function readiness.ClearDemo()
     return removed
 end
 
+-- Prefer a published destination with readable titles. Otherwise show
+-- the largest overlap, so the expanded list can be tried with one client.
+local function DemoDestination(kind)
+    local index, own = readiness.QuestIndex(), readiness.Own()
+    local samples = ns.FellowService.DEMO_QUESTS
+    local best, ids, count = nil, nil, 0
+    local function Consider(id, group, preferred)
+        if not group then return end
+        local size = #Quests.Shared(index, group)
+        if size > 0 and (preferred or size > count) then
+            best, ids, count = id, group, size
+            return preferred
+        end
+    end
+    if kind == "quest" then
+        for _, zone in ipairs(Quests.Zones(index)) do
+            if Consider(zone.id, index.groups[zone.name], own and own.zone == zone.id) then break end
+        end
+        return best or samples.zone, ids
+    end
+    for _, row in ipairs(ns.FellowService.dungeons) do
+        if Consider(row.map, readiness.DungeonQuests(row.map), own and own.dungeon == row.map) then break end
+    end
+    return best or samples.dungeon, ids
+end
+
 function readiness.Demo()
     if not readiness.enabled then
         return 0
@@ -318,19 +399,23 @@ function readiness.Demo()
     readiness.ClearDemo()
     local now = time()
     local server = readiness.ServerNow()
-    local level = UnitLevel and UnitLevel("player")
     local count = 0
     for index, kinds in ipairs(DEMO) do
         local person = ns.FellowService.SamplePerson(index)
-        if person then
-            local dungeon = kinds[1] == "dungeon" and readiness.Suggested(level)[1] or nil
-            others[Key(person.name)] = { name = person.name, class = person.class, kinds = kinds,
-                dungeon = dungeon, demo = true, updatedAt = server and server - (index - 1) * 3600 - 600 }
+        if person and not others[Key(person.name)] then
+            local plan = { name = person.name, class = person.class, level = person.level, kinds = kinds,
+                demo = true, updatedAt = server and server - (index - 1) * 3600 - 600 }
+            if kinds[1] == "dungeon" then
+                plan.dungeon, plan.instance = DemoDestination("dungeon")
+            elseif kinds[1] == "quest" then
+                plan.zone, plan.outdoor = DemoDestination("quest")
+            end
+            others[Key(person.name)] = plan
             count = count + 1
         end
     end
     local fan = ns.FellowService.SamplePerson(DEMO_FAN)
-    if fan then
+    if fan and not fans[Key(fan.name)] then
         fans[Key(fan.name)] = { name = fan.name, at = now - 600, demo = true,
             class = fan.class, level = fan.level, zone = fan.zone }
     end
@@ -343,7 +428,7 @@ end
 ---------------------------------------------------------------------------
 
 local function Same(a, b)
-    return a and b and table.concat(a.kinds, ",") == table.concat(b.kinds, ",") and a.dungeon == b.dungeon
+    return a and b and table.concat(a.kinds, ",") == table.concat(b.kinds, ",") and a.dungeon == b.dungeon and a.zone == b.zone
 end
 
 -- A friend's readiness (nil: ended). A new one brings a card, once per
@@ -429,7 +514,30 @@ function readiness:OnEnable()
     end
     self:RegisterEvent("PLAYER_LOGOUT")
     Back()
+    local own = readiness.Own()
+    if own and (not own.questOwner or own.questOwner ~= Character()) then
+        own.questOwner, own.zone = nil, nil
+    end
+    self:RegisterEvent("QUEST_LOG_UPDATE")
     Changed()
+end
+
+-- Quest progress can fire in bursts. Rebuild only an index in use, and
+-- send only when the selected IDs changed, preserving the plan's age.
+function readiness:QUEST_LOG_UPDATE()
+    local own = readiness.Own()
+    if pending or not (index or (own and own.questOwner)) then
+        return
+    end
+    pending = true
+    self:After(0.5, function()
+        pending, index = nil, nil
+        local plan = readiness.Own()
+        if plan and plan.questOwner then
+            TellAll(true)
+        end
+        Changed()
+    end)
 end
 
 -- The saved data is written after this event: the readiness keeps when the
@@ -443,6 +551,8 @@ end
 
 -- Switched off, the player's readiness ends for their friends too.
 function readiness:OnDisable()
+    ns.ReadinessLevelService.Clear()
+    index, pending, lastMessage = nil, nil, nil
     if type(FamulusDB) == "table" and FamulusDB.readiness then
         FamulusDB.readiness = nil
         TellAll()

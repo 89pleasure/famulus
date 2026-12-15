@@ -540,14 +540,27 @@ checked against the mock only.
   default because it sends), no options. Sharing carries it (`1~B`, `1~I`, see "Messages" in
   docs/sharing.md): without "Share events" the campfire's card says so. The dungeons the
   window suggests are `FellowService.dungeons` (`Modules/Campfire/Data/Dungeons.lua`: map ID,
-  English name, levels; the classic dungeons only, a `shortcut` for Forever's own nine).
+  English name and fallback levels, including the nine Forever additions).
+- **Level recommendations (2026-12-15):** `ReadinessLevelService` reads the
+  Group Finder catalogue on demand and caches it per category until disabled.
+  Empty or incomplete reads retry on demand after ten seconds. Use the suggested
+  minimum and maximum, capped at 60. Dungeon activities use instance IDs, with
+  wings combined from the lowest to highest suggestion. Missing recommendations
+  fall back to the dungeon table. Zone activities use continent IDs, so match
+  localized names in the game language, with `Data/ZoneActivities.lua` for
+  exceptions. Try `C_Map.GetMapLevels` for unmatched zones. With no valid range
+  show only the open quest count in the editor. See docs/testing.md for coverage.
 - **What:** up to three kinds (`readiness.KINDS`: dungeon, questing, levelling, professions, PvP,
-  company; a fourth chosen pushes the oldest out), a dungeon (any, or one of five made for about
-  the player's level, named by the client, `GetRealZoneText(map)`, else in English). No deadline
+  company; a fourth chosen pushes the oldest out), a dungeon (any, or one of all those near
+  the player's level, named by the client, `GetRealZoneText(map)`, else in English).
+  The editor shows the recommended level range below each known dungeon name.
+  Dungeon and zone choices share a muted, left-aligned line four units below the
+  title. Both append a positive quest count to the level range with a middle dot.
+  The generic choice has neither. No deadline
   (until 2026-12-03 now, this evening or until the end of the day): it runs until the player
   ends it, or until they were logged out for more than an hour (`readiness.AWAY`: players forget
   to end it, and a relog or another character must not end it). Saved account-wide,
-  `FamulusDB.readiness = { kinds, dungeon, updatedAt, leftAt }`. `PLAYER_LOGOUT` writes `leftAt`, and
+  `FamulusDB.readiness = { kinds, dungeon, zone, questOwner, updatedAt, leftAt }`. `PLAYER_LOGOUT` writes `leftAt`, and
   `OnEnable` at the next login drops the readiness or clears the mark. Until then `Own()` is
   nil. After a crash the client writes nothing, so the file keeps the state of the last logout
   or `/reload`. No end while the player stays online. Switching the
@@ -557,6 +570,41 @@ checked against the mock only.
   others and nothing of anyone else is saved: a friend's readiness lives in memory until it ends,
   they go offline (`FRIEND_GONE`) or sharing goes off. Untrusted: three kinds of plain letters at
   most; a kind this version does not know is left out.
+- **Quests in common (2026-12-14):** The editor offers "Any zone" and zones with open
+  quests, with counts. It also shows open quest counts on the suggested dungeons.
+  Saving a specific destination after the disclosure opts the current character into
+  sharing its open quest IDs for that destination. A combined plan can share both lists.
+  The local GUID in `questOwner` binds this to the character. Switching characters removes
+  the zone and both permissions but keeps the dungeon plan. Older plans share no IDs
+  until saved again. No quest list is stored in SavedVariables.
+  - `ReadinessQuestService` groups open, readable quests by client heading. The zone
+    selector matches those headings to zone maps under `ns.WorldZones()`. Dungeons use
+    the instance name, English fallback or an observed client heading in `Data/Dungeons.lua`.
+    Different names can leave a destination unmatched. A quest filed under a zone
+    stays there even if it takes the player inside an instance.
+  - Each activity on a friend's card shows up to three matching titles from the
+    reader's own open quests, with a button to expand or collapse longer lists.
+    The semibold heading and total use the current accent. The borderless toggle
+    uses dim text and a down or up chevron, with the accent only on hover.
+    A readable positive `C_QuestLog.GetInfo` level prefixes each title as `[25]`.
+    Only the prefix takes the player's quest difficulty colour, following
+    [Forever's quest map](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_UIPanels_Game/Mainline/QuestMapFrame.lua)
+    (1.60.1.71427). Each title has a separate hover area at least 20 units high.
+    Since 2026-12-15, hovering a real quest opens a single reusable Famulus card
+    (`UI/Widgets/QuestTooltip.lua`) next to its row. It flips left near the right
+    edge. `ReadinessQuestService.Details` reads the brief by log index and progress
+    by ID without changing the selected quest. Counters start dim, use the accent
+    after the first step and turn green with the completed objective. Forever
+    bronze uses the undimmed game tooltip border, game font and gold headings.
+    A divider separates objectives from
+    fixed rewards and item choices. Reward calls follow
+    [QuestUtils](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_FrameXMLUtil/Mainline/QuestUtils.lua).
+    Fictional titles have no tooltip. No levels, objectives or rewards travel.
+    Checked against the mock only. Verify tooltip content and colours in game.
+    No own plan is required. Two questing plans match as activities if their zone IDs
+    agree, including two open choices. Quest list updates leave interest and plan age alone.
+  - The log observations are confirmed in game (docs/testing.md). The editor,
+    destination matching and exchange have been checked against the mock only.
 - **Plan age (2026-12-14, owner's request):** each explicit save sets `updatedAt` from
   [GetServerTime](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/SystemTimeDocumentation.lua#L28-L35)
   (Forever 1.60.1.71037). Queue delays, greetings, replies and quick relogs preserve it.
@@ -577,16 +625,28 @@ checked against the mock only.
   `/fam readiness demo clear` removes only them (`readiness.Demo`, `ClearDemo`). Held in memory
   like any friend's readiness, so `/reload` forgets them; no card, nothing sent; the hand on a
   sample friend only lights up. Needs readiness and sharing on (else the chat line says how).
-  They are not online, so their rows have class and readiness, no level or zone.
+  Their cards show the sample level before the class. Only live data supplies
+  a level difference or current zone.
+  The first two plans simulate shared dungeon and zone quests (2026-12-14, mock only).
+  Each uses the character's open IDs for the published destination when available,
+  otherwise the destination with the most readable titles. Without usable quests
+  for that activity, four fictional titles from `Data/Samples.lua` appear for The
+  Stockade or Duskwood. These titles never enter the real quest index. Run the
+  command again to refresh the sample destinations after changing the plan or log.
 - **Live feed:** a switch of its own among the kinds (`readiness`, flame, on). A friend's new
   readiness: their name, "Up for The Deadmines, Questing" and the hand plus the whisper
   (`feed.ReadinessStory`); a changed one brings no card, and one per friend per minute at most.
   An interest: "Would come along", the player's readiness below, invite and whisper
   (`feed.InterestStory`, the answers of "Up for a group"). Not in the feed: ending or changing it.
   `/fam feed test` shows both with one account.
-- **Window (2026-12-14, owner's choice of the activity filter and three cards per row):**
+- **Window (2026-12-14, owner's choice of the activity filter and three columns):**
   `O.ReadinessTab` uses the full content width. `UI.ReadinessCard` contains the player's plan,
   its editor (`O.readinessDraft`) and replies (`UI.LayPeopleRows`, shared with the rail).
+  In the editor the left 70% holds three choices per row, with rows growing for
+  wrapped names. A vertical line separates the right column with the plan preview
+  (one icon per activity), conditional sharing notice and stacked save and cancel
+  buttons anchored to the bottom right. New plans use "Post plan" and existing
+  plans use "Save changes". The taller column determines the card height. Checked against the mock.
   The published plan occupies one compact bar with room for wrapping. The reply heading
   sits beside the first person, with additional replies aligned below that person.
   Without a plan the player can still browse other plans. The tab count always includes
@@ -596,12 +656,16 @@ checked against the mock only.
   - `UI.ReadinessGrid` offers only activities that match some but not all people. When none
     narrow the list, the whole filter row disappears. An empty or universal selection resets
     to Everyone. The grid has three equal columns, even when a filter leaves fewer plans.
-    Cards are pooled and take the tallest height in each row. The list comes from sharing.
+    Pooled cards fit their contents with a minimum height of 180 UI units.
+    In sorted order, each plan goes in the shortest column (leftmost on ties),
+    with a 12-unit gap. Expanding quests recalculates the positions and scroll
+    offsets without stretching neighbouring cards. The list comes from sharing.
     Nearby can add class, level, difference and current zone.
     Cards and replies use the character name followed by the alias in parentheses. Cards
     dim the alias, show the class in its colour and put the signed difference in a small pill.
     The lightly tinted header centres the crest and text block vertically, including when
-    the alias or zone wraps or only a name is available. Its bottom divider matches the footer line.
+    the alias or zone wraps or only a name is available. The dividers below the header
+    and the "Open to" row match the full-width footer line.
     Cards sharing the published plan's specific dungeon come first, followed by those
     sharing any other activity (including two open dungeon choices), then the remaining plans.
     Within each group, cards sort by absolute level difference, newest update and finally
@@ -613,7 +677,10 @@ checked against the mock only.
     people icon at the bottom right, even if Nearby is off. The story returns
     to the originating tab, preserving any filter, unfinished plan and scroll position. If the
     card moved, its new position determines the offset.
-  - Under "Open to", each activity uses its filter icon. Matches with the published plan
+  - Under "Open to", each activity uses its filter icon at 14 units with a 6-unit gap.
+    Shared quest headings and titles align with the activity text. Cards use the
+    same level recommendations as the editor below each named destination.
+    Missing, secret or invalid ranges stay hidden. Matches with the published plan
     come first on a lightly tinted row. Hovering the linked rings on the right shows
     the activity and explains that both players selected it. Long names wrap beside the rings.
     The age sits opposite "Open to", leaving
@@ -628,8 +695,7 @@ checked against the mock only.
     Only the player sends it. The recipient's current level must fall within the inclusive
     range in `Data/Dungeons.lua`. The padding in the player's own editor does not apply here.
     Hide the suggestion for missing levels, unknown maps, demos, Battle.net whispers and
-    clients without the helper. No extra addon messages. Questing means a shared activity. No quest
-    IDs are exchanged (see "Quest probe" in docs/testing.md).
+    clients without the helper. Drafting a whisper sends no addon message.
   - Check in game with `/fam readiness demo` and another player for long zones, filter wrapping,
     replies, story navigation and the editable whisper draft.
 - **Open in game:** whether `GetRealZoneText(map)` names a dungeon by its map ID in Forever, and,
