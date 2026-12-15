@@ -8637,7 +8637,7 @@ do
         and page.rows[1].line:GetText() == ns.L.ui_news_1_s and page.rows[News.COUNT].line:IsShown()
         and page.rows[1].pill:IsShown() and page.rows[1].pill.text:GetText() == ns.L["ui_news_kind_" .. News.ITEMS[1].kind]
         and page.rows[1].mark:IsShown() and not page.rows[2].mark:IsShown()
-        and page.detail.text:GetText() == ns.L.ui_news_1 and not page.detail.title:IsShown()
+        and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_1) and not page.detail.title:IsShown()
         and page.stage:IsShown() and page.stage.current == News.ITEMS[1].preview and page.stage.focus == News.ITEMS[1].focus
         and page.done.label:GetText() == ns.L.ui_news_done,
         "the news page: a row each with kind, title and short line; the first chosen, its picture and whole text at the right")
@@ -8648,7 +8648,7 @@ do
         and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_2),
         "a click chooses another row and shows its picture and text")
     check(not page.detail.text:GetText():find("{", 1, true)
-        and page.detail.text:GetText():find(ns.UI.Colored("accent", "Settings » Chronicle"), 1, true),
+        and page.detail.text:GetText():find(ns.UI.Colored("accent", "Chronicle » Friends"), 1, true),
         "a path through the window stands in the accent, without its braces")
     -- (In functions of their own: the main chunk is near Lua's 200 locals.)
     ;(function()
