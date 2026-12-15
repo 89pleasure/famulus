@@ -1,82 +1,100 @@
 [![Famulus, together through Azeroth: an addon for World of Warcraft: Forever](https://famulus.camp/assets/wago/banner.jpg)](https://famulus.camp)
 
-**Famulus helps your guild find people to play with and remember what you did together in WoW Forever.** Share milestones in the chronicle, find out who is up for another dungeon at the campfire, and give familiar players names you recognise.
+**Who ran Uldaman with you last night? Who’s up for another run?** Famulus helps you find people to play with in WoW Forever and remember what you did together.
 
-- **Chronicle** turns your adventures and shared milestones into a picture book.
-- **Campfire** shows who is nearby, who wants to play and who you have grouped with before.
-- **Aliases** let you use your own names for other players in chat and tooltips.
+- **Chronicle** keeps a picture book of your adventures and the milestones your friends share.
+- **Campfire** shows who’s nearby, who’s up for a dungeon and who you’ve played with before.
+- **Aliases** let you recognise friends across characters in chat and tooltips.
 
-Made for World of Warcraft: Forever. See it in action, with demos you can try in your browser, on **[famulus.camp](https://famulus.camp)**.
+[Try the interactive demos on famulus.camp](https://famulus.camp) or type **/fam** in game to get started.
 
-**New in 0.7.0** — Post what you’re up for under **Campfire › Readiness** and see who wants to join. Nearby and Readiness each have a list and a tile view. Find past groups under **Chronicle › Groups**.
+**New in 0.7.0**
 
-> **Beta:** Famulus is young and still growing. Expect rough edges, and please tell me on [Discord](https://discord.gg/JbrGAadyA4) or [GitHub](https://github.com/89pleasure/famulus/issues) what you run into and what you would like to see. Something not working? Type **/fam report**, copy the text with Ctrl+C (Cmd+C on a Mac) and paste it into an issue on [GitHub](https://github.com/89pleasure/famulus/issues). The report contains no player names.
+Post a plan under **Campfire › Readiness** and see who wants to join. You’ll find past groups under **Chronicle › Groups**.
 
-&nbsp;
+> **Famulus is in beta.** Tell me on [Discord](https://discord.gg/JbrGAadyA4) what you’d like to see next. If something goes wrong, type **/fam report** and paste the report into a [GitHub issue](https://github.com/89pleasure/famulus/issues). The report contains no player names.
 
-![01 Chronicle: your journey, told like a picture book.](https://famulus.camp/assets/wago/head-chronicle.jpg)
-
-Famulus records what happens on your adventures and tells it as a picture book, one chapter per play session: levels, deaths, bosses, challenges, newly discovered zones, professions, abilities like riding or the ones your class quests teach, and special items. Beat a boss as a group, and the chronicle remembers who was there.
-
-- Turn on **Share events** under Settings › Chronicle to exchange milestones and character stats with guildmates and WoW friends who use Famulus and have sharing enabled.
-- **React** to shared milestones, from a level-up to a boss kill.
-- Under **My journey**, choose one character or view them all. The book and weekly figures follow the selection. The character you’re playing also shows their current level and professions.
-
-The **live feed** shows fresh events as cards on screen. **Follow my friends** can pick up level-ups from your WoW friends list. **Share events** adds shared milestones from guildmates and WoW friends. By default, the feed shows a boss only on the first kill. Change **Bosses** in the feed settings to show every kill or only instance clears. The chronicle still records every kill.
-
-![A live feed item card over the game world, with an earlier death and boss kill shown as compact rows.](https://famulus.camp/assets/wago/shot-feed.jpg)
+*The screenshots preview the new window layout. In version 0.7.0, the tabs sit below the title bar.*
 
 &nbsp;
 
-![02 Campfire: remember who was there.](https://famulus.camp/assets/wago/head-fellows.jpg)
+![01 Chronicle. Your journey, told like a picture book.](https://famulus.camp/assets/wago/head-chronicle.jpg)
 
-- **Nearby** shows who’s online and who is in your zone or around your level. It can include guildmates, WoW friends and Battle.net friends. People who are out of reach appear separately.
-- **Readiness** lets you tell guildmates and WoW friends what you’d like to do, from a dungeon to quests or company. They can show interest, and you can invite or whisper them. Your plans stay up until you end them or spend more than an hour logged out. Enable **Readiness** under Settings › Campfire and **Share events** under Settings › Chronicle.
-- **Fellows** remembers who you grouped with, how long you played together and which bosses you defeated. Open **Your story** to see your history with someone. These records stay on your computer.
+Each play session gets a chapter. Look back at the night you learned to ride or see who was there when you finally beat Archaedas.
+
+- **My journey** shows one character or all of them together. Your weekly totals follow your selection.
+- **Friends** brings together milestones from other players. Turn on **Follow my friends** to record level-ups from your WoW friends list, even if they don’t use Famulus.
+- **Groups** shows who joined you and when. Turn on **Record my fellows** under Settings › Campfire to start keeping this history.
+
+![The Friends tab shows level-ups and discoveries beside each friend’s character stats.](https://famulus.camp/assets/wago/shot-chronicle.jpg)
+
+With **Share events** on, you can celebrate a friend’s level-up or mourn a fallen character right from the **live feed**. By default, only the first kill of each boss appears here. The chronicle still records every kill.
+
+![Mira found a sleeping bag. Two smaller cards show Borin’s death and a shared victory over Archaedas.](https://famulus.camp/assets/wago/shot-feed.jpg)
 
 &nbsp;
 
-![03 Aliases: to you, Grimtusk is just Tom.](https://famulus.camp/assets/wago/head-aliases.jpg)
+![02 Campfire. Remember who was there.](https://famulus.camp/assets/wago/head-fellows.jpg)
 
-Your tank plays as "Grimtusk", but to you he's Tom. Give other players names of your own that only you see:
+**Nearby** shows which friends and guildmates are online, in your zone or close to your level. It can include Battle.net friends too.
 
-- In chat, with the real name in brackets if you like: "Alias (Name)"
-- As a line in the player tooltip
-- In the [Guildy](https://www.curseforge.com/wow/addons/guildy) addon (version 1.18.0 or newer), if you use it
-- Set straight from the right-click menu of a player or a Battle.net friend
-- One alias for a Battle.net friend covers all of their characters
+**Readiness** lets you name a dungeon or ask for company while you quest. When someone shows interest, you can whisper or invite them straight from the campfire.
 
-Whispers, invites and links keep using the real name.
+Turn on **Share events** under Settings › Chronicle and **Readiness** under Settings › Campfire. Your plan stays up until you end it or spend more than an hour offline.
+
+**Fellows** shows how often you’ve grouped with each player and how much time you’ve spent together.
+
+![The Fellows tab highlights three close companions above a list of other players you’ve grouped with.](https://famulus.camp/assets/wago/shot-fellows.jpg)
+
+Select a fellow to open **Your story**. See where you met, how your bond has grown and which bosses you’ve defeated together.
+
+![Arisa’s profile shows two sessions together. The timeline lists the four bosses you defeated.](https://famulus.camp/assets/wago/shot-story.jpg)
+
+&nbsp;
+
+![03 Aliases. To you, Grimtusk is just Tom.](https://famulus.camp/assets/wago/head-aliases.jpg)
+
+Right-click a player or Battle.net friend to give them a name only you see. An alias for a Battle.net friend follows them across the characters you see them play.
+
+If your friend Tom plays Grimtusk, you can show **Tom** or **Tom (Grimtusk)** in chat. Aliases can also appear in player tooltips and in [Guildy](https://www.curseforge.com/wow/addons/guildy) version 1.18.0 or later. Whispers, invites and links still use the character’s name.
+
+![The chat preview shows Dad followed by the character name Borin Ironbeard in brackets.](https://famulus.camp/assets/wago/shot-aliases.jpg)
 
 &nbsp;
 
 ## Getting started
 
-Type **/fam** (or /famulus), click the minimap button or use the addon menu on the minimap. On the welcome page, choose **Open chronicle** to go straight to the book or **Set up social features** to choose what to enable. The page shows the current state of Famulus sharing and party chat announcements separately. Famulus is available in English, German, French, Spanish and Italian.
+Type **/fam** or **/famulus**, or click the minimap button. Choose **Open chronicle** to see your journey or **Set up social features** to decide what to share.
 
-![The welcome page with a chronicle preview, separate buttons to open the book or start setup, and both sharing statuses.](https://famulus.camp/assets/wago/shot-welcome.jpg)
+![The welcome page shows the chronicle preview and separate status indicators for sharing and party chat announcements.](https://famulus.camp/assets/wago/shot-welcome.jpg)
 
-Choose **Forever bronze** for the game’s bronze frame, gold headings and red buttons, or pick one of five Modern colour schemes under Settings › Appearance.
+Under **Settings › Appearance**, choose one of five Modern colour schemes or the bronze frame and gold headings of **Forever bronze**.
+
+![The Everyone tab in Forever bronze, with the week’s totals and friends list beside the chronicle.](https://famulus.camp/assets/wago/shot-bronze.jpg)
+
+Famulus is available in English, German, French, Spanish and Italian.
+
+## What other players can see
+
+- Famulus records **your own journey** from the start. Your group history and aliases stay on your computer.
+- **Party chat announcements** are on by default. Everyone in the party can read your challenge announcements and the thank-you message after a dungeon clear. You can turn them off under Settings › Chronicle.
+- **Share events** and **Readiness** are off by default. Sharing includes earlier milestones, selected character stats and reactions. Readiness shares the plans you post.
+
+Sharing works with guildmates and WoW friends who also enable it in Famulus. Outside your guild, you must be on each other’s WoW friends lists, even if you’re already Battle.net friends.
+
+[Read the privacy policy](https://famulus.camp/legal.html#privacy)
 
 ## Light on your game
 
-- No libraries, no dependencies.
-- Your own journey is recorded from the start. **Party chat announcements** are on by default and post challenges and dungeon clears. Chronicle sharing and readiness start off.
-- A feature that is switched off costs nothing, and nothing runs every frame while you are idle.
-- Every setting applies instantly, no /reload needed.
-- The window is only built when you open it for the first time.
-
-## Privacy
-
-**Share events** shares milestones, including past ones, selected character stats and reactions with guildmates and WoW friends who also have sharing on. Outside the guild, you need to be on each other’s WoW friends lists, even if you’re already friends on Battle.net. **Readiness** shares your plans when you use it. Fellow records and aliases stay on your computer. See the [privacy policy](https://famulus.camp/legal.html#privacy).
+Famulus runs without external libraries. It builds the window the first time you open it. Settings take effect immediately without a reload.
 
 ## Links
 
-- Website: [famulus.camp](https://famulus.camp)
-- Questions: [Help & FAQ](https://famulus.camp/#help)
-- Chat and help: [Discord](https://discord.gg/JbrGAadyA4)
-- Bugs and ideas: [GitHub issues](https://github.com/89pleasure/famulus/issues)
-- Source code: [GitHub](https://github.com/89pleasure/famulus)
+- [Website](https://famulus.camp)
+- [Help & FAQ](https://famulus.camp/#help)
+- [Discord](https://discord.gg/JbrGAadyA4)
+- [Bug reports and ideas](https://github.com/89pleasure/famulus/issues)
+- [Source code](https://github.com/89pleasure/famulus)
 
 ---
 
