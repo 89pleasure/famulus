@@ -363,7 +363,7 @@ window.FAMULUS_I18N.fr = {
   hp_q_friends: 'Mes amis ont-ils aussi besoin de Famulus\u00a0?',
   hp_a_friends: "Vous pouvez consigner votre voyage et vos groupes, voir qui est à proximité et utiliser les alias de votre côté. Pour échanger des moments marquants, des réactions et des projets dans Famulus, les deux personnes doivent activer le partage.",
   hp_q_send: "Quelles données Famulus envoie-t-il et à qui ?",
-  hp_a_send: 'Si vous activez « Partager les événements », les membres de votre guilde et vos amis WoW qui utilisent Famulus reçoivent vos moments marquants, certaines statistiques et vos réactions. Hors de la guilde, vous devez figurer dans la liste d’amis WoW l’un de l’autre, même si vous êtes déjà amis sur Battle.net. Si vous utilisez Disponibilité, vos projets sont aussi partagés. Les alias restent sur votre ordinateur.',
+  hp_a_send: 'Si vous activez « Partager les événements », les membres de votre guilde et vos amis WoW qui utilisent Famulus reçoivent vos moments marquants, certaines statistiques et vos réactions. Hors de la guilde, vous devez figurer dans la liste d’amis WoW l’un de l’autre, même si vous êtes déjà amis sur Battle.net. Si vous utilisez Disponibilité, vos projets sont aussi partagés. La bourse d’échange partage vos demandes et vos offres avec votre guilde dès que vous les enregistrez. Les alias restent sur votre ordinateur.',
   hp_q_chat: 'Famulus écrit-il dans le canal de groupe ?',
   hp_a_chat: 'Oui. Par défaut, Famulus annonce vos défis réussis dans le canal de groupe. À la fin d’un donjon, il remercie vos compagnons par leur nom. Vous pouvez désactiver « Annonces au groupe » dans les paramètres de la Chronique.',
   hp_q_alias: 'Les autres joueurs voient-ils les alias que j’attribue ?',

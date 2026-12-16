@@ -6,6 +6,21 @@
 local _, ns = ...
 local FellowService = ns.FellowService
 
+-- Wanted and offered item IDs, in SamplePerson order. Overlapping lists
+-- exercise both match filters and the grouped item view.
+FellowService.DEMO_EXCHANGE = {
+    own = { { 2592, 4306 }, { 3575, 2450 } },
+    posts = {
+        { { 2592, 4306, 4338 }, { 1529 } },
+        { { 3575, 3860, 4306 }, { 2592, 2589 } },
+        { { 2450 }, { 4306, 2592, 3356 } },
+        { { 2319, 4234, 4306 }, {} },
+        { {}, { 3575, 2840, 2841, 3860 } },
+        { { 2450, 3356, 1529, 4306 }, { 2592 } },
+    },
+    offline = { [4] = true, [6] = true },
+}
+
 -- Fictional titles for the readiness cards when the character has no
 -- matching quests. These never enter the quest index or a message.
 FellowService.DEMO_QUESTS = {

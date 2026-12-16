@@ -20,7 +20,7 @@
 --                         tells two entries of one second apart
 --   1~G                   up for a group (who is nearby)
 --   1~B~<kinds>~<dungeon>[~<updatedAt>[~<zone>:<questIDs>:<dungeonQuestIDs>]]  the sender's readiness
---                         (Modules/Campfire/Readiness.lua): kinds
+--                         (Modules/Readiness/Readiness.lua): kinds
 --                         "dungeon,quest", a dungeon's map ID or empty; no
 --                         kinds: ended
 --   1~I                   interest: the sender would come along

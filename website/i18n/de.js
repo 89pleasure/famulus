@@ -363,7 +363,7 @@ window.FAMULUS_I18N.de = {
   hp_q_friends: 'Brauchen meine Freunde Famulus auch?',
   hp_a_friends: "Deine Reise, Gruppenaufzeichnungen, „In der Nähe“ und Aliase funktionieren auch für dich allein. Für den Austausch von Meilensteinen, Reaktionen und Plänen müssen beide Seiten das Teilen einschalten.",
   hp_q_send: 'Was verschickt Famulus und an wen?',
-  hp_a_send: 'Mit „Ereignisse teilen“ erhalten Gildenmitglieder und WoW-Freunde mit Famulus deine Meilensteine, ausgewählte Charakterstatistiken und Reaktionen. Außerhalb der Gilde müsst ihr euch gegenseitig auf der WoW-Freundesliste haben, auch wenn ihr über Battle.net befreundet seid. Wenn du Bereitschaft nutzt, teilst du auch deine Pläne. Aliase bleiben lokal.',
+  hp_a_send: 'Mit „Ereignisse teilen“ erhalten Gildenmitglieder und WoW-Freunde mit Famulus deine Meilensteine, ausgewählte Charakterstatistiken und Reaktionen. Außerhalb der Gilde müsst ihr euch gegenseitig auf der WoW-Freundesliste haben, auch wenn ihr über Battle.net befreundet seid. Wenn du Bereitschaft nutzt, teilst du auch deine Pläne. Die Tauschbörse teilt deine gespeicherten Gesuche und Angebote mit deiner Gilde. Aliase bleiben lokal.',
   hp_q_chat: 'Schreibt Famulus in den Gruppenchat?',
   hp_a_chat: 'Ja. Famulus kündigt gemeisterte Herausforderungen standardmäßig im Gruppenchat an. Schließt ihr einen Dungeon ab, bedankt es sich dort bei deinen Mitspielern mit Namen. Unter „Erfolge im Gruppenchat“ in den Chronik-Einstellungen kannst du das ausschalten.',
   hp_q_alias: 'Sehen andere die Aliase, die ich vergebe?',

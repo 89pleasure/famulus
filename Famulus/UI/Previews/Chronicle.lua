@@ -69,7 +69,7 @@ SCENES.share = {
         for index, x in ipairs({ SHARE_X, width - SHARE_X }) do
             local crest = UI.Crest(scene, SHARE_CREST)
             crest:SetPoint("CENTER", scene, "TOPLEFT", x, -middle)
-            local name = Shared.Centered(scene, 12, "textDim", "medium")
+            local name = Shared.Centered(scene, UI.fontSize.body, "textDim", "medium")
             name:SetPoint("TOP", crest, "BOTTOM", 0, -8)
             scene.crests[index], scene.names[index] = crest, name
         end

@@ -1,0 +1,702 @@
+-- Exchange editor and guild notice board.
+local _, ns = ...
+local UI, L, Service = ns.UI, ns.L, ns.ExchangeService
+local exchange = ns.features.exchange
+local GAP, PAD = UI.space.action, UI.space.card
+
+local function Refresh()
+    ns:Fire("EXCHANGE_CHANGED", "view")
+end
+
+local function Place(frame, parent, x, y, width)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    frame:SetWidth(width)
+    frame:Show()
+    return frame
+end
+
+local function Click(button)
+    button.action()
+end
+
+local STRIP_WIDTH = UI.loadingWidth
+
+local function ItemButton(parent, compact)
+    local button = CreateFrame("Button", nil, parent)
+    if compact then
+        button.ground = UI.Surface(button, "control")
+        button.hover = UI.Rect(button, "hover", { layer = "BORDER" })
+        button.hover:Hide()
+    end
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetSize(UI.iconSize.item, UI.iconSize.item)
+    button.iconEdge = UI.ItemIconEdge(button, button.icon)
+    button.icon:SetPoint("LEFT", compact and GAP or 0, 0)
+    button.label = UI.Text(button, UI.fontSize.control, "text")
+    button.label:SetPoint("LEFT", button.icon, "RIGHT", UI.iconGap, 0)
+    button.mark = UI.Text(button, UI.fontSize.symbol, "accent")
+    button.mark:SetPoint("RIGHT", -GAP, 0)
+    if compact then
+        button.ground.opts.dangerLabel, button.ground.opts.restInk = button.mark, "textMuted"
+    end
+    function button:Fill(item, mark, action)
+        self.id = item.id
+        self.loading = item.pending and not item.failed
+        self.action = not self.loading and action or nil
+        if compact then
+            self.disabled = not self.action
+            self.ground.opts.danger = mark == "×"
+            self.ground:Set(nil)
+            UI.Ink(self.mark, self.ground.opts.danger and (self.ground.opts.hovered and "danger" or "textMuted") or "accent")
+            if self.disabled then self:ResetFeedback() end
+        end
+        self.iconEdge:SetShown(not self.loading and item.icon ~= nil)
+        self.icon:SetShown(not self.loading)
+        self.label:SetShown(not self.loading)
+        self.mark:SetShown(not self.loading)
+        if self.loading then
+            exchange.WatchItem(item.id)
+            if not self.strip then
+                self.strip = UI.LoadingStrip(self)
+                self.strip:SetPoint("LEFT", 6, 0)
+            end
+            self.strip:Show()
+        else
+            if self.strip then self.strip:Hide() end
+            local inset = item.icon and 0.08 or 0
+            self.icon:SetTexCoord(inset, 1 - inset, inset, 1 - inset)
+            self.icon:SetTexture(item.icon or UI.media.chest)
+            self.label:SetText(UI.QuestRewardName(item.name, item.quality))
+            self.mark:SetText(mark or "")
+        end
+    end
+    button:SetScript("OnEnter", function(self)
+        if self.loading then return end
+        if self.hover and self.action then self.hover:Fade(true) end
+        if GameTooltip and GameTooltip.SetItemByID then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetItemByID(self.id)
+            GameTooltip:Show()
+        end
+    end)
+    local function HideTip(self)
+        if self.hover then self.hover:Fade(false) end
+        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end
+    button:SetScript("OnLeave", HideTip)
+    button:SetScript("OnHide", function(self)
+        HideTip(self)
+        if self.strip then self.strip:Hide() end
+    end)
+    button:SetScript("OnShow", function(self)
+        if self.loading then self.strip:Show() end
+    end)
+    button:SetScript("OnClick", function(self)
+        if self.action then self.action() end
+    end)
+    if compact then UI.ControlFeedback(button, button.hover, button.ground) end
+    return button
+end
+
+local function Panel(parent)
+    local panel = CreateFrame("Frame", nil, parent)
+    panel.surface = UI.Surface(panel, "panel", { board = true })
+    return panel
+end
+
+local function Name(member)
+    local name = member.class and UI.Colored("class" .. member.class, member.name) or member.name
+    return Service.DisplayName(member, name)
+end
+
+function UI.Exchange(parent)
+    local view = CreateFrame("Frame", nil, parent)
+    local ownPanel = CreateFrame("Frame", nil, view)
+    ownPanel.formDivider = UI.FormDivider(ownPanel)
+    ownPanel:SetPoint("TOPLEFT")
+    local words = CreateFrame("Frame", nil, view)
+    words:SetAllPoints()
+    words:SetFrameLevel(view:GetFrameLevel() + 2)
+    local pools, used, previous = {}, {}, {}
+    local function Take(kind, create, option)
+        local pool = pools[kind] or {}
+        pools[kind] = pool
+        local i = (used[kind] or 0) + 1
+        used[kind] = i
+        pool[i] = pool[i] or create(view, option)
+        return pool[i]
+    end
+    local function Text(_, heading)
+        return UI.Text(words, heading and UI.fontSize.featuredTitle or UI.fontSize.body,
+            heading and "text" or "textDim", heading and "medium" or "regular")
+    end
+    local function Label(text, x, y, width, heading)
+        local label = Take(heading and "heading" or "text", Text, heading)
+        Place(label, view, x, y, width)
+        label:SetText(text)
+        return label:GetStringHeight(), label
+    end
+    local function NewButton(parent, primary)
+        return UI.Button(parent, Click, primary and "primary" or "secondary")
+    end
+    local function Button(text, action, primary)
+        local button = Take(primary and "primary" or "button", NewButton, primary)
+        button.action = action
+        button:SetDisabled(false)
+        button:SetLabel(text)
+        return button
+    end
+    local function Bag(parent)
+        local badge = CreateFrame("Frame", nil, parent)
+        badge:SetHeight(UI.controlHeight)
+        badge:SetPoint("RIGHT")
+        badge:EnableMouse(true)
+        UI.Icon(badge, "backpack", 18, "accent"):SetPoint("LEFT")
+        badge.count = UI.Text(badge, UI.fontSize.metadata, "accent", "medium")
+        badge.count:SetPoint("RIGHT")
+        badge.count:SetWordWrap(false)
+        function badge:SetStock(stock)
+            self.count:SetText(ns.Plural("ui_exchange_count", stock.total):format(stock.total))
+            self:SetWidth(22 + math.ceil(UI.TextWidth(self.count)))
+            self.tip = ns.Plural("ui_exchange_bags", stock.bags):format(stock.bags) .. "\n"
+                .. ns.Plural("ui_exchange_bank", stock.bank):format(stock.bank)
+            if UI.tip and UI.tip.owner == self then UI.ShowTip(self) end
+        end
+        badge:SetScript("OnEnter", function(self) UI.ShowTip(self) end)
+        badge:SetScript("OnLeave", UI.HideTip)
+        badge:SetScript("OnHide", UI.HideTip)
+        return badge
+    end
+    local query, filter = "", 1
+    local function Item(panel, item, x, y, width, wanted)
+        local button = Place(Take("item", ItemButton), view, x, y, width)
+        button:SetFrameLevel(view:GetFrameLevel() + 2)
+        UI.CardFeedback(panel, button)
+        button:Fill(item)
+        -- The model already filters by item. Tint only the board, keeping
+        -- quality colours, stock and the item's mouse target intact.
+        if query ~= "" and not button.match then
+            button.match = button:CreateTexture(nil, "BACKGROUND")
+            button.match:SetPoint("TOPLEFT", -5, -1)
+            button.match:SetPoint("BOTTOMRIGHT", 5, 1)
+            UI.Paint(button.match, "accentSoft")
+        end
+        if button.match then button.match:SetShown(query ~= "") end
+        local stock = wanted and item.stock
+        if stock then
+            button.bag = button.bag or Bag(button)
+            UI.CardFeedback(panel, button.bag)
+            button.bag:SetStock(stock)
+            button.bag:Show()
+        elseif button.bag then
+            button.bag:Hide()
+        end
+        button.label:SetWidth(width - UI.iconSize.item - UI.iconGap - (stock and button.bag:GetWidth() + GAP or 0))
+        local height = button.loading and UI.controlHeight or math.max(UI.controlHeight, button.label:GetStringHeight() + GAP)
+        button:SetHeight(height)
+        return height
+    end
+
+    local function Compact(parent) return ItemButton(parent, true) end
+    local function Items(ids, resolve, left, top, width, mark, action)
+        local x, y, height = 0, top, 0
+        for i, id in ipairs(ids) do
+            local item, chip = resolve(id), Take("compact", Compact)
+            chip:Fill(item, mark, action and function() action(id, i) end)
+            chip.label:SetWidth(0)
+            local padding = UI.iconSize.item + UI.iconGap + GAP * 2 + (mark and UI.fontSize.symbol or 0)
+            local w = math.min(width, chip.loading and STRIP_WIDTH + 12 or math.ceil(UI.TextWidth(chip.label)) + padding)
+            if x + w > width then x, y, height = 0, y + height + GAP, 0 end
+            chip.label:SetWidth(w - padding)
+            local h = chip.loading and UI.controlHeight or math.max(UI.controlHeight, chip.label:GetStringHeight() + 10)
+            Place(chip, view, left + x, y, w):SetHeight(h)
+            x, height = x + w + GAP, math.max(height, h)
+        end
+        return y + height
+    end
+
+    local search = UI.SearchBox(view, function(text)
+        query = text
+        Refresh()
+    end)
+    view.search = search
+    local status = UI.Status(view)
+    view.status, view.empty = status, status.desc
+    local function ClearSearch()
+        search.edit:ClearFocus()
+        search.edit:SetText("")
+    end
+    local function AllPosts()
+        filter = 1
+        Refresh()
+    end
+    local function Settings()
+        UI.Options.OpenSetting("exchange", "exchange")
+    end
+    local draft, owner, focusOnOpen
+    local inputs = {}
+    local function Edit(post, quiet)
+        focusOnOpen = post ~= nil
+        draft = nil
+        for _, box in ipairs(inputs) do
+            box:SetError(nil)
+            box.edit:SetText("")
+            box.edit:ClearFocus()
+        end
+        if post then draft = { { unpack(post[1]) }, { unpack(post[2]) } } end
+        if not quiet then Refresh() end
+    end
+
+    function view:IsEditing()
+        return draft ~= nil
+    end
+
+    function view:Changed()
+        if not draft then return false end
+        for _, input in ipairs(inputs) do
+            if strtrim(input.edit:GetText()) ~= "" then return true end
+        end
+        return exchange.PostChanged(draft, owner.own)
+    end
+
+    function view:CancelEdit(quiet)
+        if not draft then return false end
+        Edit(nil, quiet)
+        return true
+    end
+
+    local function Publish()
+        local saved, changed = exchange.Save(draft, owner)
+        if not saved then
+            UI.Feedback("error", "ui_feedback_save_failed")
+            return
+        end
+        if changed then
+            local removed = #draft[1] + #draft[2] == 0
+            UI.Feedback("success", removed and "ui_feedback_post_removed" or "ui_feedback_post_saved")
+        else
+            UI.Feedback("info", "ui_feedback_unchanged")
+        end
+        Edit(nil)
+    end
+    local function Save()
+        if not draft then return end
+        for _, box in ipairs(inputs) do
+            local text = box.edit:GetText()
+            if ns.ChatService.IsPlainText(text) and strtrim(text) ~= "" then
+                box:SetError(box.problem or "ui_exchange_select")
+                box.edit:SetFocus()
+                Refresh()
+                return
+            end
+        end
+        if #draft[1] + #draft[2] == 0 and exchange.PostChanged(draft, owner.own) then
+            local pending, original, source = draft, owner.own, owner
+            UI.Confirm("ui_post_remove_title", function()
+                return L.ui_post_remove_desc
+            end, "ui_action_remove", function()
+                if owner == source and draft == pending and owner.own == original then Publish() end
+            end)
+        else
+            Publish()
+        end
+    end
+    local function StartPost()
+        if owner and not draft then
+            Edit(owner.own)
+            UI.Options.window.scroll:ScrollToTop()
+        end
+    end
+    local function Add(side, id)
+        if not draft then return end
+        local list, box = draft[side], inputs[side]
+        box:SetError(nil)
+        if not id then
+            box:SetError("ui_exchange_invalid")
+        elseif Service.Contains(list, id) then
+            box:SetError("ui_exchange_duplicate")
+        elseif #list >= exchange.LIMIT then
+            box:SetError("ui_exchange_full")
+        else
+            local other = draft[3 - side]
+            local index = Service.Contains(other, id)
+            if index then
+                table.remove(other, index)
+                inputs[3 - side]:SetError(nil)
+            end
+            list[#list + 1] = id
+        end
+        if box.problem then box.edit:SetFocus() else box.edit:SetText("") end
+        Refresh()
+        return not box.problem
+    end
+    -- Enter can precede the next suggestions refresh. Check the small draft
+    -- directly when the client cannot resolve an item by name.
+    local function DraftItemID(text)
+        if not draft or text == "" then return end
+        local query = ns.Lower(text)
+        for _, list in ipairs(draft) do
+            for _, id in ipairs(list) do
+                local name = C_Item.GetItemInfo(id)
+                if ns.ChatService.IsPlainText(name) and ns.Lower(name) == query then return id end
+            end
+        end
+    end
+    local function ItemOnCursor()
+        local kind, id = GetCursorInfo()
+        if not ns.IsSecret(kind) and kind == "item" and not ns.IsSecret(id) and type(id) == "number" then
+            return id
+        end
+    end
+    for side = 1, 2 do
+        local box = UI.Input(ownPanel, 512)
+        inputs[side] = box
+        box.onEnter = function()
+            local text = box.edit:GetText()
+            if not draft or ns.IsSecret(text) then return end
+            if strtrim(text) ~= "" then
+                Add(side, Service.ItemID(text) or box.exact or DraftItemID(text))
+            elseif #draft[1] + #draft[2] > 0 then
+                -- Empty posts remove an entry. Leave that to the explicit button.
+                Save()
+            end
+        end
+        box.edit:HookScript("OnTextChanged", function()
+            box:SetError(nil)
+            box.exact = nil
+            if draft then Refresh() end
+        end)
+        box.edit:HookScript("OnEscapePressed", function() box.edit:SetText("") end)
+        if GetCursorInfo and ClearCursor then
+            box.acceptsItem = ItemOnCursor
+            local function Drop()
+                local id = ItemOnCursor()
+                if not id then return end
+                if Add(side, Service.ItemID(tostring(id))) then ClearCursor() end
+                box:RefreshField()
+            end
+            box:SetScript("OnReceiveDrag", Drop)
+            box.edit:SetScript("OnReceiveDrag", Drop)
+        end
+    end
+    view.inputs = inputs
+    UI.FocusOrder(inputs[1], inputs[2], search)
+    ns:On("EXCHANGE_CURSOR", function()
+        if draft and view:IsVisible() then
+            for _, box in ipairs(inputs) do box:RefreshField() end
+        end
+    end)
+    view:SetScript("OnHide", function()
+        focusOnOpen = false
+        status:Hide()
+        for _, kind in ipairs({ "compact", "item" }) do
+            for _, button in ipairs(pools[kind] or {}) do
+                if button.strip then button.strip:Hide() end
+            end
+        end
+        filter = 1
+        if search.edit:GetText() ~= "" then search.edit:SetText("") end
+        search.edit:ClearFocus()
+        for _, box in ipairs(inputs) do box.edit:ClearFocus() end
+        wipe(exchange.waiting)
+    end)
+    ns:On("EXCHANGE_LINK", function(link)
+        if not draft or not view:IsVisible() then return end
+        for side, box in ipairs(inputs) do
+            if box.edit:HasFocus() then Add(side, Service.ItemID(link)) end
+        end
+    end)
+
+    local function Field(data, side, resolve, x, y, width)
+        local box = inputs[side]
+        local text = box.edit:GetText()
+        if not ns.ChatService.IsPlainText(text) then text = "" end
+        box.placeholder:SetText(L.ui_exchange_input)
+        Place(box, ownPanel, x, y, width)
+        y = y + box:GetHeight() + box:SetError(box.problem)
+        if text ~= "" then
+            local ids = {}
+            local exact = Service.ItemID(text)
+            box.exact = nil
+            if exact then
+                ids[1] = exact
+            else
+                local queryText = ns.Lower(text)
+                for _, item in ipairs(Service.Find(data, text, resolve)) do
+                    if item.sort == queryText then box.exact = item.id end
+                    if #ids < 5 then ids[#ids + 1] = item.id end
+                end
+            end
+            if #ids > 0 then
+                y = Items(ids, resolve, x, y + 6, width, "+", function(id) Add(side, id) end)
+            end
+        end
+        return y
+    end
+
+    local function Own(data, width, resolve)
+        ownPanel:SetWidth(width)
+        local post = draft or data.own
+        local button = Button(draft and L.ui_action_save or L.ui_action_edit, function()
+            if draft then
+                Save()
+            else
+                Edit(data.own)
+            end
+        end, true)
+        local right = width - button:GetWidth()
+        Place(button, view, right, 0, button:GetWidth())
+        if draft then
+            local cancel = Button(L.ui_action_cancel, function() Edit(nil) end)
+            right = right - cancel:GetWidth() - GAP
+            Place(cancel, view, right, 0, cancel:GetWidth())
+        end
+        local title, heading = Label(data.demo and L.ui_exchange_demo or L.ui_exchange_own, 0, 0, right - GAP, true)
+        local band = math.max(button:GetHeight(), title)
+        heading:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -(band - title) / 2)
+        local top = band + PAD
+        local column, bottom = (width - UI.formGap) / 2, 0
+        for side, list in ipairs(post) do
+            local x, y = (side - 1) * (column + UI.formGap), top
+            y = y + Label(side == 1 and L.ui_exchange_seek or L.ui_exchange_give, x, y, column) + GAP
+            if draft then
+                y = Field(data, side, resolve, x, y, column)
+            end
+            if #list > 0 then
+                if draft then y = y + GAP end
+                y = Items(list, resolve, x, y, column, draft and "×", draft and function(_, index)
+                    table.remove(list, index)
+                    inputs[side]:SetError(nil)
+                    Refresh()
+                end)
+            elseif not draft then
+                y = y + Label("—", x, y, column)
+            end
+            bottom = math.max(bottom, y)
+        end
+        if draft then
+            local suggestions, incomplete = {}, false
+            for _, group in ipairs(Service.Suggestions(post)) do
+                for i = #group.ids, 1, -1 do
+                    if resolve(group.ids[i]).failed then
+                        incomplete = true
+                        table.remove(group.ids, i)
+                    end
+                end
+                if #group.ids > 0 then suggestions[#suggestions + 1] = group end
+            end
+            if #suggestions > 0 then
+                bottom = bottom + Label(L.ui_exchange_hints, 0, bottom + 12, width, true) + 22
+                local row = bottom
+                for i, group in ipairs(suggestions) do
+                    local profession = group.profession
+                    local x = ((i - 1) % 2) * (column + UI.formGap)
+                    if i > 1 and i % 2 == 1 then row = bottom + 12 end
+                    local icon = Take("profession", function() return words:CreateTexture(nil, "ARTWORK") end)
+                    Place(icon, words, x, row, 18):SetHeight(18)
+                    icon:SetTexture(profession.icon or UI.media.hammer)
+                    local title = (profession.name or L.ui_exchange_hints) .. " · " .. profession.rank
+                    local h = Label(title, x + 24, row + 2, column - 24)
+                    local y = Items(group.ids, resolve, x, row + math.max(18, h + 2) + 6, column, "+",
+                        function(id) Add(1, id) end)
+                    bottom = math.max(bottom, y)
+                end
+            end
+            if incomplete then
+                bottom = bottom + 10 + Label(L.ui_state_suggestions, 0, bottom + 10, width)
+            end
+        end
+        ownPanel:SetHeight(bottom + UI.formGap)
+        return ownPanel:GetHeight() + UI.formGap
+    end
+
+    local function Whisper(self)
+        ns.ChatService.Whisper(self.recipient)
+    end
+    local function NewWhisper(parent)
+        local button = UI.Button(parent, Whisper, "secondary", "chat")
+        button:SetFrameLevel(view:GetFrameLevel() + 2)
+        return button
+    end
+    local function Contact(panel, member, wanted, x, y, width)
+        if not member.online then
+            return Label(wanted and L.ui_exchange_mail or L.ui_exchange_ask_mail, x, y, width)
+        end
+        local button = Take("boardWhisper", NewWhisper)
+        UI.CardFeedback(panel, button)
+        button.recipient = member.name
+        button:SetLabel(L.ui_action_whisper)
+        button.tip = L.ui_near_whisper_to:format(member.name)
+        button:SetDisabled(member.demo or not ns.ChatService.CanWhisper(), member.demo and L.ui_tip_demo or L.ui_tip_whisper)
+        local w = math.min(button:GetWidth(), width)
+        Place(button, view, x + width - w, y, w)
+        return button:GetHeight()
+    end
+
+    local function NewPanel(parent)
+        local frame = Panel(parent)
+        UI.CampfireHeader(frame)
+        UI.CardFeedback(frame)
+        frame.divider = UI.Line(frame, "divider")
+        return frame
+    end
+    local heights = {}
+    local function Board(cards, width, top)
+        local w = UI.StartBoard(heights, width, top)
+        for _, card in ipairs(cards) do
+            local slot, x, y = UI.BoardSlot(heights, w)
+            local panel = Place(Take("board", NewPanel), view, x, y, w)
+            local member = card.member
+            local crest = Take("crest", UI.Crest, UI.iconSize.boardCrest)
+            crest:SetPerson(member.name, member.class)
+            local inner = w - PAD * 2
+            local left = x + PAD * 2 + crest:GetWidth()
+            local room = inner - crest:GetWidth() - PAD
+            local h, name = Label(Name(member), left, y, room, true)
+            local class = member.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[member.class]
+            if class then
+                local extra, sub = Label(class, left, y, room)
+                sub:ClearAllPoints()
+                sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -UI.space.text)
+                h = h + UI.space.text + extra
+            end
+            local header = UI.FitCampfireHeader(panel, crest, h)
+            Place(crest, view, x + PAD, y + (header - crest:GetHeight()) / 2, crest:GetWidth())
+            name:SetPoint("TOPLEFT", view, "TOPLEFT", left, -y - (header - h) / 2)
+            y = y + header + GAP
+            for side, list in ipairs(card) do
+                if #list > 0 then
+                    y = y + Label(side == 1 and L.ui_exchange_want or L.ui_exchange_offer, x + PAD, y, inner) + GAP
+                    for _, item in ipairs(list) do y = y + Item(panel, item, x + PAD, y, inner, side == 1) end
+                    y = y + PAD
+                end
+            end
+            Place(panel.divider, panel, 0, y - heights[slot], w)
+            y = y + GAP
+            y = y + Contact(panel, member, #card[1] > 0, x + PAD, y, inner) + GAP
+            panel:SetHeight(y - heights[slot])
+            heights[slot] = y + PAD
+        end
+        return math.max(unpack(heights))
+    end
+
+    view.reset = UI.ResetFilter(view, AllPosts)
+    local filters = {
+        { "ui_exchange_all", "globe" }, { "ui_exchange_want", "search" },
+        { "ui_exchange_offer", "chest" }, { "ui_exchange_mine", "heart" },
+        { "ui_exchange_help", "wave" },
+    }
+    local function SelectFilter(chip)
+        if filter == chip.index then return end
+        filter = chip.index
+        Refresh()
+    end
+    local function Toolbar(width, y, counts)
+        local x = 0
+        for i, spec in ipairs(filters) do
+            local chip = Take("chip", UI.Chip, SelectFilter)
+            chip.index = i
+            local length = UI.FilterChip(chip, L[spec[1]], counts[i], spec[2], filter == i)
+            if x + length > width then x, y = 0, y + UI.controlHeight + GAP end
+            Place(chip, view, x, y, length)
+            x = x + length + GAP
+        end
+        -- Reserve the reset slot so activating a filter never moves the field.
+        if x + UI.controlHeight > width then x, y = 0, y + UI.controlHeight + GAP end
+        if filter ~= 1 then
+            Place(view.reset, view, x, y, UI.controlHeight)
+        else
+            view.reset:Hide()
+        end
+        x = x + UI.controlHeight + GAP
+        -- Leave room for translated filters and a usable search field.
+        if width - x < 200 then x, y = 0, y + UI.controlHeight + GAP end
+        local size = math.min(320, width - x)
+        search.placeholder:SetText(L.ui_exchange_search)
+        Place(search, view, width - size, y, size)
+        return y + UI.controlHeight + PAD
+    end
+
+    function view:Layout(width, openHelp)
+        self:SetWidth(width)
+        used, previous = previous, used
+        wipe(used)
+        local data, members = exchange.View()
+        ownPanel:SetShown(data ~= nil)
+        if data and owner ~= data then
+            filter = 1
+            if search.edit:GetText() ~= "" then search.edit:SetText("") end
+            owner = data
+            Edit(nil, true)
+        end
+        if openHelp then
+            filter = 5
+            if search.edit:GetText() ~= "" then search.edit:SetText("") end
+        end
+        for _, input in ipairs(inputs) do input:SetShown(draft ~= nil) end
+        local y = 0
+        search:SetShown(data ~= nil)
+        if not data then view.reset:Hide() end
+        local function Notice(icon, title, text, caption, action, loading)
+            status:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -y)
+            y = y + UI.SetStatus(status, width, icon, title, text, caption, action, loading)
+            status:Show()
+        end
+        if not data then
+            local joined = exchange.enabled and IsInGuild()
+            if not exchange.enabled then
+                Notice("gear", L.f_exchange, L.ui_exchange_off, L.ui_off_enable, Settings)
+            elseif ns.IsSecret(joined) then
+                Notice("clock", L.ui_state_unavailable, L.ui_state_wait)
+            elseif joined then
+                Notice("people", L.ui_state_players, L.ui_fellow_tidy_wait_guild, nil, nil, "exchange")
+            else
+                Notice("people", L.area_exchange, L.ui_exchange_guild)
+            end
+        else
+            local cards, resolve, loading, failed, counts = Service.Model(data, members, filter, query, true)
+            y = Own(data, width, resolve)
+            y = Toolbar(width, y, counts)
+            if #cards > 0 then y = Board(cards, width, y) end
+            if not data.demo and not next(members) then
+                Notice("people", L.ui_state_players, L.ui_fellow_tidy_wait_guild, nil, nil, "exchange")
+            elseif loading then
+                Notice("search", L.ui_state_items, L.ui_state_searching, nil, nil, true)
+            elseif failed then
+                Notice("info", L.ui_exchange_failed, L.ui_state_partial, L.ui_state_clear, ClearSearch)
+            elseif #cards > 0 then
+                status:Hide()
+            elseif query ~= "" and filter ~= 1 and counts[1] > 0 then
+                Notice("search", L.ui_state_no_hits, L.ui_exchange_filtered:format(query), L.ui_state_reset, AllPosts)
+            elseif query ~= "" then
+                Notice("search", L.ui_state_no_hits, L.ui_exchange_no_results:format(query), L.ui_state_clear, ClearSearch)
+            elseif filter ~= 1 then
+                local message = filter == 2 and L.ui_exchange_no_want or filter == 3 and L.ui_exchange_no_offer
+                    or filter == 4 and L.ui_exchange_no_mine or L.ui_exchange_no_help
+                Notice(filter == 4 and "heart" or filter == 5 and "wave" or "chest",
+                    L.ui_state_no_hits, message, L.ui_state_reset, AllPosts)
+            elseif draft or #data.own[1] + #data.own[2] > 0 then
+                Notice("chest", L.ui_state_other_posts, L.ui_state_no_others)
+            else
+                Notice("chest", L.ui_exchange_empty, L.ui_state_offer, L.ui_state_post, StartPost)
+            end
+        end
+        -- Only retire controls that were still in use on the previous draw.
+        for kind, count in pairs(previous) do
+            local pool = pools[kind]
+            for i = (used[kind] or 0) + 1, count do
+                local control = pool[i]
+                control:Hide()
+                control.action = nil
+            end
+        end
+        self:SetHeight(y)
+        if focusOnOpen and draft and self:IsVisible() then
+            focusOnOpen = false
+            inputs[1].edit:SetFocus()
+        end
+        return y
+    end
+    return view
+end

@@ -363,7 +363,7 @@ window.FAMULUS_I18N.es = {
   hp_q_friends: '¿Mis amigos también necesitan Famulus?',
   hp_a_friends: "Puedes registrar tu viaje e historial de grupos, ver quién está cerca y usar alias por tu cuenta. Para intercambiar hitos, reacciones y planes por Famulus, ambas personas deben activar la opción de compartir.",
   hp_q_send: '¿Qué envía Famulus y a quién?',
-  hp_a_send: 'Si activas «Compartir eventos», tus compañeros de hermandad y amigos de WoW que usan Famulus reciben tus hitos, algunas estadísticas y tus reacciones. Fuera de la hermandad, tenéis que estar en la lista de amigos de WoW del otro, aunque ya seáis amigos en Battle.net. Si usas Disponibilidad, también se comparten tus planes. Los alias se guardan en tu equipo.',
+  hp_a_send: 'Si activas «Compartir eventos», tus compañeros de hermandad y amigos de WoW que usan Famulus reciben tus hitos, algunas estadísticas y tus reacciones. Fuera de la hermandad, tenéis que estar en la lista de amigos de WoW del otro, aunque ya seáis amigos en Battle.net. Si usas Disponibilidad, también se comparten tus planes. Intercambio comparte con tu hermandad lo que buscas y ofreces al guardar tus anuncios. Los alias se guardan en tu equipo.',
   hp_q_chat: '¿Famulus escribe en el chat de grupo?',
   hp_a_chat: 'Sí. Por defecto, Famulus anuncia los desafíos que completas en el chat de grupo. Cuando termináis una mazmorra, da las gracias a tus compañeros por su nombre. Puedes desactivar «Anuncios en el chat de grupo» en los ajustes de la Crónica.',
   hp_q_alias: '¿Pueden otros jugadores ver los alias que pongo?',

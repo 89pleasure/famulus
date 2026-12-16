@@ -363,7 +363,7 @@ window.FAMULUS_I18N.it = {
   hp_q_friends: 'Anche i miei amici hanno bisogno di Famulus?',
   hp_a_friends: "Puoi registrare il tuo viaggio e i gruppi, vedere chi è nei dintorni e usare gli alias per conto tuo. Per scambiare traguardi, reazioni e programmi tramite Famulus, entrambi dovete attivare la condivisione.",
   hp_q_send: 'Quali dati invia Famulus e a chi?',
-  hp_a_send: 'Se attivi «Condividi eventi», i compagni di gilda e gli amici di WoW che usano Famulus ricevono i tuoi traguardi, alcune statistiche e le tue reazioni. Fuori dalla gilda, dovete avervi a vicenda nella lista amici di WoW, anche se siete già amici su Battle.net. Se usi Disponibilità, condividi anche i tuoi programmi. Gli alias restano sul tuo computer.',
+  hp_a_send: 'Se attivi «Condividi eventi», i compagni di gilda e gli amici di WoW che usano Famulus ricevono i tuoi traguardi, alcune statistiche e le tue reazioni. Fuori dalla gilda, dovete avervi a vicenda nella lista amici di WoW, anche se siete già amici su Battle.net. Se usi Disponibilità, condividi anche i tuoi programmi. Scambi condivide con la gilda le richieste e le offerte che salvi. Gli alias restano sul tuo computer.',
   hp_q_chat: 'Famulus scrive nella chat di gruppo?',
   hp_a_chat: 'Sì. Per impostazione predefinita, Famulus annuncia in chat di gruppo le sfide che completi. Quando finite una spedizione, ringrazia per nome i tuoi compagni. Puoi disattivare «Annunci in chat di gruppo» nelle impostazioni della Cronaca.',
   hp_q_alias: 'Gli altri vedono gli alias che assegno?',

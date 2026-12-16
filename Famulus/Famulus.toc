@@ -38,6 +38,7 @@ Core\GroupService.lua
 Core\BossService.lua
 Core\Data\BossCreatures.lua
 Core\SocialService.lua
+Core\ProfessionService.lua
 Core\NewsService.lua
 Core\SelfTest.lua
 
@@ -69,20 +70,24 @@ Modules\Campfire\Data\Dungeons.lua
 Modules\Campfire\RememberFellows.lua
 Modules\Campfire\NearbyService.lua
 Modules\Campfire\NearbyFriends.lua
-Modules\Campfire\ReadinessQuestService.lua
-Modules\Campfire\ReadinessLevelService.lua
-Modules\Campfire\Data\ZoneActivities.lua
-Modules\Campfire\Readiness.lua
+Modules\Readiness\ReadinessQuestService.lua
+Modules\Readiness\ReadinessLevelService.lua
+Modules\Readiness\Data\ZoneActivities.lua
+Modules\Readiness\Readiness.lua
+Modules\Exchange\ExchangeService.lua
+Modules\Exchange\Data\Materials.lua
+Modules\Exchange\Exchange.lua
 
 UI\Theme.lua
 UI\Widgets\Base.lua
+UI\Widgets\Status.lua
 UI\Skins\Modern.lua
 UI\Skins\Bronze.lua
 UI\Widgets\Reactions.lua
 UI\Widgets\People.lua
-UI\Widgets\OnlineNow.lua
 UI\Widgets\QuestTooltip.lua
 UI\Widgets\Readiness.lua
+UI\Widgets\Exchange.lua
 UI\Book\Sessions.lua
 UI\Book\Layout.lua
 UI\Book\ChronicleCard.lua
@@ -110,6 +115,7 @@ UI\Window\Areas\Campfire.lua
 UI\Window\Areas\Groups.lua
 UI\Window\Areas\Nearby.lua
 UI\Window\Areas\Readiness.lua
+UI\Window\Areas\Exchange.lua
 UI\Window\Sidebar.lua
 UI\Window\Options.lua
 UI\MinimapButton.lua

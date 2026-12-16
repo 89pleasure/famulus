@@ -110,7 +110,7 @@ SCENES.menu = {
         if aliased then
             texts[#texts + 1] = L.menu_alias_set
         end
-        texts[#texts + 1] = L.ui_preview_menu_cancel
+        texts[#texts + 1] = L.ui_action_cancel
         local y, wide = 32, TextWidth(menu.title)
         for index, entry in ipairs(menu.entries) do
             local text = texts[index]
@@ -163,7 +163,7 @@ SCENES.bnet = {
             chip.text:SetJustifyV("MIDDLE")
             card.chips[index] = chip
         end
-        card.note = UI.Text(card, 11, "accent", "medium")
+        card.note = UI.Text(card, UI.fontSize.caption, "accent", "medium")
         card.note:SetPoint("BOTTOMLEFT", 14, 12)
         scene.card = card
     end,

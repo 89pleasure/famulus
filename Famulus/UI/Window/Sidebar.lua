@@ -1,5 +1,4 @@
--- The sidebar: logo, search, a card per main feature, the addon's own pages
--- and who is online.
+-- The sidebar: logo, search, a card per main feature, and the addon's own pages.
 
 local _, ns = ...
 local L = ns.L
@@ -9,16 +8,17 @@ local O = UI.Options
 local SIDEBAR, HEIGHT, HEAD, NAV_ROW = O.SIDEBAR, O.HEIGHT, O.HEAD, O.NAV_ROW
 local pages, pageOrder, selectedTabs, navButtons, embers = O.pages, O.pageOrder, O.selectedTabs, O.navButtons, O.embers
 local AreaOn = O.AreaOn
+local TILE, CARD_HEIGHT, CARD_GAP = 26, 48, UI.space.action
 
 -- The icon and count are one shortcut. The rest of the card remembers its tab.
 local function NavShortcut(button, page)
-    local chronicle = page.id == "chronicle"
+    local chronicle, exchange = page.id == "chronicle", page.id == "exchange"
     local badge = CreateFrame("Button", nil, button)
     badge:SetPoint("RIGHT", -8, 0)
     badge:SetHeight(32)
-    badge.count = UI.Text(badge, 12, "accent", "semibold")
+    badge.count = UI.Text(badge, UI.fontSize.metadata, "accent", "medium")
     badge.count:SetPoint("RIGHT", -6, 0)
-    badge.icon = UI.Icon(badge, chronicle and "sparkle" or "fire", 16, "accent")
+    badge.icon = UI.Icon(badge, chronicle and "sparkle" or exchange and "backpack" or "fire", UI.iconSize.action, "accent")
     badge.icon:SetPoint("RIGHT", badge.count, "LEFT", -4, 0)
     local function hideTip(self)
         self.hovered = false
@@ -34,16 +34,17 @@ local function NavShortcut(button, page)
     badge:SetScript("OnHide", hideTip)
     badge:SetScript("OnClick", function(self)
         hideTip(self)
-        selectedTabs[page.id] = chronicle and "friends" or "readiness"
-        O.SelectPage(page.id, chronicle and "new" or nil)
+        if chronicle then selectedTabs.chronicle = "friends" end
+        O.SelectPage(page.id, chronicle and "new" or exchange and "help" or nil)
     end)
     function badge:Refresh(count)
         self:SetShown(count > 0)
         self.count:SetText(count > 0 and tostring(count) or "")
         self:SetWidth(count > 0 and 32 + math.ceil(UI.TextWidth(self.count)) or 1)
         if count > 0 then
-            self.tip = (chronicle and ns.Plural("c_unread", count) or ns.Plural("ui_ready_count", count)):format(count)
-            self.note = chronicle and L.c_open_unread or L.ui_ready_open_tab
+            self.tip = (chronicle and ns.Plural("c_unread", count) or exchange and ns.Plural("ui_exchange_count_help", count)
+                or ns.Plural("ui_ready_count", count)):format(count)
+            self.note = chronicle and L.c_open_unread or exchange and L.ui_exchange_help or L.ui_ready_open_tab
             if self.hovered then
                 UI.ShowTip(self, self.note)
             end
@@ -55,41 +56,74 @@ end
 
 -- The sidebar lists the pages: the main features at the top (a switched-off
 -- one greyed and marked OFF), the addon's own pages at the bottom.
-local function RefreshNav()
-    local searching = O.searchText ~= ""
-    for _, id in ipairs(pageOrder) do
-        local button, page = navButtons[id], pages[id]
-        local selected = not searching and id == O.currentPage
-        button.selected = selected
+local function RefreshButton(id, searching)
+    local button, page = navButtons[id], pages[id]
+    local selected = not searching and id == O.currentPage
+    if button.selected == nil or not button:IsVisible() then
         button.fill:SetShown(selected)
-        button.bar:SetShown(selected)
-        button.label:SetText(page.title())
-        UI.Ink(button.label, selected and "text" or "textDim")
-        if page.area then
-            button.icon:SetDesaturated(not selected)
-            UI.Tint(button.icon, selected and "gameArt" or "textDim")
+    elseif button.selected ~= selected then
+        button.fill:Fade(selected)
+    end
+    button.selected = selected
+    button.bar:SetShown(selected)
+    button.label:SetText(page.title())
+    UI.Ink(button.label, selected and "text" or "textDim")
+    if page.area then
+        button.ground:Set(selected and "chosen" or nil)
+        button.icon:SetDesaturated(not selected)
+        UI.Tint(button.icon, selected and "gameArt" or "textDim")
+    else
+        UI.Tint(button.icon, selected and "accent" or "textMuted")
+    end
+    if page.area then
+        local on = AreaOn(page.area)
+        button.label:SetAlpha(on and 1 or UI.disabledAlpha)
+        button.icon:SetAlpha(on and 1 or UI.disabledAlpha)
+        local count = on and page.count and page.count()
+        if button.shortcut then
+            button.shortcut:Refresh(count or 0)
         else
-            UI.Tint(button.icon, selected and "accent" or "textMuted")
+            button.count:SetText(count and tostring(count) or "")
         end
-        if page.area then
-            local on = AreaOn(page.area)
-            button.label:SetAlpha(on and 1 or 0.45)
-            button.icon:SetAlpha(on and 1 or 0.45)
-            local count = on and page.count and page.count()
-            if button.shortcut then
-                button.shortcut:Refresh(count or 0)
-            else
-                button.count:SetText(count and tostring(count) or "")
+        button.pill:SetShown(not on)
+        button.pill:Set(L.ui_category_off, false)
+        local badge = not on and button.pill or button.shortcut or button.count
+        button.label:SetPoint("RIGHT", badge, "LEFT", -8, 0)
+        -- Fit single words beside wide counts. Longer phrases can still wrap.
+        local right = not on and 10 or button.shortcut and 8 or 14
+        local badgeWidth = badge == button.count and UI.TextWidth(badge) or badge:GetWidth()
+        local room = button:GetWidth() - (UI.space.card + TILE + UI.space.action) - 8 - right - badgeWidth
+        for size = UI.fontSize.navigation, UI.fontSize.fitMinimum, -1 do
+            if button.labelSize ~= size then
+                UI.SetFont(button.label, size)
+                button.labelSize = size
             end
-            button.pill:SetShown(not on)
-            button.pill:Set(L.ui_category_off, false)
-        end
-        if button.dot then
-            UI.SetDot(button.dot, nil, page.dot())
+            if UI.TextWidth(button.label) <= room then break end
         end
     end
+    if button.dot then
+        UI.SetDot(button.dot, nil, page.dot())
+    end
+end
+
+local function RefreshNav(only)
+    local searching = O.searchText ~= ""
+    if only then return RefreshButton(only, searching) end
+    for _, id in ipairs(pageOrder) do RefreshButton(id, searching) end
     O.window.tagline:SetText(L.ui_tagline)
-    O.window.online:Refresh()
+end
+
+-- The page heading and its navigation card use the same inset and icon crop.
+function O.AreaTile(parent, size)
+    local tile = CreateFrame("Frame", nil, parent)
+    tile:SetSize(size, size)
+    UI.Surface(tile, "control")
+    local inset = UI.Pixel(tile)
+    local icon = tile:CreateTexture(nil, "ARTWORK")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetPoint("TOPLEFT", inset, -inset)
+    icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+    return tile, icon
 end
 
 -- A page's entry in the sidebar. A main feature is a card: its icon on a
@@ -97,22 +131,22 @@ end
 -- are plain rows with icon and name. The chosen one: the accent fading out to
 -- the right, and a glowing bar at its left edge.
 local function CreateNavButton(parent, page)
-    local width, height = SIDEBAR - 24, page.area and 64 or NAV_ROW -- a main feature is a card
+    local width, height = SIDEBAR - 2 * UI.space.card, page.area and CARD_HEIGHT or NAV_ROW
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(width, height)
     button.navId = page.id
 
     if page.area then
-        UI.Surface(button, "card")
+        button.ground = UI.Surface(button, "card", { navigation = true })
     end
-    button.fill = UI.Rect(button, "accentFade", { sublevel = 2 })
-    button.fill:SetGradient("HORIZONTAL", "accentFade", "accentFadeEnd")
+    button.fill = UI.Rect(button, "navFade", { sublevel = 2, inset = page.area and UI.Pixel(button) or 0 })
+    button.fill:SetGradient("HORIZONTAL", "navFade", "accentFadeEnd")
     button.fill:Hide()
     local hover = UI.Rect(button, "hover", { sublevel = 3 })
     hover:Hide()
 
     button.bar = CreateFrame("Frame", nil, button)
-    button.bar:SetSize(3, height - (page.area and 28 or 16))
+    button.bar:SetSize(3, page.area and TILE or height - 16)
     button.bar:SetPoint("LEFT")
     local stroke = button.bar:CreateTexture(nil, "ARTWORK")
     stroke:SetAllPoints(button.bar)
@@ -121,38 +155,31 @@ local function CreateNavButton(parent, page)
     button.bar:Hide()
 
     if page.area then
-        local tile = CreateFrame("Frame", nil, button)
-        tile:SetSize(34, 34)
-        tile:SetPoint("LEFT", 10, 0)
-        UI.Surface(tile, "control") -- a light frame, or the icon's edge is lost
-        -- The area's icon of the game, cut out of its frame, filling the tile
-        -- inside its frame: grey until the area is chosen (RefreshNav).
-        local inset = UI.Pixel(tile)
-        button.icon = tile:CreateTexture(nil, "ARTWORK")
-        button.icon:SetTexture(UI.gameIcons["area_" .. page.id])
-        button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        button.icon:SetPoint("TOPLEFT", inset, -inset)
-        button.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
-        if page.id == "campfire" or page.id == "chronicle" then
+        local tile, icon = O.AreaTile(button, TILE)
+        tile:SetPoint("LEFT", UI.space.card, 0)
+        button.icon = icon
+        icon:SetTexture(UI.gameIcons["area_" .. page.id])
+        if page.shortcut then
             button.shortcut = NavShortcut(button, page)
             button.count = button.shortcut.count
         else
-            button.count = UI.Text(button, 12, "textMuted", "semibold")
+            button.count = UI.Text(button, UI.fontSize.metadata, "textMuted", "medium")
             button.count:SetPoint("RIGHT", -14, 0)
             button.count:SetJustifyH("RIGHT")
             button.count:SetJustifyV("MIDDLE")
         end
         button.pill = UI.Pill(button) -- "OFF" in place of the number
         button.pill:SetPoint("RIGHT", -10, 0)
-        button.label = UI.Text(button, 14, "textDim", "heading")
-        button.label:SetPoint("LEFT", tile, "RIGHT", 10, 0)
-        button.label:SetPoint("RIGHT", button.shortcut or button.count, "LEFT", -8, 0)
+        button.label = UI.Text(button, UI.fontSize.navigation, "textDim")
+        button.labelSize = UI.fontSize.navigation
+        button.label:SetPoint("LEFT", tile, "RIGHT", UI.space.action, 0)
         button.label:SetJustifyV("MIDDLE")
+        button.label:SetWordWrap(true)
     else
-        button.icon = UI.Icon(button, page.icon, 16, "textMuted")
-        button.icon:SetPoint("LEFT", 14, 0)
-        button.label = UI.Text(button, 13, "textDim", "medium")
-        button.label:SetPoint("LEFT", button.icon, "RIGHT", 10, 0)
+        button.icon = UI.Icon(button, page.icon, UI.iconSize.action, "textMuted")
+        button.icon:SetPoint("LEFT", UI.space.panel, 0)
+        button.label = UI.Text(button, UI.fontSize.secondaryNavigation, "textDim")
+        button.label:SetPoint("LEFT", button.icon, "RIGHT", UI.space.action, 0)
         button.label:SetJustifyV("MIDDLE")
         if page.dot then
             button.dot = UI.GlowDot(button, 6)
@@ -195,7 +222,7 @@ local function BuildSidebar()
     local pixel = UI.Pixel(O.window)
     Ground(pixel, pixel, SIDEBAR - pixel, HEIGHT - pixel)
     -- The logo sits on the sidebar's ground; a line parts it from the content.
-    local edge = UI.VLine(sidebar, "divider")
+    local edge = UI.VLine(sidebar, "mainDivider")
     edge:SetPoint("TOPRIGHT", 0, -pixel)
     edge:SetPoint("BOTTOMRIGHT")
 
@@ -226,31 +253,31 @@ local function BuildSidebar()
     -- its own colours and glow and looks the same in every scheme.
     local logo = CreateFrame("Frame", nil, O.window)
     logo:SetSize(40, 40)
-    logo:SetPoint("TOPLEFT", 15, -(HEAD - 40) / 2)
+    logo:SetPoint("TOPLEFT", UI.space.panel, -(HEAD - 40) / 2)
     local picture = logo:CreateTexture(nil, "ARTWORK")
     picture:SetTexture(UI.media.logo)
     picture:SetAllPoints(logo)
 
-    local wordmark = UI.Text(logo, 16, "text", "heading")
-    wordmark:SetPoint("TOPLEFT", logo, "TOPRIGHT", 8, -4)
+    local wordmark = UI.Text(logo, UI.fontSize.wordmark, "text", "heading")
+    wordmark:SetPoint("TOPLEFT", logo, "TOPRIGHT", 8, 0)
     wordmark:SetText("Famulus")
 
-    O.window.tagline = UI.Text(logo, 11, "textMuted")
-    O.window.tagline:SetPoint("TOPLEFT", wordmark, "BOTTOMLEFT", 0, -3)
+    O.window.tagline = UI.Text(logo, UI.fontSize.caption, "textMuted")
+    O.window.tagline:SetPoint("TOPLEFT", wordmark, "BOTTOMLEFT", 0, -UI.space.text)
 
     -- The search at the top; below it the main features, the addon's own
     -- pages at the bottom.
     O.window.search = UI.SearchBox(sidebar, function(text)
-        text = strtrim(text)
         if text ~= O.searchText then
             O.searchText = text
-            O.Render()
+            O.searchQuery = text ~= "" and ns.Lower(text) or nil
+            if O.window:IsShown() then O.Render() end
         end
     end)
-    O.window.search:SetPoint("TOPLEFT", 16, -HEAD - 16)
-    O.window.search:SetPoint("TOPRIGHT", -16, -HEAD - 16)
+    O.window.search:SetPoint("TOPLEFT", UI.space.panel, -HEAD - UI.space.panel)
+    O.window.search:SetPoint("TOPRIGHT", -UI.space.panel, -HEAD - UI.space.panel)
 
-    local top, bottom = HEAD + 64, 12
+    local top, bottom = HEAD + 2 * UI.space.panel + O.window.search:GetHeight(), UI.space.card
     for index = #pageOrder, 1, -1 do
         local page = pages[pageOrder[index]]
         local button = CreateNavButton(sidebar, page)
@@ -262,74 +289,13 @@ local function BuildSidebar()
     for _, id in ipairs(pageOrder) do
         if not pages[id].bottom then
             navButtons[id]:SetPoint("TOPLEFT", 12, -top)
-            top = top + navButtons[id]:GetHeight() + 8
+            top = top + navButtons[id]:GetHeight() + CARD_GAP
         end
     end
-    local line = UI.Line(sidebar, "divider")
-    line:SetPoint("BOTTOMLEFT", 20, bottom + 6)
-    line:SetPoint("BOTTOMRIGHT", -20, bottom + 6)
+    local line = UI.Line(sidebar, "mainDivider")
+    line:SetPoint("BOTTOMLEFT", UI.space.panel, bottom + UI.space.action)
+    line:SetPoint("BOTTOMRIGHT", -UI.space.panel, bottom + UI.space.action)
 
-    -- Who of friends and guild is playing right now, in the room the areas
-    -- leave; a click opens Campfire › Nearby. Only while the campfire's
-    -- area is on; the lists are read only while "Nearby" is.
-    local online = UI.OnlineNow(sidebar, SIDEBAR - 24, function()
-        selectedTabs.campfire = "nearby"
-        O.SelectPage("campfire")
-    end)
-    online:SetPoint("TOPLEFT", 12, -(top + 8))
-    local look -- one reading of the lists per moment, however often the sidebar is drawn
-    function online:Refresh()
-        self:SetShown(ns:IsCategoryEnabled("campfire"))
-        local feature = ns.features.nearbyFriends
-        if not self:IsShown() or not (feature and feature.enabled) then
-            look = nil
-            self:Set({ title = L.ui_online_title, note = L.ui_online_off:format(L.f_nearbyFriends) })
-            return
-        end
-        local at = GetTime()
-        if not (look and look.at == at) then
-            ns.NearbyService.Ask() -- a fresh guild roster, at most every ten seconds
-            local people, here, level = ns.NearbyService.People(feature:Get("guild"))
-            local list = {}
-            local readiness = ns.features.readiness
-            for _, person in ipairs(people) do
-                -- Whoever is in the group or out of reach is no one to ask now.
-                if not person.grouped and not person.out then
-                    list[#list + 1] = {
-                        label = ns.AliasService.Short(person.name),
-                        class = person.class,
-                        place = person.zone or L.ui_near_nowhere,
-                        here = here ~= nil and person.zone == here,
-                        ready = readiness ~= nil and readiness.Of(person.full or person.name) ~= nil,
-                        apart = (person.level and level) and math.abs(person.level - level) or 1000,
-                    }
-                end
-            end
-            -- Here first, then the nearest level, then by name.
-            table.sort(list, function(a, b)
-                if a.here ~= b.here then
-                    return a.here
-                elseif a.apart ~= b.apart then
-                    return a.apart < b.apart
-                end
-                return a.label < b.label
-            end)
-            look = { at = at, list = list }
-        end
-        local list, shown = look.list, {}
-        for index = 1, math.min(#list, UI.ONLINE_MOST) do
-            shown[index] = list[index]
-        end
-        local rest = #list - #shown
-        self:Set({
-            title = L.ui_online_title,
-            count = #list > 0 and tostring(#list) or nil,
-            people = shown,
-            note = #list == 0 and L.ui_online_none or nil,
-            more = rest > 0 and ns.Plural("ui_online_more", rest):format(rest) or nil,
-        })
-    end
-    O.window.online = online
     O.window.sidebar = sidebar
 end
 

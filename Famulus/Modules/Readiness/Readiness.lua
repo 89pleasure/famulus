@@ -1,6 +1,6 @@
 -- Readiness: what the player is up for right now ("The Deadmines,
--- Questing"), shown to friends and guild members with Famulus at the campfire
--- (the campfire's tab), and theirs to the player. Whoever would like to
+-- Questing"), shown to friends and guild members on the Readiness
+-- page, and theirs to the player. Whoever would like to
 -- come along says so with a click. The live feed shows a friend's new
 -- readiness and an interest in the player's (LiveFeed.lua).
 --
@@ -31,7 +31,7 @@ local _, ns = ...
 
 local readiness = ns:NewFeature({
     id = "readiness",
-    category = "campfire",
+    category = "readiness",
     icon = "fire", -- its entry in the settings (UI.media)
     preview = "readiness", -- its picture there (UI/Previews/Campfire.lua)
     default = false,
@@ -195,8 +195,7 @@ function readiness.Of(name)
     return readiness.enabled and name and others[Key(name)] or nil
 end
 
--- Every friend whose readiness runs, as { name = r }: the campfire's tab
--- "Readiness" lists them.
+-- Every friend whose readiness runs, as { name = r }: the Readiness page lists them.
 function readiness.Others()
     local list = {}
     if readiness.enabled then
@@ -432,7 +431,7 @@ local function Same(a, b)
 end
 
 -- A friend's readiness (nil: ended). A new one brings a card, once per
--- CARD_SPAN; a changed one only changes the campfire.
+-- CARD_SPAN; a changed one only updates the list.
 local function OnReadiness(name, r)
     if not (readiness.enabled and name) then
         return

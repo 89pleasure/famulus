@@ -4,6 +4,23 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+## Guild exchange
+
+The optional Exchange works independently of Chronicle sharing. It uses
+the `FamulusTrade` prefix on GUILD only. `1H~wanted~offered` announces a character
+and requests current posts. Players with posts reply with `1D~wanted~offered`.
+Each side holds up to ten distinct comma-separated item IDs so a complete snapshot
+fits in one message. No ID can occur on both sides. A snapshot replaces the sender's
+post. `1D~~` withdraws it. A short random delay combines greetings and pending edits.
+Chat lockdown and throttling delay the send. Disabling attempts a final withdrawal.
+
+`FamulusCharDB.exchange` holds the guild name, own lists and the last posts seen
+from guildmates. A different guild name starts a fresh store. Only roster matches
+are shown. No relaying or server history. Players who missed an edit or withdrawal
+may see stale posts until the author next connects with Exchange enabled.
+
+## Chronicle sharing
+
 **`sharing` (the owner's decision, 2026-11-19):** Targeting and proximity are no good; the
 chronicle should not depend on where the friends are. That is why Famulus talks to Famulus
 (`Modules/Chronicle/Sharing.lua`): addon messages with the prefix `Famulus`, whispered to
@@ -115,7 +132,7 @@ guild channel), only known fields; `|` and control characters are removed.
   2026-11-30, older versions skip the letter), `1~B~<kinds>~<dungeon>[~<updatedAt>]` and
   `1~I` (a readiness and an interest in one, see "Readiness" in docs/campfire.md; since
   2026-12-01, older versions skip the letters).
-- **Readiness (since 2026-12-01; checked against the mock only):** the campfire's feature
+- **Readiness (since 2026-12-01; checked against the mock only):** the Readiness feature
   sends through `sharing.Tell(name, text)` (one friend whose Famulus answered, at once) and
   `sharing.TellAll(text)` (everyone who answered); the transport stays here. Received,
   `handlers.B` decodes (`Codec.DecodeReadiness`: up to three kinds of lower-case letters; a map

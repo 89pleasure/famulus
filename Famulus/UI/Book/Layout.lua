@@ -85,9 +85,9 @@ local DASH = 6 -- a dash and the gap after it, half each
 local PAD = 14
 UI.BookPad = PAD
 local HEAD_TOP, HEAD_BOTTOM = 6, 16 -- room above and below a chapter's heading
-local HEAD_GAP = 16 -- between the place and the words beside it
-local CHAPTER_GAP = 16 -- below a chapter's last card
-local ROUTE_GAP, ROUTE_H, ROUTE_PAD = 8, 22, 9 -- the route below a heading
+local HEAD_GAP = UI.space.panel -- between the place and the words beside it
+local CHAPTER_GAP = UI.space.panel -- below a chapter's last card
+local ROUTE_GAP, ROUTE_H, ROUTE_PAD = UI.space.action, 22, 9 -- the route below a heading
 local ROUTE_ARROW = 10 -- the arrow between two zones of the route
 local ROUTE_STEP = 6 -- between a plate and an arrow
 
@@ -132,19 +132,21 @@ local function CreateHead(book)
     head.half = book.width / 2
 
     head.title = head:CreateFontString(nil, "OVERLAY")
-    UI.SetDisplayFont(head.title, 22)
+    UI.SetDisplayFont(head.title, UI.fontSize.chapter)
     UI.Ink(head.title, "accent2")
     head.title:SetWordWrap(false)
     head.title:SetPoint("TOP", head, "TOP", 0, -HEAD_TOP)
-    head.small = UI.Text(head, 11, "textMuted", "medium")
+    head.small = UI.Text(head, UI.fontSize.caption, "textMuted", "medium")
     head.small:SetWordWrap(false)
     head.small:SetJustifyV("MIDDLE")
     head.small:SetPoint("RIGHT", head.title, "LEFT", -HEAD_GAP, 0)
-    head.sub = UI.Text(head, 12, "textDim")
+    head.sub = UI.Text(head, UI.fontSize.body, "textDim")
     head.sub:SetWordWrap(false)
     head.sub:SetJustifyV("MIDDLE")
     head.sub:SetPoint("LEFT", head.title, "RIGHT", HEAD_GAP, 0)
 
+    head:EnableMouseMotion(true)
+    UI.OverflowTip(head, head.title, head.small, head.sub)
     head.left = head:CreateTexture(nil, "BORDER")
     head.left:SetHeight(UI.Pixel(head))
     UI.Shade(head.left, "HORIZONTAL", "accentNone", "accentLine")
@@ -167,15 +169,23 @@ local function LayRoute(head, names, top)
             plate = CreateFrame("Frame", nil, head)
             plate:SetHeight(ROUTE_H)
             UI.Card(plate, "field", "fieldBorder")
-            plate.text = UI.Text(plate, 11, "textDim", "medium")
+            plate.text = UI.Text(plate, UI.fontSize.caption, "textDim", "medium")
             plate.text:SetPoint("CENTER")
             plate.text:SetJustifyH("CENTER")
             plate.text:SetJustifyV("MIDDLE")
             plate.text:SetWordWrap(false)
+            plate:EnableMouseMotion(true)
+            UI.OverflowTip(plate, plate.text)
             head.plates[index] = plate
         end
         plate.text:SetText(name)
-        plate:SetWidth(math.floor(plate.text:GetStringWidth() + ROUTE_PAD * 2 + 0.5))
+        local room = head.width
+        if index == 2 and #names == 2 and names[1] == "…" then
+            room = room - width - ROUTE_ARROW - ROUTE_STEP * 2
+        end
+        local label = math.max(1, math.min(math.ceil(UI.TextWidth(plate.text)), room - ROUTE_PAD * 2))
+        plate.text:SetWidth(label)
+        plate:SetWidth(label + ROUTE_PAD * 2)
         width = width + plate:GetWidth() + (index > 1 and ROUTE_ARROW + ROUTE_STEP * 2 or 0)
     end
     local x = math.floor((head.width - width) / 2 + 0.5)
@@ -257,9 +267,14 @@ local function HeadSet(head, chapter)
     head.small:SetText(chapter.small or "")
     head.sub:SetShown(chapter.sub ~= nil)
     head.sub:SetText(chapter.sub or "")
-    local taken = head.title:GetStringWidth() / 2 + HEAD_GAP
-    local left = chapter.small and head.small:GetStringWidth() + 12 or 0
-    local right = chapter.sub and head.sub:GetStringWidth() + 12 or 0
+    local titleWidth = math.min(math.ceil(UI.TextWidth(head.title)), head.width - 2 * HEAD_GAP - 2)
+    head.title:SetWidth(math.max(1, titleWidth))
+    local taken = titleWidth / 2 + HEAD_GAP
+    local room = math.max(1, head.half - taken)
+    local left = chapter.small and math.ceil(UI.TextWidth(head.small)) + 12 or 0
+    local right = chapter.sub and math.ceil(UI.TextWidth(head.sub)) + 12 or 0
+    head.small:SetWidth(math.max(1, math.min(room, left - 12)))
+    head.sub:SetWidth(math.max(1, math.min(room, right - 12)))
     HeadLine(head.left, chapter.small, chapter.small and head.small or head.title, "LEFT", head.half - taken - left)
     HeadLine(head.right, chapter.sub, chapter.sub and head.sub or head.title, "RIGHT", head.half - taken - right)
     local titleBottom = math.floor(HEAD_TOP + head.title:GetStringHeight() + 0.5)
@@ -343,7 +358,7 @@ function UI.BookPicture(part)
     part.badge:SetHeight(16)
     part.badge:SetPoint("BOTTOMRIGHT", -3, 3)
     part.badgeGround = UI.Rect(part.badge, "deathLine")
-    part.badgeText = UI.Text(part.badge, 11, "deathInk", "semibold")
+    part.badgeText = UI.Text(part.badge, UI.fontSize.caption, "deathInk", "medium")
     part.badgeText:SetPoint("CENTER")
     part.badgeText:SetJustifyH("CENTER")
     part.badgeText:SetJustifyV("MIDDLE")
@@ -380,7 +395,7 @@ function UI.SetBookPicture(part, story, size, numberSize)
         UI.Tint(part.icon, look.ink)
     end
     if number then
-        UI.SetDisplayFont(part.number, numberSize or 24)
+        UI.SetDisplayFont(part.number, numberSize or UI.fontSize.pictureNumber)
         UI.Ink(part.number, photo and "text" or look.ink)
         part.number:SetText(tostring(number))
     end
@@ -537,7 +552,7 @@ local function PlaceMark(book, text, top)
         mark = CreateFrame("Frame", nil, book)
         mark:SetSize(book.width, MARK_H)
         mark.text = mark:CreateFontString(nil, "OVERLAY")
-        UI.SetDisplayFont(mark.text, 14) -- the chapters' book font
+        UI.SetDisplayFont(mark.text, UI.fontSize.chapterMark) -- the chapters' book font
         UI.Ink(mark.text, "accent2") -- as the chapters' titles
         mark.text:SetWordWrap(false)
         mark.text:SetPoint("CENTER")
@@ -718,7 +733,7 @@ local function NewBook(parent, width, layout)
         segment:SetPoint("TOPLEFT", self, "TOPLEFT", x, -top)
         segment:Show()
     end
-    book.footer = UI.Text(book, 12, "textMuted")
+    book.footer = UI.Text(book, UI.fontSize.metadata, "textMuted")
     book.footer:SetWidth(width)
     book.footer:SetJustifyH("CENTER")
 

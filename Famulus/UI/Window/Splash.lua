@@ -19,8 +19,8 @@ Splash.START_TOP, Splash.STEP_TOP = 76, 100 -- where column and picture begin
 Splash.FOOT_H, Splash.FOOT_BUTTON = 76, 40 -- the row of buttons at the foot
 
 local LOGO, SIDE, TEXT_W = Splash.LOGO, Splash.SIDE, Splash.TEXT_W
-local ROW_PAD, BADGE = 12, 30 -- a row of the column
-local ROW_TEXT = ROW_PAD + 2 + BADGE + 14 -- where a row's text begins
+local ROW_PAD, BADGE = UI.space.card, 30 -- a row of the column
+local ROW_TEXT = ROW_PAD + BADGE + UI.space.card -- where a row's text begins
 
 -- Builds the page over `window`, hidden. size: { width, height } of the
 -- window. The page has its sparks (page.embers, to play while it is shown),
@@ -92,14 +92,14 @@ function Splash.Head(parent)
     logo:SetPoint("TOPLEFT", SIDE, -Splash.START_TOP)
     UI.Halo(parent, logo, LOGO * 3.4, "accentHaze")
     head.logo = logo
-    head.eyebrow = UI.Text(parent, 12, "accent", "semibold")
+    head.eyebrow = UI.Text(parent, UI.fontSize.body, "accent", "medium")
     head.eyebrow:SetPoint("LEFT", logo, "RIGHT", 12, 0)
-    head.title = UI.Text(parent, 30, "text", "heading")
+    head.title = UI.Text(parent, UI.fontSize.splash, "text", "heading")
     head.title:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -16)
     head.title:SetWidth(TEXT_W)
     head.title:SetJustifyH("LEFT")
-    head.lede = UI.Text(parent, 14, "textDim")
-    head.lede:SetPoint("TOPLEFT", head.title, "BOTTOMLEFT", 0, -10)
+    head.lede = UI.Text(parent, UI.fontSize.body, "textDim")
+    head.lede:SetPoint("TOPLEFT", head.title, "BOTTOMLEFT", 0, -UI.space.action)
     head.lede:SetWidth(TEXT_W)
     head.lede:SetJustifyH("LEFT")
     head.lede:SetSpacing(4)
@@ -112,7 +112,8 @@ end
 function Splash.Row(parent, choose, hover)
     local row = CreateFrame("Button", nil, parent)
     row:SetWidth(TEXT_W)
-    row.ground = UI.Surface(row, "card")
+    row.ground = UI.Surface(row, "panel")
+    row.divider = UI.RowDivider(row, ROW_PAD)
     row.mark = row:CreateTexture(nil, "BORDER")
     row.mark:SetPoint("TOPLEFT", 0, -ROW_PAD)
     row.mark:SetPoint("BOTTOMLEFT", 0, ROW_PAD)
@@ -121,16 +122,16 @@ function Splash.Row(parent, choose, hover)
 
     local badge = CreateFrame("Frame", nil, row)
     badge:SetSize(BADGE, BADGE)
-    badge:SetPoint("TOPLEFT", ROW_PAD + 2, -ROW_PAD)
+    badge:SetPoint("TOPLEFT", ROW_PAD, -ROW_PAD)
     row.badge = UI.Rect(badge, "control")
-    row.icon = UI.Icon(badge, "flag", 16, "textMuted")
+    row.icon = UI.Icon(badge, "flag", UI.iconSize.action, "textMuted")
     row.icon:SetPoint("CENTER")
     row.pill = UI.Pill(row)
     row.pill:SetPoint("TOPRIGHT", -ROW_PAD, -ROW_PAD)
 
-    row.name = UI.Text(row, 14, "text", "heading")
+    row.name = UI.Text(row, UI.fontSize.cardTitle, "text", "medium")
     row.name:SetPoint("TOPLEFT", ROW_TEXT, -ROW_PAD - 2)
-    row.line = UI.Text(row, 12, "textDim")
+    row.line = UI.Text(row, UI.fontSize.body, "textDim")
     row.line:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -4)
     row.line:SetWidth(TEXT_W - ROW_TEXT - ROW_PAD)
     row.line:SetSpacing(3)
@@ -164,11 +165,12 @@ function Splash.FillRow(row, spec)
     return row:GetHeight()
 end
 
--- The chosen row on its card with the accent mark, the others plain.
+-- Tint only the chosen row.
 function Splash.Choose(rows, index)
     for number, row in ipairs(rows) do
         local chosen = number == index
-        row.ground:Set(not chosen and "none" or nil)
+        row.ground:Set(chosen and "chosen" or "none")
+        row.divider:SetShown(number > 1)
         row.mark:SetShown(chosen)
     end
 end

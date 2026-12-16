@@ -117,20 +117,16 @@ local function NotGiven()
 end
 
 local function WhisperOne(list)
-    if #list == 1 or not (MenuUtil and MenuUtil.CreateContextMenu) then
+    if #list == 1 then
         Nearby.Whisper(list[1])
         return
     end
-    -- UIParent owns the menu, so that it stays when the card fades meanwhile.
-    MenuUtil.CreateContextMenu(UIParent, function(_, root)
-        root:CreateTitle(ns.L.ui_near_whisper)
-        for _, person in ipairs(list) do
-            -- The full name: two of the same first name must tell apart here.
-            root:CreateButton(ns.AliasService.Get(person.name) or person.name, function()
-                Nearby.Whisper(person)
-            end)
-        end
-    end)
+    local choices = {}
+    for i, person in ipairs(list) do
+        local alias = ns.AliasService.Get(person.name)
+        choices[i] = { text = alias and (alias .. " · " .. person.name) or person.name, value = person, icon = "chat" }
+    end
+    ns.UI.ContextMenu(ns.L.ui_action_whisper, choices, Nearby.Whisper)
 end
 
 -- The card: who in its head (the crests of the first two show them), where in
@@ -163,7 +159,7 @@ function nearby.Story(list, zone, came)
     else
         story.detail = Levels(list)
     end
-    local whisper = ns.ChatService.CanWhisper() and { icon = "chat", tip = "ui_near_whisper", given = NotGiven, give = function()
+    local whisper = ns.ChatService.CanWhisper() and { icon = "chat", tip = "ui_action_whisper", given = NotGiven, give = function()
         WhisperOne(list)
     end } or nil
     -- The card's actions, right to left: up for a group, an offer to everyone
@@ -287,7 +283,8 @@ function nearby:Look()
     ns:Fire("NEARBY_CHANGED")
 end
 
-function nearby:Changed()
+function nearby:Changed(event)
+    if event == "FRIENDLIST_UPDATE" then Nearby.FriendsReceived() end
     if not lookPlanned then
         lookPlanned = true
         self:After(LOOK_GAP, self.Look)

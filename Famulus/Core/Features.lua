@@ -36,15 +36,17 @@
 local _, ns = ...
 local L = ns.L
 
-ns.categories = { "chronicle", "campfire", "aliases" }
+ns.categories = { "chronicle", "campfire", "readiness", "exchange", "aliases" }
 
 -- Main features ("areas") each get an entry in the window's sidebar and a
 -- page layout of their own (UI/Window/Areas/). Every category belongs to
 -- exactly one area. The order is the sidebar's; the window opens on the
--- first. The aliases come last: they serve the other two.
+-- first. Aliases come last.
 ns.areas = {
     { id = "chronicle", categories = { "chronicle" } },
     { id = "campfire", categories = { "campfire" } },
+    { id = "readiness", categories = { "readiness" } },
+    { id = "exchange", categories = { "exchange" } },
     { id = "aliases", categories = { "aliases" } },
 }
 
@@ -374,6 +376,16 @@ SlashCmdList.FAMULUS = function(input)
     elseif command == "fellows demo clear" then
         local count = ns.FellowService.ClearDemo()
         ns:Print(ns.Plural("msg_fellow_demo_cleared", count):format(count))
+    elseif command == "exchange demo" then
+        if ns.features.exchange.enabled then
+            ns.features.exchange.Demo()
+            ns:Print(L.msg_exchange_demo)
+        else
+            ns:Print(L.ui_exchange_off)
+        end
+    elseif command == "exchange demo clear" then
+        ns.features.exchange.ClearDemo()
+        ns:Print(L.msg_exchange_demo_clear)
     elseif command == "readiness demo" then
         local readiness, sharing = ns.features.readiness, ns.features.sharing
         if not (readiness and readiness.enabled) then

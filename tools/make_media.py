@@ -89,6 +89,16 @@ PEN = 2.6  # icons are drawn at 32 px for about 16 px on screen
 
 # White shapes; the addon tints them at runtime.
 write_tga("circle.tga", 64, lambda x, y: white(coverage(math.hypot(x - 32, y - 32) - 31)))
+
+# The square texture maps to a 34 x 17 track.
+def switch_distance(x, y):
+    dx = max(0, abs(x - 32) * 34 / 64 - 8.5)
+    dy = (y - 32) * 17 / 64
+    return math.hypot(dx, dy) - 8.5
+
+
+write_tga("switch.tga", 64, lambda x, y: white(coverage(switch_distance(x, y) * 2)))
+
 # The bond ring around a crest: an annulus, inner radius 0.82 of the outer.
 write_tga("ring.tga", 128, lambda x, y: white(min(
     coverage(math.hypot(x - 64, y - 64) - 63),
@@ -96,35 +106,24 @@ write_tga("ring.tga", 128, lambda x, y: white(min(
 )))
 
 CHEVRON = [(9, 12.5), (16, 19.5), (23, 12.5)]
-write_tga("chevron.tga", 32, lambda x, y: white(coverage(polyline_distance(x, y, CHEVRON) - 1.5)))
+write_tga("chevron.tga", 32, stroke([CHEVRON], PEN))
 
-CROSS_A = [(10, 10), (22, 22)]
-CROSS_B = [(22, 10), (10, 22)]
-write_tga(
-    "close.tga",
-    32,
-    lambda x, y: white(coverage(min(polyline_distance(x, y, CROSS_A), polyline_distance(x, y, CROSS_B)) - 1.4)),
-)
+CROSS_A = [(9, 9), (23, 23)]
+CROSS_B = [(23, 9), (9, 23)]
+write_tga("close.tga", 32, stroke([CROSS_A, CROSS_B], PEN))
 
 write_tga("check.tga", 32, stroke([[(8.5, 16.5), (13.5, 21.5), (23.5, 10.5)]], PEN))
 write_tga("search.tga", 32, stroke([[(19.5, 19.5), (26, 26)]], PEN, [(14, 14, 8)]))
 write_tga("info.tga", 32, stroke([[(16, 15), (16, 22.5)], [(16, 10.2), (16, 10.4)]], PEN, [(16, 16, 12)]))
 write_tga("reset.tga", 32, stroke([arc(16, 16, 9, 200, 470), [(4.6, 9.2), (7.6, 15.6), (13.8, 13.0)]], PEN))
 
-def gear(x, y):
-    dx, dy = x - 16, y - 16
-    r = math.hypot(dx, dy)
-    if r <= 4.2:
-        return False
-    if r <= 9.5:
-        return True
-    if r > 13.2:
-        return False
-    angle = (math.degrees(math.atan2(dy, dx)) + 360) % 45
-    return angle < 14 or angle > 31
-
-
-write_tga("gear.tga", 32, supersample(gear))
+# Leave a clear channel around the hub at small control sizes.
+GEAR = []
+for tooth in range(8):
+    for offset, radius in [(-16, 9), (-10, 12), (10, 12), (16, 9)]:
+        angle = math.radians(tooth * 45 + offset)
+        GEAR.append((16 + radius * math.cos(angle), 16 + radius * math.sin(angle)))
+write_tga("gear.tga", 32, stroke([GEAR + [GEAR[0]]], PEN, [(16, 16, 3.6)]))
 
 
 def sparkle_inside(x, y, cx, cy, radius):
@@ -166,6 +165,14 @@ def ellipse(cx, cy, rx, ry, steps=32):
 # Icons of the entries in the settings tabs, one per feature or setting
 # (feature.icon, GENERAL_ICONS in UI/Window/Options.lua). Drawn like the icons above.
 ICONS = {
+    # A backpack with a carry loop and front pocket for exchange requests.
+    "backpack": ([
+        arc(16, 7.5, 3.5, 180, 360),
+        arc(12, 14, 6, 180, 270) + arc(20, 14, 6, 270, 360)
+        + [(26, 25), (24, 27), (8, 27), (6, 25), (6, 14)],
+        [(11, 26), (11, 18), (21, 18), (21, 26)],
+        [(14, 13), (18, 13)],
+    ], []),
     # Two arrows, one each way: sharing with friends.
     "share": ([
         [(6, 11), (25, 11)], [(20.5, 6.5), (25, 11), (20.5, 15.5)],
@@ -527,6 +534,31 @@ def shadow(x, y):
 
 write_tga("shadow.tga", 64, shadow)
 
+
+def ember(x, y):
+    """A small hot core inside a softer halo."""
+    radius = math.hypot(x - 16, y - 16)
+    return white(max(coverage(radius - 2.4), 0.6 * max(0, 1 - radius / 16) ** 2))
+
+
+write_tga("ember.tga", 32, ember)
+
+
+def corner(x, y):
+    """A tapered corner bracket and a split flame along its diagonal."""
+    u, v = max(x, y), min(x, y)
+    arm = polyline_distance(u, v, [(19, 19), (28, 10), (44, 10), (51, 6), (63, 6)])
+    bevel = segment_distance(u, v, 26, 6, 43, 6)
+    rivet = abs(u - 9) + abs(v - 9)
+    # Local coordinates along and across the inward diagonal.
+    a, b = (x + y - 36) * 0.707, (x - y) * 0.707
+    flame = [(0, 0), (5, -6), (12, -6), (9, -3), (16, -3), (22, 1),
+             (15, 0), (10, 5), (5, 6), (2, 4), (7, 3), (10, 0), (5, 2)]
+    edge = polyline_distance(a, b, flame + flame[:1])
+    return white(max(coverage(arm - (1.7 - u / 48)),
+                     0.65 * coverage(bevel - 0.75), coverage(rivet - 4),
+                     coverage(-edge if inside_polygon(a, b, flame) else edge)))
+
 # Grain: fine noise laid over the grounds of the window, one texel per screen
 # pixel. White with varying alpha. Plain noise only: a cloudy layer on top
 # of it looked like stains in the game.
@@ -706,5 +738,129 @@ def logo(disc, view_min, view_size):
 # The free flame fills its texture; on the disc it keeps a margin.
 write_tga("logo.tga", LOGO, logo(False, 2.0, 124.0))
 write_tga("logo-round.tga", LOGO, logo(True, -10.0, 148.0))
+write_tga("corner.tga", 64, corner)
+
+
+def header_atlas():
+    """Eight engravings on a 3x3 grid. Coordinates relative to each seal's centre."""
+    pixels = [[0.0] * 512 for _ in range(512)]
+
+    def line(points, width=2.3, opacity=1):
+        for (x1, y1), (x2, y2) in zip(points, points[1:]):
+            if x1 == x2 and y1 == y2:
+                continue
+            margin = width / 2 + 1
+            for y in range(int(min(y1, y2) - margin), math.ceil(max(y1, y2) + margin)):
+                for x in range(int(min(x1, x2) - margin), math.ceil(max(x1, x2) + margin)):
+                    d = segment_distance(x + 0.5, y + 0.5, x1, y1, x2, y2)
+                    row = pixels[cy + y]
+                    row[cx + x] = max(row[cx + x], opacity * coverage(d - width / 2))
+
+    def polar(r, angle):
+        return r * math.cos(math.radians(angle)), r * math.sin(math.radians(angle))
+
+    def seal(index):
+        nonlocal cx, cy
+        cx, cy = 86 + index % 3 * 170, 86 + index // 3 * 170
+        for a in range(0, 360, 90):
+            line(arc(0, 0, 65, a + 5, a + 85), 1.5, 0.66)
+            line(arc(0, 0, 69, a + 14, a + 76), 1, 0.48)
+            line([polar(r, a + offset) for r, offset in
+                  [(58, 0), (66, -3), (78, 0), (66, 3), (58, 0)]], 1.8)
+            for tick in range(10, 90, 5):
+                line([polar(70, a + tick), polar(76 if tick == 45 else 72, a + tick)], 1.2, 0.65)
+
+    def gem(x, y, r):
+        line([(x, y-r), (x+r*.65, y), (x, y+r), (x-r*.65, y), (x, y-r)], 1.8)
+
+    def quill():
+        line([(2, 9), (34, -42)], 2.6)
+        line(cubic_path((9, -4), (6, -23), (20, -40), (39, -45),
+                        (38, -31), (34, -12), (9, -4)))
+        for i in range(4):
+            x, y = 12 + i*5, -8 - i*8
+            line([(x, y-8), (x, y), (x+10, y-6)], 1.3, .85)
+
+    cx = cy = 0
+    seal(0)  # Chronicle: open book and quill
+    for sign in (-1, 1):
+        def leaf(points, width=2.3):
+            line([(sign*x, y) for x, y in points], width)
+        leaf([(0, 30), (13, 23), (38, 21), (38, -10), (28, -10)])
+        leaf([(42, -6), (45, -6), (45, 28), (17, 29), (5, 35), (0, 35)])
+        for y in (4, 10, 16):
+            leaf([(10, y+1), (19, y-2), (30, y-3)], 1.4)
+    line([(-38, -10), (-18, -9), (0, -3), (0, 30)])
+    quill()
+    gem(-17, -29, 6)
+
+    seal(1)  # Campfire: split logs and curling flames
+    line(cubic_path((-3, 21), (-39, 12), (-24, -10), (-26, -19),
+                    (-20, -17), (-14, -10), (-13, -5),
+                    (-17, -23), (5, -28), (-1, -48),
+                    (19, -36), (17, -13), (13, -9),
+                    (21, -13), (23, -19), (23, -22),
+                    (36, 4), (19, 17), (7, 21),
+                    (17, 9), (1, 3), (3, -12),
+                    (-4, -4), (-14, 8), (-3, 21)))
+    for sign in (-1, 1):
+        line([(sign*34, 20), (-sign*30, 40)], 5)
+        for x, y in [(36, -4), (24, -32), (40, 12)]:
+            gem(sign*x, y, 3)
+
+    seal(2)  # Readiness: crossed standards
+    for sign in (-1, 1):
+        line([(-sign*18, 44), (sign*15, -36)], 3)
+        gem(sign*17, -41, 5)
+        line([(sign*x, y) for x, y in [(15,-33),(43,-20),(31,-12),(33,2),(5,-9)]])
+        gem(sign*22, -16, 6)
+    gem(0, 32, 6)
+
+    seal(3)  # Exchange: balance with two brass pans
+    line([(0, -32), (0, 32)], 3)
+    gem(0, -40, 7)
+    for sign in (-1, 1):
+        line([(0,-24),(sign*19,-27),(sign*35,-23)])
+        x = sign*32
+        line([(x-16,9),(x,-23),(x+16,9),(x-16,9)], 1.9)
+        line(arc(x, 4, 17, 18, 162))
+        line([(0,24),(sign*16,36),(0,36)])
+
+    seal(4)  # Aliases: signed parchment
+    line([(-31,-22),(-35,30),(-28,37),(31,37),(36,29),(31,22),(-34,22)])
+    line([(-30,-22),(-38,-26),(-37,-34),(-29,-38),(8,-38),(2,-29),(-28,-29)])
+    line([(30,-8),(28,22)])
+    line([(-22,12),(-10,1),(-16,14),(-6,8),(-9,13),(13,11)], 2)
+    line([(-22,-17),(-5,-17)], 1.6)
+    line([(-22,-10),(-9,-10)], 1.6)
+    quill()
+
+    seal(5)  # Settings: meshed wheels
+    for x, y, r, teeth in [(-14,-10,28,10),(24,21,15,7)]:
+        line([(x+dx,y+dy) for i in range(teeth*4+1)
+              for dx,dy in [polar(r if i % 4 < 2 else r+6, i*90/teeth)]])
+        line(arc(x,y,r-6,0,360,48), 1.5)
+        line(arc(x,y,r*.26,0,360))
+        for a in range(0,360,60):
+            line([(x+dx,y+dy) for dx,dy in (polar(r*.26,a), polar(r-6,a))], 2)
+
+    seal(6)  # About: a compass rose
+    for a in range(0,360,45):
+        end = 50 if a % 90 == 0 else 31
+        line([polar(13,a-22.5),polar(end,a),polar(13,a+22.5)])
+        line([polar(9,a),polar(end,a)], 1.2)
+    line(arc(0,0,8,0,360))
+
+    seal(7)  # Search: a lens catching a glint
+    for r in (25,31):
+        line(arc(-11,-11,r,0,360,60))
+    line(arc(-11,-11,19,195,255), 2)
+    line([(7,15),(35,43),(43,35),(15,7)])
+    line([(16,23),(23,16)])
+    gem(7,-37,6)
+    return lambda x,y: white(pixels[int(y)][int(x)])
+
+
+write_tga("headers.tga", 512, header_atlas())
 
 print("wrote", ", ".join(sorted(os.listdir(OUT))))

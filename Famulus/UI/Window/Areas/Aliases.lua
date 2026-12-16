@@ -18,7 +18,7 @@ end
 
 local ALIAS_EDIT_ITEM = { kind = "aliasEdit", label = Empty, desc = Empty }
 local ALIAS_EMPTY_ITEM = {
-    kind = "info",
+    kind = "info", statusIcon = "tag", caption = "ui_alias_new", action = function() O.aliasEditor.name.edit:SetFocus() end,
     label = function()
         return L.ui_alias_empty
     end,
@@ -37,7 +37,15 @@ local function AliasItems()
                 ns:EditAlias(entry.name)
             end,
             remove = function()
-                ns.AliasService.Set(entry.name, nil)
+                if ns.AliasService.Set(entry.name, nil) then
+                    UI.Feedback("success", "ui_feedback_alias_removed", nil, function()
+                        if ns.AliasService.Restore(entry) then
+                            UI.Feedback("success", "ui_alias_restored")
+                        else
+                            UI.Feedback("info", "ui_feedback_unchanged")
+                        end
+                    end, entry.alias)
+                end
             end,
             label = function()
                 return entry.alias
@@ -57,57 +65,117 @@ end
 
 local function CreateAliasEditor(row)
     local editor = CreateFrame("Frame", nil, row)
-    editor:SetPoint("TOPLEFT", 16, -16)
-    editor:SetPoint("BOTTOMRIGHT", -16, 16)
+    editor:SetPoint("TOPLEFT")
+    editor:SetPoint("TOPRIGHT")
+    editor:SetHeight(UI.controlHeight)
 
-    local fieldWidth = math.floor((CONTENT_W - 32 - 96 - 20) / 2)
     local name = UI.Input(editor, 48)
     name:SetPoint("LEFT")
-    name:SetWidth(fieldWidth)
     local alias = UI.Input(editor, 32)
-    alias:SetPoint("LEFT", name, "RIGHT", 10, 0)
-    alias:SetWidth(fieldWidth)
+    alias:SetPoint("LEFT", name, "RIGHT", UI.space.action, 0)
     editor.name, editor.alias = name, alias
 
-    local function Save()
-        local character = strtrim(name.edit:GetText() or "")
-        local text = strtrim(alias.edit:GetText() or "")
-        if character == "" then
-            name.edit:SetFocus()
-        elseif text == "" then
-            alias.edit:SetFocus()
-        else
-            ns.AliasService.Set(character, text)
-            name.edit:SetText("")
-            alias.edit:SetText("")
-            alias.edit:ClearFocus()
-        end
-    end
-    local function FocusAlias()
-        alias.edit:SetFocus()
-    end
-    name.onEnter, name.onTab = FocusAlias, FocusAlias
-    alias.onEnter = Save
-    alias.onTab = function()
-        name.edit:SetFocus()
+    local originalName, originalAlias = "", ""
+    function editor:Changed()
+        local character, nickname = strtrim(name.edit:GetText()), strtrim(alias.edit:GetText())
+        if character == "" and nickname == "" then return false end
+        return character ~= originalName or nickname ~= originalAlias
     end
 
+    local function ClearOnEdit(box)
+        box.edit:HookScript("OnTextChanged", function()
+            if editor.loading then return end
+            if box.problem then
+                box:SetError(nil)
+                if editor:IsVisible() then O.Render() end
+            else
+                editor:FitFields()
+            end
+        end)
+    end
+    ClearOnEdit(name)
+    ClearOnEdit(alias)
+
+    local function Save()
+        local character, text = name.edit:GetText(), alias.edit:GetText()
+        character = ns.ChatService.IsPlainText(character) and strtrim(character) or ""
+        local service = ns.AliasService
+        local invalid = not service.Key(character) or (character:find("#", 1, true) and not service.BattleTag(character))
+        local clean = service.CleanAlias(text)
+        name:SetError(invalid and "ui_alias_need_name" or nil)
+        alias:SetError(not clean and "ui_alias_need_alias" or nil)
+        if invalid or not clean then
+            O.Render()
+            local missing = invalid and name or alias
+            missing.edit:SetFocus()
+            return
+        end
+        local previous = service.GetOwn(character)
+        if not service.Set(character, clean) then
+            originalName, originalAlias = character, strtrim(text)
+            editor:ClearFocus()
+            UI.Feedback("info", "ui_feedback_unchanged")
+            return
+        end
+        UI.Feedback("success", previous and "ui_feedback_alias_changed" or "ui_feedback_alias_saved")
+        editor:Clear()
+    end
+    name.onEnter = function()
+        if strtrim(name.edit:GetText()) == "" then Save() else alias.edit:SetFocus() end
+    end
+    alias.onEnter = Save
+    UI.FocusOrder(name, alias)
+
     editor.save = UI.Button(editor, Save, "primary")
-    editor.save:SetHeight(32)
     editor.save:SetPoint("RIGHT")
+
+    editor.cancel = UI.IconButton(editor, "close", function()
+        editor:Clear()
+        O.Render()
+    end, UI.controlHeight, false, "control")
+    editor.cancel.tipKey = "ui_action_cancel"
+    editor.cancel:SetPoint("RIGHT", editor.save, "LEFT", -UI.space.action, 0)
+    function editor:FitFields()
+        local active = name.edit:GetText() ~= "" or alias.edit:GetText() ~= ""
+        local fields = CONTENT_W - self.save:GetWidth() - 2 * UI.space.action - (active and UI.controlHeight + UI.space.action or 0)
+        if self.fieldWidth == fields and self.cancel:IsShown() == active then return end
+        self.fieldWidth = fields
+        self.cancel:SetShown(active)
+        name:SetWidth(math.floor(fields / 2))
+        alias:SetWidth(math.ceil(fields / 2))
+    end
 
     function editor:Relabel()
         name.placeholder:SetText(L.ui_alias_name)
         alias.placeholder:SetText(L.ui_alias_alias)
-        self.save:SetLabel(L.ui_alias_save)
+        self.save:SetLabel(L.ui_action_save)
+        self:FitFields()
+        self.errorHeight = math.max(name:SetError(name.problem), alias:SetError(alias.problem))
     end
 
     -- Puts a character into the fields, ready to type or change the alias.
     function editor:Load(character, text)
-        name.edit:SetText(character or "")
-        alias.edit:SetText(text or "")
-        alias.edit:SetFocus()
+        originalName, originalAlias = character or "", text or ""
+        self.loading = true
+        name.edit:SetText(originalName)
+        alias.edit:SetText(originalAlias)
+        self.loading = nil
+        local invalid = name.problem or alias.problem
+        name:SetError(nil)
+        alias:SetError(nil)
+        self:FitFields()
+        if invalid and self:IsVisible() then O.Render() end
+        if character and character ~= "" and self:IsVisible() then
+            alias.edit:SetFocus()
+            if originalAlias ~= "" then alias.edit:HighlightText() end
+        end
     end
+
+    function editor:Clear()
+        self:ClearFocus()
+        self:Load(nil, nil)
+    end
+    editor:SetScript("OnHide", function(self) self:ClearFocus() end)
 
     function editor:ClearFocus()
         name.edit:ClearFocus()
@@ -116,13 +184,13 @@ local function CreateAliasEditor(row)
     return editor
 end
 
--- Aliases: the list is the whole page; where aliases show up is in the settings.
+-- The list and the settings for where aliases appear share one page.
 function layouts.aliases()
     local names = {
         id = "names",
         category = "aliases",
         label = function()
-            return L.ui_tab_names
+            return L.area_aliases
         end,
         settings = {},
         blocks = function()

@@ -33,26 +33,33 @@ local FADE = 0.12
 function Shape:SetShown(shown)
     UI.CancelTween(self)
     self.level = shown and 1 or 0
+    self.target = self.level
     for _, part in ipairs(self.parts) do
-        UI.SetLevel(part, 1)
+        part:SetAlpha(1)
         part:SetShown(shown)
     end
 end
 
--- Like SetShown, but blends in or out instead of switching.
+-- Fade the texture itself so gradients keep their colour endpoints during
+-- animation. A rapid reversal can arrive before the first driver tick.
 function Shape:Fade(shown)
     local from, to = self.level or 1, shown and 1 or 0
-    if from == to then
+    if self.target == to then return end
+    -- A pooled row may already have left the screen when OnLeave fires.
+    if from == to or not self.parts[1]:GetParent():IsVisible() then
+        self:SetShown(shown)
         return
     end
+    self.target = to
     for _, part in ipairs(self.parts) do
+        part:SetAlpha(from)
         part:Show()
     end
     UI.Tween(self, FADE, function(progress)
         local level = from + (to - from) * progress
         self.level = level
         for _, part in ipairs(self.parts) do
-            UI.SetLevel(part, level)
+            part:SetAlpha(level)
             if progress >= 1 and to == 0 then
                 part:Hide()
             end
@@ -81,6 +88,16 @@ function UI.Rect(frame, token, opts)
     return shape
 end
 
+-- Image-backed shapes share the fade driver with rectangular fills.
+function UI.ImageShape(frame, media, token, width, height, layer, sublevel)
+    local texture = frame:CreateTexture(nil, layer, nil, sublevel)
+    texture:SetTexture(UI.media[media])
+    texture:SetSize(width, height)
+    texture:SetPoint("CENTER")
+    UI.Tint(texture, token)
+    return setmetatable({ parts = { texture } }, Shape)
+end
+
 -- A card with a hairline border: the border colour fills the whole frame
 -- and the (opaque) fill sits one pixel inside it.
 function UI.Card(frame, fillToken, borderToken, opts)
@@ -100,11 +117,11 @@ end
 -- changes only the look, never where things stand or how large they are.
 ---------------------------------------------------------------------------
 
--- window: a whole window; card: a card or the chosen entry's ground;
--- inset: a box sunk into a card; control: a button, dropdown or chip;
--- field: a text field; tab: the mark of the chosen tab; close: a window's
+-- window: a whole window; card: a framed card; panel: information, board posts or selectable rows;
+-- inset: a box sunk into a card; control: a button or chip;
+-- field: an input or dropdown; tab: the mark of the chosen tab; close: a window's
 -- close button; toggle: a switch; scrollbar: the scroll position's thumb.
-UI.SURFACE_KINDS = { "window", "card", "inset", "control", "field", "tab", "close", "toggle", "scrollbar" }
+UI.SURFACE_KINDS = { "window", "card", "panel", "inset", "control", "field", "tab", "close", "toggle", "scrollbar" }
 -- skin -> kind -> { Draw = function(frame, opts) -> look, Set = function(look, state, animate) }
 -- A look is a table with the regions and shapes it drew in `parts`.
 UI.skins = {}
@@ -190,11 +207,19 @@ end
 -- The skin the player chose (general.skin), if the client can draw it.
 function UI.ApplySkin()
     local skin = ns:GetOption("general", "skin")
-    UI.SetSkin(UI.SkinAvailable(skin) and skin or "modern")
+    skin = UI.SkinAvailable(skin) and skin or "modern"
+    local family = UI.fontFamilies[ns:GetOption("general", "font")] or UI.fontFamilies.openSans
+    local changed = UI.fonts ~= family.paths
+    UI.fonts = family.paths
+    if skin ~= UI.skin then
+        UI.SetSkin(skin)
+    elseif changed and not UI.useClientFont and not UI.skins[skin].gameFont then
+        UI.RefreshFonts()
+    end
 end
 
 ns:On("OPTION_CHANGED", function(section, key)
-    if section == "general" and key == "skin" then
+    if section == "general" and (key == "skin" or key == "font") then
         UI.ApplySkin()
     end
 end)
@@ -341,16 +366,20 @@ function UI.Embers(frame, count, left, width, height, seed)
 
     for i = 1, count do
         local dot = frame:CreateTexture(nil, "BORDER")
-        dot:SetTexture(UI.media.shadow)
-        local size = 5 + Random() * 8
-        dot:SetSize(size, size)
-        dot:SetPoint("CENTER", frame, "TOPLEFT", left + 10 + Random() * (width - 20), -(height * 0.18 + Random() * height * 0.78))
+        dot:SetTexture(UI.media.ember)
+        local size = 7 + Random() * 8
+        local rise = math.min(88, height * 0.62) * (0.45 + Random() * 0.55)
+        local drift = (Random() - 0.5) * 24
+        -- Allow for the entire flight, even in the shallow header.
+        local x = left + 22 + Random() * (width - 44)
+        local y = rise + 12 + Random() * (height - rise - 24)
+        dot:SetSize(size, size * 1.18)
+        dot:SetPoint("CENTER", frame, "TOPLEFT", x, -y)
         UI.Tint(dot, "ember")
         dot:Hide()
 
         local duration = 5 + Random() * 6
-        local rise, drift = 28 + Random() * 52, (Random() - 0.5) * 26
-        local peak = 0.3 + Random() * 0.5
+        local peak = 0.48 + Random() * 0.42
 
         local group = dot:CreateAnimationGroup()
         group:SetLooping("REPEAT")
@@ -361,19 +390,20 @@ function UI.Embers(frame, count, left, width, height, seed)
         rest:SetDuration(0.2 + Random() * 5)
         rest:SetOrder(1)
         -- Then it lights up quickly and dies away slowly while it rises.
-        local function Phase(order, share, from, to)
+        local function Phase(order, share, from, to, sway)
             local fade = group:CreateAnimation("Alpha")
             fade:SetFromAlpha(from)
             fade:SetToAlpha(to)
             fade:SetDuration(duration * share)
             fade:SetOrder(order)
             local move = group:CreateAnimation("Translation")
-            move:SetOffset(drift * share, rise * share)
+            move:SetOffset(drift * sway, rise * share)
             move:SetDuration(duration * share)
             move:SetOrder(order)
         end
-        Phase(2, 0.3, 0, peak)
-        Phase(3, 0.7, peak, 0)
+        Phase(2, 0.24, 0, peak, 0.55)
+        Phase(3, 0.32, peak, peak * 0.7, -0.35)
+        Phase(4, 0.44, peak * 0.7, 0, 0.8)
 
         embers.dots[i] = { texture = dot, group = group }
     end
@@ -408,16 +438,65 @@ function UI.Fill(frame, token, layer, sublevel)
     return texture
 end
 
+-- UIParent already includes the game UI scale. Keep the saved preference
+-- intact so a larger viewport can restore it automatically.
+function UI.FitWindow(frame)
+    local scale = (tonumber(ns:GetOption("general", "windowScale")) or 90) / 100
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    local margin = 2 * UI.space.card
+    if width > margin and height > margin then
+        scale = math.min(scale, (width - margin) / frame:GetWidth(), (height - margin) / frame:GetHeight())
+    end
+    frame:SetScale(scale)
+end
+
+-- Observe the unscaled bounds even when the report opens on its own.
+function UI.WatchViewport(frame, fit)
+    local viewport = CreateFrame("Frame", nil, UIParent)
+    viewport:SetAllPoints(UIParent)
+    viewport:SetScript("OnSizeChanged", function()
+        if frame:IsShown() then fit() end
+    end)
+    frame.viewport = viewport
+end
+
+local rules = setmetatable({}, { __mode = "k" })
+function UI.RefreshRules()
+    for line, vertical in pairs(rules) do
+        local pixel = UI.Pixel(line:GetParent())
+        if vertical then line:SetWidth(pixel) else line:SetHeight(pixel) end
+    end
+end
+
 function UI.Line(frame, token)
     local line = frame:CreateTexture(nil, "BORDER")
     UI.Paint(line, token or "divider")
+    rules[line] = false
     line:SetHeight(UI.Pixel(frame))
+    return line
+end
+
+function UI.RowDivider(frame, inset)
+    local line = UI.Line(frame, "divider")
+    inset = inset or UI.space.card
+    line:SetPoint("TOPLEFT", inset, 0)
+    line:SetPoint("TOPRIGHT", -inset, 0)
+    return line
+end
+
+-- Form heights include the space above this rule. The following section
+-- starts another formGap below it, even when validation adds extra lines.
+function UI.FormDivider(frame)
+    local line = UI.Line(frame, "mainDivider")
+    line:SetPoint("BOTTOMLEFT")
+    line:SetPoint("BOTTOMRIGHT")
     return line
 end
 
 function UI.VLine(frame, token)
     local line = frame:CreateTexture(nil, "BORDER")
     UI.Paint(line, token or "divider")
+    rules[line] = true
     line:SetWidth(UI.Pixel(frame))
     return line
 end
@@ -440,15 +519,18 @@ local retryTicker, retryTicks
 UI.fontLoaded = {}
 
 local function RetryFonts()
+    local loaded = false
     retryTicks = retryTicks + 1
     for region, want in pairs(pending) do
         if region:SetFont(want.path, want.size, "") ~= false then
             pending[region] = nil
+            loaded = true
             UI.fontLoaded[want.path] = true
             region:SetFont(want.path, want.size + 1, "")
             region:SetFont(want.path, want.size, "")
         end
     end
+    if loaded then ns:Fire("FONTS_LOADED") end
     if not next(pending) or retryTicks >= RETRY_TICKS then
         retryTicker:Cancel()
         retryTicker = nil
@@ -499,7 +581,7 @@ function UI.SetFont(region, size, weight)
     ApplyFont(region, UI.FontPath(weight), size)
 end
 
--- Sets every window font again after a change of skin.
+-- Reapply existing sizes and weights after a skin or family change.
 function UI.RefreshFonts()
     for region, record in pairs(fonted) do
         ApplyFont(region, UI.FontPath(record.weight), record.size)
@@ -552,6 +634,96 @@ function UI.TextWidth(text)
     return (text.GetUnboundedStringWidth or text.GetStringWidth)(text) or 0
 end
 
+-- Keep dense inline controls distinct from standalone icon buttons.
+UI.iconSize = { inline = 14, action = 16, item = 20, boardCrest = 42 }
+UI.disabledAlpha = 0.78
+
+-- Both boards reuse one set of column offsets for the lifetime of the view.
+local BOARD_COLUMNS = 3
+function UI.StartBoard(offsets, width, top)
+    for i = 1, BOARD_COLUMNS do offsets[i] = top end
+    return (width - (BOARD_COLUMNS - 1) * UI.space.card) / BOARD_COLUMNS
+end
+
+function UI.BoardSlot(offsets, column)
+    local slot = 1
+    for i = 2, BOARD_COLUMNS do
+        if offsets[i] < offsets[slot] then slot = i end
+    end
+    return slot, (slot - 1) * (column + UI.space.card), offsets[slot]
+end
+
+-- Shared by the readiness and exchange boards.
+function UI.CampfireHeader(card)
+    local edge = UI.Pixel(card)
+    card.header = card:CreateTexture(nil, "BORDER", nil, -1)
+    card.header:SetPoint("TOPLEFT", edge, -edge)
+    card.header:SetPoint("TOPRIGHT", -edge, -edge)
+    UI.Paint(card.header, "sheenSoft", 0.5)
+    local divider = UI.Line(card, "divider")
+    divider:SetPoint("TOPLEFT", card.header, "BOTTOMLEFT", -edge, 0)
+    divider:SetPoint("TOPRIGHT", card.header, "BOTTOMRIGHT", edge, 0)
+end
+
+function UI.FitCampfireHeader(card, crest, textHeight)
+    local height = 2 * UI.space.card + math.max(crest:GetHeight(), textHeight)
+    card.header:SetHeight(height - UI.Pixel(card))
+    return height
+end
+
+-- A single texture behind the cropped game icon gives it a physical pixel
+-- of trim without changing its layout or tooltip hit area.
+function UI.ItemIconEdge(parent, icon)
+    local pixel = UI.Pixel(parent)
+    local edge = parent:CreateTexture(nil, "BORDER")
+    edge:SetPoint("TOPLEFT", icon, "TOPLEFT", -pixel, pixel)
+    edge:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", pixel, -pixel)
+    UI.Paint(edge, "controlBorder")
+    return edge
+end
+
+-- The body, actions and item tooltips share a wash. Pooled exchange
+-- controls may move to another card on each layout.
+local function CardEnter(frame)
+    local card = frame.actionCard
+    card.hoverSource = frame
+    card.actionWash:Fade(true)
+end
+local function CardLeave(frame)
+    local card = frame.actionCard
+    if card.hoverSource == frame then
+        card.hoverSource = nil
+        card.actionWash:Fade(false)
+    end
+end
+local function CardHide(frame)
+    local card = frame.actionCard
+    if card == frame or card.hoverSource == frame then
+        card.hoverSource = nil
+        card.actionWash:Hide()
+    end
+end
+
+function UI.CardFeedback(card, frame)
+    frame = frame or card
+    if not card.actionWash then
+        card.actionWash = UI.Rect(card, "cardHover", { sublevel = 2, inset = UI.Pixel(card) })
+        card.actionWash:Hide()
+        card:EnableMouse(true)
+    end
+    if not frame.actionCard then
+        frame:HookScript("OnEnter", CardEnter)
+        frame:HookScript("OnLeave", CardLeave)
+        frame:HookScript("OnHide", CardHide)
+    elseif frame.actionCard ~= card and frame.actionCard.hoverSource == frame then
+        CardLeave(frame)
+        frame.actionCard = card
+        CardEnter(frame)
+        return
+    end
+    frame.actionCard = card
+end
+
 function UI.Icon(parent, media, size, token, layer)
     local icon = parent:CreateTexture(nil, layer or "ARTWORK")
     icon:SetTexture(UI.media[media])
@@ -562,16 +734,23 @@ function UI.Icon(parent, media, size, token, layer)
     return icon
 end
 
--- The addon's own tooltip for a button that shows only its icon
--- (button.tip): a small card in the window's look with an accent border, a
--- little above the button; note: a second, fainter line that wraps. One
--- frame, built on first use. Blizzard's GameTooltip is shared by the game
--- and every addon, so it is not recoloured; tooltips of several lines (the
--- book's cards) keep it, and HideTip hides either.
-local TIP_PAD_X, TIP_PAD_Y, TIP_LINE_GAP = 9, 6, 3
-local TIP_RISE = 6 -- between the button and the tooltip
-local TIP_NOTE_MAX = 240 -- the note wraps beyond this width
-local tip
+-- Anchors and popup sizes share the owner's local coordinates.
+local function Space(owner, frame)
+    local scale = owner:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    frame:SetScale(scale)
+    local _, y = owner:GetCenter()
+    local height = UIParent:GetHeight() / scale
+    if ns.IsSecret(y) or not y then y = height / 2 end
+    local inset = owner:GetHeight() / 2 + 12
+    return height - y - inset, y - inset, UIParent:GetWidth() / scale - 16
+end
+
+local TIP_PAD_X, TIP_PAD_Y, TIP_LINE_GAP = UI.space.card, UI.space.action, UI.space.text
+local tip, pending, timer
+local function CancelTip()
+    if timer then timer:Cancel() end
+    pending, timer = nil, nil
+end
 
 local function Tip()
     if not tip then
@@ -579,10 +758,12 @@ local function Tip()
         tip:SetFrameStrata("TOOLTIP")
         tip:SetClampedToScreen(true)
         UI.Shadow(tip, 10, 3)
-        UI.Surface(tip, "card", { border = "accentEdge" })
-        tip.text = UI.Text(tip, 12, "text", "medium")
+        UI.Surface(tip, "card", { border = "accentEdge", tooltip = true })
+        tip.text = UI.Text(tip, UI.fontSize.body, "text", "medium")
         tip.text:SetPoint("TOPLEFT", TIP_PAD_X, -TIP_PAD_Y)
-        tip.note = UI.Text(tip, 11, "textMuted")
+        tip.note = UI.Text(tip, UI.fontSize.body, "textDim")
+        tip.note:SetSpacing(2)
+        tip.text:SetSpacing(2)
         tip.note:SetPoint("TOPLEFT", tip.text, "BOTTOMLEFT", 0, -TIP_LINE_GAP)
         tip:Hide()
         UI.tip = tip -- (for the tests)
@@ -590,36 +771,68 @@ local function Tip()
     return tip
 end
 
-local function ShowTip(button, note)
-    if not button.tip then
-        return
-    end
+local function DisplayTip(button, title, note)
     local frame = Tip()
     frame.owner = button
-    frame.text:SetWidth(0)
-    frame.text:SetText(button.tip)
-    local width = UI.TextWidth(frame.text)
-    local height = frame.text:GetStringHeight()
+    local above, below, room = Space(button, frame)
+    local limit = math.max(40, math.min(294, room - TIP_PAD_X * 2))
+    frame.text:SetText(title)
+    UI.Ink(frame.text, note and "accent" or "text")
+    local width = math.ceil(UI.TextWidth(frame.text)) + 1
     frame.note:SetShown(note ~= nil)
     if note then
-        frame.note:SetWidth(0)
         frame.note:SetText(note)
-        local noteWidth = math.min(UI.TextWidth(frame.note), TIP_NOTE_MAX)
-        frame.note:SetWidth(noteWidth)
-        width = math.max(width, noteWidth)
-        height = height + TIP_LINE_GAP + frame.note:GetStringHeight()
+        width = math.max(width, math.ceil(UI.TextWidth(frame.note)) + 1)
     end
-    frame:SetSize(math.ceil(width) + TIP_PAD_X * 2, math.ceil(height) + TIP_PAD_Y * 2)
+    width = math.min(limit, width)
+    frame.text:SetWidth(width)
+    frame.note:SetWidth(width)
+    local height = frame.text:GetStringHeight() + TIP_PAD_Y * 2
+    if note then height = height + TIP_LINE_GAP + frame.note:GetStringHeight() end
+    frame:SetSize(width + TIP_PAD_X * 2, math.ceil(height))
     frame:ClearAllPoints()
-    frame:SetPoint("BOTTOM", button, "TOP", 0, TIP_RISE)
+    if height > above and below > above then
+        frame:SetPoint("TOP", button, "BOTTOM", 0, -6)
+    else
+        frame:SetPoint("BOTTOM", button, "TOP", 0, 6)
+    end
     frame:Show()
 end
 
-local function HideTip(button)
+-- Keep icon names instant. Only explanatory and overflow text waits.
+local function ShowTip(button, note, title, delay)
+    title = title or button.tip
+    if ns.IsSecret(title) or not title or ns.IsSecret(note) then return end
+    CancelTip()
+    if tip and tip.owner == button then
+        DisplayTip(button, title, note)
+        return
+    end
+    if tip then
+        tip.owner = nil
+        tip:Hide()
+    end
+    if note or delay then
+        pending = button
+        timer = C_Timer.NewTimer(0.18, function()
+            pending, timer = nil, nil
+            if button:IsVisible() then DisplayTip(button, title, note) end
+        end)
+    else
+        DisplayTip(button, title)
+    end
+end
+
+local function HideHelp(button)
+    if pending == button then CancelTip() end
     if tip and tip.owner == button then
         tip.owner = nil
         tip:Hide()
     end
+end
+
+local function HideTip(button)
+    HideHelp(button)
     if GameTooltip.IsOwned and GameTooltip:IsOwned(button) then
         GameTooltip:Hide()
     end
@@ -628,6 +841,34 @@ end
 -- Shared by buttons that manage their own tooltips.
 UI.ShowTip, UI.HideTip = ShowTip, HideTip
 
+function UI.ClearTip()
+    CancelTip()
+    if tip and tip.owner then HideTip(tip.owner) end
+end
+
+-- Check actual font metrics only on hover, including after a locale switch.
+function UI.OverflowTip(owner, ...)
+    local labels = { ... }
+    owner:HookScript("OnEnter", function(self)
+        if self.tip or pending == self or (tip and tip.owner == self) then return end
+        local title, note
+        for _, label in ipairs(labels) do
+            if label:IsVisible() and label:IsTruncated() then
+                local text = label:GetText()
+                if ns.IsSecret(text) then return end
+                if not title then
+                    title = text
+                else
+                    note = note and (note .. "\n" .. text) or text
+                end
+            end
+        end
+        if title then ShowTip(self, note, title, true) end
+    end)
+    owner:HookScript("OnLeave", HideHelp)
+    owner:HookScript("OnHide", HideHelp)
+end
+
 ---------------------------------------------------------------------------
 -- Button. variant: "primary" (accent), "secondary" (outlined) or "ghost"
 -- (no ground until hovered). Optional icon in front of the label.
@@ -635,10 +876,54 @@ UI.ShowTip, UI.HideTip = ShowTip, HideTip
 -- then names it in a tooltip under the mouse.
 ---------------------------------------------------------------------------
 
+local ICON_SPACE = UI.iconSize.inline + UI.iconGap
+
+-- Hover and press are temporary. Keep the owner's choice intact, including
+-- when the button is hidden or disabled before mouse-up.
+function UI.ControlFeedback(button, wash, ground)
+    local token, alpha = wash.token, wash.alpha
+    local function Refresh(self, over, down)
+        local surface = ground or self.ground
+        if surface and surface.opts and (surface.opts.hovered or false) ~= over then
+            local opts = surface.opts
+            opts.hovered = over
+            surface:Set(surface.state)
+            if opts.danger and not opts.confirming then
+                local token = over and "danger" or opts.restInk
+                if opts.dangerLabel then UI.Ink(opts.dangerLabel, token) end
+                if opts.dangerIcon then UI.Tint(opts.dangerIcon, token) end
+            end
+        end
+        if down then
+            wash:SetColor("pressed")
+            wash:Show()
+        elseif wash.token == "pressed" then
+            wash:SetColor(token, alpha)
+        end
+    end
+    function button:ResetFeedback()
+        Refresh(self, false, false)
+        if wash.level ~= 0 then wash:Hide() end
+    end
+    button:HookScript("OnEnter", function(self)
+        if not self.disabled and not self.loading then Refresh(self, true, false) end
+    end)
+    button:HookScript("OnLeave", function(self) Refresh(self, false, false) end)
+    button:HookScript("OnMouseDown", function(self)
+        if not self.disabled and not self.loading then Refresh(self, true, true) end
+    end)
+    button:HookScript("OnMouseUp", function(self)
+        local over = self:IsMouseOver() and not self.disabled and not self.loading
+        Refresh(self, over, false)
+        wash:SetShown(over)
+    end)
+    button:HookScript("OnHide", button.ResetFeedback)
+end
+
 function UI.Button(parent, onClick, variant, icon)
     variant = variant or "secondary"
     local button = CreateFrame("Button", nil, parent)
-    button:SetHeight(28)
+    button:SetHeight(UI.controlHeight)
     button.variant = variant
 
     local ground
@@ -646,22 +931,22 @@ function UI.Button(parent, onClick, variant, icon)
         ground = UI.Surface(button, "control", { primary = variant == "primary", button = true })
     end
     local hover = UI.Rect(button, variant == "primary" and "knob" or "hover", { layer = "ARTWORK" })
-    hover:SetColor(variant == "primary" and "knob" or "hover", variant == "primary" and 0.12 or 1)
+    hover:SetColor(variant == "primary" and "knob" or "hover", variant == "primary" and 0.08 or 1)
     hover:Hide()
 
-    local textToken = variant == "primary" and "primaryInk" or (variant == "ghost" and "textDim" or "text")
-    local label = UI.Text(button, 12, textToken, variant == "primary" and "semibold" or "medium")
+    local textToken = variant == "primary" and "primaryInk" or (variant == "ghost" and "textDim" or "secondaryInk")
+    local label = UI.Text(button, UI.fontSize.control, textToken, "medium")
     label:SetJustifyV("MIDDLE")
     button.label = label
 
     if icon then
-        button.icon = UI.Icon(button, icon, 14, textToken)
+        button.icon = UI.Icon(button, icon, UI.iconSize.inline, textToken)
     end
 
     local pushed = 0
     local function Layout()
         local labelWidth = label:GetStringWidth()
-        local iconWidth = button.icon and 20 or 0
+        local iconWidth = button.icon and ICON_SPACE or 0
         local width = labelWidth + iconWidth
         if button.iconOnly then
             button.icon:ClearAllPoints()
@@ -670,7 +955,7 @@ function UI.Button(parent, onClick, variant, icon)
             button.icon:ClearAllPoints()
             button.icon:SetPoint("LEFT", button, "CENTER", -width / 2, -pushed)
             label:ClearAllPoints()
-            label:SetPoint("LEFT", button.icon, "RIGHT", 6, 0)
+            label:SetPoint("LEFT", button.icon, "RIGHT", UI.iconGap, 0)
         else
             label:ClearAllPoints()
             label:SetPoint("CENTER", 0, -pushed)
@@ -681,9 +966,9 @@ function UI.Button(parent, onClick, variant, icon)
     -- larger button than the usual.
     function button:SetLabel(text)
         label:SetText(text)
-        local padding = self.padding or (variant == "ghost" and 20 or 28)
+        local padding = self.padding or (variant == "ghost" and 20 or UI.space.card * 2)
         local minimum = variant == "ghost" and 0 or 84
-        local width = math.max(minimum, label:GetStringWidth() + (self.icon and 20 or 0) + padding)
+        local width = math.max(minimum, label:GetStringWidth() + (self.icon and ICON_SPACE or 0) + padding)
         if self.iconOnly then
             width, self.tip = self.iconOnly, text
         end
@@ -697,26 +982,42 @@ function UI.Button(parent, onClick, variant, icon)
     function button:SetIconOnly(size, iconSize)
         self.iconOnly = size
         self:SetSize(size, size)
-        self.icon:SetSize(iconSize or 16, iconSize or 16)
+        iconSize = iconSize or UI.iconSize.action
+        self.icon:SetSize(iconSize, iconSize)
         label:Hide()
     end
 
     -- Colour of label and icon, e.g. "danger" while asking for confirmation.
-    function button:SetTone(token)
+    function button:SetTone(token, confirming)
         token = token or textToken
+        if ground then
+            local opts = ground.opts
+            local danger = token == "danger"
+            if opts.danger ~= danger or opts.confirming ~= confirming then
+                opts.danger, opts.confirming = danger, confirming
+                if danger then
+                    opts.dangerLabel, opts.dangerIcon, opts.restInk = label, self.icon, textToken
+                end
+                ground:Set(ground.state)
+            end
+            if danger and not confirming and not opts.hovered then token = textToken end
+        end
         UI.Ink(label, token)
         if self.icon then
             UI.Tint(self.icon, token)
         end
     end
 
-    -- A disabled button is greyed out and ignores hover and clicks.
-    function button:SetDisabled(disabled)
+    -- A disabled button still explains why the action is unavailable.
+    function button:SetDisabled(disabled, reason)
         disabled = disabled and true or false
         self.disabled = disabled
-        self:SetAlpha(disabled and 0.4 or 1)
+        local nextReason = disabled and reason or nil
+        if self.reason ~= nextReason and (pending == self or (tip and tip.owner == self)) then HideTip(self) end
+        self.reason = nextReason
+        self:SetAlpha(disabled and UI.disabledAlpha or 1)
         if disabled then
-            hover:Hide()
+            self:ResetFeedback()
             pushed = 0
             Layout()
         end
@@ -726,7 +1027,7 @@ function UI.Button(parent, onClick, variant, icon)
         if not self.disabled then
             hover:Fade(true)
         end
-        ShowTip(self)
+        ShowTip(self, self.reason, self.tip or (self.reason and label:GetText()))
     end)
     button:SetScript("OnLeave", function(self)
         hover:Fade(false)
@@ -750,6 +1051,13 @@ function UI.Button(parent, onClick, variant, icon)
         end
     end)
     button.ground = ground
+    UI.ControlFeedback(button, hover, ground)
+    button:HookScript("OnHide", function()
+        if pushed ~= 0 then
+            pushed = 0
+            Layout()
+        end
+    end)
     return button
 end
 
@@ -757,21 +1065,26 @@ end
 -- a tooltip under the mouse. Framed like the other action buttons; bare (no
 -- frame) only inside a field, such as the search's clear. kind: the
 -- surface it stands on, "control" unless given.
-function UI.IconButton(parent, media, onClick, size, bare, kind)
-    size = size or 26
+function UI.IconButton(parent, media, onClick, size, bare, kind, danger)
+    size = size or UI.controlHeight
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(size, size)
     if not bare then
-        button.ground = UI.Surface(button, kind or "control")
+        button.ground = UI.Surface(button, kind or "control", { danger = danger })
     end
     local hover = UI.Rect(button, "hover", { layer = "BORDER" })
     hover:Hide()
-    local icon = UI.Icon(button, media, 14, "textMuted")
+    local icon = UI.Icon(button, media, bare and UI.iconSize.inline or UI.iconSize.action, "textMuted")
     icon:SetPoint("CENTER")
     button.icon = icon
+    if danger and button.ground then
+        local opts = button.ground.opts
+        opts.dangerIcon, opts.restInk = icon, "textMuted"
+    end
     button:SetScript("OnEnter", function(self)
         hover:Fade(true)
-        UI.Tint(icon, "text")
+        if not danger then UI.Tint(icon, "text") end
+        if self.tipKey then self.tip = ns.L[self.tipKey] end
         ShowTip(self)
     end)
     button:SetScript("OnLeave", function(self)
@@ -781,6 +1094,7 @@ function UI.IconButton(parent, media, onClick, size, bare, kind)
     end)
     button:HookScript("OnHide", HideTip)
     button:SetScript("OnClick", onClick)
+    UI.ControlFeedback(button, hover, button.ground)
     return button
 end
 
@@ -854,12 +1168,15 @@ function UI.Swatches(parent, onSelect)
                     onSelect(d.value)
                 end)
                 dot:SetScript("OnEnter", function(d)
+                    ShowTip(d, nil, ns.L["g_accent_" .. d.value])
                     if not d.selected then
                         d.ring:SetVertexColor(UI.Color("track"))
                         d.ring:Show()
                     end
                 end)
+                dot:SetScript("OnHide", HideHelp)
                 dot:SetScript("OnLeave", function(d)
+                    HideHelp(d)
                     d.ring:SetShown(d.selected)
                     d.ring:SetVertexColor(UI.AccentSwatch(d.value))
                 end)
@@ -889,7 +1206,7 @@ function UI.Pill(parent)
     local pill = CreateFrame("Frame", nil, parent)
     pill:SetHeight(22)
     pill.ground = UI.Rect(pill, "chip")
-    pill.text = UI.Text(pill, 11, "textDim", "medium")
+    pill.text = UI.Text(pill, UI.fontSize.caption, "textDim", "medium")
     pill.text:SetPoint("LEFT", 8, 0)
     pill.text:SetJustifyV("MIDDLE")
     pill.text:SetWordWrap(false)
@@ -909,11 +1226,22 @@ end
 -- sets chip.onEnter and chip.onLeave to explain it somewhere.
 ---------------------------------------------------------------------------
 
-local CHIP_H = 34
+
+function UI.ResetFilter(parent, action)
+    local reset = UI.IconButton(parent, "reset", action, UI.controlHeight, false, "control")
+    reset.tipKey = "ui_state_reset"
+    return reset
+end
+
+function UI.FilterChip(chip, label, count, icon, active)
+    chip.filterLabel, chip.count = label, count
+    chip:Set(label .. " · " .. count, icon, active)
+    return math.ceil(UI.TextWidth(chip.label)) + ICON_SPACE + UI.space.action * 2 + UI.space.text
+end
 
 function UI.Chip(parent, onClick)
     local chip = CreateFrame("Button", nil, parent)
-    chip:SetHeight(CHIP_H)
+    chip:SetHeight(UI.controlHeight)
     local pixel = UI.Pixel(chip)
     chip.card = UI.Surface(chip, "control")
     chip.lit = UI.Rect(chip, "accentSoft", { sublevel = 2, inset = pixel })
@@ -921,11 +1249,11 @@ function UI.Chip(parent, onClick)
     local hover = UI.Rect(chip, "hover", { sublevel = 3 })
     hover:Hide()
 
-    chip.icon = UI.Icon(chip, "circle", 14, "textMuted")
-    chip.icon:SetPoint("LEFT", 11, 0)
-    chip.label = UI.Text(chip, 12, "textDim", "medium")
-    chip.label:SetPoint("LEFT", chip.icon, "RIGHT", 8, 0)
-    chip.label:SetPoint("RIGHT", -8, 0)
+    chip.icon = UI.Icon(chip, "circle", UI.iconSize.inline, "textMuted")
+    chip.icon:SetPoint("LEFT", UI.space.action, 0)
+    chip.label = UI.Text(chip, UI.fontSize.control, "textDim", "medium")
+    chip.label:SetPoint("LEFT", chip.icon, "RIGHT", UI.iconGap, 0)
+    chip.label:SetPoint("RIGHT", -UI.space.action, 0)
     chip.label:SetWordWrap(false)
     chip.label:SetJustifyV("MIDDLE")
 
@@ -934,14 +1262,19 @@ function UI.Chip(parent, onClick)
         on, disabled = on and true or false, disabled and true or false
         self.label:SetText(label)
         self.icon:SetTexture(UI.media[icon] or UI.media.circle)
+        local changed = self.on ~= on
+        if self.on == nil or not self:IsVisible() or disabled then
+            self.lit:SetShown(on)
+        elseif changed then
+            self.lit:Fade(on)
+        end
         self.on, self.disabled = on, disabled
-        self.lit:SetShown(on)
         self.card:Set(on and "chosen" or nil)
         UI.Tint(self.icon, on and "accent" or "textMuted")
         UI.Ink(self.label, on and "text" or "textDim")
-        self:SetAlpha(disabled and 0.45 or 1)
+        self:SetAlpha(disabled and UI.disabledAlpha or 1)
         if disabled then
-            hover:Hide()
+            self:ResetFeedback()
         end
     end
 
@@ -964,6 +1297,8 @@ function UI.Chip(parent, onClick)
             onClick(self)
         end
     end)
+    UI.ControlFeedback(chip, hover, chip.card)
+    UI.OverflowTip(chip, chip.label)
     return chip
 end
 
@@ -971,8 +1306,8 @@ end
 -- Dropdown: a value box plus one shared popup menu.
 ---------------------------------------------------------------------------
 
-local DROPDOWN_W, MENU_ROW, MENU_PAD = 160, 28, 4
-local menu, catcher
+local DROPDOWN_W, MENU_ROW, MENU_PAD = 160, UI.controlHeight + 2, 5
+local menu, catcher, cursor, focusedField
 
 local function CloseMenu()
     if menu then
@@ -980,6 +1315,21 @@ local function CloseMenu()
     end
 end
 UI.CloseMenu = CloseMenu
+ns:On("LOCALE_CHANGED", function()
+    if menu and menu.locale ~= ns:GetLocaleCode() then CloseMenu() end
+end)
+
+-- Only visible popups may consume Escape. All other keys go to the game.
+local function PopupKey(self, key)
+    if not InCombatLockdown() then self:SetPropagateKeyboardInput(key ~= "ESCAPE") end
+    if key == "ESCAPE" then self:Hide() end
+end
+
+function UI.PopupKeys(frame)
+    if InCombatLockdown() then return end
+    frame:SetPropagateKeyboardInput(true)
+    frame:SetScript("OnKeyDown", PopupKey)
+end
 
 local function BuildMenu()
     -- Invisible full-screen button underneath the menu: a click anywhere
@@ -988,6 +1338,7 @@ local function BuildMenu()
     catcher:SetAllPoints(UIParent)
     catcher:SetFrameStrata("DIALOG")
     catcher:Hide()
+    catcher:RegisterForClicks("AnyDown")
     catcher:SetScript("OnClick", CloseMenu)
 
     menu = CreateFrame("Frame", nil, UIParent)
@@ -996,11 +1347,25 @@ local function BuildMenu()
     menu:EnableMouse(true)
     menu:Hide()
     UI.Shadow(menu, 14, 3)
-    UI.Surface(menu, "card")
+    UI.Surface(menu, "card", { tooltip = true })
+    menu:SetClampedToScreen(true)
+    menu.scroll = UI.Scroll(menu)
+    menu.title = UI.Text(menu, UI.fontSize.control, "accent", "medium")
+    menu.title:SetPoint("TOPLEFT", 15, -12)
     menu.rows = {}
+    UI.menu, menu.catcher = menu, catcher
     menu:SetScript("OnHide", function()
+        menu:SetScript("OnKeyDown", nil)
+        UI.CancelTween(menu)
+        menu:SetAlpha(1)
         catcher:Hide()
-        menu.owner = nil
+        if menu.owner and menu.owner ~= cursor then menu.owner:SetOpen(false) end
+        menu.owner, menu.onSelect = nil, nil
+        for _, row in ipairs(menu.rows) do
+            HideHelp(row)
+            row.value = nil
+            row.hover:Hide()
+        end
     end)
 end
 
@@ -1009,18 +1374,24 @@ local function MenuRow(index)
     if row then
         return row
     end
-    row = CreateFrame("Button", nil, menu)
+    row = CreateFrame("Button", nil, menu.scroll.content)
     row:SetHeight(MENU_ROW)
-    row:SetPoint("TOPLEFT", MENU_PAD, -(index - 1) * MENU_ROW - MENU_PAD)
-    row:SetPoint("TOPRIGHT", -MENU_PAD, -(index - 1) * MENU_ROW - MENU_PAD)
-    local hover = UI.Rect(row, "hover")
+    row.divider = UI.Line(row)
+    row.divider:SetPoint("TOPLEFT", 10, 4)
+    row.divider:SetPoint("TOPRIGHT", -10, 4)
+    row.icon = UI.Icon(row, "info", UI.iconSize.inline, "textDim")
+    row.icon:SetPoint("LEFT", 10, 0)
+    row.selected = UI.Rect(row, "accentSoft")
+    local hover = UI.Rect(row, "hover", { sublevel = 1 })
     hover:Hide()
     row.hover = hover
-    row.text = UI.Text(row, 12, "text", "medium")
+    row.text = UI.Text(row, UI.fontSize.control, "text", "medium")
     row.text:SetPoint("LEFT", 10, 0)
     row.text:SetJustifyV("MIDDLE")
-    row.check = UI.Icon(row, "check", 14, "accent")
-    row.check:SetPoint("RIGHT", -8, 0)
+    row.check = UI.Icon(row, "check", UI.iconSize.inline, "accent")
+    row.check:SetPoint("RIGHT", -10, 0)
+    row.text:SetPoint("RIGHT", row.check, "LEFT", -8, 0)
+    row.text:SetWordWrap(false)
     row:SetScript("OnEnter", function()
         hover:Fade(true)
     end)
@@ -1032,12 +1403,13 @@ local function MenuRow(index)
         CloseMenu()
         onSelect(value)
     end)
+    UI.OverflowTip(row, row.text)
     menu.rows[index] = row
     return row
 end
 
 -- values: array of { value = ..., text = "..." }
-function UI.OpenMenu(owner, values, current, onSelect)
+function UI.OpenMenu(owner, values, current, onSelect, title)
     if not menu then
         BuildMenu()
     end
@@ -1045,14 +1417,50 @@ function UI.OpenMenu(owner, values, current, onSelect)
         CloseMenu()
         return
     end
-    menu.owner = owner
-    menu.onSelect = onSelect
-    for i = 1, #values do
+    CloseMenu()
+    if UI.ReactionPicker then UI.ReactionPicker.Close() end
+    UI.ClearTip()
+    if #values == 0 then return end
+    if focusedField then focusedField:ClearFocus() end
+    local above, below, room = Space(owner, menu)
+    local width, height, chosen = owner:GetWidth(), 0, 0
+    menu.owner, menu.onSelect = owner, onSelect
+    menu.locale = ns:GetLocaleCode()
+    if owner ~= cursor then owner:SetOpen(true) end
+    local header = title and MENU_ROW or 0
+    menu.title:SetShown(title ~= nil)
+    if title then
+        menu.title:SetText(title)
+        width = math.max(width, UI.TextWidth(menu.title) + 32)
+    end
+    menu.scroll:ClearAllPoints()
+    menu.scroll:SetPoint("TOPLEFT", MENU_PAD, -MENU_PAD - header)
+    for i, choice in ipairs(values) do
         local row = MenuRow(i)
-        local selected = values[i].value == current
-        row.value = values[i].value
-        row.text:SetText(values[i].text)
-        UI.Ink(row.text, selected and "accent" or "text")
+        local selected = choice.value == current
+        local divider = i > 1 and choice.separator or false
+        if divider then height = height + 9 end
+        row.divider:SetShown(divider)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 0, -height)
+        row:SetPoint("TOPRIGHT", 0, -height)
+        if selected then chosen = height end
+        height = height + MENU_ROW
+        local inset = 10
+        row.icon:SetShown(choice.icon ~= nil)
+        if choice.icon then
+            row.icon:SetTexture(UI.media[choice.icon])
+            UI.Tint(row.icon, choice.danger and "danger" or selected and "accent" or "textDim")
+            inset = inset + UI.iconSize.inline + UI.iconGap
+        end
+        row.text:ClearAllPoints()
+        row.text:SetPoint("LEFT", inset, 0)
+        row.text:SetPoint("RIGHT", row.check, "LEFT", -UI.iconGap, 0)
+        row.value = choice.value
+        row.text:SetText(choice.text)
+        UI.Ink(row.text, choice.danger and "danger" or selected and "accent" or "text")
+        width = math.max(width, math.ceil(UI.TextWidth(row.text)) + inset + UI.iconSize.inline + UI.iconGap + 12 + MENU_PAD * 2)
+        row.selected:SetShown(selected)
         row.check:SetShown(selected)
         row.hover:Hide() -- a fade from the last time the menu was open
         row:Show()
@@ -1060,29 +1468,85 @@ function UI.OpenMenu(owner, values, current, onSelect)
     for i = #values + 1, #menu.rows do
         menu.rows[i]:Hide()
     end
-    -- The menu hangs off UIParent; give it the size of the scaled window.
-    menu:SetScale(owner:GetEffectiveScale() / UIParent:GetEffectiveScale())
+    local up = height + header + MENU_PAD * 2 > below and above > below
+    local available = (up and above or below) - MENU_PAD * 2 - header
+    local view = math.min(height, math.max(MENU_ROW, math.floor(available / MENU_ROW) * MENU_ROW))
+    local gutter = view < height and 18 or 0
+    width = math.min(room, 420, width + gutter)
     menu:ClearAllPoints()
-    menu:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -4)
-    menu:SetSize(owner:GetWidth(), #values * MENU_ROW + MENU_PAD * 2)
+    if up then
+        menu:SetPoint("BOTTOMRIGHT", owner, "TOPRIGHT", 0, 4)
+    else
+        menu:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -4)
+    end
+    menu:SetSize(width, view + header + MENU_PAD * 2)
+    local inner = width - MENU_PAD * 2 - gutter
+    menu.scroll:SetSize(inner, view)
+    menu.scroll.content:SetWidth(inner)
+    menu.scroll:SetContentHeight(height)
+    menu.scroll:ScrollTo(chosen - math.floor(view / 2) + MENU_ROW / 2)
+    UI.PopupKeys(menu)
     catcher:Show()
+    menu:SetAlpha(0)
     menu:Show()
+    UI.Tween(menu, 0.10, function(progress) menu:SetAlpha(progress) end)
 end
 
-function UI.Dropdown(parent)
-    local dropdown = CreateFrame("Frame", nil, parent)
-    dropdown:SetSize(DROPDOWN_W, 28)
-    UI.Surface(dropdown, "control")
+-- The feed may fade while the player is still choosing a recipient.
+function UI.ContextMenu(title, choices, onSelect)
+    local x, y = GetCursorPosition()
+    if ns.IsSecret(x) or ns.IsSecret(y) then return end
+    cursor = cursor or CreateFrame("Frame", nil, UIParent)
+    cursor:SetSize(DROPDOWN_W, 1)
+    cursor:ClearAllPoints()
+    local scale = UIParent:GetEffectiveScale()
+    cursor:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+    UI.OpenMenu(cursor, choices, nil, onSelect, title)
+end
 
-    local chevron = UI.Icon(dropdown, "chevron", 12, "textMuted")
+function UI.Dropdown(parent, onCard)
+    local dropdown = CreateFrame("Frame", nil, parent)
+    dropdown:SetSize(DROPDOWN_W, UI.controlHeight)
+    dropdown.ground = UI.Surface(dropdown, "field", { onCard = onCard })
+    local over, opened
+    function dropdown:SetOpen(value)
+        opened = value
+        self.ground:Set(opened and "focus" or over and "hover" or nil, true)
+    end
+    function dropdown:TrackButton(button)
+        UI.OverflowTip(button, self.text)
+        button:HookScript("OnEnter", function()
+            over = self:IsShown() and self:GetAlpha() == 1 and not button.disabled
+            self:SetOpen(opened)
+        end)
+        button:HookScript("OnLeave", function()
+            over = false
+            self:SetOpen(opened)
+        end)
+    end
+    dropdown:SetScript("OnHide", function(self)
+        over = false
+        if opened then CloseMenu() end
+        self:SetOpen(false)
+    end)
+
+    local chevron = UI.Icon(dropdown, "chevron", UI.iconSize.inline, "textMuted")
     chevron:SetPoint("RIGHT", -10, 0)
 
-    local text = UI.Text(dropdown, 12, "text", "medium")
-    text:SetPoint("LEFT", 12, 0)
-    text:SetPoint("RIGHT", chevron, "LEFT", -6, 0)
+    local text = UI.Text(dropdown, UI.fontSize.control, "text", "medium")
+    text:SetPoint("LEFT", 10, 0)
+    text:SetPoint("RIGHT", chevron, "LEFT", -UI.iconGap, 0)
     text:SetWordWrap(false)
     text:SetJustifyV("MIDDLE")
     dropdown.text = text
+    function dropdown:SetFiltered(active)
+        UI.Ink(text, active and "accent" or "text")
+        UI.Tint(chevron, active and "accent" or "textMuted")
+        if active and not self.filterTint then
+            self.filterTint = UI.Rect(self, "accentSoft", { inset = UI.Pixel(self), sublevel = 2 })
+        end
+        if self.filterTint then self.filterTint:SetShown(active and true or false) end
+    end
     return dropdown
 end
 
@@ -1090,50 +1554,100 @@ end
 -- Text fields
 ---------------------------------------------------------------------------
 
--- Shared body of the search box and the input: a field that shows when it
--- has the focus.
-local function Field(parent, height, maxLetters, leftInset, rightInset)
+-- The scrollable report uses the same surface as single-line fields.
+function UI.StyleField(box, edit, onCard)
+    local ground = UI.Surface(box, "field", { onCard = onCard })
+    box.ground = ground
+    local over, focused
+    function box:RefreshField()
+        local drop = over and self.acceptsItem and self.acceptsItem()
+        local state = drop and "drop" or self.problem and "error" or focused and "focus" or over and "hover" or nil
+        if state ~= ground.state then ground:Set(state, true) end
+    end
+    function box:TrackMouse(child)
+        child:HookScript("OnEnter", function()
+            over = true
+            box:RefreshField()
+        end)
+        child:HookScript("OnLeave", function()
+            over = false
+            box:RefreshField()
+        end)
+    end
+    box:TrackMouse(box)
+    box:TrackMouse(edit)
+    edit:HookScript("OnEditFocusGained", function()
+        focusedField = edit
+        focused = true
+        box:RefreshField()
+    end)
+    edit:HookScript("OnEditFocusLost", function()
+        if focusedField == edit then focusedField = nil end
+        focused = false
+        box:RefreshField()
+    end)
+    box:HookScript("OnHide", function()
+        if focusedField == edit then edit:ClearFocus() end
+        over, focused = false, false
+        box:RefreshField()
+    end)
+    local function PaintText()
+        edit:SetTextColor(UI.Color("text"))
+    end
+    PaintText()
+    ns:On("THEME_CHANGED", PaintText)
+end
+
+local function Field(parent, maxLetters, leftInset, rightInset, onCard)
     local box = CreateFrame("Frame", nil, parent)
-    box:SetHeight(height)
-    local ground = UI.Surface(box, "field")
+    box:SetHeight(UI.controlHeight)
 
     local edit = CreateFrame("EditBox", nil, box)
     edit:SetPoint("TOPLEFT", leftInset, 0)
     edit:SetPoint("BOTTOMRIGHT", -rightInset, 0)
     edit:SetAutoFocus(false)
-    UI.SetFont(edit, 12, "regular")
-    edit:SetTextColor(UI.Color("text"))
+    UI.SetFont(edit, UI.fontSize.control, "regular")
     edit:SetMaxLetters(maxLetters or 40)
     box.edit = edit
 
-    local placeholder = UI.Text(box, 12, "textMuted")
+    local placeholder = UI.Text(box, UI.fontSize.control, "inputHint")
     placeholder:SetPoint("LEFT", leftInset, 0)
     placeholder:SetPoint("RIGHT", -8, 0) -- a long hint is cut off inside the field
     placeholder:SetWordWrap(false)
     placeholder:SetJustifyV("MIDDLE")
     box.placeholder = placeholder
 
-    edit:SetScript("OnEditFocusGained", function()
-        ground:Set("focus", true)
-    end)
-    edit:SetScript("OnEditFocusLost", function()
-        ground:Set(nil, true)
-    end)
+    UI.StyleField(box, edit, onCard)
+    UI.OverflowTip(edit, placeholder)
     box:SetScript("OnMouseDown", function()
         edit:SetFocus()
-    end)
-    -- Edit boxes keep their own text colour; follow the theme by hand.
-    ns:On("THEME_CHANGED", function()
-        edit:SetTextColor(UI.Color("text"))
     end)
     return box, edit, placeholder
 end
 
-function UI.SearchBox(parent, onChange)
-    local box, edit, placeholder = Field(parent, 32, 40, 32, 28)
+-- Never insert a colour code inside an existing colour, link or texture.
+-- Lower maps the supported alphabets byte for byte, preserving source offsets.
+function UI.Highlight(text, query)
+    if not text or not query or query == "" or text:find("|", 1, true) then return text end
+    local folded = ns.Lower(text)
+    local first, last = folded:find(query, 1, true)
+    if not first then return text end
+    local pieces, start = {}, 1
+    repeat
+        pieces[#pieces + 1] = text:sub(start, first - 1)
+        pieces[#pieces + 1] = UI.Colored("accent", text:sub(first, last))
+        start = last + 1
+        first, last = folded:find(query, start, true)
+    until not first
+    pieces[#pieces + 1] = text:sub(start)
+    return table.concat(pieces)
+end
 
-    local icon = UI.Icon(box, "search", 14, "textMuted")
-    icon:SetPoint("LEFT", 11, 0)
+function UI.SearchBox(parent, onChange)
+    local box, edit, placeholder = Field(parent, 40, 10 + ICON_SPACE, 28)
+
+    local icon = UI.Icon(box, "search", UI.iconSize.inline, "textMuted")
+    icon:SetPoint("LEFT", 10, 0)
 
     -- Clears the field and ends the search; only there while there is text.
     local clear = UI.IconButton(box, "close", function()
@@ -1142,28 +1656,108 @@ function UI.SearchBox(parent, onChange)
     end, 22, true)
     clear:SetPoint("RIGHT", -5, 0)
     clear:Hide()
-    box.clear = clear
+    box.clear, box.lens = clear, icon
+    box:TrackMouse(clear)
+    local timer, focused
+    local function Paint()
+        UI.Tint(icon, focused and "accent" or clear:IsShown() and "accent2" or "textMuted")
+    end
+    local function Stop()
+        if timer then timer:Cancel() end
+        timer = nil
+    end
+    local function Apply()
+        timer = nil
+        onChange(strtrim(edit:GetText() or ""))
+    end
+    edit:HookScript("OnEditFocusGained", function()
+        focused = true
+        Paint()
+    end)
+    edit:HookScript("OnEditFocusLost", function()
+        focused = false
+        Paint()
+    end)
+    function box:FlushSearch()
+        if timer then
+            Stop()
+            Apply()
+        end
+    end
+    box:HookScript("OnHide", function()
+        Stop()
+        focused = false
+        Paint()
+    end)
+    clear.tipKey = "ui_state_clear"
 
-    edit:SetScript("OnTextChanged", function(self)
+    edit:SetScript("OnTextChanged", function(self, userInput)
         local text = self:GetText() or ""
         placeholder:SetShown(text == "")
         clear:SetShown(text ~= "")
-        onChange(text)
+        Paint()
+        Stop()
+        if userInput and text ~= "" then
+            timer = C_Timer.NewTimer(0.08, Apply)
+        else
+            Apply()
+        end
     end)
     edit:SetScript("OnEscapePressed", function(self)
         self:SetText("")
         self:ClearFocus()
     end)
     edit:SetScript("OnEnterPressed", function(self)
+        box:FlushSearch()
         self:ClearFocus()
     end)
     return box
 end
 
--- Text input with a placeholder. The owner sets input.onEnter and
--- input.onTab; Escape gives the focus back.
+-- A form owns its tab order. Hidden fields and unrelated searches stay out.
+function UI.FocusOrder(...)
+    local fields = { ... }
+    for i, box in ipairs(fields) do
+        box.edit:SetScript("OnTabPressed", function()
+            local shift = IsShiftKeyDown()
+            local direction = not ns.IsSecret(shift) and shift and -1 or 1
+            for offset = 1, #fields - 1 do
+                local nextBox = fields[(i - 1 + direction * offset) % #fields + 1]
+                if nextBox:IsVisible() then
+                    nextBox.edit:SetFocus()
+                    return
+                end
+            end
+        end)
+    end
+end
+
+function UI.ReleaseField()
+    local edit = focusedField
+    if edit then edit:ClearFocus() end
+    return edit
+end
+
+-- Text input with a placeholder. Escape returns focus to the game.
 function UI.Input(parent, maxLetters)
-    local box, edit, placeholder = Field(parent, 32, maxLetters, 12, 12)
+    local box, edit, placeholder = Field(parent, maxLetters, 10, 10)
+
+    function box:SetError(key)
+        self.problem = key
+        self:RefreshField()
+        if key then
+            if not self.errorText then
+                self.errorText = UI.Text(self, UI.fontSize.body, "danger")
+                self.errorText:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -5)
+                self.errorText:SetPoint("TOPRIGHT", self, "BOTTOMRIGHT", 0, -5)
+            end
+            self.errorText:SetText(ns.L[key])
+            self.errorText:Show()
+            return self.errorText:GetStringHeight() + 5
+        end
+        if self.errorText then self.errorText:Hide() end
+        return 0
+    end
 
     edit:SetScript("OnTextChanged", function(self)
         placeholder:SetShown((self:GetText() or "") == "")
@@ -1176,16 +1770,11 @@ function UI.Input(parent, maxLetters)
             box.onEnter()
         end
     end)
-    edit:SetScript("OnTabPressed", function()
-        if box.onTab then
-            box.onTab()
-        end
-    end)
     return box
 end
 
 ---------------------------------------------------------------------------
--- Scroll area with a slim position indicator
+-- Scroll area with a slim thumb and a wider mouse target
 ---------------------------------------------------------------------------
 
 local WHEEL_STEP = 48
@@ -1197,10 +1786,20 @@ function UI.Scroll(parent)
     scroll:SetScrollChild(content)
     scroll.content = content
 
-    local thumb = CreateFrame("Frame", nil, parent)
+    -- Keep the track in the gutter, outside the clipped scroll child.
+    local track = CreateFrame("Frame", nil, parent)
+    scroll.track = track
+    track:SetWidth(16)
+    track:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 2, 0)
+    track:EnableMouse(true)
+    track:RegisterForDrag("LeftButton")
+    track:Hide()
+    local hover = UI.Rect(track, "hover")
+    hover:Hide()
+    local thumb = CreateFrame("Frame", nil, track)
     thumb:SetWidth(4)
-    UI.Surface(thumb, "scrollbar")
-    thumb:Hide()
+    track.thumb = UI.Surface(thumb, "scrollbar")
+    local travel, offset, grab, lastY
 
     local function Range()
         return math.max(0, content:GetHeight() - scroll:GetHeight())
@@ -1208,16 +1807,18 @@ function UI.Scroll(parent)
 
     function scroll:UpdateThumb()
         local range, view = Range(), self:GetHeight()
-        if range <= 0 or view <= 0 then
-            thumb:Hide()
+        if range <= 0 or view <= 0 or not self:IsShown() then
+            track:Hide()
             return
         end
-        local length = math.max(24, view * view / content:GetHeight())
-        local offset = (view - length) * (self:GetVerticalScroll() / range)
+        local length = math.min(view, math.max(24, view * view / content:GetHeight()))
+        travel = view - length
+        offset = travel * (self:GetVerticalScroll() / range)
+        track:SetHeight(view)
         thumb:SetHeight(length)
         thumb:ClearAllPoints()
-        thumb:SetPoint("TOPRIGHT", self, "TOPRIGHT", 12, -offset)
-        thumb:Show()
+        thumb:SetPoint("TOP", track, "TOP", 0, -offset)
+        track:Show()
     end
 
     function scroll:SetContentHeight(height)
@@ -1235,14 +1836,66 @@ function UI.Scroll(parent)
         self:ScrollTo(0)
     end
 
-    scroll:EnableMouseWheel(true)
-    scroll:SetScript("OnMouseWheel", function(self, delta)
-        local target = self:GetVerticalScroll() - delta * WHEEL_STEP
-        self:ScrollTo(target)
+    local function CursorOffset()
+        local _, center = track:GetCenter()
+        local _, y = GetCursorPosition()
+        if ns.IsSecret(center) or ns.IsSecret(y) or not center or not y then return end
+        return center + track:GetHeight() / 2 - y / track:GetEffectiveScale()
+    end
+    local function Drag()
+        local y = CursorOffset()
+        if y and y ~= lastY and travel > 0 then
+            lastY = y
+            local target = math.max(0, math.min(travel, y - grab)) * Range() / travel
+            if target ~= scroll:GetVerticalScroll() then scroll:ScrollTo(target) end
+        end
+    end
+    local function Highlight(active)
+        hover:SetShown(active)
+        track.thumb:Set(active and "active" or nil)
+    end
+    local function StopDrag()
+        grab, lastY = nil, nil
+        track:SetScript("OnUpdate", nil)
+        Highlight(track:IsVisible() and track:IsMouseOver())
+    end
+    track:SetScript("OnEnter", function() Highlight(true) end)
+    track:SetScript("OnLeave", function() if not grab then Highlight(false) end end)
+    track:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" or travel <= 0 then return end
+        local y = CursorOffset()
+        if not y then return end
+        -- Preserve the grab point on the thumb. A track click centres it there.
+        local length = thumb:GetHeight()
+        grab = y - offset
+        if grab < 0 or grab > length then
+            grab = length / 2
+            Drag()
+        end
     end)
+    track:SetScript("OnDragStart", function()
+        if grab then
+            Highlight(true)
+            track:SetScript("OnUpdate", Drag)
+        end
+    end)
+    track:SetScript("OnDragStop", StopDrag)
+    track:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" then StopDrag() end
+    end)
+    track:SetScript("OnHide", StopDrag)
+    local function Wheel(_, delta)
+        scroll:ScrollTo(scroll:GetVerticalScroll() - delta * WHEEL_STEP)
+    end
+    track:EnableMouseWheel(true)
+    track:SetScript("OnMouseWheel", Wheel)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", Wheel)
+    scroll:SetScript("OnHide", function() track:Hide() end)
+    scroll:SetScript("OnShow", scroll.UpdateThumb)
     scroll:SetScript("OnSizeChanged", function(self, width)
         content:SetWidth(width)
-        self:UpdateThumb()
+        self:ScrollTo(self:GetVerticalScroll())
     end)
     return scroll
 end

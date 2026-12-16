@@ -1,6 +1,6 @@
 -- The campfire's tab "Nearby": friends and guild online right now, where
 -- they are and how near their level is. Whoever is up for something
--- (readiness) says so on their row; the tab "Readiness"
+-- (readiness) says so on their row; the page "Readiness"
 -- (UI/Window/Areas/Readiness.lua) lists only them.
 
 local _, ns = ...
@@ -23,7 +23,7 @@ local NEAR_ROWS = 40 -- rows of "Also online"; the rest are counted
 local NEAR_PLACES = 8 -- zones in the rail
 
 local NEAR_OFF_ITEM = {
-    kind = "info",
+    kind = "info", statusIcon = "gear", settings = "campfire", setting = "nearbyFriends",
     label = function()
         return L.ui_near_off
     end,
@@ -32,8 +32,20 @@ local NEAR_OFF_ITEM = {
     end,
 }
 
+local NEAR_GUILD_ITEM = {
+    kind = "info", statusIcon = "people", loading = "nearbyFriends",
+    label = function() return L.ui_state_players end,
+    desc = function() return L.ui_fellow_tidy_wait_guild end,
+}
+
+local NEAR_FRIENDS_ITEM = {
+    kind = "info", statusIcon = "people", loading = "nearbyFriends",
+    label = function() return L.ui_state_players end,
+    desc = function() return L.ui_fellow_tidy_wait_friends end,
+}
+
 local NEAR_EMPTY_ITEM = {
-    kind = "info",
+    kind = "info", statusIcon = "people",
     label = function()
         return L.ui_near_empty
     end,
@@ -56,7 +68,7 @@ function O.NearbyData()
     end
     local Nearby = ns.NearbyService
     Nearby.Ask()
-    local people, here, level = Nearby.People(feature:Get("guild"))
+    local people, here, level, waiting = Nearby.People(feature:Get("guild"))
     local list = {}
     for _, person in ipairs(people) do
         -- Whoever is in the group is with the player anyway.
@@ -64,7 +76,7 @@ function O.NearbyData()
             list[#list + 1] = person
         end
     end
-    nearbyLook = { at = at, people = list, here = here, level = level, now = time() }
+    nearbyLook = { at = at, people = list, waiting = waiting, here = here, level = level, now = time() }
     return nearbyLook
 end
 
@@ -120,7 +132,7 @@ function O.NearPerson(person, data)
         interest = {
             lit = readiness.Interested(who),
             give = function()
-                readiness.Interest(who)
+                O.ShowInterest(who)
             end,
         }
         famulus = nil -- the button says it already
@@ -311,7 +323,9 @@ function O.NearbyTab()
             if not data then
                 return { { items = { NEAR_OFF_ITEM } } }
             elseif #data.people == 0 then
-                return { { items = { NEAR_EMPTY_ITEM } } }
+                local item = data.waiting == "guild" and NEAR_GUILD_ITEM
+                    or data.waiting == "friends" and NEAR_FRIENDS_ITEM or NEAR_EMPTY_ITEM
+                return { { items = { item } } }
             end
             return {}
         end,

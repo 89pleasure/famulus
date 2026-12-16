@@ -6,6 +6,18 @@ the index there says which file it is in.
 
 ## Tests against the mock
 
+- **UI regression checks (2026-12-16)**. After visiting each sidebar page,
+  repeating the route and changing exchange filters across all five schemes
+  must allocate no new mock widgets (including textures, font strings and
+  animation groups). The demo checks both font families and all offered
+  locales. A burst of 25 bag events must produce one board layout and one
+  bank-inclusive query for Silk Cloth. A 1,000-member roster with one status
+  change must reuse 999 exchange records. A separate 1,000-post model with
+  two distinct requests checks inventory call counts without drawing 1,000
+  cards. These measure work counts, not client frame times or heap size.
+  In game, check rapid page changes, Alt+Z, loading strips, Escape with
+  unsaved changes and bank updates while the board is filtered.
+
 - `luajit tests/run.lua` loads the addon against a simulated client API (`tests/wowmock.lua`)
   and checks every feature, the window and the translations. Must be green before every commit.
   What it checks of the languages is in docs/languages.md ("Checks").

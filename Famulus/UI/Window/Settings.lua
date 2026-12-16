@@ -1,4 +1,4 @@
--- The Settings page's tabs: the entries on the left, the chosen one in full on the right.
+-- Local and global settings tabs: the entries on the left, the chosen one in full on the right.
 
 local _, ns = ...
 local L = ns.L
@@ -19,14 +19,23 @@ local RenderSplit, RefreshSplit
 
 local LIST_W, SPLIT_GAP = 296, 20
 local DETAIL_W = CONTENT_W - LIST_W - SPLIT_GAP
-local ENTRY_H, ENTRY_GAP, ENTRY_TITLE = 56, 4, 24
-local ICON_TILE, ENTRY_TEXT = 30, 54 -- the icon's tile; where the name begins
-local DETAIL_PAD, PICTURE_H = 24, 196
-local CHIP_H, CHIP_GAP, CHIP_COLUMNS = 34, 8, 3
+local ENTRY_H, ENTRY_GAP, ENTRY_TITLE = 56, UI.space.text, UI.space.section
+local GROUP_GAP, TEXT_GAP = UI.space.section, UI.space.text
+local ICON_TILE = 30
+local ENTRY_TEXT = UI.space.card + ICON_TILE + UI.space.action
+local DETAIL_PAD, PICTURE_H = UI.space.section, 196
+local CHIP_H, CHIP_GAP, CHIP_COLUMNS = UI.controlHeight, UI.space.action, 3
 
 local entryFrames, entryTitles, detailRows = {}, {}, {}
 local chosenEntries = {} -- page:tab -> id of the entry shown in full
 local ChooseEntry
+
+-- A notice should lead to the switch it names, even after another entry was selected.
+function O.OpenSetting(page, feature)
+    local target = ns:IsCategoryEnabled(page) and feature or nil
+    chosenEntries[page .. ":settings"] = target or ("categories." .. page)
+    O.SelectPage(page, "settings")
+end
 
 local function SplitEntries(tab)
     local list = {}
@@ -56,7 +65,7 @@ local function EntrySub(entry)
         return note, "warning"
     end
     if item.kind ~= "toggle" then
-        return item.desc(), "textMuted"
+        return item.summaryKey and L[item.summaryKey] or item.desc(), "textMuted"
     end
     local state = item.get() and L.ui_state_on or L.ui_state_off
     -- A group of chips (the live feed's kinds) counts as one option.
@@ -78,7 +87,7 @@ end
 local function EntryRefresh(frame, animate)
     local item = frame.entry.item
     local kind = item.kind
-    local alpha = IsDisabled(item) and 0.45 or 1
+    local alpha = IsDisabled(item) and UI.disabledAlpha or 1
     frame.label:SetText(item.label())
     frame.label:SetAlpha(alpha)
     local sub, token = EntrySub(frame.entry)
@@ -93,18 +102,31 @@ local function EntryRefresh(frame, animate)
     if kind == "toggle" then
         frame.toggle:Set(item.get(), animate)
         frame.toggle:SetAlpha(alpha)
-        right = 34
+        right = frame.toggle:GetWidth()
     elseif kind == "select" then
         frame.value:SetText(ValueText(item))
-        right = math.min(110, math.ceil(frame.value:GetStringWidth()) + 2)
+        right = math.min(110, math.ceil(UI.TextWidth(frame.value)) + 2)
         frame.value:SetWidth(right)
     elseif kind == "swatch" then
         frame.dot:SetVertexColor(UI.AccentSwatch(item.get()))
         right = 14
     end
-    local width = LIST_W - ENTRY_TEXT - 14 - (right > 0 and right + 12 or 0)
+    local width = LIST_W - ENTRY_TEXT - UI.space.card - (right > 0 and right + UI.space.card or 0)
     frame.label:SetWidth(width)
     frame.sub:SetWidth(width)
+    -- Measure on refresh only. Translations and current values can change line counts.
+    local textHeight = frame.label:GetStringHeight() + TEXT_GAP + frame.sub:GetStringHeight()
+    local height = math.max(ENTRY_H, math.ceil(textHeight + 20))
+    if frame.textHeight ~= textHeight then
+        frame.textHeight = textHeight
+        frame.label:SetPoint("TOPLEFT", ENTRY_TEXT, -math.floor((height - textHeight) / 2))
+    end
+    local resized = frame.height ~= height
+    if resized then
+        frame.height = height
+        frame:SetHeight(height)
+        frame.switch:SetHeight(height)
+    end
 
     -- Its icon, in the accent while it runs.
     local on = kind == "toggle" and item.get() == true and alpha == 1
@@ -113,60 +135,70 @@ local function EntryRefresh(frame, animate)
     frame.tile:SetColor(on and "accentSoft" or "control")
     frame.icon:SetAlpha(alpha)
 
-    -- The chosen entry lies on a card, with the accent mark at its left.
-    frame.ground:Set(not frame.chosen and "none" or nil)
+    -- Keep the accent mark visible alongside the selection tint.
+    frame.ground:Set(frame.chosen and "chosen" or "none")
     frame.mark:SetShown(frame.chosen)
+    return resized
 end
 
 -- An entry of the list: name, a line below it and, at the right, its
 -- switch, its value or its colour. A click chooses it; the switch has a
 -- hit area of its own.
+local function ExplainSwitch(button, item)
+    if IsDisabled(item) and item.reason then UI.ShowTip(button, item.reason(), item.label()) end
+end
+
 local function CreateEntry(parent)
     local entry = CreateFrame("Button", nil, parent)
     entry:SetSize(LIST_W, ENTRY_H)
     entry:SetFrameLevel(parent:GetFrameLevel() + 2)
-    entry.ground = UI.Surface(entry, "card")
+    entry.ground = UI.Surface(entry, "panel", { settings = true })
+    entry.divider = UI.RowDivider(entry)
     entry.hover = UI.Rect(entry, "hover", { sublevel = 3 })
     entry.hover:Hide()
     entry.mark = entry:CreateTexture(nil, "BORDER")
-    entry.mark:SetPoint("TOPLEFT", 0, -16)
-    entry.mark:SetPoint("BOTTOMLEFT", 0, 16)
+    entry.mark:SetPoint("LEFT")
+    entry.mark:SetHeight(24)
     entry.mark:SetWidth(2)
     UI.Paint(entry.mark, "accent")
 
     -- The icon on a small tile in front of the name.
     local tile = CreateFrame("Frame", nil, entry)
     tile:SetSize(ICON_TILE, ICON_TILE)
-    tile:SetPoint("LEFT", 10, 0)
+    tile:SetPoint("LEFT", UI.space.card, 0)
     entry.tile = UI.Rect(tile, "control")
-    entry.icon = UI.Icon(tile, "sparkle", 16, "textMuted")
+    entry.icon = UI.Icon(tile, "sparkle", UI.iconSize.action, "textMuted")
     entry.icon:SetPoint("CENTER")
 
-    entry.label = UI.Text(entry, 13, "text", "medium")
-    entry.label:SetPoint("TOPLEFT", ENTRY_TEXT, -11)
-    entry.label:SetWordWrap(false)
-    entry.sub = UI.Text(entry, 11, "textMuted")
-    entry.sub:SetPoint("TOPLEFT", entry.label, "BOTTOMLEFT", 0, -5)
-    entry.sub:SetWordWrap(false)
+    entry.label = UI.Text(entry, UI.fontSize.body, "text", "medium")
+    entry.label:SetWordWrap(true)
+    entry.sub = UI.Text(entry, UI.fontSize.caption, "textMuted")
+    entry.sub:SetPoint("TOPLEFT", entry.label, "BOTTOMLEFT", 0, -TEXT_GAP)
+    entry.sub:SetWordWrap(true)
+    entry.sub:SetSpacing(2)
+    if entry.sub.SetMaxLines then entry.sub:SetMaxLines(2) end
 
     entry.toggle = UI.Toggle(entry)
-    entry.toggle:SetPoint("RIGHT", -14, 0)
+    entry.toggle:SetPoint("RIGHT", -UI.space.card, 0)
     entry.switch = CreateFrame("Button", nil, entry)
     entry.switch:SetSize(56, ENTRY_H)
     entry.switch:SetPoint("RIGHT")
+    entry.switch:SetScript("OnEnter", function(self) ExplainSwitch(self, entry.entry.item) end)
+    entry.switch:SetScript("OnLeave", UI.HideTip)
+    entry.switch:SetScript("OnHide", UI.HideTip)
     entry.switch:SetScript("OnClick", function()
         local item = entry.entry.item
         if not IsDisabled(item) then
             item.set(not item.get())
         end
     end)
-    entry.value = UI.Text(entry, 12, "textDim", "medium")
-    entry.value:SetPoint("RIGHT", -14, 0)
+    entry.value = UI.Text(entry, UI.fontSize.body, "textDim", "regular")
+    entry.value:SetPoint("RIGHT", -UI.space.card, 0)
     entry.value:SetJustifyH("RIGHT")
     entry.value:SetJustifyV("MIDDLE")
     entry.value:SetWordWrap(false)
     entry.dot = UI.Icon(entry, "circle", 14)
-    entry.dot:SetPoint("RIGHT", -16, 0)
+    entry.dot:SetPoint("RIGHT", -UI.space.card, 0)
 
     entry:SetScript("OnEnter", function(self)
         if not self.chosen then
@@ -179,6 +211,7 @@ local function CreateEntry(parent)
     entry:SetScript("OnClick", function(self)
         ChooseEntry(self.entry.item.id)
     end)
+    UI.OverflowTip(entry, entry.value, entry.label, entry.sub)
     return entry
 end
 
@@ -191,18 +224,15 @@ local function DetailControl(detail, kind)
     detail.swatches:SetShown(kind == "swatch")
     detail.action:SetShown(kind == "action")
     if kind == "toggle" then
-        return detail.toggle, 34
+        return detail.toggle, detail.toggle:GetWidth()
     elseif kind == "select" then
         return detail.dropdown, detail.dropdown:GetWidth()
     elseif kind == "swatch" then
         detail.swatches:SetValues(item.values(), item.get())
         return detail.swatches, detail.swatches:GetWidth()
     elseif kind == "action" then
-        -- Room for the longer of its two labels.
-        detail.action:SetLabel(item.confirm())
-        local wide = detail.action:GetWidth()
         detail.action:SetLabel(item.button())
-        return detail.action, math.max(wide, detail.action:GetWidth())
+        return detail.action, detail.action:GetWidth()
     end
     return nil, 0
 end
@@ -235,7 +265,7 @@ local function RefreshDetail(animate)
         return
     end
     local item = detail.current
-    local alpha = IsDisabled(item) and 0.45 or 1
+    local alpha = IsDisabled(item) and UI.disabledAlpha or 1
     if item.kind == "toggle" then
         detail.toggle:Set(item.get(), animate)
         detail.toggle:SetAlpha(alpha)
@@ -245,10 +275,9 @@ local function RefreshDetail(animate)
     elseif item.kind == "swatch" then
         detail.swatches:SetValues(item.values(), item.get())
     elseif item.kind == "action" then
-        local armed = item.armed()
-        detail.action:SetLabel(armed and item.confirm() or item.button())
-        detail.action:SetTone(armed and "danger" or nil)
-        detail.action:SetDisabled(not item.usable())
+        detail.action:SetLabel(item.button())
+        local disabled = not item.usable()
+        detail.action:SetDisabled(disabled, disabled and item.desc() or nil)
     end
     DetailPills(detail)
     UI.Previews.Refresh(detail.stage)
@@ -264,13 +293,11 @@ local function RefreshDetail(animate)
     detail.chipsCount:SetText(L.ui_chips_count:format(on, total))
 end
 
--- A heading and below it a block of option rows, which lie a little
--- deeper than the card; one per heading of the chosen entry, never freed.
+-- A heading and transparent option rows on the shared detail panel.
 local function NewOptionsBox(detail, body)
     local box = { rows = {} }
-    box.title = UI.Text(body, 12, "textDim", "heading")
+    box.title = UI.Text(body, UI.fontSize.section, "listHeading", "semibold")
     box.frame = CreateFrame("Frame", nil, body)
-    UI.Surface(box.frame, "inset")
     detail.boxes[#detail.boxes + 1] = box
     return box
 end
@@ -282,6 +309,9 @@ local function NewChip(detail)
         self.option.set(not self.option.get())
     end)
     chip.onEnter = function(self)
+        if self.disabled and self.option.reason then
+            UI.ShowTip(self, self.option.reason(), self.option.label())
+        end
         detail.hint:SetText(self.option.desc())
         UI.Previews.Focus(detail.stage, self.option.optionKey)
     end
@@ -317,19 +347,21 @@ local function ShowEntry(entry)
     -- The control sits on the middle of the name's first line.
     local control, controlWidth = DetailControl(detail, item.kind)
     detail.title:ClearAllPoints()
-    detail.title:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
     detail.title:SetWidth(width - (controlWidth > 0 and controlWidth + 16 or 0))
     detail.title:SetText(item.label())
+    local titleHeight = detail.title:GetStringHeight()
+    local lineHeight = math.max(UI.controlHeight, titleHeight, control and control:GetHeight() or 0)
+    detail.title:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y - (lineHeight - titleHeight) / 2)
     if control then
         control:ClearAllPoints()
-        control:SetPoint("RIGHT", body, "TOPRIGHT", -DETAIL_PAD, -(y + 11))
+        control:SetPoint("RIGHT", body, "TOPRIGHT", -DETAIL_PAD, -(y + lineHeight / 2))
     end
-    y = y + math.max(22, detail.title:GetStringHeight()) + 12
+    y = y + lineHeight + UI.space.card
 
     if DetailPills(detail) then
         detail.pills[1]:ClearAllPoints()
         detail.pills[1]:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
-        y = y + 22 + 14
+        y = y + 22 + UI.space.card
     end
 
     -- What it does, or why it cannot run.
@@ -337,7 +369,17 @@ local function ShowEntry(entry)
     detail.desc:ClearAllPoints()
     detail.desc:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
     detail.desc:SetWidth(width)
-    detail.desc:SetText(note or item.desc())
+    local pending = item.waiting and item.waiting()
+    local loading = UI.WaitForPlayers(detail, pending)
+    if loading then
+        detail.strip = detail.strip or UI.LoadingStrip(body)
+        detail.strip:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
+        detail.strip:Show()
+        y = y + detail.strip:GetHeight() + 10
+    elseif detail.strip then
+        detail.strip:Hide()
+    end
+    detail.desc:SetText(note or (pending and not loading and L.ui_state_wait) or item.desc())
     UI.Ink(detail.desc, note and "warning" or "textDim")
     y = y + detail.desc:GetStringHeight()
 
@@ -371,12 +413,13 @@ local function ShowEntry(entry)
     end
     for index, block in ipairs(blocks) do
         local box = detail.boxes[index] or NewOptionsBox(detail, body)
-        y = y + 24
+        y = y + GROUP_GAP
         box.title:ClearAllPoints()
-        box.title:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD + 2, -y)
+        box.title:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
+        box.title:SetWidth(width)
         box.title:SetText(block.title)
         box.title:Show()
-        y = y + 22
+        y = y + math.max(ENTRY_TITLE, box.title:GetStringHeight() + UI.space.action)
         local offset = 0
         for number, option in ipairs(block) do
             local row = box.rows[number]
@@ -416,13 +459,13 @@ local function ShowEntry(entry)
     detail.chipsCount:SetShown(#grouped > 0)
     detail.hint:SetShown(#grouped > 0)
     if #grouped > 0 then
-        y = y + 24
+        y = y + GROUP_GAP
         detail.chipsTitle:ClearAllPoints()
-        detail.chipsTitle:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD + 2, -y)
+        detail.chipsTitle:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
         detail.chipsTitle:SetText(grouped[1].groupLabel())
         detail.chipsCount:ClearAllPoints()
-        detail.chipsCount:SetPoint("TOPRIGHT", body, "TOPRIGHT", -DETAIL_PAD - 2, -y)
-        y = y + 22
+        detail.chipsCount:SetPoint("TOPRIGHT", body, "TOPRIGHT", -DETAIL_PAD, -y)
+        y = y + ENTRY_TITLE
         local chipWidth = math.floor((width - CHIP_GAP * (CHIP_COLUMNS - 1)) / CHIP_COLUMNS)
         for index, option in ipairs(grouped) do
             local chip = detail.chips[index] or NewChip(detail)
@@ -438,7 +481,7 @@ local function ShowEntry(entry)
         y = y + lines * CHIP_H + (lines - 1) * CHIP_GAP + 12
         detail.hintText = grouped[1].groupDesc()
         detail.hint:ClearAllPoints()
-        detail.hint:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD + 2, -y)
+        detail.hint:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
         detail.hint:SetWidth(width - 4)
         detail.hint:SetText(detail.hintText)
         y = y + 34 -- room for an explanation of two lines
@@ -455,11 +498,8 @@ local function CreateDetail()
     local detail = CreateFrame("Frame", nil, O.window)
     detail:SetPoint("TOPLEFT", O.window, "TOPLEFT", SIDEBAR + PAD + LIST_W + SPLIT_GAP, -HEADER)
     detail:SetPoint("BOTTOMRIGHT", O.window, "BOTTOMRIGHT", -PAD, 18)
-    UI.Surface(detail, "card")
+    UI.Surface(detail, "panel")
     local pixel = UI.Pixel(detail)
-    local sheen = UI.Line(detail, "sheenSoft")
-    sheen:SetPoint("TOPLEFT", 10, -pixel)
-    sheen:SetPoint("TOPRIGHT", -10, -pixel)
 
     local scroll = UI.Scroll(detail)
     scroll:SetPoint("TOPLEFT", pixel, -pixel)
@@ -472,12 +512,15 @@ local function CreateDetail()
     detail.stage = UI.Previews.Stage(body, DETAIL_W - 2 * DETAIL_PAD, PICTURE_H)
     detail.stage:SetPoint("TOPLEFT", DETAIL_PAD, -DETAIL_PAD)
 
-    detail.crumb = UI.Text(body, 12, "textMuted")
+    detail.crumb = UI.Text(body, UI.fontSize.metadata, "textMuted")
     detail.crumb:SetWordWrap(false)
-    detail.title = UI.Text(body, 17, "text", "heading")
+    detail.title = UI.Text(body, UI.fontSize.detailTitle, "text", "heading")
     detail.toggle = UI.Toggle(body)
     detail.switch = CreateFrame("Button", nil, body)
     detail.switch:SetSize(56, 40)
+    detail.switch:SetScript("OnEnter", function(self) ExplainSwitch(self, detail.current) end)
+    detail.switch:SetScript("OnLeave", UI.HideTip)
+    detail.switch:SetScript("OnHide", UI.HideTip)
     detail.switch:SetPoint("CENTER", detail.toggle, "CENTER")
     detail.switch:SetScript("OnClick", function()
         local item = detail.current
@@ -485,8 +528,10 @@ local function CreateDetail()
             item.set(not item.get())
         end
     end)
-    detail.dropdown = UI.Dropdown(body)
+    detail.dropdown = UI.Dropdown(body, true)
     detail.dropdown.open = CreateFrame("Button", nil, detail.dropdown)
+    detail.dropdown.open:SetScript("OnEnter", function(self) ExplainSwitch(self, detail.current) end)
+    detail.dropdown:TrackButton(detail.dropdown.open)
     detail.dropdown.open:SetAllPoints(detail.dropdown)
     detail.dropdown.open:SetScript("OnClick", function()
         local item = detail.current
@@ -503,18 +548,18 @@ local function CreateDetail()
 
     detail.pills = { UI.Pill(body), UI.Pill(body) }
     detail.pills[2]:SetPoint("LEFT", detail.pills[1], "RIGHT", 6, 0)
-    detail.desc = UI.Text(body, 13, "textDim")
+    detail.desc = UI.Text(body, UI.fontSize.body, "textDim")
     detail.desc:SetSpacing(3)
-    detail.off = UI.Text(body, 12, "textMuted")
+    detail.off = UI.Text(body, UI.fontSize.metadata, "textMuted")
     detail.boxes = {}
     local first = NewOptionsBox(detail, body)
     detail.optionsTitle, detail.options = first.title, first.frame
     first.title:Hide()
     first.frame:Hide()
-    detail.chipsTitle = UI.Text(body, 12, "textDim", "heading")
-    detail.chipsCount = UI.Text(body, 12, "textMuted", "medium")
+    detail.chipsTitle = UI.Text(body, UI.fontSize.section, "listHeading", "semibold")
+    detail.chipsCount = UI.Text(body, UI.fontSize.metadata, "textMuted", "medium")
     detail.chipsCount:SetJustifyH("RIGHT")
-    detail.hint = UI.Text(body, 12, "textMuted")
+    detail.hint = UI.Text(body, UI.fontSize.metadata, "textMuted")
     detail.hint:SetSpacing(2)
     detail.chips = {}
     detail:Hide()
@@ -530,6 +575,23 @@ local function BuildSplit()
     list:Hide()
     O.window.list = list
     CreateDetail()
+end
+
+local function LayoutEntries()
+    local list, y = O.window.list, 0
+    for index, frame in ipairs(entryFrames) do
+        if not frame:IsShown() then break end
+        local heading = frame.heading
+        if heading then
+            if index > 1 then y = y + GROUP_GAP - ENTRY_GAP end
+            heading:SetPoint("TOPLEFT", list.content, "TOPLEFT", UI.space.card, -y)
+            heading:SetWidth(LIST_W - 2 * UI.space.card)
+            y = y + math.max(ENTRY_TITLE, heading:GetStringHeight() + UI.space.action)
+        end
+        frame:SetPoint("TOPLEFT", list.content, "TOPLEFT", 0, -y)
+        y = y + frame.height + ENTRY_GAP
+    end
+    list:SetContentHeight(y)
 end
 
 -- Shows the entries of a settings tab and the chosen one, or hides both.
@@ -558,21 +620,18 @@ function RenderSplit(page, tab, shown)
     chosenEntries[where] = chosen and chosen.item.id or nil
 
     local content = O.window.list.content
-    local y, titles = 0, 0
+    local titles = 0
     for index, entry in ipairs(list) do
+        local heading
         if entry.title then
             titles = titles + 1
-            local heading = entryTitles[titles]
+            heading = entryTitles[titles]
             if not heading then
-                heading = UI.Text(content, 12, "textDim", "heading")
+                heading = UI.Text(content, UI.fontSize.section, "listHeading", "semibold")
                 entryTitles[titles] = heading
             end
-            y = y + (index > 1 and 12 or 0)
-            heading:ClearAllPoints()
-            heading:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -y)
             heading:SetText(entry.title)
             heading:Show()
-            y = y + ENTRY_TITLE
         end
         local frame = entryFrames[index]
         if not frame then
@@ -580,13 +639,12 @@ function RenderSplit(page, tab, shown)
             entryFrames[index] = frame
         end
         frame.entry = entry
+        frame.divider:SetShown(index > 1 and not entry.title)
         frame.chosen = entry == chosen
         frame.hover:Hide()
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        frame.heading = heading
         EntryRefresh(frame, false)
         frame:Show()
-        y = y + ENTRY_H + ENTRY_GAP
     end
     for index = #list + 1, #entryFrames do
         entryFrames[index]:Hide()
@@ -595,7 +653,7 @@ function RenderSplit(page, tab, shown)
         entryTitles[index]:Hide()
     end
     O.window.list:Show()
-    O.window.list:SetContentHeight(y)
+    LayoutEntries()
     if where ~= O.listKey then
         O.listKey = where
         O.window.list:ScrollToTop()
@@ -617,11 +675,11 @@ function RefreshSplit(animate)
     if not O.window.list or not O.window.list:IsShown() then
         return
     end
+    local resized = false
     for _, frame in ipairs(entryFrames) do
-        if frame:IsShown() then
-            EntryRefresh(frame, animate)
-        end
+        if frame:IsShown() and EntryRefresh(frame, animate) then resized = true end
     end
+    if resized then LayoutEntries() end
     for _, row in ipairs(detailRows) do
         if row:IsShown() then
             RowRefresh(row, animate)
@@ -633,7 +691,6 @@ end
 function ChooseEntry(id)
     local page = pages[O.currentPage]
     chosenEntries[page.id .. ":" .. CurrentTab(page).id] = id
-    O.tidyArmed = false
     O.Render()
 end
 

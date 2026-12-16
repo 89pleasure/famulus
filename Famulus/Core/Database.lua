@@ -17,6 +17,7 @@ local defaults = {
         minimapButton = true,
         minimapAngle = 215,
         windowScale = 90, -- lines stay one pixel more often (UI.Pixel rounds a unit to pixels)
+        font = "openSans",
         skin = "modern", -- an id of UI.SKINS (UI/Skins/)
         accent = "lemon",
         embers = true,
@@ -193,6 +194,19 @@ local function RenameSections(db)
     Move(profile.categories, "fellows", "campfire")
 end
 
+-- Keep features paused where the shared Campfire switch was off.
+local function SplitCampfire(db)
+    local categories = type(db.profile) == "table" and db.profile.categories
+    if type(categories) == "table" and categories.campfire == false then
+        if categories.readiness == nil then categories.readiness = false end
+        if categories.exchange == nil then categories.exchange = false end
+    end
+end
+
+local function RemoveExchangeView(db)
+    if type(db.profile) == "table" then db.profile.exchangeView = nil end
+end
+
 local MIGRATIONS = {
     -- 1: the journal left with the quality-of-life features (2026-11-23).
     { account = function(db) db.journal = nil end },
@@ -242,6 +256,10 @@ local MIGRATIONS = {
     end, character = RenameSections },
     -- 6: retire the temporary Group Finder catalogue snapshots.
     { account = function(db) db.devLfg = nil end },
+    -- 7: independent Readiness and Exchange master switches.
+    { account = SplitCampfire, character = SplitCampfire },
+    -- 8: the Exchange now always opens on the notice board.
+    { account = RemoveExchangeView, character = RemoveExchangeView },
 }
 ns.MIGRATIONS = MIGRATIONS
 ns.DATA_VERSION = #MIGRATIONS

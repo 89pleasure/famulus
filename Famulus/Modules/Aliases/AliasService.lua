@@ -174,6 +174,9 @@ local function CleanAlias(alias)
     return alias ~= "" and alias or nil
 end
 
+-- The editor must reject input that would otherwise mean deletion.
+AliasService.CleanAlias = CleanAlias
+
 local function SetAccount(tag, alias)
     alias = CleanAlias(alias)
     local accounts = Accounts(alias ~= nil)
@@ -258,6 +261,20 @@ local function LinkQuietly(account, name)
     end
     account.chars[key] = string.gsub(Trim(name), "[%s%-]+", " ")
     owners[key] = account
+    return true
+end
+
+-- Restore a removed list entry without overwriting newer aliases or links.
+function AliasService.Restore(entry)
+    if AliasService.GetOwn(entry.name) or not AliasService.Set(entry.name, entry.alias) then return false end
+    if entry.account then
+        local account = AccountEntry(entry.name)
+        local linked = false
+        for _, name in ipairs(entry.chars) do
+            if not owners[AliasService.Key(name)] and LinkQuietly(account, name) then linked = true end
+        end
+        if linked then Changed() end
+    end
     return true
 end
 

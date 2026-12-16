@@ -25,7 +25,7 @@ local REGULAR_PEOPLE = 5 -- of a group, the first ones are looked at for coming 
 local GROUPS_PEOPLE = 5 -- rows of the rail's list
 
 local GROUPS_EMPTY_ITEM = {
-    kind = "info",
+    kind = "info", statusIcon = "people", settings = "campfire", setting = "rememberFellows",
     label = function()
         return L.ui_group_empty
     end,

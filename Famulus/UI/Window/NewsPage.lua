@@ -17,7 +17,7 @@ local NewsPage = {}
 UI.NewsPage = NewsPage
 
 local Splash = UI.Splash
-local DETAIL_GAP = 18 -- between the picture and the text below it
+local DETAIL_GAP = UI.space.panel -- between the picture and the text below it
 
 -- Builds the page over `window`. size: { width, height } of the
 -- window. actions: done() (the button at the foot). Returns the page;
@@ -44,11 +44,11 @@ function NewsPage.Build(window, size, actions)
     local stage = page.stage
     local detail = CreateFrame("Frame", nil, page)
     detail:SetSize(stage.width, 1)
-    detail.title = UI.Text(detail, 20, "text", "heading")
+    detail.title = UI.Text(detail, UI.fontSize.pageTitle, "text", "heading")
     detail.title:SetPoint("TOPLEFT")
     detail.title:SetWidth(stage.width)
     detail.title:SetJustifyH("LEFT")
-    detail.text = UI.Text(detail, 14, "textDim")
+    detail.text = UI.Text(detail, UI.fontSize.body, "textDim")
     detail.text:SetWidth(stage.width)
     detail.text:SetJustifyH("LEFT")
     detail.text:SetSpacing(4)
@@ -65,7 +65,7 @@ function NewsPage.Build(window, size, actions)
         self.eyebrow:SetText((string.gsub(ns.Upper(L.ui_news_title:format("\001")), "\001", "v" .. model.release)))
         self.title:SetText(L.ui_news_heading)
         self.lede:SetText(L.ui_news_lede)
-        local anchor, gap = self.lede, 22
+        local anchor, gap = self.lede, UI.space.section
         for index, row in ipairs(self.rows) do
             local item = model.items[index]
             Splash.FillRow(row, {
@@ -91,7 +91,7 @@ function NewsPage.Build(window, size, actions)
         if pictured then
             detail.text:SetPoint("TOPLEFT")
         else
-            detail.text:SetPoint("TOPLEFT", detail.title, "BOTTOMLEFT", 0, -10)
+            detail.text:SetPoint("TOPLEFT", detail.title, "BOTTOMLEFT", 0, -UI.space.action)
         end
         detail.text:SetText(item.text)
         self.done:SetLabel(L.ui_news_done)

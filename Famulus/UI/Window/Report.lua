@@ -12,15 +12,20 @@ local Report = {}
 UI.Report = Report
 
 local ISSUES = "github.com/89pleasure/famulus/issues"
-local WIDTH, HEIGHT, PAD = 640, 500, 24
-local TEXT_SIZE = 11
+local WIDTH, HEIGHT, PAD = 640, 500, UI.space.section
+local TEXT_SIZE = UI.fontSize.caption
 
 local dialog
+
+local function Fit()
+    UI.FitWindow(dialog)
+end
 
 local function Build()
     dialog = CreateFrame("Frame", nil, UIParent)
     dialog:SetSize(WIDTH, HEIGHT)
-    dialog:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    dialog:SetPoint("CENTER", UIParent, "CENTER")
+    UI.WatchViewport(dialog, Fit)
     -- Above the window, which stands on HIGH.
     dialog:SetFrameStrata("DIALOG")
     dialog:SetToplevel(true)
@@ -35,24 +40,23 @@ local function Build()
 
     local icon = UI.Icon(dialog, "info", 18, "accent")
     icon:SetPoint("TOPLEFT", PAD, -PAD)
-    local title = UI.Text(dialog, 18, "text", "heading")
-    title:SetPoint("LEFT", icon, "RIGHT", 10, 0)
+    local title = UI.Text(dialog, UI.fontSize.detailTitle, "text", "heading")
+    title:SetPoint("LEFT", icon, "RIGHT", UI.iconGap, 0)
     dialog.title = title
     dialog.close = UI.CloseButton(dialog, function()
         dialog:Hide()
-    end, 26, -14, -14)
+    end, 26, -24, -14)
 
-    local hint = UI.Text(dialog, 12, "textDim")
+    local hint = UI.Text(dialog, UI.fontSize.body, "textDim")
     hint:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -14)
     hint:SetWidth(WIDTH - PAD * 2)
     hint:SetSpacing(3)
     dialog.hint = hint
 
-    -- The text in a sunken field that scrolls.
+    -- The text in a field that scrolls.
     local field = CreateFrame("Frame", nil, dialog)
     field:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -16)
     field:SetPoint("BOTTOMRIGHT", -PAD, PAD)
-    UI.Surface(field, "field")
     local scroll = UI.Scroll(field)
     scroll:SetPoint("TOPLEFT", 12, -10)
     scroll:SetPoint("BOTTOMRIGHT", -20, 10)
@@ -66,12 +70,7 @@ local function Build()
     edit:SetAutoFocus(false)
     edit:SetMaxLetters(0)
     UI.SetFont(edit, TEXT_SIZE, "regular")
-    edit:SetTextColor(UI.Color("text"))
     dialog.edit = edit
-    -- Edit boxes keep their own text colour; follow the theme by hand.
-    ns:On("THEME_CHANGED", function()
-        edit:SetTextColor(UI.Color("text"))
-    end)
     -- Measures the text, so the field scrolls as far as it reaches.
     local measure = UI.Text(scroll.content, TEXT_SIZE, "text")
     measure:SetWidth(width)
@@ -95,16 +94,25 @@ local function Build()
     edit:SetScript("OnEscapePressed", function()
         dialog:Hide()
     end)
+    UI.StyleField(field, edit)
+    field:TrackMouse(scroll)
     dialog:SetScript("OnHide", function()
         edit:ClearFocus()
     end)
 end
 
+ns:On("OPTION_CHANGED", function(section, key)
+    if section == "general" and key == "windowScale" and dialog and dialog:IsShown() then Fit() end
+end)
+ns:On("PROFILE_CHANGED", function()
+    if dialog and dialog:IsShown() then Fit() end
+end)
+
 function Report.Show(text)
     if not dialog then
         Build()
     end
-    dialog:SetScale((tonumber(ns:GetOption("general", "windowScale")) or 100) / 100)
+    Fit()
     dialog.title:SetText(L.ui_report_title)
     local hint = L.ui_report_hint:format(ISSUES)
     if not ns:IsDevMode() then

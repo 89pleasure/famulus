@@ -201,22 +201,24 @@ local function letters(text)
     end
     return list
 end
-for _, weight in ipairs({ "Regular", "Medium", "SemiBold" }) do
-    local has = fontLetters("Famulus/Media/Fonts/Commissioner-" .. weight .. ".ttf")
-    check(has ~= nil and has(65) and has(0x416) and not has(0x4E00), "the character map of Commissioner " .. weight .. " can be read")
-    if has then
-        local missing = {}
-        for _, code in ipairs(codes) do
-            for key, text in pairs(ns.locales[code]) do
-                for _, letter in ipairs(letters(text)) do
-                    if letter >= 32 and not has(letter) then
-                        missing[#missing + 1] = string.format("U+%04X in %s %s", letter, code, key)
+for _, family in ipairs({ "OpenSans", "Inter" }) do
+    for _, weight in ipairs({ "Regular", "Medium", "SemiBold" }) do
+        local has = fontLetters("Famulus/Media/Fonts/" .. family .. "-" .. weight .. ".ttf")
+        check(has ~= nil and has(65) and has(0x416) and not has(0x4E00), "the character map of " .. family .. " " .. weight .. " can be read")
+        if has then
+            local missing = {}
+            for _, code in ipairs(codes) do
+                for key, text in pairs(ns.locales[code]) do
+                    for _, letter in ipairs(letters(text)) do
+                        if letter >= 32 and not has(letter) then
+                            missing[#missing + 1] = string.format("U+%04X in %s %s", letter, code, key)
+                        end
                     end
                 end
             end
+            table.sort(missing)
+            check(#missing == 0, family .. " " .. weight .. " has every letter of every language: " .. table.concat(missing, ", ", 1, math.min(#missing, 5)))
         end
-        table.sort(missing)
-        check(#missing == 0, "Commissioner " .. weight .. " has every letter of every language: " .. table.concat(missing, ", ", 1, math.min(#missing, 5)))
     end
 end
 
@@ -394,6 +396,18 @@ do
     check(probe.devLfg == nil and probe.dev, "retiring the catalogue probe keeps developer mode enabled")
     check(old.profile.general.accent == "ember" and old.seen == true, "migrating keeps the player's settings")
 
+    for _, part in ipairs({ "account", "character" }) do
+        local migrated = ns.MigrateSaved({ dataVersion = 7, profile = {
+            exchangeView = { list = true }, exchange = { enabled = true },
+        }, exchange = { own = { { 4306 }, {} } } }, part)
+        check(migrated.profile.exchangeView == nil and migrated.profile.exchange.enabled
+            and migrated.exchange.own[1][1] == 4306, "retiring the list preserves exchange data in " .. part)
+        local paused = ns.MigrateSaved({ dataVersion = 6, profile = {
+            categories = { campfire = false }, readiness = { enabled = true },
+        } }, part).profile
+        check(paused.categories.readiness == false and paused.categories.exchange == false
+            and paused.readiness.enabled, "splitting Campfire preserves paused choices in " .. part)
+    end
     local newer = { dataVersion = ns.DATA_VERSION + 1, journal = { "kept" } }
     ns.MigrateSaved(newer, "account")
     check(newer.dataVersion == ns.DATA_VERSION + 1 and newer.journal ~= nil,
@@ -479,7 +493,7 @@ mock.Advance(70) -- the fade and the wait for the fonts end
 
 do
     local active, total = ns:CountActiveFeatures()
-    check(total == 13, "13 features registered (got " .. total .. ")")
+    check(total == 14, "14 features registered (got " .. total .. ")")
     check(active == 8, "8 features on by default (got " .. active .. ")")
 end
 for _, feature in ipairs(ns.featureList) do
@@ -646,7 +660,7 @@ end
 local entries = mock.OpenMenu("MENU_UNIT_FRIEND", { name = "Varian", surname = "Wrynn" })
 check(menuTexts(entries) == "-|Set alias", "a player without alias gets one entry: " .. menuTexts(entries))
 entries = mock.OpenMenu("MENU_UNIT_TARGET", { unit = "mouseover", name = "Jaina", surname = "Proudmoore" })
-check(menuTexts(entries) == "-|Change alias|Remove alias", "a player with alias can change or remove it: " .. menuTexts(entries))
+check(menuTexts(entries) == "-|Edit alias|" .. ns.UI.Colored("danger", "Remove alias"), "a player with alias can change or remove it: " .. menuTexts(entries))
 check(#mock.OpenMenu("MENU_UNIT_TARGET", { unit = "target", name = "Thrall" }) == 0, "creatures get no entry")
 check(#mock.OpenMenu("MENU_UNIT_FRIEND", { name = "Someone", bnetIDAccount = 7 }) == 0, "nor does a Battle.net friend whose BattleTag is unknown")
 check(#mock.OpenMenu("MENU_UNIT_FRIEND", {}) == 0, "nor a menu without a name")
@@ -729,9 +743,9 @@ check(#accountList == 3 and accountList[1].account and accountList[1].name == "A
 entries = mock.OpenMenu("MENU_UNIT_BN_FRIEND", { bnetIDAccount = 3, accountInfo = { battleTag = "Carl#5" } })
 check(menuTexts(entries) == "-|Set alias for all characters", "a Battle.net friend's menu offers an alias for the account: " .. menuTexts(entries))
 entries = mock.OpenMenu("MENU_UNIT_BN_FRIEND_OFFLINE", { bnetIDAccount = 1, battleTag = "Anna#1234" })
-check(menuTexts(entries) == "-|Change alias for all characters|Remove alias for all characters", "with an alias it can be changed or removed: " .. menuTexts(entries))
+check(menuTexts(entries) == "-|Edit alias for all characters|" .. ns.UI.Colored("danger", "Remove alias for all characters"), "with an alias it can be changed or removed: " .. menuTexts(entries))
 entries = mock.OpenMenu("MENU_UNIT_FRIEND", { name = "Tyrande" })
-check(menuTexts(entries) == "-|Set alias|Change alias for all characters|Remove alias for all characters",
+check(menuTexts(entries) == "-|Set alias|Edit alias for all characters|" .. ns.UI.Colored("danger", "Remove alias for all characters"),
     "a character of such an account offers both: " .. menuTexts(entries))
 mock.state.bnFriends[3].games[1] = { characterName = "Anduin Wrynn" }
 entries = mock.OpenMenu("MENU_UNIT_PARTY", { name = "Anduin", surname = "Wrynn" })
@@ -821,10 +835,10 @@ local function tabButton(text)
     end
 end
 
--- A main feature's settings: its tab on the Settings page.
+-- A feature's right-aligned settings tab.
 local function openSettings(label)
-    mock.Click(navButton("Settings"))
-    mock.Click(tabButton(label))
+    mock.Click(navButton(label))
+    mock.Click(tabButton(ns.L.cat_general))
     mock.Advance(0.1)
 end
 
@@ -887,6 +901,11 @@ do
     mock.Advance(0.1)
     check(ns:GetOption("general", "accent") == ns.UI.accents[2] and page.scheme.swatches.dots[2].selected
         and not page.scheme.swatches.dots[1].selected and page.start:IsShown(), "a click changes it at once; the page stays")
+    for i, dot in ipairs(dots) do
+        dot.scripts.OnEnter(dot)
+        check(ns.UI.tip.text:GetText() == ns.L["g_accent_" .. ns.UI.accents[i]], "the swatch names its colour")
+        dot.scripts.OnLeave(dot)
+    end
     ns:SetOption("general", "accent", ns.UI.accents[1])
     mock.Advance(0.1)
     local lookChips = page.looks.chips
@@ -922,20 +941,30 @@ do
         "opening the chronicle accepts the existing choices")
 end
 
-check(ns.areas[1].id == "chronicle" and ns.areas[2].id == "campfire" and ns.areas[3].id == "aliases"
-    and ns.categories[1] == "chronicle" and ns.categories[3] == "aliases",
-    "the main features in order: chronicle, fellows, aliases last")
+for index, id in ipairs({ "chronicle", "campfire", "readiness", "exchange", "aliases" }) do
+    check(ns.areas[index].id == id and ns.categories[index] == id, "sidebar and settings order for " .. id)
+end
 check(tabButton("Everyone") and tabButton("Everyone").selected
-    and navButton("Chronicle").selected and not window.area:IsShown(),
-    "the first page is the chronicle: chosen in the sidebar, no title in the head, the content headed by its first tab")
+    and navButton("Chronicle").selected and window.area:IsShown() and window.area.icon:IsShown()
+    and window.area.name:GetText() == "Chronicle" and window.area.desc:GetText() == ns.L.area_chronicle_desc
+    and window.area.tile:GetWidth() == 44 and window.area.name.fontSize == 20 and window.area.desc.fontSize == 12,
+    "the first page introduces the Chronicle above its tabs")
 check(navButton("Chronicle") and navButton("Campfire") and navButton("Aliases") and navButton("Settings") and navButton("About"),
     "the head lists the main features and the addon's own pages")
 check(not navButton("Chronicle").icon:IsDesaturated() and navButton("Campfire").icon:IsDesaturated()
     and navButton("Aliases").icon:IsDesaturated() and ns.UI.gameIcons.area_campfire ~= nil,
     "each area has an icon of the game on its tile, in colour while chosen, grey otherwise")
 mock.Click(navButton("Aliases"))
-check(not tabButton("Names") and not tabButton("Settings") and navButton("Aliases").selected
-    and not window.area:IsShown(), "the aliases page is only its list: no tabs, its settings are on the Settings page")
+check(navButton("Aliases"):GetHeight() == 48 and navButton("Aliases").icon:GetParent():GetWidth() == 26
+    and window.search:GetHeight() == 28 and navButton("Chronicle").mockPoint[3] - navButton("Campfire").mockPoint[3] == 48 + ns.UI.space.action
+    and window.area.tile:GetWidth() == 44, "the compact sidebar leaves the page icon at full size")
+check(navButton("Aliases").label.fontSize == 13 and navButton("Aliases").label.font == ns.UI.fonts.regular
+    and navButton("Chronicle").label.font == ns.UI.fonts.regular
+    and navButton("Aliases").ground:Look().border.token == "navEdge"
+    and navButton("Chronicle").ground:Look().border.token == "navBorder",
+    "the selected feature keeps the regular face and gains an accent outline")
+check(tabButton("Aliases").selected and tabButton("Settings").gear:IsShown() and navButton("Aliases").selected
+    and window.area.name:GetText() == "Aliases", "aliases opens the list with its own heading and settings tab")
 check(not navButton("Quality of Life") and not navButton("Journal"), "and nothing else")
 check(window.search:GetParent() == window.sidebar and window.search:IsShown(), "the search sits at the top of the sidebar")
 check(navButton("Aliases"):GetParent() == window.sidebar and navButton("Settings"):GetParent() == window.sidebar
@@ -945,16 +974,32 @@ check(navButton("Aliases").selected and navButton("Aliases"):GetHeight() > navBu
     "the main feature is a selected card that counts its aliases: " .. tostring(navButton("Aliases").count:GetText()))
 mock.Click(navButton("Chronicle"))
 mock.Click(tabButton("My journey"))
+check(tabButton("My journey").label.fontSize == 12 and tabButton("My journey").label.font == ns.UI.fonts.regular
+    and tabButton("Everyone").label.font == ns.UI.fonts.regular,
+    "active and inactive tabs use the same regular face")
 check(tabButton("My journey").selected and not tabButton("Everyone").selected, "a click on a tab chooses it")
 do
     local mine, everyone = tabButton("My journey"), tabButton("Everyone")
     check(mine:GetParent() == window.tabs and everyone.mockPoint[1] == "BOTTOMLEFT"
         and mine.mockPoint[4] > everyone.mockPoint[4] and navButton("Chronicle"):GetHeight() == navButton("Aliases"):GetHeight(),
         "the chosen area's tabs stand side by side at the top of the content; its sidebar entry stays a plain card")
-    check(not tabButton("Settings") and mine.bar:Look().bar:IsShown() and not everyone.bar:Look().bar:IsShown(),
-        "an area's tabs are its views only, each by its name; the chosen one is underlined")
-    check(window.resetButton.mockPoint[2] == window.tabs and window.resetButton.mockPoint[1] == "RIGHT",
-        "reset stands at the right end of the tabs")
+    check(tabButton("Settings").gear:IsShown() and mine.bar:Look().bar:IsShown() and not everyone.bar:Look().bar:IsShown(),
+        "the settings tab has a gear and the chosen content tab is underlined")
+    check(window.resetButton.mockPoint[2] == tabButton("Settings") and tabButton("Settings").mockPoint[1] == "BOTTOMRIGHT",
+        "the settings tab stays at the right edge beside reset")
+    mock.Click(tabButton("Settings"))
+    local underline = tabButton("Settings").bar:Look().bar
+    check(underline.mockPoint[2] < -10 and underline:IsShown(), "the settings underline starts from the previous tab")
+    mock.Advance(0.06)
+    check(underline.mockPoint[2] < -10, "the underline moves across the gap")
+    local edge = window.tabs.motion.right
+    mock.Click(navButton("Chronicle"))
+    check(math.abs(window.tabs.motion.right - edge) < 0.001, "a rapid tab reversal starts at the visible edge")
+    mock.Advance(0.2)
+    check(mine.bar:Look().bar.mockPoint[2] == -10 and not underline:IsShown(),
+        "a second tab change settles at the new label")
+    check(tabButton("My journey").selected and not window.resetButton:IsShown(),
+        "the sidebar restores the last content tab after opening local settings")
     mock.Click(tabButton("Everyone"))
     mock.Click(navButton("Settings"))
     local labels = {}
@@ -963,9 +1008,9 @@ do
             labels[#labels + 1] = button.label:GetText()
         end
     end
-    check(table.concat(labels, ", ") == "General, Chronicle, Campfire, Aliases, Appearance, Language & time",
-        "the Settings page holds every setting: general, one tab per main feature, appearance, language: " .. table.concat(labels, ", "))
-    mock.Click(tabButton("Aliases"))
+    check(table.concat(labels, ", ") == "General, Appearance, Language & time",
+        "only global settings remain: " .. table.concat(labels, ", "))
+    openSettings("Aliases")
 end
 -- A settings tab: its features as entries on the left, the chosen one in
 -- full on the right.
@@ -983,13 +1028,13 @@ local entries = visibleEntries()
 local master = entries[1]
 check(#entries == 6 and master.entry.item.section == "categories" and master.entry.item.key == "aliases" and master.chosen
     and detail.title:GetText() == ns.L.area_aliases and entries[2].label:GetText() == ns.L.f_chatAliases,
-    "Settings › Aliases starts with the master switch, chosen, then the five features (got " .. #entries .. ")")
+    "Aliases › Settings starts with the master switch, chosen, then the five features (got " .. #entries .. ")")
 table.remove(entries, 1) -- the features, as the checks below count them
 mock.Click(entries[1])
 check(entries[1].chosen and not entries[2].chosen and not master.chosen, "a click chooses the first feature")
 check(not window.scroll:IsShown() and window.list:GetWidth() == 296 and detail:IsVisible() and detail.title:GetText() == ns.L.f_chatAliases
     and detail.desc:GetText() == ns.L.f_chatAliases_desc, "on the right the chosen feature in full: its name and what it does")
-check(detail.crumb:GetText() == "Settings", "above the name the page it belongs to")
+check(detail.crumb:GetText() == "Aliases", "above the name the page it belongs to")
 check(entries[1].entry.item.icon == "chat" and entries[1].icon:IsShown() and entries[1].tile.token == "accentSoft"
     and entries[5].entry.item.icon == "shield", "every entry has its feature's icon, on a lit tile while it runs")
 local iconsKnown = true
@@ -997,8 +1042,10 @@ for _, feature in ipairs(ns.featureList) do
     iconsKnown = iconsKnown and feature.icon ~= nil and ns.UI.media[feature.icon] ~= nil
 end
 check(iconsKnown, "every feature names an icon the window has")
-check(entries[1].mark:IsShown() and not entries[2].mark:IsShown() and entries[1].ground:Look().fill.parts[1]:IsShown(),
-    "the chosen entry lies on a card with the accent mark")
+check(entries[1].mark:IsShown() and not entries[2].mark:IsShown() and entries[1].ground:Look().fill.parts[1]:IsShown()
+    and entries[1].ground:Look().fill.token == "settingSelected" and entries[1].ground:Look().border == nil
+    and not entries[2].ground:Look().fill.parts[1]:IsShown() and entries[2].divider:IsShown(),
+    "only the chosen setting has a tint, with an accent mark and no frame")
 check(entries[1].sub:GetText() == "On  ·  1 option" and entries[3].sub:GetText() == "On" and entries[1].toggle.on,
     "below each name whether it is on and how many options it has; its switch at the right")
 check(detail.pills[1].text:GetText() == "On" and detail.pills[2].text:GetText() == "Default: on" and detail.toggle.on,
@@ -1048,10 +1095,14 @@ ns:SetOption("general", "language", "auto")
 mock.Advance(0.1)
 check(chatLine(2) == "[Guild] [Dad]: Who's coming to Uldaman?", "and back to English")
 check(window.resetButton:IsShown() and window.resetButton.disabled, "reset is greyed out while the tab is on its defaults")
+window.resetButton.scripts.OnEnter(window.resetButton)
+mock.Advance(0.20)
+check(ns.UI.tip:IsShown() and ns.UI.tip.note:GetText() == ns.L.ui_tip_defaults, "disabled reset explains the defaults")
+window.resetButton.scripts.OnLeave(window.resetButton)
 mock.Click(window.resetButton)
 check(window.resetButton.label:GetText() == "Reset", "and a click on it does nothing")
 check(window.master == nil, "the pages carry no master switch any more")
--- The master switch is the first entry on Settings › Aliases; tests flip it directly too.
+-- The master switch is the first entry on Aliases › Settings; tests flip it directly too.
 local function flipAliases()
     ns:SetOption("categories", "aliases", not ns:IsCategoryEnabled("aliases"))
 end
@@ -1092,7 +1143,7 @@ check(not ns:IsCategoryEnabled("aliases") and not ns.features.tooltipAliases.ena
 check(mock.CountSenderFilters() == 0, "nothing of a switched-off category reacts to the game")
 check(ns:GetOption("tooltipAliases", "enabled") == true and ns:GetOption("chatAliases", "enabled") == false, "the features' own settings are kept")
 check(not window.offNotice:IsShown() and #visibleEntries() == 6 and detail:IsVisible() and not master.toggle.on
-    and tabButton("Aliases").label:GetAlpha() == 1, "its tab in the settings stays whole, so it can be switched on again there")
+    and tabButton("Settings").label:GetAlpha() == 1, "its tab in the settings stays whole, so it can be switched on again there")
 check(FamulusDB.profile.categories.aliases == false, "the switch is saved")
 mock.Click(entries[2])
 check(entries[2].sub:GetText() == ns.L.ui_paused_category:format(ns.L.area_aliases)
@@ -1155,20 +1206,116 @@ do -- Surfaces: the window's parts name their kind, and the skin in use draws th
         "another skin draws its own look at once and hides the old one, without /reload")
     UI.SetSkin("modern")
     check(not switch.looks.test.parts[1]:IsShown() and switch.looks.modern.knob:IsShown()
-        and switch.looks.modern.glow.parts[1]:IsShown() and chosen.looks.modern.fill.parts[1]:IsShown()
+        and switch.looks.modern.edge:IsShown() and switch.looks.modern.track.parts[1]:IsShown() and chosen.looks.modern.fill.parts[1]:IsShown()
         and not other.looks.modern.fill.parts[1]:IsShown(),
         "back in the first skin, each surface is as it was: the switch on, only the chosen entry on a card")
     UI.skins.test = nil
 end
 
 -- Pages and tabs.
-check(navButton("Settings").bar:IsShown(), "the chosen icon carries the accent stroke")
+check(navButton("Aliases").bar:IsShown(), "the chosen icon carries the accent stroke")
 mock.Click(navButton("Aliases"))
 check(#visibleEntries() == 0 and not detail:IsVisible() and window.scroll:IsShown(), "a page without settings shows cards of rows")
 mock.Advance(0.3)
 check(mock.CountOnUpdateFrames() == 0, "the sliding tab bar comes to rest")
-mock.Click(navButton("Settings"))
-check(tabButton("Aliases").selected, "a page remembers its tab")
+do
+    local UI = ns.UI
+    local filter = UI.Chip(window, function() end)
+    local toggle = UI.Toggle(window)
+    filter:Set("Filter", "search", false)
+    toggle:Set(false)
+    local switch = toggle.surface:Look()
+    check(toggle:GetWidth() == 34 and toggle:GetHeight() == 20 and switch.knob:GetWidth() == 13
+        and switch.track.parts[1]:GetHeight() == 17 and not switch.glow and switch.edge:GetWidth() == 15
+        and switch.edge.mockPoint[2] == switch.knob and #switch.parts == 4,
+        "the switch keeps its hit area and a one-unit edge follows the knob without a glow")
+    local status = UI.Status(window)
+    local function noop() end
+    status:Show()
+    UI.SetStatus(status, 460, "search", ns.L.ui_state_items, ns.L.ui_state_searching, nil, nil, true)
+    for _, code in ipairs(ns:GetLocaleCodes(true)) do
+        local strings = ns.locales[code]
+        for _, caption in ipairs({ strings.ui_state_post, strings.ui_state_reset, strings.ui_state_clear,
+            strings.ui_alias_new, strings.ui_off_enable }) do
+            UI.SetStatus(status, 460, "chest", strings.ui_exchange_empty, strings.ui_state_offer, caption, noop)
+            check(status.button:GetWidth() < status:GetWidth() - 32 and status.button.action == noop,
+                code .. " fits the empty-state action " .. caption)
+        end
+    end
+    local frames = #mock.frames
+    for _, accent in ipairs(UI.accents) do
+        ns:SetOption("general", "accent", accent)
+        UI.SetStatus(status, 460, "search", ns.L.ui_state_items, ns.L.ui_state_searching, nil, nil, true)
+        check(status.strip.animation:IsPlaying() and not status.button:IsShown() and not status.button.action
+            and not status.statusIcon:IsShown(), accent .. " replaces the action with a loading strip")
+        UI.SetStatus(status, 460, "search", ns.L.ui_state_no_hits, ns.L.ui_state_try_search, ns.L.ui_state_clear, noop)
+        check(not status.strip.animation:IsPlaying() and status.button:IsVisible() and status.statusIcon:IsShown(),
+            accent .. " stops the strip on completion")
+        filter:Set("Filter", "search", true)
+        toggle:Set(true, true)
+        mock.Advance(0.04)
+        local track = toggle.surface:Look().track
+        check(filter.lit.level > 0 and filter.lit.level < 1 and track.level > 0 and track.level < 1
+            and track.parts[1]:GetAlpha() == track.level
+            and mock.CountOnUpdateFrames() == 1, accent .. " shares one driver for filters and switches")
+        filter:Set("Filter", "search", false)
+        toggle:Set(false, true)
+        mock.Advance(0.2)
+        check(filter.lit.level == 0 and track.level == 0 and mock.CountOnUpdateFrames() == 0
+            and #mock.frames == frames, accent .. " reverses and rests without allocating any frames")
+    end
+    ns:SetOption("general", "accent", UI.accents[1])
+    filter:Hide()
+    status:Hide()
+    toggle:Hide()
+end
+do
+    local UI = ns.UI
+    local chat = #mock.chat
+    UI.Feedback("success", "ui_feedback_reset")
+    local bar = window.feedback
+    for _, accent in ipairs(UI.accents) do
+        ns:SetOption("general", "accent", accent)
+        UI.Feedback("info", "ui_feedback_unchanged")
+        check(window.feedback == bar and bar:IsVisible() and bar.text:GetText() == ns.L.ui_feedback_unchanged,
+            accent .. " reuses the visible feedback panel")
+    end
+    ns:SetOption("general", "accent", UI.accents[1])
+    local language = ns:GetOption("general", "language")
+    for _, code in ipairs({ "deDE", "esES", "frFR", "itIT", "enUS" }) do
+        ns:SetOption("general", "language", code)
+        check(bar.text:GetText() == ns.L.ui_feedback_unchanged and bar:GetWidth() > bar.text:GetWidth(),
+            code .. " refreshes visible feedback when the language changes")
+    end
+    ns:SetOption("general", "language", language)
+    local created, active = #mock.frames, mock.ActiveTimers()
+    check(bar.mockPoint[4] == UI.Options.SIDEBAR / 2 and bar.mockPoint[5] == 24 and bar:GetAlpha() == 0,
+        "feedback starts transparent above the bottom of the content")
+    for _, kind in ipairs({ "success", "info", "warning", "error" }) do
+        local previous = bar.timer
+        UI.Feedback(kind, "ui_feedback_save_failed")
+        check(bar.timer ~= previous and previous.cancelled and mock.ActiveTimers() == active and #mock.frames == created,
+            kind .. " replaces the last message without stacking timers or frames")
+    end
+    mock.Advance(0.25)
+    check(bar:GetAlpha() == 1 and mock.CountOnUpdateFrames() == 0 and #mock.chat == chat,
+        "feedback holds without frame updates or chat output")
+    mock.Advance(5.8)
+    check(bar:IsShown() and bar:GetAlpha() < 1 and bar:GetAlpha() > 0, "the error fades after six seconds")
+    UI.Feedback("success", "ui_feedback_reset")
+    mock.Advance(0.2)
+    check(bar:IsShown() and bar:GetAlpha() == 1, "a message can replace an outgoing fade")
+    mock.Advance(3.1)
+    check(not bar:IsShown() and not bar.timer and mock.CountOnUpdateFrames() == 0, "success fades and rests")
+    UI.Feedback("info", "ui_feedback_unchanged")
+    local timer = bar.timer
+    window:Hide()
+    check(not bar:IsShown() and timer.cancelled, "closing the window cancels the message")
+    window:Show()
+    mock.Advance(0.3)
+end
+mock.Click(tabButton("Settings"))
+check(tabButton("Settings").selected, "the settings tab opens on its own page")
 check(entries[2].chosen and detail.title:GetText() == ns.L.f_tooltipAliases, "and the tab its chosen entry")
 mock.Click(entries[1])
 
@@ -1182,23 +1329,40 @@ for _, language in ipairs({ "enUS", "esES", "frFR", "itIT", "deDE" }) do
         if button then
             mock.Click(button)
             check(navButton(ns.L[page]).selected, "page title for " .. page)
+            local id = ns.UI.Options.currentPage
+            local title = id == "about" and ns.L.ui_about_title or ns.L[page]
+            local cell = ({ chronicle = 0, aliases = 4, general = 5, about = 6 })[id]
+            check(window.area.artCell == cell and window.area.art:IsShown()
+                and window.area.art:GetHeight() == (id == "about" and 68 or 104),
+                "the header engraving fits " .. page .. " in " .. language)
+            check(window.area.name:GetText() == title and window.area.desc:GetText() == ns.L["area_" .. id .. "_desc"]
+                and window.area.symbol:IsShown() == (id == "about" or id == "general"),
+                "localized heading and icon for " .. page .. " in " .. language)
             local tabs = {}
             for _, tab in ipairs(window.tabs.buttons) do
                 if tab:IsShown() and window.tabs:IsShown() then
                     tabs[#tabs + 1] = tab
                 end
             end
+            if page == "cat_general" then
+                check(#tabs == 3 and not tabButton(ns.L.cat_general), "three global tabs in " .. language)
+            elseif page ~= "cat_about" then
+                local gear = tabs[#tabs]
+                check(gear.gear:IsShown() and gear.label:GetText() == ns.L.cat_general
+                    and gear.mockPoint[1] == "BOTTOMRIGHT", "settings gear on the right in " .. language)
+                mock.Click(gear)
+                local left = tabs[#tabs-1]
+                check(left.mockPoint[4] + left:GetWidth() + gear:GetWidth() + 16
+                    + window.resetButton:GetWidth() <= 892,
+                    "content tabs fit beside Reset and the gear in " .. language)
+            end
             if #tabs == 0 then
                 check(#visibleRows() > 0, "page " .. page .. " has rows")
             end
             for _, tab in ipairs(tabs) do
-                -- Left out like the campfire's page: its tidy entry would ask for the
-                -- friends list, which the campfire's own tests expect not to have come.
-                if tab.label:GetText() ~= ns.L.area_campfire then
-                    mock.Click(tab)
-                    check(#visibleRows() > 0 or (#visibleEntries() > 0 and detail.title:GetText() ~= ""),
-                        "tab " .. tab.label:GetText() .. " of " .. page .. " has rows or entries")
-                end
+                mock.Click(tab)
+                check(#visibleRows() > 0 or (#visibleEntries() > 0 and detail.title:GetText() ~= ""),
+                    "tab " .. tab.label:GetText() .. " of " .. page .. " has rows or entries")
             end
         end
     end
@@ -1227,8 +1391,43 @@ for _, category in ipairs(ns.categories) do
 end
 
 -- Search across pages.
+do
+    local UI, search = ns.UI, window.search
+    local function typeQuery(text)
+        search.edit.text = text
+        search.edit.scripts.OnTextChanged(search.edit, true)
+    end
+    typeQuery("k")
+    typeQuery("kon")
+    typeQuery("kontext")
+    mock.Advance(0.04)
+    check(UI.Options.searchText == "" and search.clear:IsShown(), "fast typing updates controls before building results")
+    mock.Advance(0.05)
+    check(UI.Options.searchText == "kontext", "only the latest typed query takes effect")
+    typeQuery("  nächste  ")
+    search.edit.scripts.OnEnterPressed(search.edit)
+    check(UI.Options.searchText == "nächste", "Enter applies a trimmed query immediately")
+    typeQuery("later")
+    search.edit.scripts.OnEscapePressed(search.edit)
+    mock.Advance(0.12)
+    check(UI.Options.searchText == "" and not search.clear:IsShown(), "Escape cancels rather than reviving a queued query")
+    typeQuery("delayed")
+    mock.Click(navButton("Über"))
+    mock.Advance(0.1)
+    check(UI.Options.searchText == "" and search.edit:GetText() == "", "navigation cancels a pending first keystroke")
+    local colored = UI.Colored("classMAGE", "Mage")
+    check(UI.Highlight(colored, "ma") == colored, "class colour markup stays intact")
+    check(UI.Highlight("Öl Öl", "öl") == UI.Colored("accent", "Öl") .. " " .. UI.Colored("accent", "Öl")
+        and UI.Highlight("50%+", "%+") == "50" .. UI.Colored("accent", "%+"), "search marks literal and repeated Unicode hits")
+end
 window.search.edit:SetText("kontextm")
-check(window.area.name:GetText() == "Suche" and #visibleRows() >= 1, "search finds the context menu feature in German")
+window.search.clear.scripts.OnEnter(window.search.clear)
+check(ns.UI.tip.text:GetText() == ns.L.ui_state_clear, "the search clear button names its action")
+window.search.clear.scripts.OnLeave(window.search.clear)
+check(window.area.artCell == 7 and window.area.art:GetHeight() == 68,
+    "search replaces the page engraving with the compact lens")
+check(window.area.name:GetText() == "Suche" and window.area.symbol:IsShown() and not window.area.icon:IsShown()
+    and #visibleRows() >= 1, "search shows its own heading and finds the context menu feature in German")
 check(window.search.clear:IsShown(), "the search field offers a clear button while it has text")
 local tabsShown = false
 for _, button in ipairs(window.tabs.buttons) do
@@ -1242,9 +1441,13 @@ for _, frame in ipairs(mock.frames) do
         firstCard = firstCard or frame
     end
 end
-check(firstCard and firstCard.title:GetText() == "Einstellungen  ·  Aliase", "hits are grouped by where they live: " .. tostring(firstCard and firstCard.title:GetText()))
+check(firstCard and firstCard.title:GetText() == "Aliase  ·  Einstellungen", "hits are grouped by where they live: " .. tostring(firstCard and firstCard.title:GetText()))
 window.search.edit:SetText("zzzz")
-check(#visibleRows() == 0, "search with no hit shows no rows")
+check(#visibleRows() == 0 and window.offNotice:IsVisible() and window.offNotice.button.label:GetText() == ns.L.ui_state_clear,
+    "search with no hit offers to clear the query in the current language")
+mock.Click(window.offNotice.button)
+check(window.search.edit:GetText() == "" and not window.offNotice:IsShown(), "the search action restores the previous page")
+window.search.edit:SetText("zzzz")
 mock.Click(window.search.clear)
 check(window.search.edit:GetText() == "" and navButton("Über").selected, "the clear button empties the field and returns to the page")
 check(not window.search.clear:IsShown(), "and disappears again")
@@ -1252,9 +1455,8 @@ check(not window.search.clear:IsShown(), "and disappears again")
 -- Reset.
 ns:SetOption("general", "language", "enUS")
 mock.Advance(0.1)
-mock.Click(navButton("Settings"))
-mock.Click(tabButton("Aliases"))
-check(tabButton("Aliases").selected, "back on Settings › Aliases")
+openSettings("Aliases")
+check(tabButton("Settings").selected, "back on Aliases › Settings")
 enable("chatAliases", false)
 enable("tooltipAliases", false)
 enable("liveFeed", false)
@@ -1262,30 +1464,81 @@ mock.Advance(0.1)
 mock.Click(window.resetButton)
 mock.Advance(0.1)
 check(ns:GetOption("tooltipAliases", "enabled") == false, "the first click on reset changes nothing")
-check(window.resetButton.label:GetText() == "Really reset?", "it asks for confirmation instead")
+check(window.prompt:IsVisible() and window.prompt.titleKey == "ui_reset_confirm", "reset asks before changing settings")
 mock.Advance(4.1)
-check(window.resetButton.label:GetText() == "Reset", "the question goes away by itself")
-mock.Click(window.resetButton)
-mock.Click(tabButton("General"))
+check(window.prompt:IsVisible(), "confirmation waits for a decision")
+mock.Click(window.prompt.keep)
 mock.Click(tabButton("Aliases"))
-check(window.resetButton.label:GetText() == "Reset", "and when the tab is left")
+mock.Click(tabButton("Settings"))
+check(not window.prompt:IsShown(), "cancel closes the dialog")
 mock.Click(window.resetButton)
-mock.Click(window.resetButton)
+mock.Click(window.prompt.discard)
 mock.Advance(4.1)
 check(ns.features.chatAliases.enabled and ns.features.tooltipAliases.enabled, "the second click puts the tab back to defaults")
 check(window.resetButton.disabled and window.resetButton.label:GetText() == "Reset", "after which reset is greyed out")
 check(ns:GetOption("liveFeed", "enabled") == false, "other pages are left alone")
 enable("liveFeed")
 
--- Aliases page: only the list; where aliases show is in Settings › Aliases.
+-- Aliases page: only the list; where aliases show is in Aliases › Settings.
 mock.Click(navButton("Aliases"))
-check(navButton("Aliases").selected and not tabButton("Names"), "the aliases page is the list alone, without tabs")
+check(navButton("Aliases").selected and tabButton("Aliases").selected, "the aliases sidebar entry returns to the list")
 check(not window.resetButton:IsShown(), "the list has no reset: aliases are data")
 local aliasRows = visibleRows()
 check(#aliasRows == 2, "the list tab shows the input row and an empty hint (got " .. #aliasRows .. ")")
 local editor = aliasRows[1].editor
+mock.Click(aliasRows[2].button)
+check(editor.name.edit:HasFocus(), "the empty list leads to the first alias field")
+editor.name.edit:ClearFocus()
 check(editor ~= nil and editor:IsVisible() and aliasRows[2].item.kind == "info", "the input row comes before the hint")
 check(editor.name.placeholder:GetText() == "Character or BattleTag#1234" and editor.save.label:GetText() == "Save", "the input row is labelled")
+do
+    local search = window.search
+    check(search:GetHeight() == 28 and editor.name:GetHeight() == 28 and editor.save:GetHeight() == 28,
+        "search, editor and action share a 28 pixel height")
+    local reaction = ns.UI.ReactionButton(window, 24, 14)
+    reaction:Set("cheer", true)
+    reaction.scripts.OnMouseDown(reaction)
+    check(reaction.hover.token == "pressed", "reactions darken while pressed")
+    reaction.scripts.OnMouseUp(reaction)
+    check(reaction.hover.token == "hover" and reaction.hover.level == 0 and reaction.lit,
+        "release outside a reaction clears the press and keeps the reaction")
+    reaction:Hide()
+    local action = ns.UI.Button(window, function() end)
+    local border = action.ground:Look().border
+    action.ground:Set("chosen")
+    action.scripts.OnEnter(action)
+    check(border.token == "buttonHover", "a selected action has an accent edge on hover")
+    action.scripts.OnMouseDown(action)
+    action:SetDisabled(true)
+    check(border.token == "accentLine", "disabling a pressed button restores its selection")
+    action.scripts.OnEnter(action)
+    check(border.token == "accentLine" and action:GetAlpha() == ns.UI.disabledAlpha, "disabled buttons ignore hover and stay legible")
+    action:SetDisabled(false)
+    action:SetTone("danger")
+    action.scripts.OnEnter(action)
+    check(border.token == "danger", "danger actions keep their own edge on hover")
+    action.scripts.OnLeave(action)
+    check(border.token == "accentLine", "a destructive action restores its selection on leave")
+    action:SetTone("danger", true)
+    check(border.token == "danger", "confirmation stays red when the pointer leaves")
+    action:Hide()
+    check(search.ground:Look().fill.token == "input" and editor.name.ground:Look().fill.token == "input"
+        and editor.alias.ground:Look().border.token == "inputBorder"
+        and editor.name:GetWidth() + editor.alias:GetWidth() + editor.save:GetWidth() + 2 * ns.UI.space.action == aliasRows[1]:GetWidth()
+        and aliasRows[1]:GetHeight() == editor:GetHeight() + 16
+        and ns.UI.Options.cards[1].formDivider:IsVisible() and ns.UI.Options.cards[1].shape.state == "none",
+        "the alias form spans the window ground with room above the bottom rule")
+    search.edit.scripts.OnEnter(search.edit)
+    check(search.ground:Look().border.token == "inputHover" and search.ground:Look().tint.token == "hover",
+        "hover lights both the field and the edge")
+    search.edit:SetFocus()
+    search.edit.scripts.OnLeave(search.edit)
+    check(search.ground:Look().border.token == "accent" and search.ground:Look().tint.token == "accent",
+        "the focused field keeps its tint after the mouse leaves")
+    search.edit:ClearFocus()
+    check(search.ground:Look().border.token == "inputBorder" and search.ground:Look().tint.token == "clear",
+        "losing focus restores the window field")
+end
 check(navButton("Aliases").count:GetText() ~= "" and not navButton("Aliases").pill:IsShown(), "the sidebar card shows its count, not OFF")
 -- The master switches, each first on its main feature's tab in the settings.
 do
@@ -1300,9 +1553,9 @@ for _, entry in ipairs(generalItems) do
     switchOnGeneral = switchOnGeneral or itemOf(entry).section == "categories"
 end
 check(#generalItems == 3 and not switchOnGeneral, "settings › general keeps the addon's own settings, no master switches")
--- Each main feature's tab starts with its switch (checked for Settings › Chronicle and
+-- Each main feature's tab starts with its switch (checked for Chronicle › Settings and
 -- Campfire with their own tests: the latter would ask for the friends list here).
-mock.Click(tabButton("Aliases"))
+openSettings("Aliases")
 local switch = visibleEntries()[1]
 mock.Click(switch.switch)
 mock.Advance(0.1)
@@ -1313,23 +1566,37 @@ check(not window.resetButton.disabled, "and makes its tab resettable")
 mock.Click(navButton("Aliases"))
 check(window.offNotice:IsShown() and #visibleRows() == 0 and #visibleEntries() == 0 and window.offNotice.text:GetText():find("Aliases", 1, true),
     "its page shows only the notice")
+check(window.offNotice.label:GetText() == "Aliases are switched off."
+    and window.offNotice.desc:GetText() == ns.L.ui_off_aliases_desc and window.offNotice.mockPoint[3] < -80,
+    "the disabled heading includes the state, explains the feature and sits lower")
+window.search.edit:SetText("chat")
+do
+    local cards = ns.UI.Options.cards
+    check(not cards[1].searchDivider and cards[2].searchDivider:IsVisible()
+        and cards[2].searchDivider:GetAlpha() == 0.15, "search separates adjacent groups with a subtle accent rule")
+end
 window.search.edit:SetText("context m")
+check(not ns.UI.Options.cards[2].searchDivider:IsVisible(), "a single group has no trailing divider")
 check(#visibleRows() == 1 and visibleRows()[1].disabled, "search still finds a switched-off feature in the settings, greyed out")
 window.search.edit:SetText("aliases")
 check(visibleRows()[1] and visibleRows()[1].item.section == "categories", "and its master switch")
 window.search.edit:SetText("")
 mock.Click(window.offNotice.button)
-check(navButton(ns.L.cat_general).selected and tabButton(ns.L.area_aliases).selected and not window.offNotice:IsShown(),
+check(navButton(ns.L.area_aliases).selected and tabButton(ns.L.cat_general).selected and not window.offNotice:IsShown(),
     "the notice's button opens settings › aliases, where its master switch is")
 mock.Click(window.resetButton)
-mock.Click(window.resetButton)
+mock.Click(window.prompt.discard)
 mock.Advance(0.1)
 check(ns:IsCategoryEnabled("aliases") and ns:GetOption("general", "language") == "enUS",
     "reset there switches the main feature back on; the language, on a tab of its own, stays")
+check(window.feedback.key == "ui_feedback_reset", "only a confirmed reset reports success")
 end
 mock.Click(navButton("Aliases"))
 mock.Click(editor.save)
 check(ns.AliasService.Count() == 0 and mock.focus == editor.name.edit, "saving without a name asks for the name")
+check(editor.name.ground:Look().border.token == "danger" and editor.name.errorText:IsShown()
+    and editor.errorHeight > 0 and ns.UI.Options.cards[1]:GetHeight() == editor:GetHeight() + editor.errorHeight + 16,
+    "validation pushes the alias divider below the error even while focused")
 editor.name.edit:SetText("Jaina Proudmoore")
 editor.name.edit.scripts.OnEnterPressed(editor.name.edit)
 check(mock.focus == editor.alias.edit, "Enter in the name field moves on to the alias")
@@ -1339,6 +1606,8 @@ editor.alias.edit:SetText("Anna")
 editor.alias.edit.scripts.OnEnterPressed(editor.alias.edit)
 mock.Advance(0.1)
 check(ns.AliasService.Get("Jaina Proudmoore") == "Anna", "Enter in the alias field saves")
+check(editor.errorHeight == 0 and not editor.alias.errorText:IsShown() and not editor.name.errorText:IsShown(),
+    "correcting the inputs removes both errors and their space")
 check(editor.name.edit:GetText() == "" and editor.alias.edit:GetText() == "", "and empties the input row")
 aliasRows = visibleRows()
 check(#aliasRows == 2 and aliasRows[2].item.kind == "alias" and aliasRows[2].label:GetText() == "Anna" and aliasRows[2].desc:GetText() == "Jaina Proudmoore",
@@ -1347,21 +1616,100 @@ check(aliasRows[2].initial:GetText() == "A" and aliasRows[2].avatar:IsShown(), "
 ns.AliasService.Set("Thrall", "Boss")
 mock.Advance(0.1)
 check(#visibleRows() == 3, "an alias set elsewhere shows up while the window is open")
+do
+    local remove = aliasRows[2].remove
+    local edge = remove.ground:Look().border
+    check(edge.token == "buttonBorder", "alias removal has a neutral resting edge")
+    remove.scripts.OnEnter(remove)
+    check(edge.token == "danger", "alias removal turns red on hover")
+    remove.scripts.OnLeave(remove)
+    check(edge.token == "buttonBorder", "alias removal returns to neutral on leave")
+end
 mock.Click(aliasRows[2])
 check(editor.name.edit:GetText() == "Jaina Proudmoore" and editor.alias.edit:GetText() == "Anna" and mock.focus == editor.alias.edit,
     "clicking an alias loads it into the input row")
+check(window.feedback.key == "ui_feedback_alias_saved", "the first save shows the alias confirmation")
+do
+    check(editor.alias.edit.highlighted and not editor:Changed(), "editing selects the saved alias without dirtying it")
+    editor.alias.edit.scripts.OnTabPressed(editor.alias.edit)
+    check(mock.focus == editor.name.edit, "Tab wraps to the name")
+    mock.state.shift = true
+    editor.name.edit.scripts.OnTabPressed(editor.name.edit)
+    mock.state.shift = nil
+    check(mock.focus == editor.alias.edit, "Shift-Tab goes back to the alias")
+    editor.alias.edit:SetText("Draft")
+    mock.Click(tabButton("Settings"))
+    mock.Click(navButton("Chronicle"))
+    window.search.edit:SetText("Jaina")
+    check(ns.UI.Options.cards[1].title:GetText() == "Aliases", "matching page and tab labels appear once")
+    mock.Click(window.search.clear)
+    mock.Click(navButton("Aliases"))
+    check(editor.alias.edit:GetText() == "Draft" and editor:Changed(), "alias draft survives settings, navigation and search")
+    ns:EditAlias("Thrall")
+    local prompt = window.prompt
+    check(prompt:IsVisible() and prompt.areas:GetText() == "Aliases" and editor.alias.edit:GetText() == "Draft",
+        "opening a different alias protects the first draft")
+    prompt.scripts.OnKeyDown(prompt, "ESCAPE")
+    check(not prompt:IsShown() and editor:Changed(), "Escape dismisses the draft prompt safely")
+    mock.Click(window.close)
+    check(prompt:IsVisible() and prompt.closing and not editor.alias.edit:HasFocus(), "closing asks before dropping edits")
+    local oldLanguage, oldAccent = ns:GetOption("general", "language"), ns:GetOption("general", "accent")
+    for i, language in ipairs(ns:GetLocaleCodes()) do
+        ns:SetOption("general", "language", language)
+        ns:SetOption("general", "accent", ns.UI.accents[i])
+        mock.Advance(0.1)
+        check(prompt:IsVisible() and prompt.areas:GetText() == ns.L.area_aliases
+            and prompt.keep.label:GetText() == ns.L.ui_draft_keep and prompt.discard.label:GetText() == ns.L.ui_draft_close
+            and prompt.keep:GetParent():GetWidth() <= window:GetWidth()
+            and prompt.keep:GetParent():GetHeight() <= window:GetHeight()
+            and prompt.keep:GetWidth() + prompt.discard:GetWidth() + 10 <= prompt.keep:GetParent():GetWidth() - 44,
+            language .. " redraws the open draft prompt with enough room for both actions")
+    end
+    ns:SetOption("general", "language", oldLanguage)
+    ns:SetOption("general", "accent", oldAccent)
+    mock.Advance(0.1)
+    prompt.scripts.OnKeyDown(prompt, "ENTER")
+    check(prompt:IsVisible() and editor:Changed(), "Enter cannot confirm discard")
+    mock.Click(prompt.keep)
+    check(window:IsVisible() and editor.alias.edit:GetText() == "Draft", "keep editing retains the original input")
+    mock.Click(editor.cancel)
+    check(not editor:Changed() and editor.alias.edit:GetText() == "" and ns.AliasService.Get("Jaina Proudmoore") == "Anna",
+        "cancelling an alias leaves the saved value intact")
+    ns:EditAlias("Jaina Proudmoore")
+end
+editor.alias.edit:SetText("|||")
+mock.Click(editor.save)
+check(editor.alias.problem and editor.alias.edit:GetText() == "|||" and ns.AliasService.Get("Jaina Proudmoore") == "Anna",
+    "an alias that cleans to nothing cannot delete the old alias")
+editor.alias.edit:SetText("Anna")
+mock.Click(editor.save)
+check(window.feedback.key == "ui_feedback_unchanged" and editor.alias.edit:GetText() == "Anna",
+    "an unchanged alias stays available for editing")
 editor.alias.edit:SetText("Annie")
 mock.Click(editor.save)
+check(window.feedback.key == "ui_feedback_alias_changed", "edits have a distinct confirmation")
 mock.Advance(0.1)
 check(ns.AliasService.Get("Jaina Proudmoore") == "Annie" and ns.AliasService.Count() == 2, "saving then changes that alias")
 window.search.edit:SetText("annie")
+do
+    local saved = ns:GetOption("general", "accent")
+    window.search.edit:SetText("nNi")
+    for _, accent in ipairs(ns.UI.accents) do
+        ns:SetOption("general", "accent", accent)
+        mock.Advance(0.1)
+        check(visibleRows()[1].label:GetText() == "A" .. ns.UI.Colored("accent", "nni") .. "e",
+            accent .. " repaints a partial alias hit without changing the spelling")
+    end
+    ns:SetOption("general", "accent", saved)
+    window.search.edit:SetText("annie")
+end
 check(#visibleRows() == 1 and visibleRows()[1].item.kind == "alias", "search finds an alias")
 window.search.edit:SetText("proudm")
 check(#visibleRows() == 1, "and a character name")
 mock.Click(navButton("Chronicle"))
 window.search.edit:SetText("proudm")
 mock.Click(visibleRows()[1])
-check(window.search.edit:GetText() == "" and navButton("Aliases").selected and not tabButton("Names") and editor.alias.edit:GetText() == "Annie",
+check(window.search.edit:GetText() == "" and navButton("Aliases").selected and tabButton("Aliases").selected and editor.alias.edit:GetText() == "Annie",
     "clicking the hit opens it on the aliases page")
 local annieRow
 for _, row in ipairs(visibleRows()) do
@@ -1370,8 +1718,21 @@ for _, row in ipairs(visibleRows()) do
     end
 end
 mock.Click(annieRow.remove)
+check(window.feedback.key == "ui_feedback_alias_removed", "removing an alias reports the change")
 mock.Advance(0.1)
 check(ns.AliasService.Get("Jaina Proudmoore") == nil and #visibleRows() == 2, "the remove button deletes the alias")
+check(window.feedback.text:GetText():find("Annie", 1, true), "undo names the removed alias")
+mock.Click(window.feedback.button)
+mock.Advance(0.1)
+check(ns.AliasService.GetOwn("Jaina Proudmoore") == "Annie" and not window.feedback.button:IsShown(), "undo restores the alias once")
+for _, row in ipairs(visibleRows()) do
+    if row.item.kind == "alias" and row.item.entry.alias == "Annie" then mock.Click(row.remove) end
+end
+mock.Advance(9)
+check(window.feedback:IsVisible() and window.feedback.undo, "undo outlasts ordinary feedback")
+mock.Advance(1.5)
+check(not window.feedback:IsShown() and not window.feedback.undo and not ns.AliasService.GetOwn("Jaina Proudmoore"),
+    "expiry releases the undo callback and leaves the alias removed")
 editor:Load("", "")
 -- A BattleTag in the name field makes it an alias for the whole account.
 mock.state.bnFriends = { { battleTag = "Anna#1234", games = {} } }
@@ -1397,6 +1758,9 @@ mock.Click(visibleRows()[2].remove)
 mock.Advance(0.1)
 check(ns.AliasService.Count() == 1 and FamulusDB.accountAliases == nil and ns:CountRegisteredEvents() == journeyEvents, "the remove button deletes the account's alias")
 mock.state.bnFriends = nil
+mock.Click(window.feedback.button)
+check(ns.AliasService.Get("Jaina Proudmoore") == "Anna", "undo restores offline account links")
+ns.AliasService.Set("Anna#1234", nil)
 editor:Load("", "")
 -- From the context menu: the window opens on the list with the name filled in.
 mock.Click(navButton("Chronicle"))
@@ -1408,7 +1772,7 @@ check(window:IsShown() and navButton("Aliases").selected and editor:IsVisible(),
 check(editor.name.edit:GetText() == "Varian Wrynn" and editor.alias.edit:GetText() == "" and mock.focus == editor.alias.edit,
     "with the character filled in and the cursor in the alias field")
 mock.OpenMenu("MENU_UNIT_PLAYER", { name = "Thrall" })[2].click()
-check(editor.name.edit:GetText() == "Thrall" and editor.alias.edit:GetText() == "Boss", "\"Change alias\" brings the current alias along")
+check(editor.name.edit:GetText() == "Thrall" and editor.alias.edit:GetText() == "Boss", "\"Edit alias\" brings the current alias along")
 editor:Load("", "")
 editor:ClearFocus()
 ns.AliasService.Set("Thrall", nil)
@@ -1447,6 +1811,10 @@ ns:SetOption("general", "language", "auto")
 mock.Advance(0.1)
 mock.Click(tabButton("Language & time"))
 local languageRows = visibleEntries()
+check(languageRows[1].sub:GetText() == ns.L.g_language_short
+    and languageRows[2].sub:GetText() == ns.L.g_timeFormat_short
+    and languageRows[3].sub:GetText() == ns.L.g_dateFormat_short,
+    "language and time entries resolve their own summaries")
 local languageIcons = {}
 for index, entry in ipairs(languageRows) do
     languageIcons[index] = entry.entry.item.icon
@@ -1461,10 +1829,21 @@ check(detail.title:GetText() == "Language" and detail.dropdown:IsShown() and not
     "chosen, the detail offers the dropdown and names the default")
 mock.Click(detail.dropdown.open)
 mock.Advance(0.05)
+check(detail.dropdown:GetHeight() == 28 and detail.dropdown.ground.state == "focus",
+    "the open dropdown keeps the field focused")
 local picked = false
 for _, frame in ipairs(mock.frames) do
     if frame.value == "enUS" and frame.check and frame:IsVisible() then
+        local popup = ns.UI.menu
+        check(popup.rows[1].icon:IsShown() and popup.rows[2].divider:IsShown(),
+            "automatic language choice is separate from the named languages")
+        check(popup:GetAlpha() > 0 and popup:GetAlpha() < 1, "the menu fades in")
+        local current = popup.rows[1]
+        check(current.check:IsShown() and current.selected.level == 1 and frame.selected.level == 0,
+            "only the current choice has a check and a tinted row")
         mock.Click(frame)
+        check(detail.dropdown.ground.state ~= "focus" and popup:GetAlpha() == 1 and not popup:IsShown(),
+            "choosing a value during the fade releases the field and resets the shared menu")
         picked = true
         break
     end
@@ -1473,6 +1852,67 @@ check(picked and ns:GetOption("general", "language") == "enUS", "dropdown change
 mock.Advance(0.1)
 check(not window.resetButton.disabled, "a changed setting makes the tab resettable")
 ns:SetOption("general", "language", "auto")
+
+-- Floating controls use the scaled owner's space and reuse rows across schemes.
+do
+    local UI, menu = ns.UI, ns.UI.menu
+    local owner = UI.Dropdown(window)
+    local y = 25
+    function owner:GetCenter() return 500, y end
+    function owner:GetEffectiveScale() return 0.8 end
+    local values = {}
+    for i = 1, 60 do
+        values[i] = { value = i, text = i == 60 and string.rep("Long ", 24) or tostring(i) }
+    end
+    local picked, accent = false, ns:GetOption("general", "accent")
+    local function choose() picked = true end
+    local frames
+    for _, scheme in ipairs(UI.accents) do
+        ns:SetOption("general", "accent", scheme)
+        UI.OpenMenu(owner, values, 60, choose)
+        check(menu.mockPoint[1] == "BOTTOMRIGHT" and menu.scale == 0.8 and menu:GetWidth() == 420
+            and menu.scroll.track:IsShown() and menu.scroll:GetVerticalScroll() > 0
+            and menu.rows[60].check:IsShown(), scheme .. " opens upward with the current long choice in view")
+        local row = menu.rows[60]
+        row.text.mockTruncated = true
+        row.scripts.OnEnter(row)
+        mock.Advance(0.20)
+        check(UI.tip:IsVisible() and UI.tip.text:GetText() == values[60].text and UI.tip.text:GetWidth() <= 294,
+            scheme .. " wraps the entire clipped label")
+        row.text.mockTruncated = nil
+        menu.scripts.OnKeyDown(menu, "W")
+        check(menu.mockPropagate and menu:IsShown(), "other keys reach the game")
+        menu.scripts.OnKeyDown(menu, "ESCAPE")
+        check(not menu:IsShown() and not menu.catcher:IsShown() and not menu.scripts.OnKeyDown
+            and not menu.mockPropagate and not picked and not UI.tip:IsShown() and window:IsShown(),
+            scheme .. " Escape dismisses just the popup")
+        frames = frames or #mock.frames
+        check(frames == #mock.frames, "reopening the menu reuses its rows and tooltip")
+    end
+    ns:SetOption("general", "accent", accent)
+    y = 1340
+    mock.state.inCombat = true
+    UI.OpenMenu(owner, { values[1] }, 1, choose)
+    check(menu.mockPoint[1] == "TOPRIGHT" and not menu.scroll.track:IsShown()
+        and not menu.scripts.OnKeyDown and not menu.rows[2]:IsShown(), "combat menu leaves the keyboard alone")
+    mock.Click(menu.catcher, "RightButton")
+    mock.state.inCombat = false
+    check(not picked and not menu:IsShown(), "outside click dismisses without selecting")
+    mock.Advance(0.3)
+    local active = mock.ActiveTimers()
+    owner.tip = "Example"
+    UI.ShowTip(owner, "Short visit")
+    mock.Advance(0.08)
+    check(not UI.tip:IsShown(), "passing over a control does not flash its explanation")
+    UI.HideTip(owner)
+    check(mock.ActiveTimers() == active, "leaving cancels the explanation timer")
+    UI.ShowTip(owner, "Longer visit")
+    mock.Advance(0.2)
+    check(UI.tip:IsVisible() and UI.tip.mockPoint[1] == "TOP" and UI.tip.scale == 0.8
+        and UI.tip.note:GetText() == "Longer visit", "near the top, the explanation opens below its owner")
+    UI.HideTip(owner)
+    owner:Hide()
+end
 
 -- Time and date format: the clock and the order of a date, each shown by an example.
 do
@@ -1545,7 +1985,7 @@ do
     end
     check(table.concat(orders, " ") == "2026-11-19 19.11.2026 11/19/2026 19/11/2026", "four orders to choose from: " .. table.concat(orders, " "))
     mock.Click(window.resetButton)
-    mock.Click(window.resetButton)
+    mock.Click(window.prompt.discard)
     mock.Advance(4.1)
     check(ns:GetOption("general", "timeFormat") == "24h" and ns:GetOption("general", "dateFormat") == "auto", "reset brings back 24 hours and the language's order")
     mock.Click(visibleEntries()[1])
@@ -1554,26 +1994,60 @@ end
 -- Settings: appearance tab.
 mock.Click(tabButton("Appearance"))
 local looks = visibleEntries()
-check(#looks == 4 and looks[1].value:IsShown() and looks[2].dot:IsShown() and looks[3].toggle:IsShown() and looks[4].value:IsShown(),
-    "look, colour scheme, sparks and window size")
+check(#looks == 5 and looks[1].value:IsShown() and looks[2].dot:IsShown() and looks[4].toggle:IsShown() and looks[5].value:IsShown(),
+    "look, colour scheme, font, sparks and window size")
+do
+    local entry = looks[1]
+    check(entry.sub:GetText() == ns.L.g_skin_short and detail.desc:GetText() == ns.L.g_skin_desc
+        and looks[2].sub:GetText() == ns.L.g_accent_short and looks[5].sub:GetText() == ns.L.g_windowScale_short,
+        "appearance entries use short summaries without changing the full description")
+    local original = entry.entry.item.summaryKey
+    entry.entry.item.summaryKey = "g_skin"
+    ns.UI.Options.RefreshSplit(false)
+    local top = looks[2].mockPoint[5]
+    entry.entry.item.summaryKey = "g_skin_desc"
+    ns.UI.Options.RefreshSplit(false)
+    check(entry.sub:GetStringHeight() == 28 and entry:GetHeight() > 56 and looks[2].mockPoint[5] < top
+        and entry.switch:GetHeight() == entry:GetHeight(), "a two-line summary moves the next entry and grows the hit area")
+    entry.entry.item.summaryKey = original
+    ns.UI.Options.RefreshSplit(false)
+end
 mock.Click(looks[2])
 check(looks[2].chosen and detail.swatches:IsShown() and not detail.pills[1]:IsShown(), "the colour scheme shows its swatches in the detail")
 check(window.themeButton == nil and ns.UI.colors.card[1] < 0.3, "the window is dark and has no light version")
 
+do
+    mock.Click(looks[3])
+    check(looks[3].label:GetText() == ns.L.g_font and detail.dropdown.text:GetText() == "Open Sans"
+        and ns.UI.fonts.regular:find("OpenSans-Regular.ttf", 1, true), "Open Sans is the default family")
+    mock.Click(detail.dropdown.open)
+    mock.Click(ns.UI.menu.rows[2])
+    mock.Advance(0.1)
+    check(ns:GetOption("general", "font") == "inter" and looks[3].value:GetText() == "Inter"
+        and looks[1].label.font:find("Inter-Medium.ttf", 1, true)
+        and window.search.edit.font:find("Inter-", 1, true), "the font menu updates labels and inputs in place")
+    mock.Click(detail.dropdown.open)
+    mock.Click(ns.UI.menu.rows[1])
+    mock.Advance(0.1)
+    check(not (FamulusDB.profile.general or {}).font and looks[1].label.font:find("OpenSans-Medium.ttf", 1, true),
+        "returning to Open Sans clears the profile override")
+    mock.Click(looks[2])
+end
+
 -- Fonts load lazily: a string waits on the game's font, then switches and is redrawn.
-local inter = ns.UI.fonts.regular
-mock.unloadedFonts[inter] = true
-ns.UI.fontLoaded[inter] = nil -- as on a fresh login
+local defaultFont = ns.UI.fonts.regular
+mock.unloadedFonts[defaultFont] = true
+ns.UI.fontLoaded[defaultFont] = nil -- as on a fresh login
 local timersBeforeFont = mock.ActiveTimers()
 local lazy = ns.UI.Text(window, 13)
 check(lazy.font == STANDARD_TEXT_FONT and mock.ActiveTimers() == timersBeforeFont + 1, "a font not loaded yet shows the game's font and asks again")
-check(ns.UI.fontLoaded[inter] == false, "the self-test learns that the window waits for the font")
-mock.unloadedFonts[inter] = nil
+check(ns.UI.fontLoaded[defaultFont] == false, "the self-test learns that the window waits for the font")
+mock.unloadedFonts[defaultFont] = nil
 local setsBefore = lazy.fontSets
 mock.Advance(0.6)
-check(lazy.font == inter and lazy.fontSize == 13 and lazy.fontSets == setsBefore + 3, "once loaded, the string switches and is redrawn")
+check(lazy.font == defaultFont and lazy.fontSize == 13 and lazy.fontSets == setsBefore + 3, "once loaded, the string switches and is redrawn")
 mock.Advance(1)
-check(ns.UI.fontLoaded[inter] == true and lazy.fontSets == setsBefore + 3, "and the retries stop")
+check(ns.UI.fontLoaded[defaultFont] == true and lazy.fontSets == setsBefore + 3, "and the retries stop")
 local lilac
 for _, dot in ipairs(detail.swatches.dots) do
     if dot.value == "lilac" then
@@ -1596,14 +2070,94 @@ local function channelsValid(color)
 end
 local schemesComplete = true
 do
+    local function linear(c)
+        return c <= 0.04045 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
+    end
+    local function luminance(rgb)
+        return 0.2126 * linear(rgb[1]) + 0.7152 * linear(rgb[2]) + 0.0722 * linear(rgb[3])
+    end
     for _, accent in ipairs(ns.UI.accents) do
         ns:SetOption("general", "accent", accent)
         local colors = ns.UI.colors
         for _, token in ipairs({ "window", "sidebar", "card", "text", "textMuted", "accent", "accent2", "onAccent", "accentGlow", "accentEdge", "sunken", "sheen" }) do
             schemesComplete = schemesComplete and colors[token] ~= nil and channelsValid(colors[token])
         end
-        -- Text must stand out from its ground.
-        schemesComplete = schemesComplete and math.abs(colors.text[2] - colors.card[2]) > 0.6
+        -- Composite translucent layers in drawing order before converting to linear light.
+        local function over(fg, bg, opacity)
+            local a = (fg[4] or 1) * (opacity or 1)
+            local result = {}
+            for i = 1, 3 do result[i] = fg[i] * a + bg[i] * (1 - a) end
+            return result
+        end
+        local function contrast(token, bg, state, minimum, opacity)
+            local a, b = luminance(over(colors[token], bg, opacity)), luminance(bg)
+            local ratio = (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
+            check(ratio >= minimum, ("%s %s on %s: %.2f (target %.1f)"):format(accent, token, state, ratio, minimum))
+        end
+        local selected = over(colors.rowSelected, colors.card)
+        local chip = over(colors.accentSoft, colors.control)
+        for state, bg in pairs({ window = colors.window, sidebar = colors.sidebar, card = colors.card,
+            control = colors.control, selected = selected, hover = over(colors.hover, colors.control) }) do
+            for _, token in ipairs({ "text", "textDim", "textMuted", "accent", "success", "warning", "danger" }) do
+                contrast(token, bg, state, 4.5)
+            end
+            contrast("title", bg, state, 3)
+        end
+        for _, name in ipairs({ "input", "inputCard" }) do contrast("inputHint", colors[name], name, 4.5) end
+        contrast("accent", over(colors.accentSoft, over(colors.cardHover, colors.board)), "matched stock", 4.5)
+        contrast("textMuted", colors.board, "out of reach", 4.5, ns.UI.disabledAlpha)
+        contrast("listHeading", colors.window, "list header", 4.5)
+        contrast("text", over(colors.hover, chip), "hovered chip", 4.5)
+        contrast("accent", over(colors.hover, chip), "chip icon", 3)
+        contrast("secondaryInk", over(colors.hover, colors.control), "secondary action", 4.5)
+        for _, token in ipairs({ "textDim", "textMuted", "secondaryInk" }) do
+            contrast(token, colors.control, "disabled control", 3, ns.UI.disabledAlpha)
+        end
+        for _, face in ipairs({ "primaryFace", "primaryEnd" }) do
+            local disabled = over(colors[face], colors.card, ns.UI.disabledAlpha)
+            contrast("primaryInk", disabled, "disabled " .. face, 3, ns.UI.disabledAlpha)
+        end
+        local card = luminance(colors.card)
+        local ink = luminance(colors.primaryInk)
+        check((math.min(luminance(colors.primaryFace), luminance(colors.primaryEnd)) + 0.05) / (ink + 0.05) >= 4.5
+            and luminance(colors.primaryEnd) < luminance(colors.accent2),
+            accent .. " softens the primary gradient with readable labels at both ends")
+        check(luminance(colors.secondaryInk) > luminance(colors.text)
+            and luminance(colors.secondaryEdge) > luminance(colors.buttonBorder)
+            and colors.knobEdge[4] == 0.55 and luminance(colors.knobEdge) < luminance(colors.track) and colors.settingSelected[4] < colors.rowSelected[4],
+            accent .. " lifts secondary controls and quiets switches and settings")
+        check(colors.cardHover[1] == colors.accent[1] and colors.cardHover[2] == colors.accent[2]
+            and colors.cardHover[3] == colors.accent[3] and colors.cardHover[4] < colors.rowSelected[4],
+            accent .. " keeps actionable cards quieter on hover than a selection")
+        check(luminance(colors.inputCard) < luminance(colors.infoPanel)
+            and luminance(colors.infoPanel) < luminance(colors.window)
+            and luminance(colors.window) < luminance(colors.board) and luminance(colors.board) < card
+            and luminance(colors.board) < luminance(colors.boardBorder)
+            and luminance(colors.boardBorder) < luminance(colors.cardBorder)
+            and colors.rowSelected[1] == colors.accent[1] and colors.rowSelected[4] < colors.accentSoft[4],
+            accent .. " separates recessed information, board posts and unchanged chronicle cards")
+        check(luminance(colors.listHeading) > luminance(colors.textDim)
+            and luminance(colors.listHeading) < luminance(colors.text),
+            accent .. " gives list headings a small contrast lift")
+        check(colors.headerLight[4] > 0 and colors.headerGlow[4] > 0 and colors.headerArt[4] > 0
+            and colors.mainDivider[1] > colors.divider[1] and colors.ember[4] == 1,
+            accent .. " lights the header, tints structural dividers and preserves animated ember opacity")
+        check(colors.headerFade[4] == 0 and colors.headerLight[4] == 0.22
+            and colors.headerFade[1] == colors.headerLight[1] and colors.headerFade[2] == colors.headerLight[2]
+            and colors.headerFade[3] == colors.headerLight[3],
+            accent .. " fades the header without darkening its hue")
+        check(colors.windowShadow[4] == 0.40 and colors.accentGlow[4] == 0.25
+            and luminance(colors.cardBorder) > card and luminance(colors.cardBorder) < luminance(colors.controlBorder),
+            accent .. " keeps shadows soft and card borders quieter than controls")
+        check(luminance(colors.sidebar) < luminance(colors.window) and luminance(colors.window) < card
+            and card < luminance(colors.control) and luminance(colors.control) < luminance(colors.buttonBorder)
+            and luminance(colors.buttonBorder) < luminance(colors.controlBorder)
+            and luminance(colors.input) < luminance(colors.sidebar) and luminance(colors.inputCard) < card,
+            accent .. " keeps the sidebar, window, cards and controls distinct")
+        check((luminance(colors.textMuted) + 0.05) / (card + 0.05) >= 4.5
+            and luminance(colors.textMuted) < luminance(colors.textDim)
+            and luminance(colors.textDim) < luminance(colors.text),
+            accent .. " keeps even muted text legible on cards")
         schemesComplete = schemesComplete and (colors.accent[1] ~= colors.accent2[1] or colors.accent[2] ~= colors.accent2[2])
     end
 end
@@ -1615,15 +2169,53 @@ mock.Click(looks[2])
 check(ns:GetOption("general", "accent") == "lilac", "a click on its entry changes nothing")
 check(not window.resetButton.disabled, "a changed look makes the tab resettable")
 mock.Click(window.resetButton)
-mock.Click(window.resetButton)
+mock.Click(window.prompt.discard)
 mock.Advance(4.1)
 check(ns:GetOption("general", "accent") == "lemon", "reset brings the default look back")
 check(ns:GetOption("general", "language") == "auto" and ns:GetOption("general", "minimapAngle") == 215, "and touches nothing else")
 
 -- Window size.
-check(looks[4].label:GetText() == "Window size" and looks[4].value:GetText() == "90%", "the appearance tab offers the window size, 90 % by default")
+check(looks[5].label:GetText() == "Window size" and looks[5].value:GetText() == "90%", "the appearance tab offers the window size, 90 % by default")
 ns:SetOption("general", "windowScale", 120)
 check(window.scale == 1.2, "changing it rescales the window at once")
+do
+    check(window:GetWidth() == 1180 and window:GetHeight() == 800 and window.area:GetHeight() == 76
+        and window.tabs.mockPoint[5] == -64 - ns.UI.Pixel(window) and ns.UI.Options.HEADER == 132,
+        "tabs move up 12 units while the introduction and window retain their size")
+    local function resize(width, height)
+        UIParent:SetSize(width, height)
+        -- The mock does not propagate SetAllPoints to the viewport.
+        window.viewport:SetSize(width, height)
+    end
+    local horizontal, vertical = ns.UI.Line(window), ns.UI.VLine(window)
+    local nearest = PixelUtil.GetNearestPixelSize
+    PixelUtil.GetNearestPixelSize = function() return 1 / window.scale end
+    for percent = 80, 140, 10 do
+        ns:SetOption("general", "windowScale", percent)
+        for _, size in ipairs({ {1280,720}, {1366,768}, {1920,1080}, {2560,1440}, {3840,2160} }) do
+            for _, factor in ipairs({ 0.65, 1, 1.2 }) do
+                local w, h = size[1] / factor, size[2] / factor
+                resize(w, h)
+                local scale = window.scale
+                check(scale <= percent / 100 and window:GetWidth() * scale <= w - 23.999
+                    and window:GetHeight() * scale <= h - 23.999
+                    and ns:GetOption("general", "windowScale") == percent,
+                    ("window fits %dx%d at UI %.2f and %d%%"):format(size[1], size[2], factor, percent))
+                check(horizontal:GetHeight() == 1 / scale and vertical:GetWidth() == 1 / scale,
+                    "both divider directions follow pixel rounding after rescaling")
+            end
+        end
+    end
+    PixelUtil.GetNearestPixelSize = nearest
+    ns:SetOption("general", "windowScale", 120)
+    resize(1280, 720)
+    check(window.scale == (720 - 24) / 800 and ns:GetOption("general", "windowScale") == 120,
+        "a short screen limits the effective scale without overwriting the preference")
+    resize(1024, 768)
+    check(window.scale == (1024 - 24) / 1180, "a narrow screen limits the width too")
+    resize(1920, 1080)
+    check(window.scale == 1.2, "the preferred scale returns automatically when there is room")
+end
 ns:SetOption("general", "windowScale", 90)
 check(window.scale == 0.9 and (FamulusDB.profile.general or {}).windowScale == nil, "and the default size is not saved")
 
@@ -1644,31 +2236,40 @@ local function sparkGroups()
     return playing, total
 end
 local sparksPlaying, sparksTotal = sparkGroups()
+check(window.area.sparks:IsShown() and #window.area.sparks.regions == 13,
+    "the header lights remain visible between animated sparks")
 check(sparksTotal > 10 and sparksPlaying == sparksTotal, "the sparks rise while the window is open (" .. sparksPlaying .. " of " .. sparksTotal .. ")")
-check(looks[3].label:GetText() == "Sparks in the background" and looks[3].toggle.on, "and have a switch on the appearance tab")
-mock.Click(looks[3].switch)
+check(looks[4].label:GetText() == "Sparks in the background" and looks[4].toggle.on, "and have a switch on the appearance tab")
+mock.Click(looks[4].switch)
 mock.Advance(0.1)
-check(ns:GetOption("general", "embers") == false and sparkGroups() == 0, "switching them off stops every one")
-mock.Click(looks[3].switch)
+check(ns:GetOption("general", "embers") == false and sparkGroups() == 0 and not window.area.sparks:IsShown(),
+    "switching sparks off stops the animations and hides the still lights")
+mock.Click(looks[4].switch)
 mock.Advance(0.1)
-check(sparkGroups() == sparksTotal, "switching them on starts them again")
+check(sparkGroups() == sparksTotal and window.area.sparks:IsShown(), "switching sparks on restores both layers")
 
 do -- The bronze look: the game's art, its colours and font, no effects; back without /reload.
     local UI = ns.UI
     local label, accent = looks[1].label, ns:GetOption("general", "accent")
-    check(label.font == UI.fonts.medium and UI.colors.title == UI.colors.text and UI.skin == "modern",
-        "by default the window's own look: Commissioner, headings white")
-    local closeButton
+    check(label.font == UI.fonts.medium and UI.colors.title[1] > UI.colors.text[1] and UI.colors.text[1] > UI.colors.text[3] and UI.skin == "modern",
+        "by default the window's own look: Open Sans with warm text and brighter headings")
+    local closeButton, trim
     for _, surface in ipairs(UI.surfaces) do
+        if surface.kind == "window" and surface.frame == window then
+            trim = surface:Look().parts[4]
+        end
         if surface.kind == "close" and surface.frame:GetParent() == window then
             closeButton = surface.frame
         end
     end
+    check(trim and trim:IsShown() and tabButton("Appearance").labelSize == 12,
+        "the modern window has its metal trim and full-size tabs")
     function closeButton:SetFrameLevel(level) -- the mock keeps no levels
         self.level = level
     end
     ns:SetOption("general", "skin", "bronze")
     mock.Advance(0.1)
+    check(not trim:IsShown(), "the modern trim hides under the game skin")
     check(UI.skin == "bronze" and label.font == STANDARD_TEXT_FONT and window.area.name.font == STANDARD_TEXT_FONT,
         "Forever bronze sets every text in the game's font at once")
     check(UI.colors.title[1] == 1 and UI.colors.title[3] == 0 and UI.colors.grain[4] == 0 and UI.colors.accentGlow[4] == 0
@@ -1677,10 +2278,10 @@ do -- The bronze look: the game's art, its colours and font, no effects; back wi
         and mock.atlases["ButtonFrameTemplateNoPortrait-TopLeftCorner"] and mock.atlases["TooltipDefaultLayout-Center"],
         "it draws the client's tabs, check boxes, close button, metal frame and tooltip border")
     local shownLooks = visibleEntries()
-    check(#shownLooks == 2 and shownLooks[1] == looks[1] and shownLooks[2].label:GetText() == looks[4].label:GetText(),
+    check(#shownLooks == 2 and shownLooks[1] == looks[1] and shownLooks[2].label:GetText() == looks[5].label:GetText(),
         "colour scheme and sparks are hidden in this look (" .. #shownLooks .. " entries)")
     local tab = tabButton("Appearance")
-    local point = tab.label.mockPoint
+    local point = tab.caption.mockPoint
     check(point[1] == "CENTER" and point[2] == tab and point[3] == "BOTTOM" and point[5] == 16,
         "a tab's label sits in the middle of the client's tab art")
     check(mock.atlases["RedButton-Highlight"], "the close button lights up under the mouse")
@@ -1690,15 +2291,19 @@ do -- The bronze look: the game's art, its colours and font, no effects; back wi
     end
     check(closeAt(3, 21, 24) and closeButton.level > window:GetFrameLevel() + 300,
         "the close button sits in the metal's top right corner, over the metal, as in the client's windows")
-    check(sparkGroups() == 0, "no sparks rise")
+    check(sparkGroups() == 0 and not window.area.sparks:IsShown()
+        and UI.colors.headerLight[4] == 0 and UI.colors.headerGlow[4] == 0
+        and UI.colors.headerArt[4] == 0,
+        "the game skin hides the engraving, light and sparks")
 
     ns:SetOption("general", "skin", "modern")
     mock.Advance(0.1)
-    check(UI.skin == "modern" and label.font == UI.fonts.medium and UI.colors.title == UI.colors.text
-        and UI.colors.grain[4] > 0 and #visibleEntries() == 4 and tabButton("Appearance").label.mockPoint[1] == "CENTER"
-        and tabButton("Appearance").label.mockPoint[2] == nil,
+    check(UI.skin == "modern" and label.font == UI.fonts.medium and UI.colors.title[1] > UI.colors.text[1] and UI.colors.text[1] > UI.colors.text[3]
+        and UI.colors.grain[4] > 0 and #visibleEntries() == 5 and tabButton("Appearance").caption.mockPoint[1] == "CENTER"
+        and tabButton("Appearance").caption.mockPoint[2] == nil,
         "back to the window's own look: its fonts, its colours, the scheme and sparks offered, labels in the middle")
-    check(closeAt(-12, -(ns.UI.Options.TABS - 28) / 2, 28), "and the close button where the window puts it")
+    check(trim:IsShown(), "the modern trim returns with its skin")
+    check(closeAt(-24, -(ns.UI.Options.TABS - 28) / 2, 28), "the close button clears the modern corner bracket")
 end
 
 -- The welcome page again: opt in, skip and reopen in every language.
@@ -1978,7 +2583,29 @@ ns:SetOption("general", "minimapButton", true)
 
 SlashCmdList.FAMULUS("")
 check(not window:IsShown(), "/fam closes the window again")
-check(sparkGroups() == 0, "a closed window animates nothing")
+do
+    mock.Advance(0.5)
+    local key = {}
+    local old, latest = 0, 0
+    ns.UI.Tween(key, 0.1, function() old = old + 1 end)
+    ns.UI.Tween(key, 0.1, function() latest = latest + 1 end)
+    mock.Advance(0.02)
+    check(old == 0 and latest == 1, "reversing a tween replaces the callback in place")
+    ns.UI.CancelTween(key)
+    check(mock.CountOnUpdateFrames() == 0, "cancelling the last tween stops the driver immediately")
+    local hidden = ns.UI.Rect(window, "hover")
+    hidden:Hide()
+    hidden:Fade(true)
+    check(hidden.level == 1 and mock.CountOnUpdateFrames() == 0,
+        "an invisible parent applies the final highlight without starting the animation driver")
+    hidden:Hide()
+    local timers = mock.ActiveTimers()
+    ns:Fire("EXCHANGE_CHANGED")
+    ns:Fire("NEARBY_CHANGED")
+    ns:Fire("FELLOWS_CHANGED")
+    check(mock.ActiveTimers() == timers, "hidden pages do not schedule redraws")
+end
+check(sparkGroups() == 0 and not window.area.sparks:IsShown(), "a closed window shows no sparks")
 mock.reset()
 SlashCmdList.FAMULUS("status")
 check(not lastChat():find("of 10", 1, true), "/fam status is gone; it counted features")
@@ -2828,8 +3455,8 @@ do -- telling the group: challenges and first boss victories go to party chat
     ns:SetOption("general", "chatOutput", true)
     check(#mock.said == 1 and mock.said[1].chatType == "PARTY" and mock.said[1].text == "{rt2} Famulus: Challenge completed: Wanderer",
         "in a party a challenge goes to party chat with the marker: " .. tostring(mock.said[1] and mock.said[1].text))
-    check(FamulusDB.groupChatTold == true and lastChat():find(ns.L.msg_group_chat_told:format(ns.L.f_groupChat, ns.L.cat_general .. " » " .. ns.L.area_chronicle), 1, true) ~= nil
-        and lastChat():find(ns.UI.Colored("accent", "Settings » Chronicle"), 1, true) ~= nil,
+    check(FamulusDB.groupChatTold == true and lastChat():find(ns.L.msg_group_chat_told:format(ns.L.f_groupChat, ns.L.area_chronicle .. " » " .. ns.L.cat_general), 1, true) ~= nil
+        and lastChat():find(ns.UI.Colored("accent", "Chronicle » Settings"), 1, true) ~= nil,
         "the first line tells the player once where to switch it off, even with Famulus's chat feedback off")
     local told = #mock.chat
     Chronicle.Add("boss", { name = "Hogger", first = 1, t = time() - 42, probe = true })
@@ -3595,6 +4222,7 @@ do
     check(card.title:GetWidth() <= card:GetWidth() - 76 - 16 - 32, "the text keeps clear of the button")
     button.scripts.OnEnter(button)
     local tip = ns.UI.tip
+    mock.Advance(0.19)
     check(tip:IsShown() and tip.text:GetText() == "Strong" and tip.note:IsShown()
         and tip.note:GetText() == ns.L.c_react_more and tip.mockPoint[1] == "BOTTOM" and tip.mockPoint[2] == button
         and tip.mockPoint[3] == "TOP" and tip.mockPoint[5] > 0,
@@ -4529,7 +5157,7 @@ end
 mock.Click(navButton("Chronicle"))
 mock.Click(tabButton("Everyone")) -- the page remembers the tab the window tests left it on
 mock.Advance(0.1)
-check(navButton("Chronicle").selected and tabButton("Everyone").selected and tabButton("Everyone") and tabButton("My journey") and tabButton("Friends") and not tabButton("Settings"),
+check(navButton("Chronicle").selected and tabButton("Everyone").selected and tabButton("Everyone") and tabButton("My journey") and tabButton("Friends") and tabButton("Settings").gear:IsShown(),
     "the chronicle has its own page: everyone, my journey, friends; its settings are on the Settings page")
 check(navButton("Chronicle").count:GetText() == (ns.ChronicleService.UnreadCount() > 0 and tostring(ns.ChronicleService.UnreadCount()) or ""),
     "the chronicle's card counts only new events")
@@ -4720,6 +5348,30 @@ do
     check(events[2].story.weight == "medium" and events[2].cardHeight == top + 2 * ns.UI.BookPad + 36
         and events[2].picture.mockPoint[5] == -(top + ns.UI.BookPad),
         "a medium card as high as its smaller picture and the room around it (" .. events[2].cardHeight .. ")")
+    do
+        local UI = ns.UI
+        local part = CreateFrame("Frame", nil, window)
+        local long = { kind = "death", title = string.rep("Stormwind ", 8), detail = string.rep("Duskwood ", 6),
+            reaction = { icon = "sad", count = 12 } }
+        local short = { kind = "death", title = "Fallen", reaction = long.reaction }
+        local oldFont, oldAccent = ns:GetOption("general", "font"), ns:GetOption("general", "accent")
+        for _, font in ipairs({ "inter", "openSans" }) do
+            ns:SetOption("general", "font", font)
+            for _, accent in ipairs(UI.accents) do
+                ns:SetOption("general", "accent", accent)
+                local tall = UI.ChronicleCard(part, long, 260)
+                local wide = part.title:GetWidth()
+                check(part.react.mockPoint[1] == "TOP" and part.react.mockPoint[2] == part.picture
+                    and part.detail:GetWidth() == wide and part.title.font == UI.fonts.medium,
+                    font .. " / " .. accent .. " gives wrapped stories the reaction column")
+                local small = UI.ChronicleCard(part, short, 260)
+                check(small < tall and part.title:GetWidth() < wide and part.react.mockPoint[1] == "RIGHT",
+                    "a reused short story keeps its compact reaction")
+            end
+        end
+        ns:SetOption("general", "font", oldFont)
+        ns:SetOption("general", "accent", oldAccent)
+    end
     check(events[4].react.mockPoint[1] == "RIGHT"
         and events[4].react.mockPoint[5] == -(top + ns.UI.BookPad + (events[4].cardHeight - top - 2 * ns.UI.BookPad) / 2),
         "its reaction button stands at the right in the middle")
@@ -4782,6 +5434,8 @@ do -- My journey with other characters: the one playing, another chosen in the r
         "two characters in the same session have no shared route or level range")
     mock.Click(tabButton("My journey"))
     local choice = window.rail.cards[1]
+    check(choice.shape:Look().fill.token == "infoPanel" and choice.shape:Look().fill.level == 1,
+        "a character choice uses a recessed panel in the shared rail")
     check(choice.spec.kind == "select" and choice.select.dropdown.text:GetText() == me
         and choice.spec.values[1].value == me and choice.spec.values[2].value == "Twink Alt"
         and #bookFrames("story") == 1 and window.journeyFilter:IsVisible()
@@ -4856,7 +5510,7 @@ local function railCard(kind)
         end
     end
 end
-check(window.book.width == 600 and window.railScroll:IsShown() and railCard("stats") and railCard("people"),
+check(window.book.width == 600 and window.railScroll:IsShown() and window.railDivider:IsShown() and railCard("stats") and railCard("people"),
     "the book leaves room for a rail with the week and the friends")
 local week = railCard("stats").spec.stats
 check(week[1].plus == "+1" and week[2].value == "1" and week[3].value == "1" and week[4].value == "0",
@@ -4885,6 +5539,10 @@ do -- a click on a friend narrows the book to them, a second one widens it again
         local box = window.kindFilter
         check(box:IsVisible() and box.dropdown.text:GetText() == "All events", "every book of events offers a choice of kinds")
         box.choose("deaths")
+        check(box.reset:IsVisible() and box.dropdown.filterTint.level == 1, "a filtered book offers a local reset")
+        mock.Click(box.reset)
+        check(not box.reset:IsVisible() and box.dropdown.filterTint.level == 0, "reset restores a neutral dropdown")
+        box.choose("deaths")
         local stories = bookFrames("story")
         local onlyDeaths = #stories > 0 and #stories < 6
         for _, frame in ipairs(stories) do
@@ -4894,6 +5552,10 @@ do -- a click on a friend narrows the book to them, a second one widens it again
         box.choose("items")
         check(#bookFrames("story") == 0 and not window.book:IsVisible() and window.kindFilter:IsVisible(),
             "a kind not in the book leaves it empty, with the dropdown still there to widen it")
+        mock.Click(visibleRows()[1].button)
+        check(#bookFrames("story") == 6 and box.dropdown.text:GetText() == "All events",
+            "the empty chronicle restores all events without changing tabs")
+        box.choose("items")
         mock.Click(tabButton("My journey"))
         check(window.kindFilter.dropdown.text:GetText() == "All events", "another tab forgets the choice")
         mock.Click(tabButton("Everyone"))
@@ -5334,20 +5996,25 @@ do -- an item is shown with the game's icon of it, in its own colours
             theirEntry = entry
         end
     end
-    local said, lines = nil, {}
-    local setText, addLine = GameTooltip.SetText, GameTooltip.AddLine
-    GameTooltip.SetText = function(_, text)
-        said, lines = text, {}
-    end
-    GameTooltip.AddLine = function(_, text)
-        lines[#lines + 1] = text
+    local said, lines
+    local function reactionTip(button)
+        local previous = GameTooltip.mockOwner
+        button.scripts.OnEnter(button)
+        mock.Advance(0.19)
+        local tip = ns.UI.tip
+        check(tip:IsVisible() and tip.owner == button and GameTooltip.mockOwner == previous,
+            "chronicle reaction help uses Famulus without claiming the native tooltip")
+        said, lines = tip.text:GetText(), {}
+        if tip.note:IsShown() then
+            for line in tip.note:GetText():gmatch("[^\n]+") do lines[#lines + 1] = line end
+        end
     end
     theirs = theirSkill()
     check(theirs.react:IsShown() and not theirs.react.count:IsShown() and theirs.story.reaction.icon == "clap"
         and not theirs.story.reaction.lit and theirs.react.mouseEnabled and theirs.react.ground.fill.token == "control"
         and theirs.react:GetWidth() == 26 and theirs.card.mouseEnabled and not theirs.picture.mouseEnabled,
         "a friend's card shows a button to react, muted, as on the live feed; the card can still be clicked")
-    theirs.react.scripts.OnEnter(theirs.react)
+    reactionTip(theirs.react)
     check(said == "Click to react" and theirs.react.over, "the button says what a click does")
     theirs.react.scripts.OnLeave(theirs.react)
     said = nil
@@ -5361,7 +6028,7 @@ do -- an item is shown with the game's icon of it, in its own colours
     theirs = theirSkill()
     check(theirEntry.mine == "clap" and theirs.story.reaction.lit and theirs.react.ground.fill.token == "accentDeep"
         and #mock.links == 3, "a click on the button reacts, and the button lights up")
-    theirs.react.scripts.OnEnter(theirs.react)
+    reactionTip(theirs.react)
     check(said == "You reacted. Click again to take it back." and lines[1] == "Jaina Proudmoore will see it as soon as you are both online.",
         "until she is told, the button says she will be")
     mock.Click(theirs.react)
@@ -5375,7 +6042,7 @@ do -- an item is shown with the game's icon of it, in its own colours
         and level.react:GetWidth() > 26 and level.story.reaction.icon == "cheer" and level.story.reaction.lit
         and level.react.ground.fill.token == "accentDeep" and level.react.mouseEnabled and not level.card.mouseEnabled,
         "the player's own event shows on its button how many reacted; the card itself catches no mouse")
-    level.react.scripts.OnEnter(level.react)
+    reactionTip(level.react)
     check(said == "Reactions from" and lines[1]:find("cheer.tga:14:14", 1, true) and lines[1]:find("Jaina Proudmoore, Mira Stormfeather", 1, true) and lines[2] == nil,
         "and who, on the mouse, after the icon of their reaction")
     mock.Click(level.react)
@@ -5387,7 +6054,7 @@ do -- an item is shown with the game's icon of it, in its own colours
     -- Holding the button or a right-click opens the bar with the kind's set.
     local Picker = ns.UI.ReactionPicker
     theirs = theirSkill()
-    theirs.react.scripts.OnEnter(theirs.react)
+    reactionTip(theirs.react)
     check(lines[#lines] == "Hold or right-click to choose another reaction.", "the tooltip says how to choose another")
     mock.Click(theirs.react, "RightButton")
     local options, bar = Picker.Shown()
@@ -5462,7 +6129,7 @@ do -- an item is shown with the game's icon of it, in its own colours
     check(level.react.count:GetText() == "3" and level.story.reaction.icon == "cheer" and level.story.reaction.second == "clap"
         and level.react.second:IsShown() and level.react.disc:IsShown() and level.react:GetWidth() > 26 + 10,
         "two kinds received: the most given in front, the next half behind it, and the count of all")
-    level.react.scripts.OnEnter(level.react)
+    reactionTip(level.react)
     check(#lines == 2 and lines[1]:find("cheer.tga", 1, true) and lines[2]:find("clap.tga", 1, true)
         and lines[2]:find("Borin Ironhand", 1, true), "the tooltip names them by reaction, the most given first")
     Chronicle.Receive(ownLevel.t, "level", {}, "Borin Ironhand", nil)
@@ -5472,7 +6139,6 @@ do -- an item is shown with the game's icon of it, in its own colours
     check(not theirSkill().react:IsShown() and theirSkill().picture.mouseEnabled == false
         and not myLevel().react:IsShown() and myLevel().card.mouseEnabled == false,
         "with reactions switched off, the cards are as before")
-    GameTooltip.SetText, GameTooltip.AddLine = setText, addLine
     ns:SetOption("sharing", "reactions", true)
     enable("sharing", false)
     check(not Chronicle.HasBook(182) and Chronicle.BookLink("Jaina Proudmoore", 182) == nil, "a gathering profession has no book")
@@ -5496,15 +6162,15 @@ openSettings("Chronicle")
 do
     local recording = visibleEntries()
     check(recording[1].entry.item.section == "categories" and recording[1].entry.item.key == "chronicle",
-        "Settings › Chronicle starts with its master switch")
+        "Chronicle › Settings starts with its master switch")
     table.remove(recording, 1)
-    check(#recording == 6 and recording[1].toggle:IsShown() and #bookFrames("story") == 0 and not window.railScroll:IsShown()
+    check(#recording == 6 and recording[1].toggle:IsShown() and #bookFrames("story") == 0 and not window.railScroll:IsShown() and not window.railDivider:IsShown()
         and window.list:IsShown() and window.detail:IsShown(),
         "recording: the five switches and how people are named, as entries; no book, no rail (got " .. #recording .. ")")
     check(recording[6].entry.item.key == "chronicleNames" and recording[6].toggle.on and recording[6].entry.title == "Display",
         "the character name behind an alias is a switch of its own under a heading, on from the start")
     check(recording[3].entry.item.section == "liveFeed" and recording[4].entry.item.section == "friends",
-        "Settings › Chronicle lists the live feed before WoW friend tracking")
+        "Chronicle › Settings lists the live feed before WoW friend tracking")
     local liveFeedEntry = recording[3]
     mock.Click(liveFeedEntry)
     local detail = window.detail
@@ -5614,6 +6280,83 @@ check(#visibleRows() == 1 and visibleRows()[1].label:GetText() == "Nothing recor
     "an empty chronicle says how to begin")
 mock.Click(navButton("Aliases"))
 SlashCmdList.FAMULUS("")
+
+---------------------------------------------------------------------------
+section("Widgets: scrollbars")
+---------------------------------------------------------------------------
+
+do
+    local scroll = ns.UI.Scroll(UIParent)
+    local track = scroll.track
+    scroll:SetSize(300, 200)
+    check(not track:IsShown(), "a page that fits has no mouse target in the gutter")
+    scroll:SetContentHeight(800)
+    check(track:IsShown() and track.mouseEnabled and track:GetWidth() == 16, "wide target for the slim thumb")
+    local thumb = track.thumb:Look().parts[1]
+    track.scripts.OnEnter(track)
+    check(thumb.token == "accent", "hover highlights the thumb in the current accent")
+    track.scripts.OnLeave(track)
+    check(thumb.token == "thumb", "leaving restores the idle thumb")
+    ns.UI.SetSkin("bronze")
+    local parts = track.thumb:Look().parts
+    for _, part in ipairs(parts) do
+        part.SetVertexColor = function(self, ...) self.tint = { ... } end
+    end
+    local function tinted(token)
+        local r, g, b = ns.UI.Color(token)
+        for _, part in ipairs(parts) do
+            if not part.tint or part.tint[1] ~= r or part.tint[2] ~= g or part.tint[3] ~= b then return false end
+        end
+        return true
+    end
+    track.scripts.OnEnter(track)
+    check(tinted("accent"), "all bronze thumb pieces use the accent on hover")
+    track.scripts.OnLeave(track)
+    check(tinted("gameArt"), "bronze restores the original artwork on leave")
+    ns.UI.SetSkin("modern")
+    track.GetEffectiveScale = function() return 0.75 end
+    local function cursor(y)
+        local _, center = track:GetCenter()
+        mock.state.cursorY = (center + track:GetHeight() / 2 - y) * track:GetEffectiveScale()
+    end
+    cursor(125)
+    track.scripts.OnMouseDown(track, "RightButton")
+    check(scroll:GetVerticalScroll() == 0, "right clicks leave the scroll position alone")
+    track.scripts.OnMouseDown(track, "LeftButton")
+    track.scripts.OnMouseUp(track, "LeftButton")
+    check(scroll:GetVerticalScroll() == 400 and not track.scripts.OnUpdate, "track clicks centre the thumb at the scaled cursor")
+    cursor(110)
+    track.scripts.OnMouseDown(track, "LeftButton")
+    track.scripts.OnDragStart(track)
+    check(scroll:GetVerticalScroll() == 400, "grabbing the thumb near the edge does not jump")
+    track.scripts.OnLeave(track)
+    check(thumb.token == "accent", "the thumb stays highlighted while dragging outside the track")
+    cursor(40)
+    track.scripts.OnUpdate(track)
+    check(scroll:GetVerticalScroll() == 120, "dragging keeps the grab offset outside the gutter")
+    cursor(250)
+    track.scripts.OnUpdate(track)
+    check(scroll:GetVerticalScroll() == 600, "dragging past the bottom stops at the last page")
+    cursor(-20)
+    track.scripts.OnUpdate(track)
+    track.scripts.OnDragStop(track)
+    check(thumb.token == "thumb", "releasing outside the track restores the idle colour")
+    check(scroll:GetVerticalScroll() == 0 and not track.scripts.OnUpdate, "dragging above the top clamps and releasing stops updates")
+    track.scripts.OnMouseWheel(track, -1)
+    check(scroll:GetVerticalScroll() == 48, "the mouse wheel works over the scrollbar too")
+    cursor(20)
+    track.scripts.OnMouseDown(track, "LeftButton")
+    track.scripts.OnDragStart(track)
+    scroll:Hide()
+    check(not track:IsShown() and not track.scripts.OnUpdate and thumb.token == "thumb",
+        "hiding the page cancels an active drag and clears its highlight")
+    scroll:Show()
+    check(track:IsShown(), "the track returns with its scroll area")
+    scroll:SetContentHeight(100)
+    check(not track:IsShown() and scroll:GetVerticalScroll() == 0, "shorter content clears the track and position")
+    mock.state.cursorY = nil
+    scroll:Hide()
+end
 
 ---------------------------------------------------------------------------
 section("Widgets: painting")
@@ -5939,13 +6682,708 @@ check(not remember.events.FRIENDLIST_UPDATE and not remember.events.PLAYER_GUILD
 -- The page.
 SlashCmdList.FAMULUS("")
 mock.Click(navButton("Campfire"))
+check(window.area.artCell == 1, "Campfire shows the fire engraving")
 mock.Advance(0.1)
-check(window.sidebar:IsShown() and navButton("Campfire").selected and not window.area:IsShown()
-    and pageTab("Nearby") and pageTab("Nearby").selected and pageTab("Readiness") and pageTab("Fellows")
-    and not pageTab("Settings") and not pageTab("Most often"),
-    "the campfire: the sidebar as everywhere, no title in the head, its views as tabs, who is online first")
-check(window.tabs.buttons[1].label:GetText() == "Nearby" and window.tabs.buttons[2].label:GetText() == "Readiness"
-    and window.tabs.buttons[3].label:GetText() == "Fellows", "in the order: Nearby, Readiness, Fellows")
+check(window.sidebar:IsShown() and navButton("Campfire").selected and window.area.name:GetText() == "Campfire"
+    and pageTab("Nearby") and pageTab("Nearby").selected and not pageTab("Readiness") and not pageTab("Exchange") and pageTab("Fellows")
+    and pageTab("Settings").gear:IsShown() and not pageTab("Most often"),
+    "Campfire opens on Nearby with its heading and settings tab")
+check(window.tabs.buttons[1].label:GetText() == "Nearby" and window.tabs.buttons[2].label:GetText() == "Fellows"
+    and not window.online and navButton("Readiness") and navButton("Exchange")
+    and navButton("Campfire").mockPoint[3] > navButton("Readiness").mockPoint[3]
+    and navButton("Readiness").mockPoint[3] > navButton("Exchange").mockPoint[3]
+    and navButton("Exchange").mockPoint[3] > navButton("Aliases").mockPoint[3],
+    "standalone cards follow Campfire and precede Aliases, replacing the online list")
+do
+    local function TestExchange()
+        local feature, service = ns.features.exchange, ns.ExchangeService
+        local units = mock.state.units
+        mock.state.units = { player = { name = "Test", surname = "Player" } }
+        local guild, names, professions = mock.state.guild, mock.state.itemNames, mock.state.professions
+        local icons = mock.state.itemIcons
+        mock.state.itemIcons = { [2592] = 132911, [4306] = 132905, [3575] = 133232 }
+        mock.state.guild = { { name = "Mira Dawn", online = true }, { name = "Borin Iron" } }
+        mock.state.itemNames = { [2592] = "Wool Cloth", [4306] = "Silk Cloth", [3575] = "Iron Bar" }
+        mock.state.professions = { { name = "Tailoring", id = 197, rank = 112 }, { name = "Cooking", id = 185, rank = 12 } }
+        local function click(button)
+            mock.Click(button)
+            mock.Advance(0.1)
+        end
+        click(navButton("Exchange"))
+        check(window.area.artCell == 3, "Exchange shows the balance engraving")
+        local view = window.exchange
+        local function button(text)
+            for _, frame in ipairs(mock.frames) do
+                if frame.parent == view and frame:IsShown() and frame.label and frame.label.GetText
+                    and (frame.filterLabel or frame.label:GetText()) == text then return frame end
+            end
+            error("missing exchange button " .. text)
+        end
+        check(view:IsShown() and not feature.enabled and not feature.Data(), "the exchange starts private")
+        click(view.status.button)
+        check(detail.current.id == "exchange" and not feature.enabled, "the notice selects the exchange switch without enabling it")
+        click(navButton("Exchange"))
+        SlashCmdList.FAMULUS("exchange demo")
+        check(not feature.View() and not feature.enabled, "demo does not enable guild communication")
+        enable("exchange")
+        mock.Advance(0.1)
+        local data = feature.Data()
+        check(button("All"):GetHeight() == view.search:GetHeight() and view.search:GetWidth() > 250
+            and view.search.mockPoint[4] + view.search:GetWidth() == view:GetWidth(),
+            "the board uses the former view controls' space for a wider right-aligned search")
+        check(view.status:IsVisible() and view.status.label:GetText() == ns.L.ui_exchange_empty
+            and view.empty:GetText() == ns.L.ui_state_offer and view.empty.mockJustifyH == "CENTER"
+            and view.status.button.label:GetText() == ns.L.ui_state_post, "a quiet guild gets a centered introduction")
+        check(view.inputs[1].parent.formDivider:IsVisible()
+            and -view.search.mockPoint[5] == view.inputs[1].parent:GetHeight() + 16,
+            "the saved exchange post keeps the same divider and filter gap")
+        check(button("All").mockPoint[5] == view.search.mockPoint[5]
+            and button("I can help").mockPoint[4] + button("I can help"):GetWidth() < view.search.mockPoint[4],
+            "filters and view controls fit one row at normal width")
+        click(button("For me"))
+        check(view.empty:GetText() == ns.L.ui_exchange_no_mine, "no matching offers")
+        click(button("I can help"))
+        check(view.empty:GetText() == ns.L.ui_exchange_no_help, "no matching requests")
+        click(view.status.button)
+        check(button("All").on and view.status.button.label:GetText() == ns.L.ui_state_post,
+            "resetting the board filter restores the first-post action")
+        click(view.status.button)
+        check(view.inputs[1]:IsVisible() and not view.status.button:IsShown() and #data.own[1] == 0,
+            "starting a first post opens the editor without publishing")
+        do
+            local first, second = view.inputs[1].edit, view.inputs[2].edit
+            check(mock.focus == first and not view:Changed(), "opening a post focuses the first item without changing it")
+            first.scripts.OnTabPressed(first)
+            check(mock.focus == second, "Tab advances from requests to offers")
+            mock.state.shift = true
+            second.scripts.OnTabPressed(second)
+            check(mock.focus == first, "Shift-Tab goes from offers to requests")
+            first.scripts.OnTabPressed(first)
+            mock.state.shift = nil
+            check(mock.focus == view.search.edit, "reverse order includes the board search")
+            view.search.edit.scripts.OnTabPressed(view.search.edit)
+            first:SetText("2592")
+            first.scripts.OnEnterPressed(first)
+            mock.Advance(0.1)
+            check(first:GetText() == "" and view:Changed() and #data.own[1] == 0, "Enter accepts an item before saving")
+            second:SetText("unfinished")
+            click(navButton("Aliases"))
+            editor.name.edit:SetText("Draft name")
+            click(navButton("Exchange"))
+            check(second:GetText() == "unfinished" and button("Wool Cloth").mark:GetText() == "×"
+                and not first:HasFocus(), "returning preserves chips and raw text without stealing focus")
+            window.search.edit:SetText("unrelated")
+            ns:ToggleOptions()
+            local prompt = window.prompt
+            check(window:IsShown() and prompt:IsVisible() and prompt.areas:GetText() == "Exchange  ·  Aliases",
+                "a close request lists all drafts while searching")
+            prompt.scripts.OnKeyDown(prompt, "ESCAPE")
+            check(not prompt:IsShown() and view:Changed() and editor:Changed(), "Escape retains both drafts")
+            local playing = sparkGroups()
+            window:Hide()
+            check(sparkGroups() == playing, "Escape restores the current page's particle state")
+            check(window:IsShown() and window.search.edit:GetText() == "" and not prompt:IsShown(),
+                "Escape exits search before closing the editor")
+            check(second:GetText() == "unfinished" and view:Changed(), "search cannot discard an exchange draft")
+            ns:ToggleOptions()
+            mock.Click(prompt.discard)
+            check(not window:IsShown() and not editor:Changed() and not view:IsEditing() and #data.own[1] == 0,
+                "confirmed close clears all transient inputs without publishing")
+            ns:ToggleOptions()
+            mock.Advance(0.2)
+            check(not first:HasFocus() and not second:HasFocus(), "opening the window leaves the keyboard alone")
+            click(view.status.button)
+        end
+        local hints = service.Suggestions(data.own)
+        check(view.inputs[1].parent ~= view and not view.inputs[1].parent.surface
+            and view.inputs[1].parent.formDivider:IsVisible()
+            and view.inputs[1].ground:Look().fill.token == "input" and view.search.ground:Look().fill.token == "input"
+            and view.inputs[1].mockPoint[4] == 0
+            and view.inputs[2].mockPoint[4] + view.inputs[2]:GetWidth() == view:GetWidth()
+            and -view.search.mockPoint[5] == view.inputs[1].parent:GetHeight() + 16,
+            "exchange fields span the transparent form with a rule above the filters")
+        check(hints[1].profession.name == "Tailoring" and hints[1].profession.rank == 112
+            and table.concat(hints[1].ids, ",") == "2592,4306" and hints[2].profession.name == "Cooking"
+            and hints[2].ids[1] == 6291, "private suggestions grouped by profession and rank")
+        check(button("Wool Cloth"):GetWidth() < 200, "suggestions use content-sized chips")
+        local function loading(id)
+            for _, frame in ipairs(mock.frames) do
+                if frame.parent == view and frame.id == id and frame.loading and frame:IsVisible() then
+                    return frame
+                end
+            end
+        end
+        local fish = loading(6291)
+        check(fish and not fish.iconEdge:IsShown() and fish.strip.animation:IsPlaying() and not fish.icon:IsShown() and not fish.label:IsShown()
+            and not fish.action and fish.strip:GetWidth() > 100, "uncached suggestions reserve a long, noninteractive loading strip")
+        local timerCount = mock.ActiveTimers()
+        for id = 100001, 100050 do
+            feature.waiting[id] = {}
+            feature.WatchItem(id)
+        end
+        check(mock.ActiveTimers() == timerCount, "fifty further item requests share the existing deadline timer")
+        for id = 100001, 100050 do feature.waiting[id] = nil end
+        local requests = mock.count("C_Item.RequestLoadItemDataByID")
+        ns:Fire("EXCHANGE_CHANGED")
+        mock.Advance(0.1)
+        check(requests > 0 and mock.count("C_Item.RequestLoadItemDataByID") == requests, "one request per pending item across layouts")
+        mock.state.itemNames[6291] = "Raw Brilliant Smallfish"
+        mock.state.itemIcons[6291] = 133894
+        mock.Fire("GET_ITEM_INFO_RECEIVED", 6291, true)
+        mock.Advance(0.1)
+        check(not fish.strip.animation:IsPlaying() and button("Raw Brilliant Smallfish").action
+            and not feature.waiting[6291], "the localized item replaces its strip after a cache notification")
+        mock.state.professions[2] = { name = "Blacksmithing", id = 164, rank = 96 }
+        ns:Fire("EXCHANGE_CHANGED")
+        mock.Advance(0.1)
+        local bronze = loading(2841)
+        mock.Fire("ITEM_DATA_LOAD_RESULT", 2841, false)
+        mock.Advance(0.1)
+        check(bronze and not bronze.strip.animation:IsPlaying() and not loading(2841), "failed suggestions stop and disappear")
+        mock.state.itemNames[2841], mock.state.itemIcons[2841] = "Bronze Bar", 133227
+        mock.Fire("ITEM_DATA_LOAD_RESULT", 2841, true)
+        mock.Advance(0.1)
+        check(button("Bronze Bar").action ~= nil, "a later successful load restores the material")
+        mock.Advance(8.1)
+        check(not loading(2840) and feature.waiting[2840].failed, "a missing load event cannot leave the strip running")
+        click(button("Wool Cloth"))
+        view.inputs[1].edit:SetText("Wool Cloth")
+        view.inputs[1].onEnter()
+        mock.Advance(0.1)
+        check(view.inputs[1].problem == "ui_exchange_duplicate" and view.inputs[1].edit:GetText() == "Wool Cloth",
+            "duplicates stay in the field and explain the conflict")
+        click(button("Save"))
+        check(view.inputs[1]:IsVisible() and #data.own[1] == 0, "an invalid field cannot publish a partial draft")
+        view.inputs[1].edit:SetText("")
+        view.inputs[2].edit:SetText("unknown")
+        view.inputs[2].onEnter()
+        mock.Advance(0.1)
+        check(view.inputs[2].problem == "ui_exchange_invalid" and not view.inputs[1].problem, "error stays on the offer side")
+        check(view.inputs[2].ground.state == "error" and view.inputs[2].errorText:GetText() == ns.L.ui_exchange_invalid,
+            "the invalid offer has its own error border and message")
+        view.inputs[2].edit:SetText("irOn")
+        mock.Advance(0.1)
+        check(not view.inputs[2].problem and button("Iron Bar").mark:GetText() == "+", "typing a partial name suggests an item")
+        click(button("Iron Bar"))
+        check(#data.own[1] == 0 and #data.own[2] == 0, "editing does not publish")
+        view.inputs[1].edit.scripts.OnEnterPressed(view.inputs[1].edit)
+        mock.Advance(2)
+        check(not view:IsEditing() and not view.inputs[1].edit:HasFocus(), "Enter in an empty field saves the complete post and releases focus")
+        local sent = mock.sent[#mock.sent]
+        check(sent and sent.prefix == "FamulusTrade" and sent.chatType == "GUILD" and sent.text:match("^1[HD]~2592~3575$"),
+            "only item IDs are sent to the guild")
+        check(window.feedback.key == "ui_feedback_post_saved", "the board confirms the local save")
+        click(button("Edit"))
+        do
+            local original = data.own
+            click(button("Wool Cloth"))
+            click(button("Iron Bar"))
+            check(not window.prompt:IsShown() and data.own == original, "removing chips only changes the draft")
+            click(button("Save"))
+            check(window.prompt:IsVisible() and window.prompt.titleKey == "ui_post_remove_title", "withdrawing the post requires confirmation")
+            window.prompt.scripts.OnKeyDown(window.prompt, "ENTER")
+            check(window.prompt:IsShown() and data.own == original, "Enter never confirms removal")
+            window.prompt.scripts.OnKeyDown(window.prompt, "ESCAPE")
+            check(not window.prompt:IsShown() and view:Changed() and data.own == original, "Escape preserves both draft and post")
+            click(button("Save"))
+            click(window.prompt.discard)
+            check(not view:IsEditing() and #data.own[1] + #data.own[2] == 0
+                and window.feedback.key == "ui_feedback_post_removed", "confirmation withdraws both sides")
+            feature.Save(original, data)
+            mock.Advance(2)
+            click(button("Edit"))
+        end
+        local target = view.inputs[2]
+        target.edit.scripts.OnEnter(target.edit)
+        mock.state.cursorKind, mock.state.cursorID = "item", 4306
+        mock.Fire("CURSOR_CHANGED")
+        check(target.ground.state == "drop" and view.inputs[1].ground.state ~= "drop"
+            and target.ground:Look().border.token == "accent", "only the hovered item target lights up")
+        view.inputs[2].edit.scripts.OnReceiveDrag()
+        check(target.ground.state == "hover", "dropping restores the normal hover state")
+        target.edit.scripts.OnLeave(target.edit)
+        mock.Advance(0.1)
+        check(mock.state.cursorID == nil and button("Silk Cloth").mark:GetText() == "×", "drop a bag item into offers")
+        click(button("Silk Cloth"))
+        view.inputs[1].edit:SetFocus()
+        mock.state.shift = true
+        HandleModifiedItemClick("|cff00ff00|Hitem:4306:0|h[Silk Cloth]|h|r")
+        mock.state.shift = nil
+        mock.Advance(0.1)
+        check(button("Silk Cloth").mark:GetText() == "×", "a link adds an item to the focused side")
+        click(button("Cancel"))
+        check(#data.own[1] == 1, "cancel discards draft additions")
+        local function message(text, name, channel)
+            mock.Fire("CHAT_MSG_ADDON", "FamulusTrade", text, channel or "GUILD", name or "Mira Dawn")
+        end
+        message("1D~3575~2592", nil, "WHISPER")
+        message("1D~3575~2592", "Test Player")
+        message("1D~3575~2592", "Stranger")
+        message("1D~0~")
+        message("1D~1,1~")
+        message("1D~1~1")
+        message("1D~1,2,3,4,5,6,7,8,9,10,11~")
+        message(mock.SECRET)
+        check(not next(data.posts), "ignore whispers, malformed posts, duplicates, oversized lists and secrets")
+        local before = #mock.sent
+        mock.state.lockdown = true
+        message("1H~3575~2592")
+        message("1H~3575~2592")
+        mock.Advance(2)
+        check(#mock.sent == before, "guild greetings wait through chat lockdown")
+        mock.state.lockdown = nil
+        mock.Advance(5)
+        check(#mock.sent == before + 1 and mock.sent[#mock.sent].text == "1D~2592~3575",
+            "a burst of greetings gets one snapshot without another greeting")
+        message("1D~4306~2592", "Borin Iron")
+        local function bagLine(id, bag, getter)
+            local original, lines = GameTooltip.AddLine, {}
+            local colors = {}
+            GameTooltip.AddLine = function(_, line, r, g, b)
+                lines[#lines + 1] = line
+                colors[line] = { r, g, b }
+            end
+            mock.state.bagItem = id
+            mock.state.tooltipInfo = { getterName = getter or "GetBagItem", getterArgs = { bag or 0, 1 } }
+            for _, hook in ipairs(TooltipDataProcessor.postCalls) do
+                if hook.dataType == Enum.TooltipDataType.Item then hook.fn(GameTooltip, { id = id }) end
+            end
+            GameTooltip.AddLine = original
+            mock.state.bagItem, mock.state.tooltipInfo = nil, nil
+            return table.concat(lines, "\n"), colors
+        end
+        local borin = "Wanted by:\n- Borin Iron"
+        check(bagLine(4306) == borin and bagLine(2592) == "",
+            "bag tooltips include offline requests and skip offers and the player's own requests")
+        ns.AliasService.Set("Borin Iron", "Max")
+        check(bagLine(4306) == borin .. " (Max)", "bag tooltips append the current alias without a roster update")
+        ns.AliasService.Set("Borin Iron", nil)
+        message("1D~3575,4306~2592")
+        local mira = "Wanted by:\n- Mira Dawn"
+        local listing, colors = bagLine(4306)
+        check(listing == mira .. "\n- Borin Iron", "bag tooltip puts online requesters first")
+        local online, offline = colors["- Mira Dawn"], colors["- Borin Iron"]
+        check(online[2] > online[1] and online[2] > online[3]
+            and offline[1] == offline[2] and offline[2] == offline[3] and offline[1] < 1,
+            "bag tooltip shows online names in green and offline names in grey")
+        mock.state.guild[3], mock.state.guild[4] = { name = "Zara Sun" }, { name = "Ari Moon" }
+        mock.Fire("GUILD_ROSTER_UPDATE")
+        message("1D~4306~", "Zara Sun")
+        check(bagLine(4306) == mira .. "\n- Borin Iron\n- Zara Sun", "three names need no overflow hint")
+        message("1D~4306~", "Ari Moon")
+        check(bagLine(4306) == mira .. "\n- Ari Moon\n- Borin Iron\nSee the Exchange for the full list.",
+            "a fourth requester adds a hint below the first three names")
+        mock.state.guild[3].online = true
+        mock.Fire("GUILD_ROSTER_UPDATE")
+        check(bagLine(4306) == mira .. "\n- Zara Sun\n- Ari Moon\nSee the Exchange for the full list.",
+            "a newly online requester moves into the top three without reposting")
+        mock.state.guild[3], mock.state.guild[4] = nil, nil
+        mock.Fire("GUILD_ROSTER_UPDATE")
+        message("1D~3575~2592")
+        check(bagLine(4306) == borin and bagLine(mock.SECRET) == ""
+            and bagLine(4306, mock.SECRET) == "" and bagLine(4306, 0, "GetHyperlink") == "",
+            "edits drop old requests and restricted or unrelated tooltips stay unchanged")
+        mock.Advance(0.1)
+        local function model(filter, search) return service.Model(data, feature.Members(), filter, search) end
+        local cards, resolve, _, _, counts = model(1)
+        for filter = 1, 5 do
+            check(counts[filter] == #model(filter), "exchange count agrees with visible cards for filter " .. filter)
+        end
+        check(#cards == 2 and cards[1][2][1] == resolve(2592) and cards[2][2][1] == resolve(2592)
+            and cards[1].sort < cards[2].sort,
+            "alphabetical board cards share resolved items across online and offline posts")
+        check(#model(4) == 2 and #model(5) == 1 and #model(2, "SILK") == 1 and #model(3, "silk") == 0,
+            "matches use the opposite side and localized, case-insensitive search")
+        check(button("Whisper").icon and button("Whisper").tip == ns.L.ui_near_whisper_to:format("Mira Dawn"),
+            "board contact uses a labelled chat button for the online character")
+        local function badge(id)
+            for _, frame in ipairs(mock.frames) do
+                if frame.parent == view and frame.id == id and frame.bag and frame.bag:IsVisible() then
+                    return frame.bag
+                end
+            end
+        end
+        local sentBefore = #mock.sent
+        local carried = mock.state.owned
+        mock.state.owned = { [3575] = 2, [2592] = 8 }
+        mock.state.bank = { [4306] = 3 }
+        mock.Fire("BAG_UPDATE_DELAYED")
+        mock.Advance(0.1)
+        check(badge(3575) and badge(3575).count:GetText() == "2x" and badge(3575).tip == "Bags  2x\nBank  0x" and not badge(2592),
+            "only a request gets the bag icon, even when an offered item is in the bags")
+        check(badge(4306) and badge(4306).count:GetText() == "3x" and badge(4306).tip == "Bags  0x\nBank  3x",
+            "offline requests include bank stock and show zero in bags")
+        ;(function()
+            local layouts, reads = 0, 0
+            local layout, count = view.Layout, C_Item.GetItemCount
+            view.Layout = function(...)
+                layouts = layouts + 1
+                return layout(...)
+            end
+            C_Item.GetItemCount = function(id, bank, ...)
+                if id == 4306 and bank then reads = reads + 1 end
+                return count(id, bank, ...)
+            end
+            for i = 1, 25 do mock.Fire("BAG_UPDATE_DELAYED") end
+            mock.Advance(0.1)
+            check(layouts == 1 and reads == 1, ("25 bag updates: %d layouts, %d bank reads for Silk Cloth"):format(layouts, reads))
+            C_Item.GetItemCount = count
+            layouts = 0
+            ns:Fire("CHRONICLE_CHANGED")
+            ns:Fire("FELLOWS_CHANGED")
+            mock.Advance(0.1)
+            check(layouts == 0, ("unrelated updates cause %d extra board layouts"):format(layouts))
+            view.Layout = layout
+            local guild = mock.state.guild
+            for i = 3, 1000 do guild[i] = { name = "Player" .. i, online = true } end
+            mock.Fire("GUILD_ROSTER_UPDATE")
+            local members = feature.Members()
+            guild[500].online = false
+            mock.Fire("GUILD_ROSTER_UPDATE")
+            local current, reused = feature.Members(), 0
+            for key, person in pairs(members) do
+                if current[key] == person then reused = reused + 1 end
+            end
+            check(reused == 999 and not current[ns.SocialService.Key("Player500")].online,
+                "a single presence change reuses 999 of 1,000 roster entries")
+            for i = 1000, 3, -1 do guild[i] = nil end
+            mock.Fire("GUILD_ROSTER_UPDATE")
+            mock.Fire("GUILD_ROSTER_UPDATE")
+            check(not feature.Members()[ns.SocialService.Key("Player500")], "a smaller roster drops stale members")
+            local model = ns.ExchangeService.Model
+            local large, people = { own = { {}, {} }, posts = {} }, {}
+            for i = 1, 1000 do
+                large.posts[i] = { { 4306, 3575 }, { 2592 } }
+                people[i] = { name = "Member " .. i, online = i % 2 == 0 }
+            end
+            reads = 0
+            C_Item.GetItemCount = function(...)
+                reads = reads + 1
+                return count(...)
+            end
+            local cards, _, _, _, totals = model(large, people, 5, "")
+            C_Item.GetItemCount = count
+            check(#cards == 1000 and totals[5] == 1000 and reads == 4,
+                "1,000 guild posts share two stock lookups across all cards and counts")
+        end)()
+        local shortcut = navButton("Exchange").shortcut
+        check(shortcut:IsShown() and shortcut.count:GetText() == "2", "exchange badge counts guildmates including bank matches")
+        click(navButton("Readiness"))
+        check(window.area.artCell == 2, "Readiness shows the crossed standards")
+        mock.state.bank[4306] = nil
+        mock.Fire("BAG_UPDATE_DELAYED")
+        mock.Advance(0.1)
+        check(shortcut.count:GetText() == "1" and shortcut.tip == "You can help 1 guild member.",
+            "the exchange badge updates on other pages and counts overlapping matches once")
+        mock.state.bank[4306] = 3
+        mock.Fire("BANKFRAME_OPENED")
+        mock.Advance(0.1)
+        click(shortcut)
+        check(navButton("Exchange").selected and button("I can help").on, "the badge opens the help filter")
+        local helpers = model(5)
+        check(#helpers == 2 and #helpers[1][1] == 1 and #helpers[2][1] == 1 and badge(4306) and #model(5, "wool") == 0,
+            "help includes bank-only items, keeps overlapping offers once and excludes guildmates' offers")
+        mock.state.bank[4306], mock.state.owned[4306] = nil, 1
+        mock.Fire("BAG_UPDATE_DELAYED")
+        mock.Advance(0.1)
+        check(#model(5, "silk") == 1 and badge(4306).count:GetText() == "1x" and badge(4306).tip == "Bags  1x\nBank  0x",
+            "an unlisted item in the bags matches help and the item search")
+        mock.state.bank[4306], mock.state.owned[4306] = 3, nil
+        mock.Fire("PLAYERBANKSLOTS_CHANGED", 2)
+        mock.Advance(0.1)
+        local bag = badge(4306)
+        bag.scripts.OnEnter(bag)
+        check(ns.UI.tip.text:GetText() == "Bags  0x\nBank  3x", "hovering the backpack shows both counts")
+        check(bag.parent.iconEdge:IsVisible() and bag.parent.icon:GetWidth() == ns.UI.iconSize.item,
+            "a resolved request has a trimmed item icon")
+        local previousWidth = bag:GetWidth()
+        mock.state.owned[4306] = 123
+        mock.Fire("BAG_UPDATE_DELAYED")
+        mock.Advance(0.1)
+        check(bag.count:GetText() == "126x" and bag:GetWidth() > previousWidth
+            and ns.UI.tip.text:GetText() == "Bags  123x\nBank  3x", "width and open tooltip update with the total")
+        bag.scripts.OnLeave(bag)
+        do
+            local card = bag.actionCard
+            check(card.header:GetHeight() + ns.UI.Pixel(card) >= 42 + 2 * ns.UI.space.card
+                and bag:GetHeight() == ns.UI.controlHeight and bag.parent:GetHeight() >= bag:GetHeight(),
+                "exchange headers and inventory targets use board and control metrics")
+            card.scripts.OnEnter(card)
+            mock.Advance(0.16)
+            check(card.actionWash.level == 1 and card.actionWash.token == "cardHover",
+                "the exchange card has a theme-aware hover wash")
+            card.scripts.OnLeave(card)
+            bag.scripts.OnEnter(bag)
+            mock.Advance(0.16)
+            check(card.actionWash.level == 1 and ns.UI.tip.owner == bag,
+                "moving directly to stock preserves the card highlight and tooltip")
+            bag.scripts.OnLeave(bag)
+            mock.Advance(0.16)
+            check(card.actionWash.level == 0, "leaving the card clears its wash")
+        end
+        view.search.edit:SetText("SiLk")
+        mock.Advance(0.1)
+        do
+            local stock = badge(4306)
+            check(stock and stock.parent.match and stock.parent.match:IsVisible() and not badge(3575)
+                and stock.count:GetText() == "126x" and button("I can help").on,
+                "a case-insensitive board search highlights the matching request and keeps its stock")
+            local match, original = stock.parent.match, ns:GetOption("general", "accent")
+            local paint = match.SetColorTexture
+            local tint
+            match.SetColorTexture = function(_, ...) tint = { ... } end
+            -- Start on the last scheme so the first iteration is a real change too.
+            ns:SetOption("general", "accent", ns.UI.accents[#ns.UI.accents])
+            for _, accent in ipairs(ns.UI.accents) do
+                tint = nil
+                ns:SetOption("general", "accent", accent)
+                local expected = ns.UI.colors.accentSoft
+                check(match:IsVisible() and tint and tint[1] == expected[1] and tint[2] == expected[2]
+                    and tint[3] == expected[3] and tint[4] == expected[4],
+                    accent .. " repaints a visible search hit in the current accent")
+            end
+            match.SetColorTexture = paint
+            ns:SetOption("general", "accent", original)
+            view.search.edit:SetText("")
+            mock.Advance(0.1)
+            check(not stock.parent.match:IsShown() and badge(3575) and badge(4306),
+                "clearing search removes the pooled highlight and restores the filtered board")
+        end
+        mock.state.bank[3575] = 1
+        mock.Fire("PLAYERBANKSLOTS_CHANGED", 1)
+        mock.Advance(0.1)
+        check(badge(3575) and badge(3575).count:GetText() == "3x" and badge(3575).tip == "Bags  2x\nBank  1x" and badge(4306),
+            "the board updates when an item is held in both places")
+        mock.state.owned, mock.state.bank = { [3575] = mock.SECRET }, nil
+        mock.state.accountBank = { [4306] = 1 }
+        mock.Fire("BANKFRAME_OPENED")
+        mock.Advance(0.1)
+        check(not badge(3575) and not badge(4306), "secret and account-only counts leave no stale badge")
+        check(button("I can help").on and #model(5) == 1 and #model(5, "iron") == 1 and #model(5, "silk") == 0,
+            "help keeps explicit offers when counts are secret and removes unavailable inventory matches")
+        mock.state.owned, mock.state.accountBank = carried, nil
+        mock.state.reagentBank = { [4306] = 1 }
+        mock.Fire("BAG_UPDATE_DELAYED")
+        mock.Advance(0.1)
+        check(badge(4306) and badge(4306).tip == "Bags  0x\nBank  1x" and #model(5) == 2
+            and #mock.sent == sentBefore and table.concat(data.own[2], ",") == "3575",
+            "the personal reagent bank counts without publishing or changing offers")
+        mock.state.reagentBank = nil
+        check(not button("Whisper").iconOnly and not button("Whisper").disabled,
+            "board contact keeps the labelled whisper action")
+        click(navButton("Readiness"))
+        click(navButton("Exchange"))
+        click(button("I can help"))
+        view.search.edit:SetText("wool")
+        mock.Advance(0.1)
+        check(button("I can help").on and view.empty:GetText() == ns.L.ui_exchange_filtered:format("wool")
+            and view.status.button.label:GetText() == ns.L.ui_state_reset and view.reset:IsVisible(),
+            "a filter hiding search results offers to lift only that filter")
+        click(view.status.button)
+        check(view.search.edit:GetText() == "wool" and button("All").on and not view.reset:IsShown()
+            and button("All").count == 2 and button("I can help").count == 0, "reset preserves the query and counts")
+        click(button("I can help"))
+        view.search.edit:SetText("unlisted")
+        mock.Advance(0.1)
+        check(view.empty:GetText() == ns.L.ui_exchange_no_results:format("unlisted")
+            and view.status.button.label:GetText() == ns.L.ui_state_clear, "a missing item offers to clear only the query")
+        click(view.status.button)
+        check(view.search.edit:GetText() == "" and button("I can help").on, "clear search preserves the board filter")
+        view.search.edit:SetText("wool")
+        mock.Advance(0.1)
+        click(shortcut)
+        check(view.search.edit:GetText() == "" and button("I can help").on,
+            "the shortcut clears an active search and restores the help filter")
+        click(button("All"))
+        message("1D~~")
+        mock.Advance(0.1)
+        check(not shortcut:IsShown(), "withdrawing the last matching request hides the exchange badge")
+        check(#model(1) == 1, "withdrawing a post removes its board card")
+        check(bagLine(4306) == borin, "Silk Cloth shows the live request before demo mode")
+        before = #mock.sent
+        SlashCmdList.FAMULUS("exchange demo")
+        mock.Advance(0.1)
+        local sample, people = feature.View()
+        local sampleSilk = "Wanted by:\n- " .. people[2].name .. "\n- " .. people[1].name
+            .. "\n- " .. people[6].name .. "\nSee the Exchange for the full list."
+        ns.AliasService.Set(people[1].name, "Lisa")
+        check(bagLine(4306) == sampleSilk, "sample characters never inherit real aliases")
+        ns.AliasService.Set(people[1].name, nil)
+        check(bagLine(4306) == sampleSilk and people[2].online and people[1].online
+            and not people[6].online and not people[4].online,
+            "Silk Cloth demonstrates two online names, one offline name and the overflow hint")
+        local board = service.Model(sample, people, 1)
+        check(sample.demo and #board == 6 and people[1].demo and not people[4].online
+            and button("Whisper").disabled, "the demo shows six sample cards with disabled whispers and grouped items")
+        check(#service.Model(sample, people, 4) == 3 and #service.Model(sample, people, 5) == 3,
+            "both exchange match filters have sample results")
+        do
+            local language = ns:GetOption("general", "language")
+            local font = ns:GetOption("general", "font")
+            for _, family in ipairs({ "openSans", "inter" }) do
+                ns:SetOption("general", "font", family)
+                for _, code in ipairs(ns:GetLocaleCodes()) do
+                    ns:SetOption("general", "language", code)
+                    mock.Advance(0.1)
+                    local _, localized = feature.View()
+                    check(localized == select(2, feature.View())
+                        and localized[1].name == ns.FellowService.SamplePerson(1).name,
+                        family .. " reuses demo members in " .. code)
+                    local last = button(ns.L.ui_exchange_help)
+                    local search = view.search
+                    local x, y = search.mockPoint[4], search.mockPoint[5]
+                    check(button(ns.L.ui_exchange_all).count == 6 and last.count == 3
+                        and search:GetWidth() >= 200 and (last.mockPoint[5] ~= y
+                            or last.mockPoint[4] + last:GetWidth() < x), code .. " fits counted filters and search")
+                    click(last)
+                    check(view.reset:IsVisible() and search.mockPoint[4] == x and search.mockPoint[5] == y
+                        and (view.reset.mockPoint[5] ~= y or view.reset.mockPoint[4] + view.reset:GetWidth() < x),
+                        code .. " keeps the query field stable when the reset appears")
+                    click(view.reset)
+                end
+            end
+            ns:SetOption("general", "font", font)
+            ns:SetOption("general", "language", language)
+            mock.Advance(0.1)
+        end
+        ;(function()
+            local accent = ns:GetOption("general", "accent")
+            local function cycle()
+                for _, page in ipairs({ "Chronicle", "Campfire", "Aliases", "Settings", "About" }) do
+                    click(navButton(page))
+                end
+                click(navButton("Readiness"))
+                local before = window.drawn
+                before.testMarker = true
+                ns:Fire("FELLOWS_CHANGED")
+                mock.Advance(0.1)
+                check(window.drawn == before and not before.testMarker,
+                    "readiness refreshes bond data in the shared drawing cache")
+                click(navButton("Exchange"))
+                click(button(ns.L.ui_exchange_help))
+                click(view.reset)
+            end
+            cycle()
+            local widgets, frames = mock.widgetCount, #mock.frames
+            for _, scheme in ipairs(ns.UI.accents) do
+                ns:SetOption("general", "accent", scheme)
+                cycle()
+                check(mock.widgetCount == widgets and #mock.frames == frames,
+                    ("%s: %d new widgets after visiting all pages once"):format(scheme, mock.widgetCount - widgets))
+            end
+            ns:SetOption("general", "accent", accent)
+            mock.Advance(0.2)
+        end)()
+        local pending = loading(1529)
+        check(pending and pending.strip.animation:IsPlaying(), "unloaded board items use the same strip")
+        view.search.edit:SetText("nonexistent")
+        mock.Advance(0.1)
+        check(view.status:IsVisible() and view.status.strip.animation:IsPlaying()
+            and view.status.label:GetText() == ns.L.ui_state_items, "waiting for item names is not a negative search result")
+        mock.Advance(9)
+        mock.Advance(0.1)
+        check(not view.status.strip.animation:IsPlaying() and view.empty:GetText() == ns.L.ui_state_partial,
+            "an incomplete search stops loading and explains missing items")
+        mock.Fire("ITEM_DATA_LOAD_RESULT", 1529, true)
+        mock.Advance(0.1)
+        check(feature.waiting[1529].failed and not view.status.strip.animation:IsPlaying(),
+            "a late notification without data cannot restart an expired placeholder")
+        click(navButton("Readiness"))
+        check(not pending.strip.animation:IsPlaying() and not next(feature.waiting), "leaving the exchange stops loading strips")
+        click(navButton("Exchange"))
+        click(button("Edit"))
+        click(button("Wool Cloth"))
+        click(button("Save"))
+        mock.Advance(2)
+        check(#sample.own[1] == 1 and data.own[1][1] == 2592 and #mock.sent == before,
+            "editing the demo board never writes or sends a real post")
+        message("1D~3575~2592")
+        check(bagLine(4306) == sampleSilk, "guild updates leave demo bag tooltips on sample data")
+        SlashCmdList.FAMULUS("exchange demo clear")
+        check(bagLine(4306) == borin, "clearing the demo immediately restores live bag tooltips")
+        mock.Advance(0.1)
+        check(feature.View() == data and #model(1) == 2 and #mock.sent == before,
+            "clear restores the current live posts including updates received during the demo")
+        message("1D~~")
+        enable("exchange", false)
+        check(mock.sent[#mock.sent].text == "1D~~", "disabling withdraws an active post")
+        check(bagLine(4306) == "", "disabled exchange leaves bag tooltips alone")
+        enable("exchange")
+        check(bagLine(4306) == borin, "re-enabling adds the tooltip list only once")
+        check(feature.Data().own[1][1] == 2592 and #model(1) == 1, "same guild keeps saved lists and offline posts")
+        mock.state.guildName = "Other"
+        mock.Fire("PLAYER_GUILD_UPDATE", "player")
+        check(not next(feature.Data().posts) and #feature.Data().own[1] == 0, "guild changes never republish old lists")
+        mock.state.guild = nil
+        mock.Fire("PLAYER_GUILD_UPDATE", "player")
+        mock.Advance(0.1)
+        check(view.status:IsVisible() and view.empty:GetText() == ns.L.ui_exchange_guild and not view.status.button:IsShown(),
+            "a player without a guild sees the prerequisite")
+        mock.state.guild = {}
+        mock.Fire("PLAYER_GUILD_UPDATE", "player")
+        mock.Advance(0.1)
+        local wait = view.status.playerWait
+        check(wait and view.status.strip.animation:IsPlaying(), "a missing initial roster is still loading")
+        mock.Advance(4)
+        ns.UI.Options.Render()
+        check(view.status.playerWait == wait, "redrawing reuses the roster deadline")
+        mock.Advance(5)
+        check(view.status.label:GetText() == ns.L.ui_state_unavailable and not view.status.strip.animation:IsPlaying(),
+            "roster timeout stops the placeholder")
+        mock.state.guild = { { name = "Mira Dawn" } }
+        mock.Fire("GUILD_ROSTER_UPDATE")
+        mock.Advance(0.1)
+        check(view.status.label:GetText() == ns.L.ui_exchange_empty and not view.status.playerWait,
+            "the first valid roster restores the board even without posts")
+        mock.state.guild = nil
+        mock.Fire("PLAYER_GUILD_UPDATE", "player")
+        SlashCmdList.FAMULUS("exchange demo")
+        mock.Advance(0.1)
+        check(not feature.Data() and #feature.View().own[1] == 2, "fresh sample lists work without a guild")
+        check(bagLine(4306) == sampleSilk, "demo bag tooltips work without a guild")
+        enable("exchange", false)
+        check(not feature.View(), "disabling clears the demo")
+        mock.state.units = units
+        mock.state.guildName, mock.state.guild, mock.state.itemNames, mock.state.professions = nil, guild, names, professions
+        mock.state.itemIcons = icons
+        mock.Advance(0.1)
+        check(not next(feature.events) and not feature.Data(), "exchange stops listening when disabled")
+    end
+    TestExchange()
+    do
+        ns:SetOption("categories", "campfire", false)
+        enable("readiness")
+        enable("exchange")
+        mock.Advance(0.1)
+        for _, id in ipairs({ "readiness", "exchange" }) do
+            local label = ns.L["area_" .. id]
+            local other = id == "exchange" and "readiness" or "exchange"
+            openSettings(label)
+            local switches = visibleEntries()
+            check(#switches == 2 and switches[1].entry.item.key == id and switches[2].entry.item.section == id
+                and not window.exchange:IsShown() and ns.features[id].enabled and ns.features[other].enabled,
+                label .. " has its own settings and runs with Campfire off")
+            mock.Click(switches[1].switch)
+            mock.Advance(0.1)
+            check(not ns.features[id].enabled and ns.features[other].enabled and ns:GetOption(id, "enabled")
+                and navButton(label).pill:IsShown(), label .. " pauses independently and keeps the saved choice")
+            mock.Click(navButton(label))
+            check(window.offNotice:IsShown() and tabButton("Settings").gear:IsShown()
+                and tabButton("Settings").label:GetAlpha() == 1, "disabled areas keep the gear accessible")
+            mock.Click(window.offNotice.button)
+            mock.Advance(0.1)
+            check(tabButton("Settings").selected and navButton(label).selected, label .. " links back to the correct settings tab")
+            mock.Click(visibleEntries()[1].switch)
+            mock.Advance(0.1)
+            check(ns.features[id].enabled and not ns:IsCategoryEnabled("campfire"), label .. " resumes independently")
+        end
+        enable("exchange", false)
+        enable("readiness", false)
+        ns:SetOption("categories", "campfire", true)
+        mock.Advance(0.1)
+    end
+end
+mock.Click(navButton("Campfire"))
 mock.Click(pageTab("Fellows"))
 mock.Advance(0.1)
 check(window.fellows:GetHeight() > 200, "the overview has a height, so the client can place what is in it")
@@ -6026,7 +7464,7 @@ do -- the card: its buttons as icons in one row, each named by a tooltip
         and card.alias:GetWidth() == 34 and card.forget:GetWidth() == 34 and card.forget:GetHeight() == 34
         and card.alias.variant == "secondary" and card.forget.variant == "secondary",
         "the card's buttons are icons: the whisper a little larger and in the accent, alias and forget alike")
-    check(at(card.whisper, "CENTER", 0) and at(card.alias, "RIGHT", -30) and at(card.forget, "LEFT", 30),
+    check(at(card.whisper, "CENTER", 0) and at(card.alias, "RIGHT", -28) and at(card.forget, "LEFT", 28),
         "the whisper on the card's middle axis, the alias to its left, forget to its right, all on one line")
     check(card.whisper.tip == "Whisper" and card.alias.tip == "Set alias" and card.forget.tip == "Forget"
         and card.whisper.label:GetText() == "Whisper", "each named by its tooltip")
@@ -6044,7 +7482,7 @@ do -- the card: its buttons as icons in one row, each named by a tooltip
     mock.Advance(0.1)
     local alone = card.alias.mockPoint
     check(not card.whisper:IsShown() and card.alias:IsShown() and alone[1] == "LEFT" and alone[5] == 36
-        and card.forget.mockPoint[4] == alone[4] + 34 + 10, "a client that cannot open a whisper shows no button for it; the rest is centred")
+        and card.forget.mockPoint[4] == alone[4] + card.alias:GetWidth() + ns.UI.space.action, "a client that cannot open a whisper shows no button for it; the rest is centred")
     ChatFrameUtil.SendTell = SendTell
     ns:Fire("FELLOWS_CHANGED")
     mock.Advance(0.1)
@@ -6053,16 +7491,15 @@ mock.Click(window.tabs.back)
 openSettings("Campfire")
 local fellowEntries = visibleEntries()
 check(fellowEntries[1].entry.item.section == "categories" and fellowEntries[1].entry.item.key == "campfire",
-    "Settings › Campfire starts with its master switch")
+    "Campfire › Settings starts with its master switch")
 table.remove(fellowEntries, 1)
 mock.Click(fellowEntries[1])
-check(#fellowEntries == 4 and fellowEntries[1].toggle:IsShown() and fellowEntries[1].sub:GetText():find("2 options", 1, true)
+check(#fellowEntries == 3 and fellowEntries[1].toggle:IsShown() and fellowEntries[1].sub:GetText():find("2 options", 1, true)
     and #visibleRows() == 2 and fellowEntries[2].label:GetText() == "Nearby" and fellowEntries[2].sub:GetText() == "Off  ·  3 options"
-    and fellowEntries[3].label:GetText() == "Readiness" and fellowEntries[3].toggle:IsShown()
-    and fellowEntries[4].entry.item.kind == "action" and fellowEntries[4].entry.title == "Tidy up"
-    and pageTab("Campfire").selected and window.resetButton:IsShown() and not overview:IsShown() and not overview.card:IsShown(),
-    "settings: the three switches with their options, then tidying up, with reset beside the tabs; no overview")
-table.remove(fellowEntries, 3) -- the readiness has a test of its own
+    and fellowEntries[3].entry.item.kind == "action" and fellowEntries[3].entry.title == "Tidy up"
+    and fellowEntries[3].sub:GetText() == ns.L.ui_fellow_tidy_short
+    and pageTab("Settings").selected and window.resetButton:IsShown() and not overview:IsShown() and not overview.card:IsShown(),
+    "Campfire settings cover Fellows, Nearby and tidying up")
 mock.Click(fellowEntries[3])
 do -- tidying up: whoever is neither a friend nor in the guild goes, after asking
     -- The chosen entry in full: its name, what it would do, the button.
@@ -6092,12 +7529,14 @@ do -- tidying up: whoever is neither a friend nor in the guild goes, after askin
     mock.state.guild = {}
     ns:Fire("FELLOWS_CHANGED")
     row = tidy()
+    check(window.detail.strip.animation:IsPlaying(), "the cleanup preview waits for the roster")
     check(row.desc:GetText() == "Your guild roster is still loading." and row.action.disabled
         and mock.count("C_GuildInfo.GuildRoster") >= 1 and ns:CountRegisteredEvents() == eventsBefore + 1,
         "before the guild roster has come it waits, and asks for it")
     mock.state.guild = { { name = "Someone Else", guid = "Player-1-ELSE" } }
     mock.Fire("GUILD_ROSTER_UPDATE")
     row = tidy()
+    check(not window.detail.strip.animation:IsPlaying(), "the restored roster stops the cleanup placeholder")
     check(row.desc:GetText():find("^1 person") ~= nil and not row.action.disabled and ns:CountRegisteredEvents() == eventsBefore,
         "once the roster is there it counts again, and stops listening")
     -- Later in the session the client hands over an empty roster for a moment: the last one counts.
@@ -6109,13 +7548,14 @@ do -- tidying up: whoever is neither a friend nor in the guild goes, after askin
     mock.state.guild = { { name = "Someone Else", guid = "Player-1-ELSE" } }
     mock.Click(row.action)
     row = tidy()
-    check(row.action.label:GetText() == "Really remove?" and FamulusDB.fellows["Player-1-MIRA"] ~= nil, "the first click asks")
+    check(window.prompt:IsVisible() and window.prompt.titleKey == "ui_fellow_tidy_confirm" and FamulusDB.fellows["Player-1-MIRA"] ~= nil, "the first click asks")
     mock.Advance(5)
-    check(row.action.label:GetText() == "Remove", "and after a few seconds it stops asking")
+    mock.Click(window.prompt.keep)
+    check(not window.prompt:IsShown(), "tidying can be cancelled")
     -- Battle.net gone between showing the names and the second click.
     mock.Click(row.action)
     mock.state.bnOffline = true
-    mock.Click(row.action)
+    mock.Click(window.prompt.discard)
     row = tidy()
     check(FamulusDB.fellows["Player-1-MIRA"] ~= nil and row.action.disabled
         and row.desc:GetText() == ns.L.ui_fellow_tidy_wait_battlenet,
@@ -6137,7 +7577,7 @@ do -- tidying up: whoever is neither a friend nor in the guild goes, after askin
     mock.Click(row.action)
     -- Someone who comes onto the list after the row was read is not removed with the others.
     FamulusDB.fellows["Player-1-NEW"] = { name = "Neu Ling", first = time(), last = time(), times = 1, seconds = 60, bosses = 0 }
-    mock.Click(row.action)
+    mock.Click(window.prompt.discard)
     row = tidy()
     check(FamulusDB.fellows["Player-1-MIRA"] == nil and FamulusDB.fellows["Player-1-TOM"] ~= nil
         and FamulusDB.fellows["Player-1-NEW"] ~= nil and row.desc:GetText():find("Neu Ling", 1, true) ~= nil
@@ -6150,11 +7590,11 @@ do -- tidying up: whoever is neither a friend nor in the guild goes, after askin
     mock.Advance(0.1)
 end
 mock.Click(navButton("Campfire"))
-mock.Click(pageTab("Readiness"))
+mock.Click(navButton("Readiness"))
 mock.Click(navButton("Chronicle"))
 check(navButton("Chronicle").selected and pageTab("Everyone"), "another page from the sidebar, with its own tabs")
 mock.Click(navButton("Campfire"))
-check(pageTab("Readiness").selected, "the page remembers its tab")
+check(pageTab("Fellows").selected, "Campfire remembers its tab across standalone pages")
 
 -- The card gives someone an alias; the overview then shows it.
 mock.Click(pageTab("Fellows"))
@@ -6237,6 +7677,11 @@ ns:Fire("FELLOWS_CHANGED")
 mock.Advance(0.1)
 mock.Click(overview.tiles[1])
 mock.Click(overview.card.forget)
+check(window.prompt:IsVisible() and window.prompt.areas:GetText():find("Mira Sturmfeder", 1, true)
+    and Fellows.Count() == 2, "forget names the person and waits for confirmation")
+mock.Click(window.prompt.keep)
+mock.Click(overview.card.forget)
+mock.Click(window.prompt.discard)
 mock.Advance(0.1)
 check(Fellows.Count() == 1 and FamulusDB.fellows["Player-1-MIRA"] == nil and lastChat():find("Mira Sturmfeder removed", 1, true)
     and overview:IsShown() and not overview.card:IsShown(), "forget removes the person, says so, and goes back to the overview")
@@ -6336,14 +7781,14 @@ check(overview.card.chronicle:IsShown() and overview.card.chronicleWho == "Lysa-
 do -- left of the alias; the tooltips speak the window's language
     local card = overview.card
     local anchor = card.chronicle.mockPoint
-    check(anchor[1] == "RIGHT" and anchor[4] == -30 - 34 - 10 and anchor[5] == 36 and card.whisper.mockPoint[4] == 0
+    check(anchor[1] == "RIGHT" and anchor[4] == -28 - card.alias:GetWidth() - ns.UI.space.action and anchor[5] == 36 and card.whisper.mockPoint[4] == 0
         and card.chronicle.tip == "In the chronicle", "the way to the chronicle stands left of the alias; the whisper stays in the middle")
     local wrong = {}
     for _, code in ipairs(ns:GetLocaleCodes()) do
         ns:SetOption("general", "language", code)
         mock.Advance(0.1)
         local L = ns.L
-        if card.whisper.tip ~= L.ui_fellow_whisper or card.chronicle.tip ~= L.ui_fellow_chronicle
+        if card.whisper.tip ~= L.ui_action_whisper or card.chronicle.tip ~= L.ui_fellow_chronicle
             or card.alias.tip ~= L.ui_fellow_alias or card.forget.tip ~= L.ui_fellow_forget then
             wrong[#wrong + 1] = code
         end
@@ -6604,8 +8049,8 @@ end
 -- The chronicle's tab "Groups": every group as a book, the week beside it.
 mock.Click(navButton("Campfire"))
 mock.Advance(0.1)
-check(pageTab("Fellows") and pageTab("Readiness") and pageTab("Nearby") and not pageTab("Groups") and not pageTab("Settings"),
-    "the campfire: fellows and readiness, no groups, no settings")
+check(pageTab("Fellows") and not pageTab("Readiness") and pageTab("Nearby") and not pageTab("Groups") and pageTab("Settings").gear:IsShown(),
+    "Campfire contains only Nearby and Fellows")
 mock.Click(navButton("Chronicle"))
 mock.Advance(0.1)
 check(pageTab("Friends") and pageTab("Groups"), "the groups are the chronicle's, after its friends")
@@ -6708,7 +8153,7 @@ do
     ns:Fire("CHRONICLE_CHANGED")
     mock.Advance(0.1)
 end
-check(window.book.width == 600 and window.railScroll:IsShown() and railCard("stats") and railCard("group") and railCard("people"),
+check(window.book.width == 600 and window.railScroll:IsShown() and window.railDivider:IsShown() and railCard("stats") and railCard("group") and railCard("people"),
     "beside the book a rail: the week, the most frequent group, the most time together")
 check(railCard("stats").spec.stats[1].wide and railCard("stats").spec.stats[1].label == "in groups"
     and railCard("stats").cells[2]:GetWidth() < railCard("stats").cells[1]:GetWidth(), "the time in groups stands alone in its row")
@@ -6741,7 +8186,7 @@ do -- no group at all: the tab "Groups" says how to begin
     mock.Click(navButton("Chronicle"))
     mock.Click(pageTab("Groups"))
     mock.Advance(0.1)
-    check(#visibleRows() == 1 and visibleRows()[1].label:GetText() == "No groups yet" and not window.railScroll:IsShown(),
+    check(#visibleRows() == 1 and visibleRows()[1].label:GetText() == "No groups yet" and not window.railScroll:IsShown() and not window.railDivider:IsShown(),
         "without any group, the tab says how to begin, without a rail")
     FamulusDB.groups = keptGroups
     mock.Click(navButton("Campfire"))
@@ -6753,10 +8198,10 @@ do -- the campfire's main switch off: the chronicle's groups say so and lead to 
     mock.Click(pageTab("Groups"))
     mock.Advance(0.1)
     check(window.offNotice:IsShown() and window.offNotice.text:GetText() == "Campfire is switched off."
-        and not window.railScroll:IsShown(), "with the campfire off, the groups name it, not the chronicle")
+        and not window.railScroll:IsShown() and not window.railDivider:IsShown(), "with the campfire off, the groups name it, not the chronicle")
     mock.Click(window.offNotice.button)
     mock.Advance(0.1)
-    check(pageTab("Campfire") and pageTab("Campfire").selected, "and the button opens the campfire's settings")
+    check(navButton("Campfire").selected and pageTab("Settings").selected, "and the button opens the campfire's settings")
     mock.Click(navButton("Chronicle"))
     mock.Click(pageTab("Everyone"))
     mock.Advance(0.1)
@@ -6915,27 +8360,17 @@ do
     check(card.pair and card.pair[1]:IsShown() and card.pair[2]:IsShown() and not card.crest:IsShown() and not (card.solo and card.solo:IsShown()),
         "two people, two crests instead of a picture")
     do -- The card's action opens a whisper; for two, a menu of their names.
-        local menu
-        MenuUtil = { CreateContextMenu = function(owner, generate)
-            menu = { owner = owner, titles = {}, names = {}, picks = {} }
-            generate(owner, {
-                CreateTitle = function(_, text) menu.titles[#menu.titles + 1] = text end,
-                CreateButton = function(_, text, pick)
-                    menu.names[#menu.names + 1] = text
-                    menu.picks[#menu.picks + 1] = pick
-                end,
-            })
-        end }
         local whisper = card.actionButtons[1]
         check(whisper:IsShown() and whisper.reactionIcon == "chat" and not whisper.lit and not card.react:IsShown(),
             "a whisper as the card's action, at the end: neither has Famulus, so no offer of a group")
         whisper.scripts.OnClick(whisper, "LeftButton")
-        check(menu and menu.owner == UIParent and menu.titles[1] == "Whisper" and table.concat(menu.names, ",") == "Kael Dornhain,Mira Sturmfeder"
-            and mock.count("ChatFrameUtil.SendTell") == 0, "two on the card: a menu of their names, nothing opened yet")
-        menu.picks[1]()
+        local menu = ns.UI.menu
+        check(menu:IsVisible() and menu.owner:GetParent() == UIParent and menu.title:GetText() == "Whisper"
+            and menu.rows[1].text:GetText() == "Kael Dornhain" and menu.rows[2].text:GetText() == "Mira Sturmfeder"
+            and mock.count("ChatFrameUtil.SendTell") == 0, "two names in a detached menu, no whisper yet")
+        mock.Click(menu.rows[1])
         check(mock.count("ChatFrameUtil.SendTell") == 1 and mock.calls[#mock.calls][2] == "Kael Dornhain-Realm" and not card.closing,
             "a name picked opens the whisper, realm and all; the card stays")
-        MenuUtil = nil
     end
     check(mock.count("PlaySoundFile") == 1, "with the live feed's sound")
     mock.Advance(10)
@@ -7064,6 +8499,15 @@ do
     mock.Click(pageTab("Nearby"))
     mock.Advance(0.1)
     local list = window.nearby
+    do
+        local track = window.scroll.track
+        local right = window:GetWidth() + window.scroll.mockPoint[4]
+        local edge = window.railDivider
+        check(edge:IsShown() and edge:GetWidth() == ns.UI.Pixel(window)
+            and edge.mockPoint[4] > right + track.mockPoint[4] + track:GetWidth()
+            and edge.mockPoint[4] < right + ns.UI.Options.RAIL_GAP,
+            "the nearby hairline clears the main scroll target and stays inside the gap")
+    end
     check(list and list:IsShown() and window.railScroll:IsShown() and list:GetWidth() == 600,
         "the tab: the list, the zones beside it")
     local sections = list.sections
@@ -7071,12 +8515,30 @@ do
         and sections[3].title:GetText() == "Also online  ·  1" and sections[4].title:GetText() == "Out of reach  ·  2  ·  other realm or faction",
         "here, then a similar level, then everyone else, and last who is out of reach: " .. sections[1].title:GetText())
     local rows = list.rows
+    check(sections[1].title.mockPoint[5] == -(ns.UI.controlHeight - sections[1].title:GetStringHeight()) / 2
+        and sections[1].title:GetWidth() + 2 * (ns.UI.controlHeight + ns.UI.space.action) == list:GetWidth(),
+        "the first nearby heading is centered beside the view actions and reserves their width")
     ;(function()
         local model = list.model
         list:SetModel({ sections = { { title = "Nearby", people = { { name = "Mira Sturmfeder" } } } } }, list:GetWidth())
         check(rows[1].name.mockPoint[2] == rows[1].crest and rows[1].name.mockPoint[3] == "RIGHT"
             and rows[1].name.mockPoint[5] == rows[1].name:GetStringHeight() / 2,
             "a name without details is centred on the Nearby crest")
+        local person = { name = "Mira Sturmfeder", sub = string.rep("Guild ", 14), place = string.rep("Stormwind ", 8) }
+        local sample = { sections = { { title = "Nearby", people = { person } } } }
+        list:SetModel(sample, list:GetWidth())
+        local row, free = rows[1], rows[1].place:GetWidth()
+        person.tier = 3
+        list:SetModel(sample, list:GetWidth())
+        check(row.place:GetWidth() + row.badge:GetWidth() + ns.UI.space.action == free and row:GetHeight() >= row.sub:GetStringHeight() + 14,
+            "a nearby zone reclaims absent badges and long details stay inside the row")
+        row.sub.mockTruncated, row.place.mockTruncated = true, true
+        row.scripts.OnEnter(row)
+        mock.Advance(0.2)
+        check(ns.UI.tip.text:GetText() == person.sub and ns.UI.tip.note:GetText() == person.place,
+            "one hover reveals both clipped labels in full")
+        row.scripts.OnLeave(row)
+        row.sub.mockTruncated, row.place.mockTruncated = nil, nil
         list:SetModel(model, list:GetWidth())
         for _, row in ipairs(rows) do
             check(row.name.mockPoint[2] == row.crest and row.name.mockPoint[3] == "RIGHT"
@@ -7128,6 +8590,12 @@ do
         mock.Advance(0.1)
     end
     local places = window.rail.cards[1].places
+    check(rows[2].line.mockPoint[2] == -ns.UI.space.card and rows[2].whisper.mockPoint[2] == -ns.UI.space.card
+        and not rows[1].line:IsShown() and rows[2].line:IsShown(),
+        "nearby separators align with the action edge and skip the first row")
+    check(not list.sections[1].card.shape and window.rail.cards[1].shape:Look().fill.level == 0
+        and not places[1].divider:IsShown() and places[2].divider:IsShown(),
+        "nearby people and places have transparent lists with separators between zones")
     check(window.rail.cards[1].note:GetText() == "5 online" and places[1].name:GetText() == "Tanaris" and places[1].count:GetText() == "2"
         and places[1].line:GetText() == "Level 41–42" and places[2].count:GetText() == "1", "where your people are: the player's zone first")
     ;(function() -- Nearby can also show tiles
@@ -7147,23 +8615,6 @@ do
         mock.Advance(0.1)
         check(rows[1]:IsShown() and not tiles[1]:IsShown(), "and back to rows")
     end)()
-    do -- the sidebar's "Online now"
-        local online = window.online
-        check(online:IsShown() and online.head:GetText() == "Online now" and online.count:GetText() == "5"
-            and online.rows[1].label:GetText() == "Mira" and online.rows[1].place:GetText() == "Tanaris"
-            and online.rows[2].label:GetText() == "Kiki" and online.rows[3].label:GetText() == "Borin"
-            and online.rows[4].label:GetText() == "Lysa" and online.rows[5].label:GetText() == "Hagen" and not online.more:IsShown(),
-            "the sidebar: who is online, here first, then the nearest level, by alias or first name, not who is out of reach")
-        ns.UI.ONLINE_MOST = 3
-        online:Refresh()
-        check(not online.rows[4]:IsShown() and online.more:IsShown() and online.more:GetText() == "+2 more", "more than fit: the rest counted")
-        ns.UI.ONLINE_MOST = 5
-        mock.Click(navButton("Chronicle"))
-        mock.Click(online)
-        mock.Advance(0.1)
-        check(navButton("Campfire").selected and pageTab("Nearby").selected and window.nearby:IsShown(),
-            "a click on it opens Campfire › Nearby")
-    end
     mock.Click(rows[2].whisper)
     check(mock.count("ChatFrameUtil.SendTell") == 1 and mock.calls[#mock.calls][2] == "Kael Dornhain-Realm"
         and rows[2].whisper.tip == "Whisper", "the button opens a whisper, with the realm; its tooltip names it")
@@ -7178,7 +8629,7 @@ do
         "a click on a fellow opens your story")
     mock.Click(window.tabs.back)
     check(pageTab("Nearby").selected, "a story opened from Nearby goes back there")
-    mock.Click(pageTab("Readiness"))
+    mock.Click(navButton("Readiness"))
     -- (a function of its own: the main chunk is at Lua's 200 locals)
     ;(function() -- Readiness: a plan with replies, filters and friends' cards
         local readiness, sharing = ns.features.readiness, ns.features.sharing
@@ -7198,6 +8649,16 @@ do
             and card.primary.label:GetText() == "Post plan", "switched on, the campfire asks what the player is up for")
         mock.Click(card.primary)
         mock.Advance(0.1)
+        window:Hide()
+        check(window:IsShown() and not window.prompt:IsShown() and not ns.UI.Options.readinessDraft,
+            "Escape leaves an untouched plan without a warning")
+        mock.Click(card.primary)
+        mock.Advance(0.1)
+        card.primary.scripts.OnEnter(card.primary)
+        mock.Advance(0.2)
+        check(ns.UI.tip:IsVisible() and ns.UI.tip.note:GetText() == ns.L.ui_ready_pick,
+            "an incomplete plan explains which choice is missing")
+        card.primary.scripts.OnLeave(card.primary)
         check(card.kindChips[6]:IsShown() and card.primary.disabled and not card.title:IsShown(),
             "a click opens the chips: six kinds, nothing to show yet")
         mock.Click(card.kindChips[1])
@@ -7207,17 +8668,32 @@ do
             and not card.dungeonChips[1].detail
             and card.dungeonChips[8]:IsShown() and card.dungeonChips[8].id == 70,
             "dungeon choices include all nearby levels even with the new Forever instances")
-        for _, language in ipairs({ "deDE", "esES", "frFR", "itIT", "enUS", "auto" }) do
-            ns:SetOption("general", "language", language)
-            mock.Advance(0.1)
-            local chip = card.dungeonChips[2]
-            local detail = chip.detail
-            check(detail:GetText() == ns.L.ui_near_range:format(29, 38) and detail.mockJustifyH == "LEFT"
-                and detail.mockPoint[2] == chip.label.mockPoint[2]
-                and chip.label.mockPoint[3] - detail.mockPoint[3] == chip.label:GetStringHeight() + 4
-                and ns.UI.TextWidth(detail) <= detail:GetWidth(),
-                language .. ": dungeon levels line up below the title without an empty quest count")
+        local originalFont, originalAccent = ns:GetOption("general", "font"), ns:GetOption("general", "accent")
+        for _, family in ipairs({ "inter", "openSans" }) do
+            ns:SetOption("general", "font", family)
+            for index, language in ipairs({ "deDE", "esES", "frFR", "itIT", "enUS", "auto" }) do
+                ns:SetOption("general", "accent", ns.UI.accents[index] or originalAccent)
+                ns:SetOption("general", "language", language)
+                mock.Advance(0.1)
+                local chip = card.dungeonChips[2]
+                local detail = chip.detail
+                check(chip.label.font == ns.UI.fonts.medium and detail.font == ns.UI.fonts.regular
+                    and card.dungeonChips[1].label.mockPoint[3] == 0
+                    and chip:GetHeight() >= chip.label:GetStringHeight() + detail:GetStringHeight() + ns.UI.space.text,
+                    family .. " / " .. language .. " centers both single and double labels")
+                check(detail:GetText() == ns.L.ui_near_range:format(29, 38) and detail.mockJustifyH == "LEFT"
+                    and detail.mockPoint[2] == chip.label and detail.mockPoint[3] == "BOTTOMLEFT"
+                    and detail.mockPoint[4] == 0 and detail.mockPoint[5] == -ns.UI.space.text
+                    and chip.label.mockPoint[1] == "LEFT"
+                    and chip.label.mockPoint[3] * 2 == detail:GetStringHeight() + ns.UI.space.text
+                    and chip.icon.mockPoint[2] == chip.label and chip.icon.mockPoint[5] == 0
+                    and ns.UI.TextWidth(detail) <= detail:GetWidth(),
+                    language .. ": dungeon levels line up below the title without an empty quest count")
+            end
         end
+        ns:SetOption("general", "font", originalFont)
+        ns:SetOption("general", "accent", originalAccent)
+        mock.Advance(0.1)
         mock.Click(card.dungeonChips[2])
         mock.Click(card.kindChips[2])
         mock.Advance(0.1)
@@ -7228,7 +8704,9 @@ do
         check(card.split:IsShown() and not card.divider:IsShown()
             and card.kindChips[3].mockPoint[4] + card.kindChips[3]:GetWidth() <= split
             and card.summary[1].mockPoint[4] > split and card.noticeIcon.mockPoint[4] > split
-            and card.primary:GetWidth() == card:GetWidth() - split - 32
+            and card.primary:GetWidth() == card:GetWidth() - split - 16
+            and card.formDivider:IsVisible() and not card.shape and card.kindChips[1].mockPoint[4] == 0
+            and card.primary.mockPoint[4] == 0
             and card.second:GetWidth() == card.primary:GetWidth()
             and card.primary.label:GetText() == "Post plan"
             and card.second.mockPoint[1] == "BOTTOMRIGHT" and card.second.mockPoint[5] == 16
@@ -7246,24 +8724,52 @@ do
             check(card.dungeonChips[2]:GetHeight() > normalHeight and card.dungeonChips[1]:GetHeight() == card.dungeonChips[2]:GetHeight()
                 and card.summary[1]:GetHeight() > 18 and card.summary[3]:IsShown(),
                 "long destinations grow the chip row and the preview independently")
+            for _, chip in ipairs(card.dungeonChips) do
+                if chip:IsShown() then
+                    check(chip:GetHeight() == card.dungeonChips[2]:GetHeight(), "all dungeon rows use the same height")
+                end
+            end
             mock.state.instanceNames = names
             mock.Click(card.kindChips[3])
             mock.Advance(0.1)
             check(not card.summary[3]:IsShown() and card.dungeonChips[2]:GetHeight() == normalHeight,
                 "shorter selections release the extra height and hide unused preview rows")
         end
+        do
+            local draft = ns.UI.Options.readinessDraft
+            mock.Click(tabButton("Settings"))
+            mock.Click(navButton("Aliases"))
+            window.search.edit:SetText("example")
+            mock.Click(window.search.clear)
+            mock.Click(navButton("Readiness"))
+            check(ns.UI.Options.readinessDraft == draft and card.dungeonChips[2].on and card.kindChips[2].on,
+                "the plan survives navigation and search")
+            window:Hide()
+            check(window:IsShown() and window.prompt:IsVisible() and not window.prompt.closing,
+                "Escape protects a changed plan before closing its editor")
+            mock.Click(window.prompt.keep)
+            check(ns.UI.Options.PlanChanged() and not readiness.Own(), "keeping a plan does not publish it")
+        end
         mock.Click(card.primary)
         mock.Advance(0.1)
         local own = readiness.Own()
+        check(window.feedback.key == "ui_feedback_plan_saved", "creating a plan has a confirmation")
+        mock.Click(card.third)
+        check(not ns.UI.Options.PlanChanged(), "loading an existing plan is clean")
+        mock.Click(card.kindChips[3])
+        check(ns.UI.Options.PlanChanged(), "a different activity marks the plan dirty")
+        mock.Click(card.kindChips[3])
+        check(not ns.UI.Options.PlanChanged(), "restoring the original selection removes the warning")
+        mock.Click(card.second)
         check(own and own.dungeon == 90 and own.updatedAt and told[#told] == "all:1~B~dungeon,quest~90~" .. own.updatedAt,
             "shown: kept and told to everyone whose Famulus answered: " .. tostring(told[#told]))
         check(not card.split:IsShown() and not card.summary[1]:IsShown() and not card.headings[4]:IsShown()
             and card.title:GetText() == ns.L.ui_ready_title and card.text:GetText() == "Gnomeregan, Questing"
-            and card.second.label:GetText() == "End" and card.third.label:GetText() == "Change",
+            and card.second.label:GetText() == "End" and card.third.label:GetText() == "Edit",
             "then the card says what, with end and change: " .. card.text:GetText())
         check(not window.nearby:IsShown() and visibleRows()[1] and visibleRows()[1].label:GetText() == ns.L.ui_ready_strip_none
-            and not window.railScroll:IsShown() and not card.line:IsShown() and not card.divider:IsShown()
-            and card:GetWidth() == 900 and card:GetHeight() == 48 and card.fire:IsShown() and not card.tile:IsShown(),
+            and not window.railScroll:IsShown() and not window.railDivider:IsShown() and not card.line:IsShown() and not card.divider:IsShown()
+            and card:GetWidth() == 900 and card.formDivider:IsVisible() and card:GetHeight() == 28 + 16 and card.fire:IsShown() and not card.tile:IsShown(),
             "the compact plan uses one line until someone replies")
         check(not card.age and not card.clock and not readiness.ticker,
             "your own published plan needs no clock or timer")
@@ -7274,21 +8780,23 @@ do
             ns:Fire("FRIEND_READINESS", name, kinds and ns.SharingCodecService.DecodeReadiness(kinds, dungeon or "", updatedAt and tostring(updatedAt)))
             mock.Advance(0.1)
         end
-        local campfire = navButton("Campfire")
-        local badge = campfire.shortcut
-        check(not badge:IsShown(), "the player's own plan never lights the Campfire badge")
+        local readyPage = navButton("Readiness")
+        local badge = readyPage.shortcut
+        check(not badge:IsShown(), "the player's own plan never lights the Readiness badge")
+        mock.Click(navButton("Campfire"))
         mock.Click(pageTab("Nearby"))
         mock.Click(navButton("Aliases"))
         plan("Kael Dornhain-Realm", "pvp")
-        check(badge:IsShown() and badge.count:GetText() == "1" and campfire.count == badge.count,
+        check(badge:IsShown() and badge.count:GetText() == "1" and readyPage.count == badge.count,
             "a new plan lights the shortcut on another page")
-        check(badge:GetParent() == campfire and badge.mockPoint[1] == "RIGHT"
-            and campfire.label.mockPoint[2] == badge and campfire.label.mockPoint[5] == 0,
+        check(badge:GetParent() == readyPage and badge.mockPoint[1] == "RIGHT"
+            and readyPage.label.mockPoint[2] == badge and readyPage.label.mockPoint[5] == 0,
             "the shortcut sits to the right of the centred title")
-        mock.Click(campfire)
-        check(pageTab("Nearby").selected, "the rest of the Campfire button still opens the last tab")
+        mock.Click(readyPage)
+        check(readyPage.selected and card:IsShown(), "the Readiness card opens its page directly")
         mock.Click(navButton("Aliases"))
         badge.scripts.OnEnter(badge)
+        mock.Advance(0.19)
         check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "1 player is ready."
             and ns.UI.tip.note:GetText() == ns.L.ui_ready_open_tab, "the badge explains its count and shortcut")
         plan("Mira Sturmfeder", "quest")
@@ -7296,7 +8804,7 @@ do
             "an open tooltip follows changes to the number of plans")
         plan("Mira Sturmfeder", nil)
         mock.Click(badge)
-        check(not ns.UI.tip:IsShown() and campfire.selected and pageTab("Readiness").selected and card:IsShown(),
+        check(not ns.UI.tip:IsShown() and readyPage.selected and card:IsShown(),
             "the badge goes directly to Readiness from another page")
         local grid = window.readyGrid
         local cards = grid.cards
@@ -7327,10 +8835,10 @@ do
         check(first.openDivider.mockPoint[3] == first.open.mockPoint[3] - first.open:GetStringHeight() - 8
             and first.activities[1].mockPoint[3] == first.openDivider.mockPoint[3] - 8,
             "the divider has equal space below Open to and above the first activity")
-        check(#grid.model.filters == 0 and first.mockPoint[5] == -grid.title:GetStringHeight() - 10,
+        check(#grid.model.filters == 0 and first.mockPoint[5] == -grid.title:GetStringHeight() - ns.UI.space.card,
             "a single plan needs neither filters nor a gap for them")
         check(first.interest.ground.state == "chosen" and not first.whisper.ground.state
-            and first.whisper.iconOnly == 28 and first.whisper.tip == ns.L.ui_near_whisper,
+            and first.whisper.iconOnly == 28 and first.whisper.tip == ns.L.ui_action_whisper,
             "only the interest action is accented and the square whisper button has a tooltip")
         check(first.whisper.mockPoint[1] == "BOTTOMRIGHT" and first.interest.mockPoint[2] == first.whisper
             and first.interest.mockPoint[3] == "LEFT", "without a story the footer ends at the whisper button")
@@ -7358,9 +8866,10 @@ do
             and first.header:GetHeight() - headerHeight == openY - first.open.mockPoint[3],
             "the header tint and divider follow wrapped text and keep the activity spacing")
         Aliases.Set("Kael Dornhain", "Kiki")
+        mock.Click(navButton("Campfire"))
         mock.Click(pageTab("Nearby"))
         check(not readiness.ticker, "leaving Readiness stops its clock")
-        mock.Click(pageTab("Readiness"))
+        mock.Click(navButton("Readiness"))
         check(first.age:GetText() == "27 h" and readiness.ticker, "returning resumes a visible age")
         check(centredHeader(first) and first.header:GetHeight() == headerHeight and first.open.mockPoint[3] == openY,
             "a shorter header restores the original activity position")
@@ -7392,6 +8901,7 @@ do
             check(first.diff:IsShown() and first.diff.text:GetText() == case[2] and first.diff.ground.token == case[3],
                 "readiness colours the signed difference " .. case[2])
             first.diff.scripts.OnEnter(first.diff)
+            mock.Advance(0.19)
             local hint = ({ levelClose = ns.L.ui_ready_close, levelMedium = ns.L.ui_ready_medium, danger = ns.L.ui_ready_far })[case[3]]
             check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == ns.L.ui_ready_your_level:format(40)
                 and ns.UI.tip.note:GetText() == hint, "hover explains the gap " .. case[2])
@@ -7430,20 +8940,28 @@ do
             "two plans keep their column widths and show the shared destination")
         local link = first.activities[2].link
         link.scripts.OnEnter(link)
+        mock.Advance(0.19)
         check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Gnomeregan"
             and ns.UI.tip.note:GetText() == ns.L.ui_ready_shared, "hovering the rings explains the shared activity")
         link.scripts.OnLeave(link)
         check(not ns.UI.tip:IsShown(), "leaving the rings hides the explanation")
         first.crest.scripts.OnEnter(first.crest)
+        mock.Advance(0.19)
         check(first.crest.swipe.progress > 0 and ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Trusted"
             and ns.UI.tip.note:IsShown(), "the crest shows progress and reveals the bond and time on hover")
         first.crest.scripts.OnLeave(first.crest)
         check(first.details:GetText():find(ns.UI.Colored("classMAGE", "Mage"), 1, true)
             and first.activities[1].icon:GetWidth() == 14, "class colour and compact activity icons")
-        check(grid.filters[1].label:GetText() == "Everyone  ·  2" and grid.filters[2].kind == "dungeon"
-            and grid.filters[3].label:GetText() == "Questing  ·  1", "count people once, even with repeated kinds")
+        check(grid.filters[1].label:GetText() == "Everyone · 2" and grid.filters[2].kind == "dungeon"
+            and grid.filters[3].label:GetText() == "Questing · 1", "count people once, even with repeated kinds")
         mock.Click(grid.filters[3])
-        check(grid.filters[3].on and not cards[2]:IsShown() and pageTab("Readiness").count:GetText() == "2",
+        local last = grid.filters[#grid.model.filters]
+        check(grid.reset:IsVisible() and grid.reset.mockPoint[4] == last.mockPoint[4] + last:GetWidth() + 8
+            and grid.reset.mockPoint[5] == last.mockPoint[5], "activity reset follows the last chip")
+        mock.Click(grid.reset)
+        check(not grid.reset:IsShown() and grid.filters[1].on and cards[2]:IsShown(), "activity reset restores all plans")
+        mock.Click(grid.filters[3])
+        check(grid.filters[3].on and not cards[2]:IsShown() and navButton("Readiness").count:GetText() == "2",
             "filtering by activity keeps the overall count")
         mock.Click(card.third)
         window.scroll:SetVerticalScroll(54)
@@ -7451,7 +8969,7 @@ do
         check(window.fellows.card:IsShown() and window.tabs.back.label:GetText() == "Back to Readiness"
             and not grid:IsShown(), "only the separate story link leaves the grid")
         mock.Click(window.tabs.back)
-        check(pageTab("Readiness").selected and grid:IsShown() and grid.filters[3].on and window.scroll:GetVerticalScroll() == 54
+        check(navButton("Readiness").selected and grid:IsShown() and grid.filters[3].on and window.scroll:GetVerticalScroll() == 54
             and card.kindChips[1]:IsShown() and card.dungeonChips[2].on, "back restores the filter, scroll and pending plan")
         mock.Click(card.second)
         -- A reply makes the plan taller while the grid is hidden.
@@ -7517,7 +9035,7 @@ do
         plan("Kael Dornhain-Realm", "dungeon,quest", "43")
         local shared = first.activities[1]
         check(shared:GetHeight() > 18 and shared.link:IsShown() and shared.link.mockPoint[1] == "RIGHT"
-            and shared.icon:GetWidth() + 6 + shared.label:GetWidth() + 8 + shared.link:GetWidth() == shared:GetWidth()
+            and shared.icon:GetWidth() + ns.UI.iconGap + shared.label:GetWidth() + 8 + shared.link:GetWidth() == shared:GetWidth()
             and shared.mockPoint[3] - first.activities[2].mockPoint[3] >= shared:GetHeight(),
             "long shared destinations wrap beside the rings without covering the next activity")
         mock.state.instanceNames = names
@@ -7531,13 +9049,14 @@ do
         plan("Mira Sturmfeder", nil)
         check(not first.story:IsShown() and not first.suggest:IsShown() and not grid.filters[3]:IsShown(),
             "reused cards and chips clear old actions")
+        mock.Click(navButton("Campfire"))
         mock.Click(pageTab("Nearby"))
         mock.Advance(0.1)
         check(window.nearby.sections[1].title:GetText() == "Here in Tanaris  ·  2" and rows[2].name:GetText() == "Kiki"
             and rows[2].sub:GetText() == "PvP" and rows[2].interest:IsShown() and not window.readiness:IsShown(),
             "Nearby keeps them in their place, their readiness on their row, without the player's card")
         enable("nearbyFriends", false)
-        mock.Click(pageTab("Readiness"))
+        mock.Click(navButton("Readiness"))
         mock.Advance(0.1)
         check(grid:IsShown() and first.name:GetText() == "Kael Dornhain" and first.alias:GetText() == "(Kiki)"
             and first.activities[1].label:GetText() == "PvP" and not first.activities[1].link:IsShown()
@@ -7565,10 +9084,10 @@ do
         local fans = card
         check(fans.rows[1]:GetParent() == card and fans.rows[1].name:GetText() == "Mira Sturmfeder"
             and card.line:GetText() == ns.L.ui_ready_fans_title and card.line:IsShown() and card.divider:IsShown()
-            and card.line.mockPoint[2] == fans.rows[1] and card:GetHeight() == 48 + fans.rows[1]:GetHeight(),
+            and card.line.mockPoint[2] == fans.rows[1] and card:GetHeight() == 28 + 8 + fans.rows[1]:GetHeight() + 16,
             "the first reply shares a row with its heading")
-        check(pageTab("Readiness").count:IsShown() and pageTab("Readiness").count:GetText() == "1"
-            and not pageTab("Nearby").count:IsShown(), "the tab counts who is up for something: " .. pageTab("Readiness").count:GetText())
+        check(navButton("Readiness").count:IsShown() and navButton("Readiness").count:GetText() == "1"
+            and not pageTab("Nearby"), "the Readiness card counts current plans")
         check(fans.rows[1].actions[1]:IsShown() and fans.rows[1].actions[1].tip == "Whisper"
             and fans.rows[1].actions[2]:IsShown() and fans.rows[1].actions[2].tip == "Invite to group",
             "each who would come along has a whisper and an invitation")
@@ -7578,13 +9097,12 @@ do
         mock.Click(fans.rows[1].actions[1])
         check(#mock.calls == calls + 1 and mock.calls[#mock.calls][1] == "ChatFrameUtil.SendTell"
             and mock.calls[#mock.calls][2] == "Mira Sturmfeder", "the whisper writes to them")
-        check(window.online.rows[2].label:GetText() == "Kiki" and window.online.rows[2].ready:IsShown()
-            and not window.online.rows[1].ready:IsShown(), "the sidebar marks who is up for something with a flame")
+        mock.Click(navButton("Campfire"))
         mock.Click(pageTab("Fellows"))
         mock.Advance(0.1)
         check(not window.strip and not window.readiness:IsShown() and window.fellows:IsShown(),
             "the tab \"Fellows\" is the fellows alone: readiness has a tab of its own")
-        mock.Click(pageTab("Readiness"))
+        mock.Click(navButton("Readiness"))
         mock.Advance(0.1)
         -- Sample readiness: three of the samples' people, and one more who would come along.
         local sent = #told
@@ -7600,7 +9118,7 @@ do
             end
         end
         check(lastChat():find("3 sample friends are up for something now.", 1, true) ~= nil
-            and grid.filters[1].label:GetText() == "Everyone  ·  4"
+            and grid.filters[1].label:GetText() == "Everyone · 4"
             and demoRow and demoRow.activities[1].label:GetText() == "Questing · Duskwood"
             and not demoRow.activities[1].link:IsShown() and not demoRow.activities[1].match:IsShown()
             and not card.rows[1].divider:IsShown() and card.rows[2].divider:IsShown()
@@ -7633,7 +9151,7 @@ do
                 "short cards stay compact, the fourth fills the shortest column and the grid covers every footer")
         end
         checkBoard()
-        check(pageTab("Readiness").count:GetText() == "4", "the tab's number counts them too")
+        check(navButton("Readiness").count:GetText() == "4", "the sidebar count includes sample plans")
         check(badge.count:GetText() == "4" and badge.tip == "4 players are ready.",
             "the badge includes sample plans and uses the plural")
         mock.Click(demoRow.activities[1].more)
@@ -7692,6 +9210,7 @@ do
         mock.Advance(0.1)
         check(readiness.Own() == nil and told[#told] == "all:1~B~~" and card.title:GetText() == "What are you up for right now?",
             "ended: told, and the card asks again")
+        check(window.feedback.key == "ui_feedback_plan_ended", "ending a plan has a confirmation")
         local clock = GetServerTime
         GetServerTime = nil
         readiness.Set({ "quest" })
@@ -7711,7 +9230,7 @@ do
         check(told[#told] == "all:1~B~pvp~~" .. GetServerTime(), "an empty dungeon field preserves the timestamp")
         badge.scripts.OnEnter(badge)
         plan("Kael Dornhain-Realm", nil)
-        check(not badge:IsShown() and not ns.UI.tip:IsShown() and campfire.label.mockPoint[5] == 0,
+        check(not badge:IsShown() and not ns.UI.tip:IsShown() and readyPage.label.mockPoint[5] == 0,
             "when the last plan ends the shortcut disappears and the title returns to the centre")
         do -- One zone and one instance, with collapsed headings and unrelated quests.
             local savedQuests, savedDone = mock.state.quests, mock.state.completed
@@ -7773,7 +9292,7 @@ do
             check(not told[#told]:find(":", 5, true), "open destinations share no IDs")
             mock.Click(card.third)
             mock.Advance(0.1)
-            check(card.primary.label:GetText() == "Save changes", "editing has a distinct save action")
+            check(card.primary.label:GetText() == "Save", "editing uses the shared save action")
             check(card.noticeIcon:IsShown() and card.notice:IsShown() and card.noticeIcon:GetWidth() == 18
                 and card.notice:GetWidth() + card.noticeIcon:GetWidth() < card:GetWidth() - 32,
                 "the sharing notice leaves room for its information icon and gap")
@@ -7794,6 +9313,7 @@ do
                 and card.dungeonChips[2].detail:GetText() == "Level 29–38 · 1 quest"
                 and card.dungeonChips[2]:GetHeight() == card.zoneChips[2]:GetHeight(),
                 "the level range and quest count share one muted line like the zone details")
+            check(window.feedback.key == "ui_feedback_plan_updated", "updating a plan has a confirmation")
             check(not card.noticeIcon:IsShown() and not card.notice:IsShown(), "the notice and icon hide after saving")
             check(told[#told] == "all:1~B~quest,dungeon~90~" .. stamp .. "~103:101,56,96139,173:386",
                 "the explicit save splits zone and dungeon IDs and omits unrelated quests: " .. told[#told])
@@ -7900,6 +9420,10 @@ do
                     and parts[4].count:GetText() == "2/5" and not parts[4].icon:IsShown()
                     and parts[5].text:GetText() == "Report back" and parts[5].icon:IsShown(),
                     "local progress appears once with a check for finished objectives")
+                check(parts[8].iconEdge:IsShown() and parts[8].icon:GetWidth() == ns.UI.iconSize.item
+                    and parts[5].icon:GetWidth() == ns.UI.iconSize.inline
+                    and (not parts[5].iconEdge or not parts[5].iconEdge:IsShown()),
+                    "reward items have a fine edge while completed objectives use a plain check")
                 check(tip.divider:IsShown() and parts[6].text:GetText() == "Rewards"
                     and parts[7].text:GetText() == "4400 XP" and parts[7].count:GetText() == "1500 copper"
                     and parts[8].text:GetText() == "|cff00ff00Item 1|r" and parts[8].count:GetText() == "×2"
@@ -7925,9 +9449,9 @@ do
                     supplies.text, supplies.numFulfilled = "Supplies: 2/5", 2
                     UI.ShowQuestTip(lines[1])
                     check(matches(partial, "accent") and matches(title, "title")
-                        and title.font == (skin == "bronze" and STANDARD_TEXT_FONT or UI.fonts.semibold),
+                        and title.font == (skin == "bronze" and STANDARD_TEXT_FONT or UI.fonts.medium),
                         skin .. " uses its title colour, font and progress accent")
-                    local aligned = title.fontSize == 15
+                    local aligned = title.fontSize == 13
                     for i = 2, tip.used do
                         aligned = aligned and parts[i].text.fontSize == lines[1].label.fontSize
                             and parts[i].count.fontSize == lines[1].label.fontSize
@@ -8008,22 +9532,24 @@ do
         enable("readiness", false)
         sharing.enabled, sharing.Tell, sharing.TellAll = real[1], real[2], real[3]
         mock.Advance(0.1)
-        check(not badge:IsShown() and card:IsShown() and card.text:GetText() == "Turn on “Readiness” in " .. ns.UI.Colored("accent", "Settings » Campfire")
+        check(not badge:IsShown() and card:IsShown() and card.text:GetText() == "Turn on “Share plans” in " .. ns.UI.Colored("accent", "Readiness » Settings")
             .. " to let other players know what you’d like to do."
             and not card.primary:IsShown(), "switched off, the card says how to switch it on: " .. card.text:GetText())
+        mock.Click(card.second)
+        check(detail.current.id == "readiness" and not ns.features.readiness.enabled,
+            "the readiness notice opens its sharing switch without enabling it")
         mock.Advance(65) -- the wait for the new texts' fonts ends
     end)()
     enable("nearbyFriends", false)
+    mock.Click(navButton("Campfire"))
     mock.Click(pageTab("Nearby"))
     mock.Advance(0.1)
-    check(not window.nearby:IsShown() and not window.railScroll:IsShown() and visibleRows()[1] and visibleRows()[1].item.kind == "info",
+    check(not window.nearby:IsShown() and not window.railScroll:IsShown() and not window.railDivider:IsShown() and visibleRows()[1] and visibleRows()[1].item.kind == "info",
         "switched off, the tab says how to switch it on")
-    check(window.online:IsShown() and window.online.line:IsShown() and window.online.line:GetText() == 'Switch on "Nearby" to see who is playing right now.'
-        and not window.online.rows[1]:IsShown() and window.online.count:GetText() == "",
-        "and the sidebar's \"Online now\" says so instead of reading the lists")
     ns:SetOption("categories", "campfire", false)
     mock.Advance(0.1)
-    check(not window.online:IsShown(), "with the campfire's area off it is gone")
+    check(not navButton("Readiness").pill:IsShown() and not navButton("Exchange").pill:IsShown(),
+        "the Campfire switch leaves Readiness and Exchange independent")
     ns:SetOption("categories", "campfire", true)
     check(ns:CountRegisteredEvents() == eventsBefore and mock.ActiveTimers() <= timersBefore + 1,
         "switched off, it listens to nothing and its ticker stops")
@@ -8046,7 +9572,7 @@ mock.Advance(0.1)
 -- A function of its own: the main chunk has no room for more locals.
 ;(function()
     local stage = window.detail.stage
-    local PAGES = { "area_chronicle", "area_campfire", "area_aliases", "cat_general" }
+    local PAGES = { "area_chronicle", "area_campfire", "area_readiness", "area_exchange", "area_aliases", "cat_general" }
     -- Every entry of every settings tab, in every language: its picture is
     -- drawn, and nothing goes wrong on the way.
     for _, language in ipairs(ns:GetLocaleCodes()) do
@@ -8056,6 +9582,18 @@ mock.Advance(0.1)
         for _, page in ipairs(PAGES) do
             mock.Click(navButton(ns.L[page]))
             mock.Advance(0.1)
+            local gear = tabButton(ns.L.cat_general)
+            if page ~= "cat_general" then
+                check(gear and gear.gear:IsShown() and gear.mockPoint[1] == "BOTTOMRIGHT"
+                    and not gear.selected, "right-aligned settings for " .. page .. " in " .. language)
+                check(window.area.icon:IsShown() and not window.area.symbol:IsShown()
+                    and window.area.name:GetText() == ns.L[page] and window.area.desc:GetText() == ns.L[page .. "_desc"]
+                    and window.area.desc:GetStringWidth() <= window.area.desc:GetWidth(),
+                    "the feature header fits in " .. language .. " on " .. page)
+                if page == "area_exchange" or page == "area_readiness" then
+                    check(tabButton(ns.L.ui_tab_overview).selected, "sidebar opens the overview in " .. language)
+                end
+            end
             for _, button in ipairs(window.tabs.buttons) do
                 if button:IsShown() then
                     mock.Click(button)
@@ -8110,29 +9648,29 @@ mock.Advance(0.1)
     end
 
     -- Chronicle: its own book with samples.
-    choose("cat_general", "area_chronicle", ns.L.f_ownJourney)
+    choose("area_chronicle", "cat_general", ns.L.f_ownJourney)
     local stories = pictureStories()
     check(stage.current == "book" and #stories == 2 and stories[1].title == "Reached level 40" and stories[1].big
         and stories[1].content == ns.UI.ChronicleCard and stories[1].onClick == nil,
         "record my journey: the chronicle's own book, the player's level-up as its milestone, nothing to click")
-    choose("cat_general", "area_chronicle", ns.L.f_friends)
+    choose("area_chronicle", "cat_general", ns.L.f_friends)
     stories = pictureStories()
     check(stage.current == "friends" and #stories == 2 and stories[1].chip.text == "Mira Stormfeather"
         and stories[2].chip.text ~= nil, "follow my friends: their level-ups, each with the friend's name")
-    choose("cat_general", "area_chronicle", ns.L.g_chronicleNames)
+    choose("area_chronicle", "cat_general", ns.L.g_chronicleNames)
     check(stage.current == "names" and pictureStories()[1].chip.text == "Dad (Borin Ironbeard)",
         "a friend under an alias, the name behind it: " .. tostring(pictureStories()[1].chip.text))
     set("general", "chronicleNames", false)
     check(pictureStories()[1].chip.text == "Dad", "without the name")
     set("general", "chronicleNames", true)
-    local share = choose("cat_general", "area_chronicle", ns.L.f_sharing)
+    local share = choose("area_chronicle", "cat_general", ns.L.f_sharing)
     check(stage.current == "share" and not share.pills[1]:IsShown() and share.crests[1]:GetAlpha() < 1
         and share.names[2]:GetText() == "Mira Stormfeather", "share with friends, while it is off: faint, nothing travels")
     set("sharing", "enabled", true)
     check(share.pills[1]:IsShown() and share.pills[1].text:GetText() == "Level 40" and share.pills[2].text:GetText() == "Challenge"
         and share.caption.text:GetText() == "Only to friends and guild", "switched on, news goes both ways")
     -- The live feed's cards with their button to react, as in the feed, while reactions are on.
-    local feed = choose("cat_general", "area_chronicle", ns.L.f_liveFeed)
+    local feed = choose("area_chronicle", "cat_general", ns.L.f_liveFeed)
     check(stage.current == "feed" and feed.cards[1].react:IsShown() and not feed.cards[1].react.mouseEnabled,
         "with reactions on, a friend's card shows its button, which catches no mouse here")
     ns.UI.Previews.Focus(stage, "death")
@@ -8143,7 +9681,7 @@ mock.Advance(0.1)
     check(not feed.cards[1].react:IsShown(), "without them, none")
 
     -- Fellows: the overview's tiles; their options as lists.
-    local fellows = choose("cat_general", "area_campfire", ns.L.f_rememberFellows)
+    local fellows = choose("area_campfire", "cat_general", ns.L.f_rememberFellows)
     check(stage.current == "fellows" and fellows.tiles[1].name:GetText() == "Mira Stormfeather" and fellows.tiles[3].numeral:GetText() == "III"
         and not fellows.list:IsShown(), "remember fellows: the three closest as the overview's tiles")
     local function optionRow(key)
@@ -8166,11 +9704,11 @@ mock.Advance(0.1)
         "\"friends and guild only\": a stranger from a random group is not remembered")
     only.scripts.OnLeave(only)
     set("rememberFellows", "friendsOnly", false)
-    local tidy = choose("cat_general", "area_campfire", ns.L.ui_fellow_tidy)
+    local tidy = choose("area_campfire", "cat_general", ns.L.ui_fellow_tidy)
     check(stage.current == "tidy" and not tidy.list.rows[1].out and tidy.list.rows[3].out and tidy.list.rows[4].out
         and tidy.list.rows[3].strike:IsShown(), "tidying up: who goes is struck out")
     -- Who is nearby: the feature's own cards on the feed's place.
-    local near = choose("cat_general", "area_campfire", ns.L.f_nearbyFriends)
+    local near = choose("area_campfire", "cat_general", ns.L.f_nearbyFriends)
     check(stage.current == "nearby" and near.cards[1].head:GetText() == "Kael and Mira" and near.cards[1].title:GetText() == "Also in Tanaris"
         and near.cards[2].head:GetText() == "Borin" and near.cards[2].title:GetText() == ns.L.ui_near_came:format("Tanaris")
         and near.cards[1]:GetAlpha() < 1,
@@ -8189,21 +9727,21 @@ mock.Advance(0.1)
     set("nearbyFriends", "enabled", false)
 
     -- Aliases: the game's own places, with the alias where the feature puts it.
-    local tooltip = choose("cat_general", "area_aliases", ns.L.f_tooltipAliases)
+    local tooltip = choose("area_aliases", "cat_general", ns.L.f_tooltipAliases)
     check(stage.current == "tooltip" and tooltip.tip.title:GetText() == "Borin Ironbeard" and tooltip.tip.alias:GetText() == "Dad"
         and tooltip.tip.label:GetText() == ns.L.tt_alias and tooltip.tip.outline:IsShown(), "the tooltip with the alias line")
     set("tooltipAliases", "enabled", false)
     check(not tooltip.tip.alias:IsShown(), "switched off, without it")
     set("tooltipAliases", "enabled", true)
-    local menu = choose("cat_general", "area_aliases", ns.L.f_aliasMenu)
+    local menu = choose("area_aliases", "cat_general", ns.L.f_aliasMenu)
     check(stage.current == "menu" and menu.menu.entries[3]:GetText() == ns.L.menu_alias_set and menu.menu.outline:IsShown(),
         "the player menu with the feature's entry")
-    local bnet = choose("cat_general", "area_aliases", ns.L.f_accountAliases)
+    local bnet = choose("area_aliases", "cat_general", ns.L.f_accountAliases)
     check(stage.current == "bnet" and bnet.card.name:GetText() == "Dad" and bnet.card.note:GetText() == ns.L.ui_preview_bnet_note,
         "a Battle.net friend under the alias")
 
     -- Settings.
-    local areas = choose("cat_general", "area_campfire", ns.L.area_campfire)
+    local areas = choose("area_campfire", "cat_general", ns.L.area_campfire)
     check(stage.current == "areas" and not areas.panel.rows[2].badge:IsShown(), "the main features in the sidebar")
     set("categories", "campfire", false)
     check(areas.panel.rows[2].badge:IsShown() and areas.panel.rows[2].badge.text:GetText() == "OFF", "a switched-off one marked OFF")
@@ -8358,6 +9896,7 @@ result = FamulusDB.selfTest
 check(findCheck(result, "names", "Battle.net modes").status == "warn", "without the player's own mode the report warns")
 mock.state.noOwnGame = nil
 setState({})
+C_Item.GetItemInfoInstant = nil
 SlashCmdList.FAMULUS("test")
 result = FamulusDB.selfTest
 check(result.idle.events == eventsBefore and ns:CountRegisteredEvents() == eventsBefore, "the test registers no events")
@@ -8379,7 +9918,7 @@ do -- whether the client knows the chronicle's spells and items
     result = ns:RunSelfTest(true)
     check(findCheck(result, "chronicle", "ability spells").status == "ok" and findCheck(result, "chronicle", "special items").status == "ok",
         "and is content when it knows them all: " .. findCheck(result, "chronicle", "ability spells").detail)
-    C_Spell, C_Item.GetItemInfoInstant = nil, nil
+    C_Spell, C_Item.GetItemInfoInstant = nil, function(id) return id end
 end
 
 -- A feature that needs API the client lacks is a failure in the report.
@@ -8478,6 +10017,19 @@ do
     SlashCmdList.FAMULUS("report")
     local Report = ns.UI.Report
     local dialog = Report.Frame()
+    ;(function()
+        local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+        local percent = ns:GetOption("general", "windowScale")
+        ns:SetOption("general", "windowScale", 140)
+        UIParent:SetSize(1280 / 1.2, 720 / 1.2)
+        dialog.viewport:SetSize(UIParent:GetWidth(), UIParent:GetHeight())
+        check(dialog.scale == (600 - 24) / 500, "an open standalone report fits a short viewport")
+        UIParent:SetSize(w, h)
+        dialog.viewport:SetSize(w, h)
+        check(dialog.scale == 1.4, "the report restores the requested scale on a larger display")
+        ns:SetOption("general", "windowScale", percent)
+        check(dialog.scale == percent / 100, "the report follows scale changes while open")
+    end)()
     local edit = dialog.edit
     local text = edit:GetText()
     check(Report.IsShown() and dialog.title:GetText() == "Bug report", "/fam report opens the bug report")
@@ -8490,6 +10042,8 @@ do
         "without developer mode it says so, and the hint tells how to turn it on")
     check(dialog.hint:GetText():find("github.com/89pleasure/famulus/issues", 1, true) ~= nil, "the hint says where to paste it")
     check(mock.focus == edit and edit.highlighted and edit.multiLine, "the text is selected, ready for Ctrl+C")
+    check(dialog.scroll.parent.ground.state == "focus" and dialog.scroll.parent.ground:Look().fill.token == "input",
+        "the read-only report uses window field styling and keeps selection on focus")
     check(not text:find("Ilsa", 1, true) and not text:find("Kerbholz", 1, true) and not text:find("Mel", 1, true),
         "the report names nobody")
     check(edit:GetHeight() > 300 and dialog.scroll.content:GetHeight() == edit:GetHeight(), "the field scrolls as far as the text reaches")
@@ -8869,8 +10423,16 @@ do
         return wrong
     end
     check(rightLooks() == 0, "each of the " .. #UI.surfaces .. " surfaces shows its bronze look and no other")
+    check(window.search.ground:Look().fill.token == "input" and editor.name.ground:Look().fill.token == "input",
+        "bronze preserves the window background for both unframed inputs")
+    local switching = UI.Toggle(window)
+    switching:Set(false)
+    switching:Set(true, true)
+    local checkArt = switching.surface:Look().check
     ns:SetOption("general", "skin", "modern")
-    mock.Advance(0.1)
+    mock.Advance(0.2)
+    check(not checkArt:IsShown() and switching.on, "an unfinished fade cannot restore a previous skin's checkmark")
+    switching:Hide()
     check(UI.skin == "modern" and rightLooks() == 0,
         "back in the window's own look, each surface shows it, those first made in bronze too")
 end

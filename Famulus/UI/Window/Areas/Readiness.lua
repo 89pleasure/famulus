@@ -8,7 +8,7 @@ local O = UI.Options
 local Quests = ns.ReadinessQuestService
 
 ---------------------------------------------------------------------------
--- Readiness: the player's own at the top of the campfire, set with chips
+-- Readiness: the player's own plan at the top, set with chips
 -- (O.readinessDraft while it is being set), and who would come along.
 ---------------------------------------------------------------------------
 
@@ -21,10 +21,10 @@ local function ReadinessLabels()
     return {
         what = L.ui_ready_what,
         which = L.ui_ready_which,
-        edit = L.ui_ready_edit,
+        edit = L.ui_action_edit,
         stop = L.ui_ready_stop,
         show = L.ui_ready_show,
-        cancel = L.ui_ready_cancel,
+        cancel = L.ui_action_cancel,
     }
 end
 
@@ -52,21 +52,35 @@ local function DestinationDetail(range, count)
     return range
 end
 
+function O.PlanChanged()
+    local draft = O.readinessDraft
+    if not draft then return false end
+    local initial = draft.initial
+    if draft.zone ~= initial.zone or draft.dungeon ~= initial.dungeon or #draft.kinds ~= #initial.kinds then
+        return true
+    end
+    for i, kind in ipairs(draft.kinds) do
+        if kind ~= initial.kinds[i] then return true end
+    end
+    return false
+end
+
 local function OwnPlan()
     local readiness = Readiness()
     local labels = ReadinessLabels()
     if not readiness then
-        return { mode = "note", title = L.ui_ready_empty, text = L.ui_ready_off, labels = labels }
+        return { mode = "note", title = L.ui_ready_empty, text = L.ui_ready_off, labels = labels, settings = "readiness", setting = "readiness" }
     end
     local sharing = ns.features.sharing
     if not (sharing and sharing.enabled) then
-        return { mode = "note", title = L.ui_ready_empty, text = L.ui_ready_needs_sharing, labels = labels }
+        return { mode = "note", title = L.ui_ready_empty, text = L.ui_ready_needs_sharing, labels = labels, settings = "chronicle", setting = "sharing" }
     end
     local own, draft = readiness.Own(), O.readinessDraft
-    labels.save = own and L.ui_ready_save_changes or L.ui_ready_show
+    labels.save = own and L.ui_action_save or L.ui_ready_show
     local function Edit()
         local from = readiness.Own()
         O.readinessDraft = {
+            initial = from or { kinds = {} },
             kinds = from and { unpack(from.kinds) } or {},
             dungeon = from and from.dungeon,
             zone = from and from.zone,
@@ -82,7 +96,10 @@ local function OwnPlan()
                 labels = labels,
                 onEdit = Edit,
                 onStop = function()
-                    readiness.End()
+                    if readiness.Own() then
+                        readiness.End()
+                        UI.Feedback("success", "ui_feedback_plan_ended")
+                    end
                 end,
             }
         end
@@ -164,8 +181,12 @@ local function OwnPlan()
             O.Render()
         end,
         onSave = function()
+            if not readiness.Set(draft.kinds, draft.dungeon, draft.zone) then
+                UI.Feedback("error", "ui_feedback_save_failed")
+                return
+            end
             O.readinessDraft = nil
-            readiness.Set(draft.kinds, draft.dungeon, draft.zone)
+            UI.Feedback("success", own and "ui_feedback_plan_updated" or "ui_feedback_plan_saved")
             O.Render()
         end,
         onCancel = function()
@@ -194,7 +215,7 @@ local function Replies(readiness, online)
         -- A sample's buttons do nothing: it is no one to write to or invite.
         local actions = {}
         if ns.ChatService.CanWhisper() then
-            actions[#actions + 1] = { icon = "chat", tip = L.ui_near_whisper, give = function()
+            actions[#actions + 1] = { icon = "chat", tip = L.ui_action_whisper, give = function()
                 if not fan.demo then
                     ns.ChatService.Whisper(name)
                 end
@@ -361,6 +382,14 @@ local function WatchAges(readiness, now, nextHour)
     end)
 end
 
+function O.ShowInterest(name)
+    local readiness = Readiness()
+    if readiness and readiness.Interested(name) then return end
+    if not readiness or not readiness.Interest(name) then
+        UI.Feedback("error", "ui_feedback_interest_failed")
+    end
+end
+
 local function ReadinessModel()
     local model = OwnPlan()
     if model.mode == "note" then
@@ -395,10 +424,10 @@ local function ReadinessModel()
     for _, kind in ipairs(readiness.KINDS) do
         if counts[kind] and counts[kind] < total then
             if #filters == 0 then
-                filters[1] = { label = L.ui_tab_everyone .. "  ·  " .. total, icon = "people", on = not O.readyFilter }
+                filters[1] = { label = L.ui_tab_everyone, count = total, icon = "people", on = not O.readyFilter }
             end
             filters[#filters + 1] = {
-                id = kind, label = L["ui_ready_kind_" .. kind] .. "  ·  " .. counts[kind],
+                id = kind, label = L["ui_ready_kind_" .. kind], count = counts[kind],
                 icon = readiness.ICONS[kind], on = O.readyFilter == kind,
             }
         end
@@ -429,7 +458,7 @@ local function ReadinessModel()
         end,
         onToggleQuests = O.Render,
         onStory = O.ShowStoryOf,
-        onInterest = readiness.Interest,
+        onInterest = O.ShowInterest,
         onWhisper = function(row)
             if row.demo then
                 return
@@ -449,7 +478,7 @@ local function ReadinessModel()
 end
 
 local READY_EMPTY_ITEM = {
-    kind = "info",
+    kind = "info", statusIcon = "wave",
     label = function()
         return L.ui_ready_strip_none
     end,
@@ -458,22 +487,18 @@ local READY_EMPTY_ITEM = {
     end,
 }
 
--- The tab and sidebar count everyone, regardless of the current filter.
+-- The sidebar counts everyone, regardless of the current filter.
 function O.ReadinessCount()
     local readiness, sharing = Readiness(), ns.features.sharing
     return readiness and sharing and sharing.enabled and readiness.CountOthers() or 0
 end
 
-function O.ReadinessTab()
-    return {
+function O.layouts.readiness()
+    return { {
         id = "readiness",
-        category = "campfire",
-        label = function()
-            return L.ui_tab_readiness
-        end,
+        category = "readiness",
+        label = function() return L.ui_tab_overview end,
         settings = {},
-        -- How many are up for something right now, beside the tab's name.
-        count = O.ReadinessCount,
         readiness = ReadinessModel,
         -- While the player's readiness can run, a card says why nobody stands here.
         blocks = function()
@@ -487,5 +512,5 @@ function O.ReadinessTab()
         search = function()
             return {}
         end,
-    }
+    } }, O.CategoryTab("readiness")
 end

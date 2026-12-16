@@ -727,7 +727,7 @@ function handlers.G(key)
     ns:Fire("FRIEND_GROUP_OFFER", online[key])
 end
 
--- A friend's readiness ("1~B~...", Modules/Campfire/Readiness.lua), nil when
+-- A friend's readiness ("1~B~...", Modules/Readiness/Readiness.lua), nil when
 -- it ended; the feature decides what to show.
 function handlers.B(key, kinds, dungeon, updatedAt, quests)
     ns:Fire("FRIEND_READINESS", online[key], Codec.DecodeReadiness(kinds, dungeon, updatedAt, quests))

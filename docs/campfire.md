@@ -6,9 +6,11 @@ the index there says which file it is in.
 
 **Name:** players see the area as "Campfire" (German "Lagerfeuer", French "Feu de camp",
 Spanish "Hoguera", Italian "Falò", Polish "Ognisko", Ukrainian "Багаття") with the tabs
-"Nearby", "Readiness" and "Fellows" (German "In der Nähe", "Bereitschaft", "Gefährten"; in this
-order since 2026-12-02, the owner: who is online first, so the campfire opens on it; its
-groups are a tab of the chronicle); the people in it are its fellows. Not "Companions" in English: in WoW that is the word for pets (the owner,
+"Nearby" and "Fellows" (German "In der Nähe" and "Gefährten"). The campfire opens on Nearby.
+"Readiness" and "Exchange" (German "Bereitschaft" and "Tauschbörse") have their own
+sidebar cards, settings tabs and independent master switches.
+Groups are a tab of the chronicle. The people at the campfire are its fellows.
+The owner chose "Fellows" because "Companions" is the word for pets in WoW (the owner,
 2026-12-02). The code uses the same names (`campfire`, `fellows`, `readiness`, `groups`); data
 version 5 moved the groups and the master switch to them (2026-12-01). Before: "Fellowship" /
 "Gemeinschaft" (from 2026-11-27), first "Fellow travellers" / "Weggefährten". The window's
@@ -70,7 +72,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     explicitly calls one counts as a Battle.net friend (`isFriend` or `isBattleTagFriend` true;
     according to the API docs of the `forever` branch both are never nil). When in doubt, someone
     is not a friend, and their BattleTag is not remembered.
-  - **Cleanup** (Settings › Campfire, its own entry below the features): removes everyone who is
+  - **Cleanup** (Campfire › Settings, its own entry below the features): removes everyone who is
     currently neither on the friends list nor a Battle.net friend nor in the guild, so also
     strangers from the time before the option. The assistant's decision: "former" cannot be
     determined for older entries, because it was never noted who was a friend back then, and
@@ -83,15 +85,16 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     cleanup only hit former friends after all, Famulus would have to start remembering who was a
     friend; ask.
     The row names up to five names
-    (alias, otherwise name) and counts the rest; the "Remove" button asks first, like "Reset"
-    ("Really remove?", four seconds). The first click remembers whom the row counted;
-    the second removes only those, and only if a fresh look shows they are still strangers.
+    (alias, otherwise name) and counts the rest. The shared confirmation dialog
+    remembers whom the row counted and shows the same summary. Confirmation
+    removes only those still outside the circle. Forgetting one fellow also
+    asks first, naming the character and warning about the lost history.
     Whoever joins the list in between stays. Works even with the feature switched off, because it
     only touches saved data. A chat line says how many there were. The search finds the
     row by its name, not by the names in it. The lists are only read when the
     row is shown, not already while the tabs are built (the search does that on every key for
     all tabs). Technique: row type `action` in
-    `UI/Window/Rows.lua` (button on the right; `item.button`, `confirm`, `armed`, `usable`, `click`, plus
+    `UI/Window/Rows.lua` (button on the right; `item.button`, `usable`, `click`, plus
     `item.find` for the search), `FellowService.Outsiders` and `RemoveOutsiders`.
   - **Sync** (`SocialService.Circle`): one look at the friends list, guild roster
     (`GetGuildRosterInfo`, 17th value GUID) and Battle.net friends; matching is by GUID, by name
@@ -120,7 +123,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
       Battle.net friends ("Battle.net is not connected right now …"). It waits for
       `BN_CONNECTED`; nothing can be requested.
     Requests go out at most every 15 seconds; the event stays registered until it comes, then
-    the window rebuilds (`SOCIAL_CHANGED`). The second click takes a fresh look once more:
+    the window rebuilds (`SOCIAL_CHANGED`). Confirmation checks again:
     if a list is missing then (say Battle.net went away in the meantime), nobody goes, and the row
     names the reason.
   - **Not checked in game:** everything. Above all, whether the guild roster in Forever also lists
@@ -142,7 +145,7 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   "Fellows – drafts") the owner chose a mix; description and plan:
   `docs/superpowers/specs/2026-11-24-fellows-redesign-design.md` and
   `docs/superpowers/plans/2026-11-24-fellows-redesign.md`. Checked against the mock only.
-  - Tabs "Nearby", "Readiness", "Fellows" (see "Nearby" and "Readiness" below) and "Settings"; "Groups"
+  - Tabs "Nearby" and "Fellows". "Groups"
     (since 2026-11-24, see "Groups" below) is a tab of the chronicle since 2026-12-02.
     Icon: two figures (`people.tga`).
   - **Tab "Fellows"** (`FellowModel` in `UI/Window/Areas/Campfire.lua`, drawn by `UI.FellowOverview` in
@@ -412,7 +415,7 @@ without "Where your people are".
   "The sender's release in the greetings" in docs/sharing.md), so the column is there only
   while sharing runs ("Nearby" sends nothing of its own) and never for someone out of reach.
   For it the bond moved from 80 to 73 % of the width, place and level a little too. Not on the
-  cards or in "Online now".
+  cards.
 - **Out of reach (the owner's request, 2026-11-27):** Forever has no servers as in retail, only
   modes (Normal, PvP, RP, RP-PvP), and friends can only play together in the same one. The tab
   showed Battle.net friends in another mode like anyone else, "Here in Tanaris" and cards
@@ -440,7 +443,7 @@ without "Where your people are".
     `faction` and `bnet`, the account name. Someone out of reach gets no card and does not count
     in "Here in …", "Similar level", "Also online" or "Where your people are"; the tab lists them
     last in a section of their own, "Out of reach · N · other realm or faction" (German "Außer
-    Reichweite"), drawn faint (0.6), "Realm PvP" and the faction in its colour instead of
+    Reichweite"), drawn at UI.disabledAlpha (0.78), "Realm PvP" and the faction in its colour instead of
     "Battle.net".
   - The owner chose the proposal ("Ja, umsetzen") with the other faction counting as out of reach
     as well, and the tab keeps its name. The assistant's decisions: the name of the section, the
@@ -475,10 +478,10 @@ without "Where your people are".
   (`UI.Feed.Chime`), with an option of its own.
 - **Whisper from the card (2026-11-28, the owner's request):** a card's last action opens a whisper
   (`story.actions` in `UI/Feed.lua`, icon `chat`, never "given", so the card stays after a
-  click; until 2026-11-30 it sat in the slot of the reaction). One person: it opens the whisper (`NearbyService.Whisper`). Several: Blizzard's
-  context menu (`MenuUtil.CreateContextMenu`, owned by `UIParent` so it stays when the card fades)
-  with "Whisper" and everyone on the card by alias or full name (two of the same first name
-  must tell apart there). The settings' picture shows the button too. Checked
+  click; until 2026-11-30 it sat in the slot of the reaction). One person: it opens the whisper (`NearbyService.Whisper`). Several players open
+  the shared `UI.ContextMenu` anchored at the cursor on `UIParent`. It stays
+  when the card fades. Each row shows the full name alongside any alias so
+  players who share a nickname can be told apart. The settings' picture shows the button too. Checked
   against the mock only; open in game: the menu at the cursor, and opening it in combat.
 - **Up for a group (since 2026-11-30, the owner's request: "explicitly an offer", not a
   hello):** if anyone on the card has Famulus that answered this session (`sharing.CanOffer`,
@@ -522,13 +525,93 @@ without "Where your people are".
   beside the crest. A click on a fellow's row opens "Your story". Beside it "Where
   your people are": the zones, the player's first, then the fullest, with the levels there.
   Switched off, the tab says how to switch it on. The search finds nothing here.
-- **"Online now" in the window's sidebar** (since 2026-11-30) reads the same lists while the
-  feature is on and opens the tab "Nearby" on a click; see "Layout" in docs/window.md.
 - **Open in game:** whether `FRIENDLIST_UPDATE` comes when a
   friend changes zones (otherwise the ticker catches it within a minute), whether the guild roster
   is refreshed every minute when asked, whether Battle.net's `areaName`, `characterLevel` and
   `className` are filled for Forever, and whether `PLAYER_CONTROL_GAINED` comes on landing.
   `/fam test` checks the functions used (group `api`).
+
+## Exchange (`exchange`, working name, 2026-12-15)
+
+- Turn on “Share requests and offers” under Exchange › Settings. The player can browse without posting. The
+  three-column notice board groups items by character. Searching a localized item
+  name narrows the active filter and highlights matching items on the board.
+  The same pass counts each character once per matching filter and builds
+  only the selected cards. The search and filter reset independently. If
+  another filter would reveal results, the empty state offers to reset the
+  filter. Otherwise it offers to clear the query.
+  “For me” finds offers
+  matching the player's requests. “I can help” finds requests for items the player
+  offers or has in this character's bags or bank. It leaves the saved offers unchanged.
+  The sidebar badge counts each matching character once, independent of the current
+  search, without loading item names or icons. Clicking it clears the search and
+  applies “I can help”. Migration 8 removes the old list preference from both profiles.
+- Online guildmates have a whisper button in the card footer.
+  Offline requests suggest mailing the items. For an offer,
+  the hint suggests asking by mail. Famulus never sends mail.
+- A backpack on the right of a guildmate's request shows the character's total
+  (e.g. `12x`). Hover for separate bag and bank counts, including zero.
+  With an empty query the board also supplies the sidebar total. A filtered
+  search never replaces that total. The exchange reuses unchanged member
+  records between roster updates and keeps demo names for the current locale.
+  The board retires only controls that left the layout since its last draw.
+  The board and help filter share one stock check per
+  distinct request matching the query, including the personal reagent bank and excluding
+  the account bank. Bag and bank events refresh the visible exchange. No counts
+  are saved or sent. Check bank counts with the bank closed in Forever.
+- Bag item tooltips list guildmates who requested the item under “Wanted by:”,
+  up to three names with online members first in green and offline members in grey.
+  Each group is sorted by character name. Local aliases appear in parentheses
+  after real character names, just as on the board and in the list.
+  A fourth match adds a hint to open the Exchange for the full list.
+  Demo mode shows only sample requests, even without a guild. Clearing the
+  demo restores live requests on the next hover. The first bag
+  hover after a roster or post change indexes requests by item ID. The tooltip
+  uses the local index without sending messages. Checked in the mock only.
+- Exchange keeps duplicate items on the same side and unconfirmed text
+  in the input field with an inline explanation. Adding an item on the
+  opposite side moves it. Saving an unchanged post skips the outgoing queue.
+  Exchange and Readiness confirmations describe the local change. They do
+  not imply delivery to other players. Checked in the mock.
+- Empty boards offer a first post only when there is no draft or saved post.
+  The action opens the editor. Only saving publishes. Clearing a query preserves
+  the active filter. A separate reset shows all posts. A missing first roster
+  shows a loading state instead of claiming there are no posts. Exchange asks
+  for a fresh roster on a guild change. Nearby also waits for the first
+  requested friends list or guild roster before reporting nobody online.
+  Readiness links to its own switch or to Chronicle sharing as needed.
+- Missing item data triggers one explicit request per pending ID. A horizontal
+  highlight moves across a placeholder until the name and icon are available.
+  Both `GET_ITEM_INFO_RECEIVED` and `ITEM_DATA_LOAD_RESULT` refresh pending items.
+  One shared timer handles all visible item deadlines, including names still
+  needed to filter posts. Partial results remain usable. A failed request or
+  eight seconds without a result hides the suggestion and shows a notice.
+  An incomplete search is distinct from a search with no matching items.
+  Saved entries remain on the board. Leaving the tab stops animations and lets
+  the next visit retry. Check the fade and clipping in the client.
+- With Exchange enabled, `/fam exchange demo` shows six sample characters and a
+  matching sample post of your own, even without a guild. Board search,
+  filters and editing work. Demo edits stay in memory and whispers are disabled.
+  Hover over Silk Cloth in a bag to see two online names, one offline name
+  and the hint for the fourth requester.
+  `/fam exchange demo clear`, disabling Exchange or reloading restores the live view.
+  Normal guild sync continues separately while the demo is visible.
+- Click Change. Drop a bag item into either field, focus the field and shift-click,
+  or type part of a name and click a suggested item. Partial matches come from guild
+  posts and the local materials table. Enter accepts an exact known name or item link.
+  With empty fields, Enter can save a nonempty post. Removing a post
+  requires clicking Save. Tab cycles through requests, offers and the item
+  search. Chips and unconfirmed text survive navigation and search. A
+  different guild or demo data owner starts a fresh editor. The editor
+  groups suggestions by profession and rank. Click a chip to remove it.
+  Adding an item to the other side moves it. Save publishes both sides, including
+  empty lists. Cancel discards the draft. No quantities, prices or automatic expiry.
+- `ExchangeService.Suggestions` uses approximate skill bands in `Data/Materials.lua`.
+  Clicking a suggestion adds it to the draft requests. No recipe or bag scan.
+  Only saved item IDs travel. See [sharing](sharing.md#guild-exchange) for the protocol.
+- Checked against the mock. In Forever verify the guild name and roster, shift-click,
+  bag drops, loading uncached items, long labels and tooltip positioning. Test joining, editing,
+  removing and disabling with two guildmates, including a reconnect.
 
 ## Readiness (`readiness`)
 
@@ -536,9 +619,9 @@ Since 2026-12-01 players can share what they want to do and let others know they
 come along. The owner saw plans in game on 2026-12-14. The new layout below has been
 checked against the mock only.
 
-- **Structure:** feature `readiness` (`Modules/Campfire/Readiness.lua`, category `campfire`, off by
+- **Structure:** feature `readiness` (`Modules/Readiness/Readiness.lua`, category `readiness`, off by
   default because it sends), no options. Sharing carries it (`1~B`, `1~I`, see "Messages" in
-  docs/sharing.md): without "Share events" the campfire's card says so. The dungeons the
+  docs/sharing.md): without "Share events" the Readiness page says so. The dungeons the
   window suggests are `FellowService.dungeons` (`Modules/Campfire/Data/Dungeons.lua`: map ID,
   English name and fallback levels, including the nine Forever additions).
 - **Level recommendations (2026-12-15):** `ReadinessLevelService` reads the
@@ -640,19 +723,27 @@ checked against the mock only.
   (`feed.InterestStory`, the answers of "Up for a group"). Not in the feed: ending or changing it.
   `/fam feed test` shows both with one account.
 - **Window (2026-12-14, owner's choice of the activity filter and three columns):**
-  `O.ReadinessTab` uses the full content width. `UI.ReadinessCard` contains the player's plan,
+  Plan edits stay local across tabs, pages and searches. Compare the ordered
+  activities, dungeon and zone with the original plan before asking about
+  unsaved changes. Cancel drops only the draft. Checked against the mock.
+  `O.layouts.readiness` uses the full content width. `UI.ReadinessCard` contains the player's plan,
   its editor (`O.readinessDraft`) and replies (`UI.LayPeopleRows`, shared with the rail).
-  In the editor the left 70% holds three choices per row, with rows growing for
-  wrapped names. A vertical line separates the right column with the plan preview
+  Nearby rows reserve exactly the width of visible actions and the bond
+  badge. Both secondary text and zone names can wrap to two lines. Clipped
+  labels share a tooltip. The zone rail also measures the count and level.
+  In the readiness editor the left 70% holds three choices per row. Each
+  grid shares the height of its tallest choice, including wrapped names.
+  The title rises by half the space taken by its second line and gap, so
+  the pair stays centered. The icon follows the title. A vertical line
+  separates the right column with the plan preview
   (one icon per activity), conditional sharing notice and stacked save and cancel
   buttons anchored to the bottom right. New plans use "Post plan" and existing
-  plans use "Save changes". The taller column determines the card height. Checked against the mock.
+  plans use "Save". The taller column determines the position of the form divider. Checked against the mock.
   The published plan occupies one compact bar with room for wrapping. The reply heading
   sits beside the first person, with additional replies aligned below that person.
-  Without a plan the player can still browse other plans. The tab count always includes
-  everyone else with a plan. The link beside the Campfire title uses the same unfiltered count,
-  even on other pages. It hides at zero and opens Readiness directly. Online rows also
-  mark each person who has a plan with a flame.
+  Without a plan the player can still browse other plans. The Readiness sidebar
+  badge counts all other players with a plan regardless of the activity filter.
+  It hides at zero and opens Readiness directly.
   - `UI.ReadinessGrid` offers only activities that match some but not all people. When none
     narrow the list, the whole filter row disappears. An empty or universal selection resets
     to Everyone. The grid has three equal columns, even when a filter leaves fewer plans.
@@ -677,7 +768,7 @@ checked against the mock only.
     people icon at the bottom right, even if Nearby is off. The story returns
     to the originating tab, preserving any filter, unfinished plan and scroll position. If the
     card moved, its new position determines the offset.
-  - Under "Open to", each activity uses its filter icon at 14 units with a 6-unit gap.
+  - Under "Open to", each activity uses its filter icon at 14 units with an 8-unit gap.
     Shared quest headings and titles align with the activity text. Cards use the
     same level recommendations as the editor below each named destination.
     Missing, secret or invalid ranges stay hidden. Matches with the published plan

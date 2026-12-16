@@ -57,7 +57,7 @@ picture-book look are built and checked against the mock only.
     the right; numbers, not a sentence: one was tried on 2026-11-30 and taken back, the owner:
     numbers read better there) and card "Friends" (alias, then time or day and the last event, so a long event is cut off
     rather than the time; level on the right). No online/offline since 2026-11-30 (the owner's
-    request): the sidebar's "Online now" shows who is playing, so the line below the name has
+    request): Campfire's Nearby tab shows who is playing, so the line below the name has
     the row's whole width.
     "My journey": "This week" and "Professions" with points and bars. "Friends": one card per
     person with their "Stats" (until 2026-11-24 "Profile"; level, the four shared
@@ -263,7 +263,7 @@ picture-book look are built and checked against the mock only.
   - **Medium** (`medium`): deaths (since 2026-12-06: friends react to them, and a line has no
     room for the button), profession milestones and everything the owner has not classified
     (challenges, items, abilities, profession learned; the assistant's decision). Picture 36 px
-    (48 until 2026-12-06: the owner, on the ability card, wanted medium cards lower), heading 13 px.
+    (48 until 2026-12-06: the owner, on the ability card, wanted medium cards lower), heading 12 px Medium.
     **No foot (since 2026-12-06; heavy cards too, the owner: "the new design" for every card):**
     a card is as high as its picture or its text, whichever is taller, plus the room inside the
     edge; both stand in the middle. A heavy card keeps its larger picture (56 px), title and
@@ -271,10 +271,14 @@ picture-book look are built and checked against the mock only.
     2026-12-06, the owner: "Fallen", below it the place, and only if anyone was there a third
     line with who ("with Mira", "fell together with Ori", `ChronicleService.Party`; not for a
     bundle), no level), the reaction button
-    stands at the right in the middle and the text keeps clear of it.
+    normally sits at the right. When the measured text is taller than the
+    picture and reaction stacked together, the reaction moves under the
+    picture. The title and detail then use the recovered width. Compact
+    lines wrap within the book. Chapter labels and route plates have bounds
+    and show clipped text on hover. Checked in the mock.
   - **Heavy** (`high`): bosses and level-ups, plus whatever the tables mark with `big`
     (riding). Picture 56 px. The previous milestone look: accent border, accent mark on the left,
-    heading 15 px semibold. Implemented literally by kind: level-ups and bosses of friends
+    heading 13 px Medium. Implemented literally by kind: level-ups and bosses of friends
     are heavy too (before, only the player's own level-up).
   - **Structure next to the picture:** head, content, foot. The head names the person
     (`ChronicleService.Label`). Since 2026-11-25 (the owner's request) it is a row of its own
@@ -534,12 +538,9 @@ picture-book look are built and checked against the mock only.
         totem spells (one entry per quest), level-60 quest weapons.
     - If a version does not know a friend's `id` (newer addon), it shows the
       spell name sent along ("… learns Swimming").
-    - **No spell service and no profession service (checked 2026-11-19):** Only `ownJourney`
-      queries learned spells. Professions need no table, because the client lists them
-      itself; since 2026-11-23 `ChronicleService.Professions` reads them (name, icon, points,
-      maximum, skill line) for `ownJourney` and the rail. A `SpellService` or
-      `ProfessionService` pays off as soon as a feature outside the chronicle needs the same data
-      (for example durability or profession helpers); then move the queries there.
+    - Only `ownJourney` queries learned spells. Since 2026-12-15 `ProfessionService.List`
+      reads the player's professions (name, icon, points, maximum, skill line) for
+      `ownJourney`, the rail and the exchange editor at the campfire.
   - **Special items (the owner's request, 2026-11-19):** the same principle via the
     item ID. Table `ChronicleService.items` (`Modules/Chronicle/Data/Items.lua`) with `item` (ID), optionally `class`, `picture`
     (default: chest, `chest.tga`) and `big`. `ownJourney` checks on `BAG_UPDATE_DELAYED` with
@@ -828,6 +829,11 @@ picture-book look are built and checked against the mock only.
     click does nothing; no reaction to oneself. A bundled card reacts to its newest entry; a click on a
     bundle with a reaction anywhere in it takes them all back; on the player's own bundle the
     people who reacted to any entry count once.
+    Reaction buttons use the shared Famulus tooltip, including pending
+    delivery and one line per reaction group with its icon and names.
+    The event and character dropdowns tint active selections and each reset
+    independently. The event control moves down if the other controls need
+    the full row. Checked in the mock.
   - **Professions:** a click on a friend's profession card opens the recipe book, as on the
     player's own card. From 2026-11-25 to 2026-11-27 the click on the card reacted and the book
     opened from the picture (`story.onPicture`, gone since the button reacts).
@@ -855,7 +861,7 @@ picture-book look are built and checked against the mock only.
     alone did not say what they do) every button of a card names itself in the addon's
     tooltip under the mouse (see "Technique" in docs/window.md): the reaction its name (`c_reaction_<id>`, and with a set "Hold or
     right-click …"), the actions "Offer help", "Offer a group", "Invite to group" and
-    "Whisper" (`tip`, a text key on the slot, read on hover; `c_action_*`, `ui_near_whisper`).
+    "Whisper" (`tip`, a text key on the slot, read on hover; `c_action_*`, `ui_action_whisper`).
     Until then none: the click and the lit button were to say enough. Only while reactions are on
     (`ChronicleService.ReactionsOn`, shared with the book); no button on the player's own
     cards, on reaction cards or on `friendLevel`. `/fam feed test` shows the button on its
@@ -1164,7 +1170,7 @@ picture-book look are built and checked against the mock only.
   Schattenflut) would stand twice; then the character name alone stands there (since
   2026-11-29), on the website too.
   - **Option** "Character name behind the alias" (`general.chronicleNames`, default on) as its
-    own entry under the heading "Display" in Settings › Chronicle, below the features (until
+    own entry under the heading "Display" in Chronicle › Settings, below the features (until
     2026-11-25 a card of its own, see "Settings tabs" in `docs/window.md`). Off: only the alias. The
     option only applies to the brackets; the class icon has no switch (confirmed by the owner,
     2026-11-24).

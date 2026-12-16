@@ -85,7 +85,7 @@ end
 
 local COLUMN = 960 -- width of the end's title
 local BIG_H = 46 -- the end's large button
-local CHOICE_H = 34 -- the row to choose the look and its colours in (a chip's height)
+local CHOICE_H = UI.controlHeight -- the row to choose the look and its colours in (a chip's height)
 local Splash = UI.Splash
 local SIDE, TEXT_W = Splash.SIDE, Splash.TEXT_W
 local START_TOP, STEP_TOP = Splash.START_TOP, Splash.STEP_TOP
@@ -127,7 +127,7 @@ local function BigButton(parent, onClick, variant)
     local button = UI.Button(parent, onClick, variant)
     button:SetHeight(BIG_H)
     button.padding = 56
-    UI.SetFont(button.label, 14, variant == "primary" and "semibold" or "medium")
+    UI.SetFont(button.label, UI.fontSize.control, "medium")
     if variant == "primary" then
         UI.Shadow(button, 18, 8, "accentHaze")
     end
@@ -250,19 +250,19 @@ function Welcome.Build(window, size, finish)
     local looks = CreateFrame("Frame", nil, choice)
     looks:SetHeight(CHOICE_H)
     looks:SetPoint("TOPLEFT")
-    looks.label = UI.Text(looks, 12, "textMuted", "medium")
+    looks.label = UI.Text(looks, UI.fontSize.metadata, "textMuted", "medium")
     looks.label:SetPoint("LEFT")
     looks.chips = {}
     page.looks = looks
     local scheme = CreateFrame("Frame", nil, choice)
-    scheme:SetHeight(26)
-    scheme.label = UI.Text(scheme, 12, "textMuted", "medium")
+    scheme:SetHeight(UI.controlHeight)
+    scheme.label = UI.Text(scheme, UI.fontSize.metadata, "textMuted", "medium")
     scheme.label:SetPoint("LEFT")
     scheme.swatches = UI.Swatches(scheme, function(value)
         ns:SetOption("general", "accent", value)
         page:Refresh()
     end)
-    scheme.swatches:SetPoint("LEFT", scheme.label, "RIGHT", 10, 0)
+    scheme.swatches:SetPoint("LEFT", scheme.label, "RIGHT", UI.space.action, 0)
     page.scheme = scheme
 
     local footY = (FOOT_H - FOOT_BUTTON) / 2
@@ -273,7 +273,7 @@ function Welcome.Build(window, size, finish)
     page.setup:SetPoint("BOTTOMRIGHT", -SIDE, footY)
     page.chronicle = FootButton(start, Finish, "secondary", 32)
     page.chronicle:SetPoint("BOTTOMLEFT", SIDE, footY)
-    local channels = UI.Text(start, 12, "textDim")
+    local channels = UI.Text(start, UI.fontSize.body, "textDim")
     channels:SetPoint("LEFT", page.chronicle, "RIGHT", 14, 0)
     channels:SetJustifyH("LEFT")
     channels:SetSpacing(2)
@@ -283,7 +283,7 @@ function Welcome.Build(window, size, finish)
         eyebrow:SetText(ns.Upper(L.ui_welcome_eyebrow))
         title:SetText(L.ui_welcome_title)
         lede:SetText(L.ui_welcome_lede)
-        local anchor, gap = lede, 22
+        local anchor, gap = lede, UI.space.section
         for index, row in ipairs(rows) do
             FillArea(row, AREAS[index])
             row:ClearAllPoints()
@@ -293,7 +293,7 @@ function Welcome.Build(window, size, finish)
         ShowArea()
         -- One chip per look the client can draw, the one in use lit.
         looks.label:SetText(L.g_skin)
-        local x, count = UI.TextWidth(looks.label) + 10, 0
+        local x, count = UI.TextWidth(looks.label) + UI.space.action, 0
         for _, id in ipairs(UI.SKINS) do
             if UI.SkinAvailable(id) then
                 count = count + 1
@@ -311,17 +311,17 @@ function Welcome.Build(window, size, finish)
                 chip:ClearAllPoints()
                 chip:SetPoint("LEFT", looks, "LEFT", x, 0)
                 chip:Show()
-                x = x + chip:GetWidth() + 6
+                x = x + chip:GetWidth() + UI.space.action
             end
         end
         for index = count + 1, #looks.chips do
             looks.chips[index]:Hide()
         end
-        looks:SetWidth(x - 6)
+        looks:SetWidth(x - UI.space.action)
         looks:SetShown(count > 1)
         scheme.label:SetText(L.g_accent)
         scheme.swatches:SetValues(UI.accents, ns:GetOption("general", "accent"))
-        scheme:SetWidth(scheme.label:GetStringWidth() + 10 + scheme.swatches:GetWidth())
+        scheme:SetWidth(scheme.label:GetStringWidth() + UI.space.action + scheme.swatches:GetWidth())
         scheme:SetShown(UI.skins[UI.skin].scheme == nil)
         local before = looks:IsShown() and looks:GetWidth() + 28 or 0
         -- Beside the looks, or below them where both do not fit under the picture.
@@ -348,7 +348,7 @@ function Welcome.Build(window, size, finish)
     step:SetAllPoints(page)
     page.step = step
 
-    local count = UI.Text(step, 12, "textMuted", "semibold")
+    local count = UI.Text(step, UI.fontSize.metadata, "textMuted", "medium")
     count:SetPoint("TOPLEFT", SIDE, -24)
     page.count = count
     local bars = {}
@@ -360,11 +360,11 @@ function Welcome.Build(window, size, finish)
     end
 
     local top = STEP_TOP
-    local area = UI.Icon(step, "flag", 14, "accent")
+    local area = UI.Icon(step, "flag", UI.iconSize.inline, "accent")
     area:SetPoint("TOPLEFT", SIDE, -top)
-    local areaName = UI.Text(step, 12, "accent", "semibold")
+    local areaName = UI.Text(step, UI.fontSize.body, "accent", "regular")
     areaName:SetPoint("LEFT", area, "RIGHT", 8, 0)
-    local name = UI.Text(step, 26, "text", "heading")
+    local name = UI.Text(step, UI.fontSize.pageTitle, "text", "heading")
     name:SetPoint("TOPLEFT", area, "BOTTOMLEFT", 0, -12)
     name:SetWidth(TEXT_W)
     page.name = name
@@ -376,12 +376,12 @@ function Welcome.Build(window, size, finish)
     tag.ground = UI.Rect(tag, "chip")
     tag.icon = UI.Icon(tag, "person", 12, "textDim")
     tag.icon:SetPoint("LEFT", 10, 0)
-    tag.text = UI.Text(tag, 12, "textDim")
+    tag.text = UI.Text(tag, UI.fontSize.body, "textDim")
     tag.text:SetPoint("LEFT", tag.icon, "RIGHT", 6, 0)
     tag.text:SetJustifyV("MIDDLE")
     page.tag = tag
 
-    local body = UI.Text(step, 14, "textDim")
+    local body = UI.Text(step, UI.fontSize.body, "textDim")
     body:SetPoint("TOPLEFT", tag, "BOTTOMLEFT", 0, -16)
     body:SetWidth(TEXT_W)
     body:SetSpacing(4)
@@ -393,10 +393,10 @@ function Welcome.Build(window, size, finish)
         point:SetWidth(TEXT_W)
         point.dot = UI.GlowDot(point, 6)
         point.dot:SetPoint("TOPLEFT", 0, -6)
-        point.title = UI.Text(point, 13, "text", "heading")
+        point.title = UI.Text(point, UI.fontSize.cardTitle, "text", "medium")
         point.title:SetPoint("TOPLEFT", 18, 0)
         point.title:SetWidth(TEXT_W - 18)
-        point.text = UI.Text(point, 13, "textDim")
+        point.text = UI.Text(point, UI.fontSize.body, "textDim")
         point.text:SetPoint("TOPLEFT", point.title, "BOTTOMLEFT", 0, -3)
         point.text:SetWidth(TEXT_W - 18)
         point.text:SetSpacing(3)
@@ -408,11 +408,11 @@ function Welcome.Build(window, size, finish)
     -- it shows it in the picture.
     local option = CreateFrame("Button", nil, step)
     option:SetWidth(TEXT_W)
-    UI.Card(option, "sunken", "divider") -- colours only: the welcome page keeps its own look
-    option.name = UI.Text(option, 13, "text", "heading")
+    UI.Surface(option, "panel")
+    option.name = UI.Text(option, UI.fontSize.cardTitle, "text", "medium")
     option.name:SetPoint("TOPLEFT", 14, -12)
     option.name:SetWidth(TEXT_W - 28 - 54)
-    option.desc = UI.Text(option, 12, "textMuted")
+    option.desc = UI.Text(option, UI.fontSize.metadata, "textMuted")
     option.desc:SetPoint("TOPLEFT", option.name, "BOTTOMLEFT", 0, -4)
     option.desc:SetWidth(TEXT_W - 28 - 54)
     option.desc:SetSpacing(2)
@@ -473,7 +473,7 @@ function Welcome.Build(window, size, finish)
     page.skip:SetHeight(40)
     page.skip:SetPoint("RIGHT", page.on, "LEFT", -8, 0)
 
-    local consent = UI.Text(step, 12, "textDim")
+    local consent = UI.Text(step, UI.fontSize.body, "textDim")
     consent:SetPoint("LEFT", page.back, "RIGHT", 16, 0)
     consent:SetJustifyH("LEFT")
     page.consent = consent
@@ -536,7 +536,7 @@ function Welcome.Build(window, size, finish)
                 or L.ui_welcome_reactions_off)
             option:SetHeight(12 + option.name:GetStringHeight() + 4 + option.desc:GetStringHeight() + 12)
             option.toggle:Set(editable and owner:Get(current.option))
-            option.toggle:SetAlpha(editable and 1 or 0.45)
+            option.toggle:SetAlpha(editable and 1 or UI.disabledAlpha)
             option:EnableMouse(editable)
             option:ClearAllPoints()
             option:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -20)
@@ -569,18 +569,22 @@ function Welcome.Build(window, size, finish)
     UI.Shadow(mark, 18, 0, "accentGlow")
     local markIcon = UI.Icon(mark, "check", 30, "onAccent")
     markIcon:SetPoint("CENTER")
-    local doneTitle = Centered(done, 28, "text", "heading", COLUMN)
-    local doneLede = Centered(done, 14, "textDim", nil, 560)
+    local doneTitle = Centered(done, UI.fontSize.splash, "text", "heading", COLUMN)
+    local doneLede = Centered(done, UI.fontSize.body, "textDim", nil, 560)
     doneLede:SetSpacing(4)
 
     -- What runs now: the journey, the steps, and the aliases, on already.
     local list = CreateFrame("Frame", nil, done)
     list:SetWidth(DONE_W)
-    UI.Card(list, "sunken", "divider") -- colours only: the welcome page keeps its own look
     local rows = {}
     for index = 1, 8 do
         local row = CreateFrame("Frame", nil, list)
         row:SetSize(DONE_W / 2, DONE_ROW)
+        if index > 2 then
+            local divider = UI.Line(row)
+            divider:SetPoint("TOPLEFT", 16, 0)
+            divider:SetPoint("TOPRIGHT", -16, 0)
+        end
         row:SetPoint("TOPLEFT", ((index - 1) % 2) * DONE_W / 2, -math.floor((index - 1) / 2) * DONE_ROW)
         row.mark = row:CreateTexture(nil, "ARTWORK")
         row.mark:SetTexture(UI.media.circle)
@@ -588,15 +592,17 @@ function Welcome.Build(window, size, finish)
         row.mark:SetPoint("LEFT", 16, 0)
         row.check = UI.Icon(row, "check", 12, "onAccent", "OVERLAY")
         row.check:SetPoint("CENTER", row.mark, "CENTER")
-        row.note = UI.Text(row, 11, "textMuted")
+        row.note = UI.Text(row, UI.fontSize.caption, "textMuted")
         row.note:SetPoint("RIGHT", -16, 0)
         row.note:SetJustifyV("MIDDLE")
-        row.name = UI.Text(row, 13, "text", "medium")
+        row.name = UI.Text(row, UI.fontSize.cardTitle, "text", "medium")
         row.name:SetPoint("LEFT", row.mark, "RIGHT", 12, 0)
         row.name:SetPoint("RIGHT", row.note, "LEFT", -8, 0)
         row.name:SetJustifyH("LEFT")
         row.name:SetJustifyV("MIDDLE")
         row.name:SetWordWrap(false)
+        row:EnableMouseMotion(true)
+        UI.OverflowTip(row, row.name)
         rows[index] = row
     end
     local middle = UI.VLine(list, "divider")

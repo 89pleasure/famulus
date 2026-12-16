@@ -3,7 +3,7 @@
 -- Battle.net friends who play this game and the guild roster. Nothing is
 -- sent, and nobody needs Famulus for it.
 --
---   NearbyService.People(withGuild) -> people, here, level
+--   NearbyService.People(withGuild) -> people, here, level, waiting
 --       people = { { key, name, full, guid, level, class, zone, from, grouped,
 --                    out, bnet }, ... }
 --       key: SocialService.Key of the name; name as the lists write it,
@@ -17,7 +17,7 @@
 --       other mode ("PvP") if it is that, faction: "Horde" or "Alliance" if
 --       it is the faction. bnet: their Battle.net account if they were
 --       met on Battle.net first, for the whisper. here, level: the
---       player's own zone and level.
+--       player's own zone and level. Waiting names an outstanding first list.
 --   NearbyService.Here() -> zone, level
 --       The player's own zone and level, without looking at the lists.
 --   NearbyService.Fellow(person) -> guid, stored fellow, or nil
@@ -179,6 +179,13 @@ local function OutOfReach(game, ownMode)
     return table.concat(reasons, "  ·  "), mode, faction
 end
 
+-- A zero count before the first list update can mean the server has not
+-- answered yet. Reuse the feature's existing event and request.
+local friendsSeen, askedFriends
+function NearbyService.FriendsReceived()
+    friendsSeen = true
+end
+
 function NearbyService.People(withGuild)
     local here, level = Own()
     local own = UnitGUID and Plain(UnitGUID("player")) or nil
@@ -221,16 +228,19 @@ function NearbyService.People(withGuild)
     end
 
     Social.EachFriend(function(info)
+        friendsSeen = true
         if Yes(info.connected) then
             Note(info.name, Plain(info.guid), Level(info.level), Social.ClassFromName(info.className), Plain(info.area), "friend", true)
         end
     end)
+    local pendingGuild
     if withGuild then
-        Social.EachGuildMember(function(name, online, mobile, guid, class, levelNow, zone)
+        local _, pending = Social.EachGuildMember(function(name, online, mobile, guid, class, levelNow, zone)
             if name and online and not mobile then
                 Note(name, guid, levelNow, class, zone, "guild", true)
             end
         end)
+        pendingGuild = pending
     end
     local ownMode = OwnMode()
     local playing = {}
@@ -268,7 +278,8 @@ function NearbyService.People(withGuild)
         person.zoneTrusted = nil
         person.grouped = grouped[person.key] or (person.guid ~= nil and grouped[person.guid]) or nil
     end
-    return people, here, level
+    local waiting = pendingGuild and "guild" or (askedFriends and not friendsSeen and "friends" or nil)
+    return people, here, level, waiting
 end
 
 local askedAt
@@ -280,6 +291,7 @@ function NearbyService.Ask()
     end
     askedAt = now
     if C_FriendList and C_FriendList.ShowFriends then
+        askedFriends = true
         C_FriendList.ShowFriends()
     end
     if IsInGuild and Yes(IsInGuild()) and C_GuildInfo and C_GuildInfo.GuildRoster then

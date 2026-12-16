@@ -34,6 +34,9 @@ the index there says which file it is in.
   test expects. Once it is offered, the website speaks it too (see "Languages" in
   docs/website.md). The dropdown and the picture `lang` take the name from the file (`lang_name`, the
   language's own name: "Українська").
+- **Settings summaries:** Keep `g_<key>_short` and `ui_fellow_tidy_short`
+  within two lines in the entry list. The narrowest selector leaves 110 UI
+  units at caption size 11. Keep full help in the detail pane and search.
 - **Numbers:** `ns.Plural(key, n)` returns the text for n, still to be formatted:
   `<key>_one`, `<key>_few` or `<key>`, after the language's rule (CLDR). English, German,
   Spanish, Italian: one = 1. French: one = 0 and 1. Polish: one = 1, few = 2–4, 22–24 … (not
@@ -48,12 +51,15 @@ the index there says which file it is in.
   Latin-1, Latin Extended-A and Cyrillic. Used for the column heads of the fellows,
   initials, the bond tiers inside a sentence, lines that begin with a sentence fragment and the
   search, which so ignores case in every language.
-- **Fonts:** the Commissioner of the addon (until 2026-11-30 Inter) has Latin, Greek and Cyrillic
+- **Fonts:** Open Sans and Inter both support Latin, Greek and Cyrillic
   (`tools/make_fonts.py`). The
-  test reads the character maps of the three font files and fails for every letter of any
+  test reads the character maps of all six font files and fails for every letter of any
   language they lack. Not in them: U+02BC, the Ukrainian apostrophe as a letter; write ’. The
   game's fonts (the pictures of chat, tooltip and menu) are font families with Cyrillic.
 - **Writing the texts** (the rules the translations follow):
+  - Reuse the five `ui_action_*` labels for editing, saving, cancelling,
+    removing and whispering across features. Posting a new plan, ending it
+    and discarding a draft have distinct consequences and their own labels.
   - In general addon copy, use “other players” (German “Mitspieler”) for guildmates
     and friends together. Keep the specific groups in settings, sharing disclosures,
     eligibility rules and cleanup confirmations. Distinguish reciprocal WoW friends

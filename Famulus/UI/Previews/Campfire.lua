@@ -7,14 +7,13 @@ local Previews = UI.Previews
 local SCENES = Previews.scenes
 local Shared = Previews.Shared
 
--- A short list on a card: per row a class icon or a small picture, a name,
+-- A short list: per row a class icon or a small picture, a name,
 -- a plate and, at the right, a word; a row can be struck out.
 local LIST_W, LIST_ROW = 400, 34
 
 local function List(scene, count)
     local list = CreateFrame("Frame", nil, scene)
     list:SetWidth(LIST_W)
-    UI.Card(list, "card", "cardBorder")
     list.rows = {}
     for index = 1, count do
         local row = CreateFrame("Frame", nil, list)
@@ -30,13 +29,13 @@ local function List(scene, count)
         row.class:SetPoint("LEFT", 14, 0)
         row.glyph = UI.Icon(row, "flag", 16, "textMuted")
         row.glyph:SetPoint("LEFT", 16, 0)
-        row.name = UI.Text(row, 12, "text", "medium")
+        row.name = UI.Text(row, UI.fontSize.player, "text", "medium")
         row.name:SetPoint("LEFT", 44, 0)
         row.name:SetJustifyV("MIDDLE")
         row.name:SetWordWrap(false)
         row.pill = UI.Pill(row)
         row.pill:SetPoint("LEFT", row.name, "RIGHT", 10, 0)
-        row.note = UI.Text(row, 11, "textMuted")
+        row.note = UI.Text(row, UI.fontSize.caption, "textMuted")
         row.note:SetPoint("RIGHT", -14, 0)
         row.note:SetJustifyH("RIGHT")
         row.note:SetJustifyV("MIDDLE")
@@ -73,6 +72,21 @@ local function List(scene, count)
     end
     return list
 end
+
+SCENES.exchange = {
+    Build = function(scene)
+        Shared.Ground(scene)
+        scene.list = List(scene, 2)
+    end,
+    Fill = function(scene)
+        local a, b = ns.FellowService.SamplePerson(1), ns.FellowService.SamplePerson(2)
+        scene.list:Set({
+            { class = a.class, name = a.name, pill = L.ui_exchange_want, note = L.ui_exchange_wool },
+            { class = b.class, name = b.name, pill = L.ui_exchange_offer, note = L.ui_exchange_wool },
+        })
+        Shared.Fit(scene, scene.list, LIST_W, scene.list:GetHeight())
+    end,
+}
 
 -- Remember fellows: the closest fellows' tiles, as in the
 -- overview. Pointed at "raids": which groups count; at "friendsOnly":
