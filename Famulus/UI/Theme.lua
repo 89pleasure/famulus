@@ -81,6 +81,7 @@ UI.media = {
     horseshoe = MEDIA .. "horseshoe.tga",
     chest = MEDIA .. "chest.tga",
     backpack = MEDIA .. "backpack.tga",
+    envelope = MEDIA .. "envelope.tga",
     -- Reactions to a friend's event (ChronicleService.REACTION_SETS).
     sad = MEDIA .. "sad.tga",
     cheer = MEDIA .. "cheer.tga",

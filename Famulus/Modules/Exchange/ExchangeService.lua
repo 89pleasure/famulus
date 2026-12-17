@@ -3,6 +3,33 @@ local _, ns = ...
 local Service = {}
 ns.ExchangeService = Service
 
+function Service.PrimarySkills(professions)
+    local skills = {}
+    for _, job in ipairs(professions or ns.ProfessionService.List()) do
+        if Service.primary[job.skill] and job.rank > 0 and job.rank <= 999 then
+            skills[#skills + 1] = job.skill .. ":" .. job.rank
+            if #skills == 2 then break end
+        end
+    end
+    table.sort(skills)
+    return table.concat(skills, ",")
+end
+
+-- Accept a canonical pair or two ordered pairs. Empty snapshots clear the line.
+function Service.ProfessionText(value)
+    if type(value) ~= "string" or value == "" or #value > 15 then return end
+    local result, previous = nil, 0
+    for part in (value .. ","):gmatch("(.-),") do
+        local id, rank = part:match("^(%d%d%d):([1-9]%d?%d?)$")
+        id = tonumber(id)
+        if not Service.primary[id] or id <= previous then return end
+        previous = id
+        local label = ns.L["ui_exchange_job_" .. id] .. " " .. rank
+        result = result and result .. " · " .. label or label
+    end
+    return result
+end
+
 function Service.DisplayName(member, formattedName)
     local name = formattedName or member.name
     local alias = not member.demo and ns.AliasService.Get(member.name)
@@ -109,39 +136,28 @@ function Service.Suggestions(own, professions)
     return result
 end
 
-local function ByName(a, b)
+function Service.ByName(a, b)
     return a.sort < b.sort or (a.sort == b.sort and a.id < b.id)
 end
 
--- Only search local IDs while the player is typing. Do not enumerate the game catalog.
-function Service.Find(data, text, resolve)
-    local query, seen, matches = ns.Lower(text), {}, {}
-    if query == "" then return matches end
-    local function Include(id)
-        if seen[id] then return end
-        seen[id] = true
-        local item = resolve(id)
-        if not item.pending and item.sort:find(query, 1, true) then matches[#matches + 1] = item end
-    end
-    for _, bands in pairs(Service.materials) do
-        for _, row in ipairs(bands) do
-            for i = 2, #row do Include(row[i]) end
-        end
-    end
-    for _, post in pairs(data.posts) do
-        for _, side in ipairs(post) do
-            for _, id in ipairs(side) do Include(id) end
-        end
-    end
-    table.sort(matches, ByName)
-    return matches
+-- A cached item can appear on both sides. Only use the matching direction.
+local function WantedFirst(a, b)
+    local left = a.offeredByMe and 1 or a.stock and 2 or 3
+    local right = b.offeredByMe and 1 or b.stock and 2 or 3
+    if left ~= right then return left < right end
+    return Service.ByName(a, b)
+end
+
+local function OfferedFirst(a, b)
+    if a.requestedByMe ~= b.requestedByMe then return a.requestedByMe end
+    return Service.ByName(a, b)
 end
 
 local function ValidIcon(icon)
     return not ns.IsSecret(icon) and type(icon) == "number" and icon > 0 and icon ~= 134400
 end
 
-local function Resolve(id)
+function Service.Resolve(id)
     local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(id)
     if not ns.ChatService.IsPlainText(name) and C_Item.GetItemNameByID then
         name = C_Item.GetItemNameByID(id)
@@ -167,13 +183,18 @@ local function Resolve(id)
 end
 
 -- Counts belong to the current character only. Never copy them into a post.
+local boundBags, boundBank = {}, {}
 local function ItemCounts(id)
     if not C_Item.GetItemCount then return end
     local total = C_Item.GetItemCount(id, true, false, true, false)
     if ns.IsSecret(total) or type(total) ~= "number" or total <= 0 then return end
     local carried = C_Item.GetItemCount(id)
     if ns.IsSecret(carried) or type(carried) ~= "number" or carried < 0 or carried > total then return end
-    return { total = total, bags = carried, bank = total - carried }
+    if Service.AccountRestricted(id) then return end
+    if C_Container and C_Container.GetContainerItemInfo then Service.InventoryIDs() end
+    local bank = math.max(0, total - carried - (boundBank[id] or 0))
+    carried = math.max(0, carried - (boundBags[id] or 0))
+    if carried + bank > 0 then return { total = carried + bank, bags = carried, bank = bank } end
 end
 
 -- The badge is reused across renders, but only until the first relevant
@@ -190,35 +211,136 @@ local function Record(post, skill, now)
 end
 
 -- Discover IDs on demand. Retain observed IDs and invalidate totals on inventory changes.
-local observed, totals = {}
+local observed, totals, scanned = {}, nil, false
 function Service.InventoryChanged(reset)
-    totals = nil
-    if reset then observed, classified, unresolved, expiry = {}, {}, {}, nil end
+    totals, scanned = nil, false
+    wipe(boundBags)
+    if reset then
+        wipe(boundBank)
+        observed, classified, unresolved, expiry = {}, {}, {}, nil
+    end
 end
 
-local function Scan(bag)
+function Service.LastBag()
+    local index = Enum and Enum.BagIndex
+    return NUM_TOTAL_EQUIPPED_BAG_SLOTS or (index and index.ReagentBag) or 5
+end
+
+-- Binding belongs to a particular copy, even when two slots share an item ID.
+local function SlotID(info)
+    if ns.IsSecret(info) or not info or ns.IsSecret(info.itemID) then return end
+    if type(info.itemID) == "number" and info.itemID > 0 then return info.itemID end
+end
+
+local function Unbound(info)
+    return not ns.IsSecret(info.isBound) and info.isBound == false
+end
+
+local function Available(info)
+    return SlotID(info) and Unbound(info) and not ns.IsSecret(info.isLocked) and info.isLocked == false
+        and not ns.IsSecret(info.stackCount) and type(info.stackCount) == "number" and info.stackCount > 0
+end
+
+-- Check item-wide restrictions only once per matching ID, regardless of stack count.
+function Service.AccountRestricted(id)
+    if C_Item.IsItemBindToAccount then
+        local bound = C_Item.IsItemBindToAccount(id)
+        if ns.IsSecret(bound) or bound ~= false then return true end
+    end
+    if C_Item.IsItemBindToAccountUntilEquip then
+        local bound = C_Item.IsItemBindToAccountUntilEquip(id)
+        if ns.IsSecret(bound) or bound ~= false then return true end
+    end
+    return false
+end
+
+function Service.TradeableBagID(bag, slot)
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    local id = SlotID(info)
+    if id and Unbound(info) and not Service.AccountRestricted(id) then return id end
+end
+
+-- Mail shows the current carried quantity, never remembered bank stock.
+function Service.MailStock(sample)
+    local stock, sources = {}, {}
+    if sample then
+        for id, counts in pairs(ns.FellowService.DEMO_STOCK) do
+            if id > 0 and counts.bags > 0 then stock[id] = counts.bags end
+        end
+    elseif not ns.demoMode and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo then
+        for bag = 0, Service.LastBag() do
+            local slots = C_Container.GetContainerNumSlots(bag)
+            if not ns.IsSecret(slots) and type(slots) == "number" then
+                for slot = 1, slots do
+                    local info = C_Container.GetContainerItemInfo(bag, slot)
+                    if Available(info) then
+                        if not sources[info.itemID] then
+                            sources[info.itemID] = { bag = bag, slot = slot, count = info.stackCount }
+                        end
+                        stock[info.itemID] = (stock[info.itemID] or 0) + info.stackCount
+                    end
+                end
+            end
+        end
+    end
+    return stock, sources
+end
+
+-- Never substitute another stack for the one described by the hover hint.
+function Service.MailStackCurrent(item)
+    local source = item.source
+    if not source or not C_Container or not C_Container.GetContainerItemInfo then return false end
+    local info = C_Container.GetContainerItemInfo(source.bag, source.slot)
+    return Available(info) and info.itemID == item.id and info.stackCount == source.count
+        and not Service.AccountRestricted(item.id)
+end
+
+local function Scan(bag, bound)
     local slots = C_Container.GetContainerNumSlots(bag)
     if ns.IsSecret(slots) or type(slots) ~= "number" then return end
     for slot = 1, slots do
-        local id = C_Container.GetContainerItemID(bag, slot)
-        if not ns.IsSecret(id) and type(id) == "number" then
-            observed[id] = Service.RecipeSkill(id)
+        local info, id
+        if C_Container.GetContainerItemInfo then
+            info = C_Container.GetContainerItemInfo(bag, slot)
+            id = SlotID(info)
+            if id and not Unbound(info) then
+                local n = info.stackCount
+                if ns.IsSecret(n) or type(n) ~= "number" or n <= 0 then n = math.huge end
+                bound[id] = (bound[id] or 0) + n
+            end
+        else
+            id = C_Container.GetContainerItemID(bag, slot)
+        end
+        if not ns.IsSecret(id) and type(id) == "number" and id > 0 then
+            observed[id] = true
         end
     end
+    return slots > 0
+end
+
+function Service.InventoryIDs()
+    if ns.demoMode then return ns.FellowService.DEMO_STOCK end
+    if not scanned and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID then
+        scanned = true
+        local index = Enum and Enum.BagIndex
+        for bag = 0, Service.LastBag() do Scan(bag, boundBags) end
+        if index and index.CharacterBankTab_1 and index.CharacterBankTab_9 then
+            local current, accessible = {}, false
+            for bag = index.CharacterBankTab_1, index.CharacterBankTab_9 do
+                if Scan(bag, current) then accessible = true end
+            end
+            if accessible then boundBank = current end
+        end
+    end
+    return observed
 end
 
 local function RecipeCounts(skill, record)
     if not totals then
         totals = {}
-        local index = Enum and Enum.BagIndex
-        if C_Item.GetItemCount and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID then
-            for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or (index and index.ReagentBag) or 5 do Scan(bag) end
-            if index and index.CharacterBankTab_1 and index.CharacterBankTab_9 then
-                for bag = index.CharacterBankTab_1, index.CharacterBankTab_9 do Scan(bag) end
-            end
-        end
-        for id, profession in pairs(observed) do
-            local stock = ItemCounts(id)
+        for id in pairs(Service.InventoryIDs()) do
+            local profession = Service.RecipeSkill(id)
+            local stock = profession and ItemCounts(id)
             if stock then
                 local sum = totals[profession] or { bags = 0, bank = 0, total = 0, items = {} }
                 sum.items[id] = stock
@@ -240,9 +362,38 @@ local function RecipeCounts(skill, record)
             bags, bank = bags - stock.bags, bank - stock.bank
         end
     end
-    local result = bags + bank > 0 and { bags = bags, bank = bank, total = bags + bank }
+    local result = bags + bank > 0 and { bags = bags, bank = bank, total = bags + bank, items = total.items }
     total.filtered[record] = result
     return result or nil
+end
+
+-- A specific pattern can also be included in a profession request. Prefer a
+-- visible row, then the explicit request. Only inspect the few IDs on this card.
+function Service.HiddenStock(list, limit)
+    local summary = { bags = 0, bank = 0, total = 0 }
+    for i = limit + 1, #list do
+        local item = list[i]
+        local stock = item.stock
+        if stock then
+            local bags, bank = stock.bags, stock.bank
+            for j, other in ipairs(list) do
+                local category, exact
+                if item.skill and not other.skill then category, exact = item, other
+                elseif not item.skill and other.skill and j <= limit then category, exact = other, item end
+                local contents = category and category.stock and category.stock.items
+                local overlap = contents and contents[exact.id]
+                if overlap and not Sync.Contains(category.record, category.skill, exact.id) then
+                    bags, bank = bags - overlap.bags, bank - overlap.bank
+                end
+            end
+            if bags + bank > 0 then
+                summary.bags, summary.bank = summary.bags + bags, summary.bank + bank
+                summary.total = summary.total + bags + bank
+                summary[#summary + 1] = { name = item.name, count = bags + bank }
+            end
+        end
+    end
+    if summary.total > 0 then return summary end
 end
 
 local function StockLookup()
@@ -288,7 +439,7 @@ local function HelpLookup(data, stock, countOnly, now)
         end
         if countOnly and offered then return true end
         local owned = stock(id, record)
-        return offered or owned, offered, owned
+        return offered or owned, offered, owned, record
     end
 end
 
@@ -325,8 +476,17 @@ function Service.HelpCount()
     return count
 end
 
+-- The editor only needs the item cache, without guild cards or stock checks.
+function Service.ItemResolver()
+    local items = {}
+    return function(id)
+        if not items[id] then items[id] = id < 0 and Service.RecipeItem(-id) or Service.Resolve(id) end
+        return items[id]
+    end
+end
+
 function Service.Model(data, members, filter, search, updateBadge)
-    local cards, items = {}, {}
+    local cards, Item = {}, Service.ItemResolver()
     local loading, failed = false, false
     local Stock = StockLookup()
     local CanHelp = HelpLookup(data, Stock)
@@ -344,10 +504,6 @@ function Service.Model(data, members, filter, search, updateBadge)
             wanted[id] = match
         end
         return wanted[id]
-    end
-    local function Item(id)
-        if not items[id] then items[id] = id < 0 and Service.RecipeItem(-id) or Resolve(id) end
-        return items[id]
     end
     local query = ns.Lower(search or "")
     -- Count members once per filter, including when several items match.
@@ -384,20 +540,20 @@ function Service.Model(data, members, filter, search, updateBadge)
                     if Match(id) then
                         Count(1, key)
                         Count(side + 1, key)
-                        local relevant, offered, owned
+                        local relevant, offered, owned, record
                         if side == 1 then
-                            relevant, offered, owned = CanHelp(id, post)
+                            relevant, offered, owned, record = CanHelp(id, post)
                         else
                             relevant = Requested(id)
                         end
                         if relevant then Count(special, key) end
                         if filter == 1 or filter == side + 1 or (filter == special and relevant) then
-                            card = card or { member = member, id = key, {}, {} }
+                            card = card or { member = member, id = key, professions = post.professions or member.professions, {}, {} }
                             -- Never share mutable category badges between different members.
                             local item = id < 0 and Service.RecipeItem(-id) or Item(id)
                             card[side][#card[side] + 1] = item
                             if side == 1 then
-                                item.stock, item.offeredByMe = owned, offered
+                                item.stock, item.offeredByMe, item.record = owned, offered, record
                             else
                                 item.requestedByMe = relevant
                             end
@@ -407,13 +563,13 @@ function Service.Model(data, members, filter, search, updateBadge)
             end
             if card then
                 card.sort = ns.Lower(member.name)
-                table.sort(card[1], ByName)
-                table.sort(card[2], ByName)
+                table.sort(card[1], WantedFirst)
+                table.sort(card[2], OfferedFirst)
                 cards[#cards + 1] = card
             end
         end
     end
-    table.sort(cards, ByName)
+    table.sort(cards, Service.ByName)
     -- Filter counts cover every member unless a search narrows the source.
     -- Only the live board may populate the sidebar cache.
     if updateBadge and query == "" then helpCount = counts[5] end

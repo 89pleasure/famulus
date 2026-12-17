@@ -842,7 +842,10 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   the window also showed 11 at the time, the owner did not say explicitly). If it happens again,
   enter this line right away: if it shows the new number but the window the old one, the client
   is not redrawing the text (as above).
-- **Scrollbars:** `UI.Scroll` provides a 16-unit mouse target around the slim thumb
+- **Scrollbars:** `UI.Scroll` treats overflow smaller than one physical screen
+  pixel as zero for the track, wheel and scroll offset. This avoids a full-height
+  thumb when anchored and explicit heights round differently. It provides
+  a 16-unit mouse target around the slim thumb
   in both skins. Clicking the track centres the thumb at the pointer. Dragging
   keeps the original grab point and accounts for the effective UI scale. The
   wheel works over both the content and the track. The thumb takes the current

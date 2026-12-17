@@ -78,6 +78,17 @@ return function(check)
     local data, people = exchange.View()
     local cards, item = ns.ExchangeService.Model(data, people, 1, "")
     check(#cards == 6 and item(4306).stock.total == 20, "sample exchange includes simulated bag and bank counts")
+    MailFrame = CreateFrame("Frame", nil, UIParent)
+    MailFrame.GetLeft = function() return 20 end
+    MailFrame.GetRight = function() return 440 end
+    ns:SetOption("exchange", "mail", true)
+    client.Fire("MAIL_SHOW")
+    client.Advance(0.1)
+    local assistant
+    for _, frame in ipairs(client.frames) do
+        if frame.mockPoint and frame.mockPoint[2] == MailFrame then assistant = frame end
+    end
+    check(assistant and assistant:IsVisible(), "mail can be enabled in the isolated demo")
     client.Fire("PLAYER_ENTERING_WORLD")
     client.Fire("GUILD_ROSTER_UPDATE")
     client.Fire("FRIENDLIST_UPDATE")
@@ -93,8 +104,25 @@ return function(check)
         end
         check(ready.CountOthers() == 5 and ready.Of(ns.FellowService.SamplePerson(1).name)
             and ns.AliasService.Count() == 4, "localized samples stay distinct in " .. code)
+        local sample, silk = false, false
+        for _, row in ipairs(assistant.rows) do
+            if row.name == ns.FellowService.SamplePerson(1).name then sample = true end
+            if row.id == 4306 then silk = row.count == 8 end
+        end
+        check(assistant.title:GetText() == ns.L.ui_mail_demo and assistant.note:GetText() == ns.L.ui_mail_bags
+            and sample and silk, "localized mail uses sample names and only carried demo stock in " .. code)
     end
     ns:SetUseCharacterProfile(true)
+    client.Advance(0.1)
+    check(assistant:IsVisible() and exchange.events.MAIL_SHOW, "first character profile copies the mail preference")
+    ns:SetOption("exchange", "mail", false)
+    ns:SetUseCharacterProfile(false)
+    client.Advance(0.1)
+    check(assistant:IsVisible(), "returning to the account restores the enabled assistant")
+    ns:SetUseCharacterProfile(true)
+    client.Advance(0.1)
+    check(not assistant:IsShown() and not exchange.events.MAIL_SHOW, "existing character profile keeps mail disabled")
+    MailFrame = nil
     ns:SetOption("general", "language", "enUS")
     ns:SetOption("exchange", "enabled", false)
     ns:SetOption("exchange", "enabled", true)

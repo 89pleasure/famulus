@@ -1937,6 +1937,8 @@ do
     UI.OpenMenu(owner, { values[1] }, 1, choose)
     check(menu.mockPoint[1] == "TOPRIGHT" and not menu.scroll.track:IsShown()
         and not menu.scripts.OnKeyDown and not menu.rows[2]:IsShown(), "combat menu leaves the keyboard alone")
+    menu.scroll:SetContentHeight(menu.scroll:GetHeight() + 0.001)
+    check(not menu.scroll.track:IsShown(), "a rounded single-row menu stays free of a scrollbar")
     mock.Click(menu.catcher, "RightButton")
     mock.state.inCombat = false
     check(not picked and not menu:IsShown(), "outside click dismisses without selecting")
@@ -6390,6 +6392,23 @@ do
     local track = scroll.track
     scroll:SetSize(300, 200)
     check(not track:IsShown(), "a page that fits has no mouse target in the gutter")
+    do
+        local factor, scale = PixelUtil.GetPixelToUIUnitFactor, scroll.GetEffectiveScale
+        PixelUtil.GetPixelToUIUnitFactor = function() return 0.5 end
+        for _, zoom in ipairs({ 0.5, 1, 2 }) do
+            scroll.GetEffectiveScale = function() return zoom end
+            local pixel = 0.5 / zoom
+            scroll:SetContentHeight(200 + pixel)
+            scroll:ScrollTo(48)
+            check(track:IsShown() and scroll:GetVerticalScroll() == pixel, "one full pixel is reachable at scale " .. zoom)
+            scroll:SetContentHeight(200 + pixel * 0.75)
+            scroll.scripts.OnMouseWheel(scroll, -1)
+            check(not track:IsShown() and scroll:GetVerticalScroll() == 0,
+                "fractional overflow leaves no track or wheel movement at scale " .. zoom)
+        end
+        PixelUtil.GetPixelToUIUnitFactor, scroll.GetEffectiveScale = factor, scale
+        scroll:ScrollToTop()
+    end
     scroll:SetContentHeight(800)
     check(track:IsShown() and track.mouseEnabled and track:GetWidth() == 16, "wide target for the slim thumb")
     local thumb = track.thumb:Look().parts[1]
@@ -6805,6 +6824,7 @@ do
         mock.state.guild = { { name = "Mira Dawn", online = true }, { name = "Borin Iron" } }
         mock.state.itemNames = { [2592] = "Wool Cloth", [4306] = "Silk Cloth", [3575] = "Iron Bar" }
         mock.state.professions = { { name = "Tailoring", id = 197, rank = 112 }, { name = "Cooking", id = 185, rank = 12 } }
+        check(service.PrimarySkills() == "197:112", "secondary professions are excluded from guild posts")
         local function click(button)
             mock.Click(button)
             mock.Advance(0.1)
@@ -6812,9 +6832,16 @@ do
         click(navButton("Exchange"))
         check(window.area.artCell == 3, "Exchange shows the balance engraving")
         local view = window.exchange
+        local function previewItem(id)
+            for _, row in ipairs(mock.frames) do
+                if row.parent == view and row.id == id and row.actionCard and row.actionCard.preview
+                    and row:IsVisible() then return row end
+            end
+        end
         local function button(text)
             for _, frame in ipairs(mock.frames) do
                 if frame.parent == view and frame:IsShown() and frame.label and frame.label.GetText
+                    and not (frame.actionCard and frame.actionCard.preview)
                     and (frame.filterLabel or frame.label:GetText()) == text then return frame end
             end
             error("missing exchange button " .. text)
@@ -6822,6 +6849,11 @@ do
         check(view:IsShown() and not feature.enabled and not feature.Data(), "the exchange respects an explicit opt-out")
         click(view.status.button)
         check(detail.current.id == "exchange" and not feature.enabled, "the notice selects the exchange switch without enabling it")
+        do
+            local mail = visibleEntries()[3]
+            check(mail and mail.label:GetText() == ns.L.o_exchange_mail and mail.switch:IsVisible()
+                and mail.entry.item.disabled(), "mail has its own visible settings entry even when Exchange is off")
+        end
         click(navButton("Exchange"))
         SlashCmdList.FAMULUS("exchange demo")
         check(not feature.View() and not feature.enabled, "demo does not enable guild communication")
@@ -6830,6 +6862,18 @@ do
         enable("exchange")
         C_EventUtils = eventsAPI
         mock.Advance(0.1)
+        do
+            click(pageTab("Settings"))
+            local mail = visibleEntries()[3]
+            click(mail)
+            check(detail.title:GetText() == ns.L.o_exchange_mail and detail.desc:GetText() == ns.L.o_exchange_mail_desc,
+                "selecting the mail entry explains the assistant")
+            click(mail.switch)
+            check(feature.events.MAIL_SHOW and mail.toggle.on, "mail switch activates the mailbox listener")
+            click(mail.switch)
+            check(not feature.events.MAIL_SHOW and not mail.toggle.on, "mail switch releases the mailbox listener")
+            click(navButton("Exchange"))
+        end
         local data = feature.Data()
         check(button("All"):GetHeight() == view.search:GetHeight() and view.search:GetWidth() > 250
             and view.search.mockPoint[4] + view.search:GetWidth() == view:GetWidth(),
@@ -6851,7 +6895,7 @@ do
         check(button("All").on and view.status.button.label:GetText() == ns.L.ui_state_post,
             "resetting the board filter restores the first-post action")
         click(view.status.button)
-        check(view.inputs[1]:IsVisible() and not view.status.button:IsShown() and #data.own[1] == 0,
+        check(view.inputs[1]:IsVisible() and not view.status.button:IsVisible() and #data.own[1] == 0,
             "starting a first post opens the editor without publishing")
         do
             local first, second = view.inputs[1].edit, view.inputs[2].edit
@@ -6863,12 +6907,15 @@ do
             check(mock.focus == first, "Shift-Tab goes from offers to requests")
             first.scripts.OnTabPressed(first)
             mock.state.shift = nil
-            check(mock.focus == view.search.edit, "reverse order includes the board search")
-            view.search.edit.scripts.OnTabPressed(view.search.edit)
+            check(mock.focus == second and not view.search:IsVisible(), "reverse order stays inside the editor")
+            second.scripts.OnTabPressed(second)
             first:SetText("2592")
             first.scripts.OnEnterPressed(first)
             mock.Advance(0.1)
             check(first:GetText() == "" and view:Changed() and #data.own[1] == 0, "Enter accepts an item before saving")
+            check(previewItem(2592) and not previewItem(2592).actionCard.divider:IsShown()
+                and previewItem(2592).mockPoint[4] > view.inputs[1]:GetWidth(),
+                "draft requests appear in the right preview without a contact footer")
             second:SetText("unfinished")
             click(navButton("Aliases"))
             editor.name.edit:SetText("Draft name")
@@ -6899,16 +6946,44 @@ do
         end
         local hints = service.Suggestions(data.own)
         check(view.inputs[1].parent ~= view and not view.inputs[1].parent.surface
-            and view.inputs[1].parent.formDivider:IsVisible()
+            and not view.inputs[1].parent.formDivider:IsVisible()
             and view.inputs[1].ground:Look().fill.token == "input" and view.search.ground:Look().fill.token == "input"
             and view.inputs[1].mockPoint[4] == 0
-            and view.inputs[2].mockPoint[4] + view.inputs[2]:GetWidth() == view:GetWidth()
-            and -view.search.mockPoint[5] == view.inputs[1].parent:GetHeight() + 16,
-            "exchange fields span the transparent form with a rule above the filters")
+            and view.inputs[2].mockPoint[4] == 0 and view.inputs[2].mockPoint[5] < view.inputs[1].mockPoint[5]
+            and view.inputs[2]:GetWidth() == math.floor(view:GetWidth() * 0.7) - ns.UI.space.card
+            and not view.search:IsVisible() and not view.status:IsVisible() and not view.reset:IsVisible(),
+            "exchange fields span the editor without the board toolbar, status or divider")
         check(hints[1].profession.name == "Tailoring" and hints[1].profession.rank == 112
             and table.concat(hints[1].ids, ",") == "-197,2592,4306" and hints[2].profession.name == "Cooking"
             and hints[2].ids[1] == -185 and hints[2].ids[2] == 6291, "private suggestions grouped by profession and rank")
         check(button("Wool Cloth"):GetWidth() < 200, "suggestions use content-sized chips")
+        do
+            local suggestion = button("Wool Cloth")
+            local cancel = button("Cancel")
+            local height = ns.UI.Options.HEIGHT - ns.UI.Options.HEADER - 18
+            check(suggestion.mockPoint[5] < view.inputs[1].mockPoint[5]
+                and suggestion.mockPoint[5] - suggestion:GetHeight() > view.inputs[2].mockPoint[5],
+                "profession suggestions stay between requests and offers")
+            check(view:GetHeight() == height and cancel:GetHeight() - cancel.mockPoint[5] == height,
+                "a short editor fills the viewport with actions at the bottom")
+            local viewport = window.scroll
+            local previousHeight = viewport:GetHeight()
+            viewport:SetHeight(height - 0.001)
+            viewport.scripts.OnSizeChanged(viewport, view:GetWidth())
+            check(not viewport.track:IsShown(), "a rounded exchange viewport has no full-height scrollbar")
+            viewport:SetHeight(previousHeight)
+            viewport.scripts.OnSizeChanged(viewport, view:GetWidth())
+            local split
+            for _, line in ipairs(view.regions or {}) do
+                if line:IsVisible() and line.mockPoint and line.mockPoint[1] == "BOTTOMLEFT"
+                    and line.mockPoint[2] == view.inputs[1].parent then split = line end
+            end
+            check(split and split.mockPoint[5] == 0, "the vertical rule reaches the bottom of the editor")
+            local tall = view:Layout(view:GetWidth(), false, 100)
+            check(tall > 100 and cancel:GetHeight() - cancel.mockPoint[5] == tall
+                and button("Publish post").mockPoint[5] < 0, "the editor grows when the viewport is too short")
+            view:Layout(view:GetWidth(), false, height)
+        end
         local function loading(id)
             for _, frame in ipairs(mock.frames) do
                 if frame.parent == view and frame.id == id and frame.loading and frame:IsVisible() then
@@ -6949,18 +7024,134 @@ do
         check(button("Bronze Bar").action ~= nil, "a later successful load restores the material")
         mock.Advance(8.1)
         check(not loading(2840) and feature.waiting[2840].failed, "a missing load event cannot leave the strip running")
+        do
+            local search, field = ns.ItemSearchService, view.inputs[1]
+            local slots, item, index = C_Container.GetContainerNumSlots, C_Container.GetContainerItemID, Enum.BagIndex
+            local scans, bankOpen = 0, true
+            Enum.BagIndex = { CharacterBankTab_1 = 6, CharacterBankTab_9 = 14, AccountBankTab_1 = 15 }
+            C_Container.GetContainerNumSlots = function(bag)
+                scans = scans + 1
+                assert(bag < 15)
+                return (bag == 0 or (bankOpen and bag == 14)) and 2 or 0
+            end
+            C_Container.GetContainerItemID = function(bag, slot)
+                if slot == 2 then return mock.SECRET end
+                return bag == 0 and 900001 or 900002
+            end
+            mock.state.itemNames[900001], mock.state.itemNames[900002] = "Étoffe privée", "Bankstück"
+            mock.state.itemNames[2771], mock.state.itemIcons[2771] = "Zinnerz", 134579
+            search.Stop(true)
+            mock.Fire("BANKFRAME_OPENED")
+            bankOpen = false
+            mock.Fire("BAG_UPDATE_DELAYED")
+            field.edit:SetText("ZiNn")
+            mock.Advance(0.1)
+            check(button("Zinnerz").id == 2771 and not service.InventoryIDs()[2771],
+                "partial localized ore search needs no stock, mining skill or guild post")
+            field.edit:SetText(" ZINNERZ ")
+            field.onEnter()
+            mock.Advance(0.1)
+            check(button("Zinnerz").mark:GetText() == "×" and field.edit:GetText() == "",
+                "Enter accepts a local exact match before the next render")
+            mock.state.itemNames[3576], mock.state.itemIcons[3576] = "Zinnbarren", 133219
+            field.edit:SetText("Zinn")
+            mock.Advance(0.1)
+            local divider
+            for _, region in ipairs(view.regions or {}) do
+                if region:IsShown() and region:GetWidth() == field:GetWidth() then divider = region end
+            end
+            local tin = button("Zinnbarren")
+            check(tin.mark:GetText() == "+" and button("Zinnerz").mark:GetText() == "×"
+                and divider and divider.mockPoint[5] < tin.mockPoint[5]
+                and divider.mockPoint[5] > button("Zinnerz").mockPoint[5],
+                "a column rule separates results from selected items")
+            check(button("Zinnerz").ground.state == "chosen" and not tin.ground.state and not field.notice,
+                "mixed results highlight only the matching selection and keep the add chip neutral")
+            click(tin)
+            field.edit:SetText("Zinn")
+            mock.Advance(20)
+            check(field.notice == "ui_exchange_duplicates" and not field.problem and field.ground.state ~= "error"
+                and button("Zinnerz").ground.state == "chosen" and button("Zinnbarren").ground.state == "chosen",
+                "two selected matches share a plural notice and have accent borders without a field error")
+            field.edit:SetText("2771")
+            mock.Advance(0.1)
+            check(field.notice == "ui_exchange_duplicate" and button("Zinnerz").ground.state == "chosen"
+                and not button("Zinnbarren").ground.state, "exact ID highlights just one selected item")
+            check(divider and not divider:IsShown() and button("Zinnerz").mark:GetText() == "×",
+                "an already selected item ID shows no add chip or divider")
+            field.edit:SetText("")
+            mock.Advance(0.1)
+            check(not field.notice and not button("Zinnerz").ground.state and not button("Zinnbarren").ground.state,
+                "clearing the query retires the notice and resets both pooled chips")
+            click(button("Zinnbarren"))
+            mock.state.itemNames[3576], mock.state.itemIcons[3576] = nil, nil
+            click(button("Zinnerz"))
+            local before = scans
+            local bag = search.Find(data, "étoffe", 1)
+            local bank = search.Find(data, "STÜCK", 2)
+            check(bag[1] == 900001 and bank[1] == 900002 and before == scans,
+                "search includes personal bags and previously seen bank tabs without scanning per field")
+            local count = mock.count("C_Item.RequestLoadItemDataByID")
+            mock.Advance(0.17)
+            local sent = mock.count("C_Item.RequestLoadItemDataByID") - count
+            check(sent > 0 and sent <= 12, "two fields share one bounded batch of cold requests")
+            mock.state.itemNames[2770] = "Kupfererz"
+            mock.Fire("ITEM_DATA_LOAD_RESULT", 2770, true)
+            check(search.Find(data, "kupfer", 1)[1] == 2770, "a late item name is available to the active search")
+            search.Clear(1)
+            search.Clear(2)
+            mock.Advance(0.3)
+            check(mock.count("C_Item.RequestLoadItemDataByID") == count + sent, "clearing both fields stops indexing")
+            service.InventoryChanged()
+            local demoHits = search.Find({ demo = true, posts = {} }, "bankstück", 1)
+            check(#demoHits == 0 and scans == before, "demo search never scans or suggests personal inventory")
+            view:Hide()
+            mock.Advance(0.3)
+            check(mock.count("C_Item.RequestLoadItemDataByID") == count + sent, "hiding the board cancels pending search work")
+            view:Show()
+            C_Container.GetContainerNumSlots, C_Container.GetContainerItemID, Enum.BagIndex = slots, item, index
+            service.InventoryChanged(true)
+            search.Stop(true)
+            local read, reads = C_Item.GetItemNameByID, 0
+            local sample = next(ns.RecipeService.spells[164])
+            C_Item.GetItemNameByID = function(id)
+                reads = reads + 1
+                if id == sample then return "Plans: Test Pattern" end
+                return "Material " .. id
+            end
+            field.edit:SetText("test pattern")
+            mock.Advance(1.6)
+            local firstReads = reads
+            local results, _, busy = search.Find(data, "test pattern", 1)
+            check(not busy and results[1] == sample and reads >= 1495, "search indexes the teaching items across professions")
+            check(#search.Find(data, "material", 2) == 8 and reads == firstReads,
+                "cached names serve both fields and only eight results reach the UI")
+            local first = search.Find(data, "material", 1)
+            local remaining = search.Find(data, "material", 1, { first[1], first[2] })
+            check(#remaining == 8 and remaining[1] == first[3] and not service.Contains(remaining, first[1])
+                and not service.Contains(remaining, first[2]) and search.Find(data, "material", 2)[1] == first[1],
+                "selected items free up result slots and remain available on the opposite side")
+            field.edit:SetText("")
+            C_Item.GetItemNameByID = read
+            search.Stop(true)
+            mock.state.itemNames[2770], mock.state.itemNames[2771], mock.state.itemIcons[2771] = nil, nil, nil
+            mock.state.itemNames[900001], mock.state.itemNames[900002] = nil, nil
+        end
         click(button("Wool Cloth"))
         view.inputs[1].edit:SetText("Wool Cloth")
         view.inputs[1].onEnter()
         mock.Advance(0.1)
-        check(view.inputs[1].problem == "ui_exchange_duplicate" and view.inputs[1].edit:GetText() == "Wool Cloth",
+        check(view.inputs[1].notice == "ui_exchange_duplicate" and not view.inputs[1].problem
+            and view.inputs[1].ground.state ~= "error" and view.inputs[1].edit:GetText() == "Wool Cloth",
             "duplicates stay in the field and explain the conflict")
-        click(button("Save"))
+        click(button("Publish post"))
         check(view.inputs[1]:IsVisible() and #data.own[1] == 0, "an invalid field cannot publish a partial draft")
         view.inputs[1].edit:SetText("")
         view.inputs[2].edit:SetText("unknown")
         view.inputs[2].onEnter()
         mock.Advance(0.1)
+        check(not view.inputs[2].problem and view.inputs[2].submitted, "Enter waits for pending item names before reporting a miss")
+        mock.Advance(20)
         check(view.inputs[2].problem == "ui_exchange_invalid" and not view.inputs[1].problem, "error stays on the offer side")
         check(view.inputs[2].ground.state == "error" and view.inputs[2].errorText:GetText() == ns.L.ui_exchange_invalid,
             "the invalid offer has its own error border and message")
@@ -6972,13 +7163,29 @@ do
         view.inputs[1].edit.scripts.OnEnterPressed(view.inputs[1].edit)
         mock.Advance(2)
         check(not view:IsEditing() and not view.inputs[1].edit:HasFocus(), "Enter in an empty field saves the complete post and releases focus")
-        local sent = mock.sent[#mock.sent]
+        local sent = mock.sent[#mock.sent - 1]
         check(sent and sent.prefix == "FamulusTrade" and sent.chatType == "GUILD" and sent.text:match("^1[HD]~2592~3575$"),
-            "only item IDs are sent to the guild")
+            "item snapshots still contain only item IDs")
+        check(mock.sent[#mock.sent].text == "1P~164:96,197:112" and feature:Get("professions"),
+            "an active post shares primary professions by default in skill order")
+        ns:SetOption("exchange", "professions", false)
+        check(mock.sent[#mock.sent].text == "1P~", "opting out withdraws published ranks")
+        ns:SetOption("exchange", "professions", true)
+        check(mock.sent[#mock.sent].text == "1P~164:96,197:112", "opting back in republishes current ranks")
         check(window.feedback.key == "ui_feedback_post_saved", "the board confirms the local save")
+        for _, name in ipairs({ "Wool Cloth", "Iron Bar" }) do
+            local chip = button(name)
+            check(chip:GetWidth() == chip:GetHeight() and chip.icon:IsVisible() and not chip.label:IsShown()
+                and not chip.action and not chip.ground and chip.iconEdge:IsShown()
+                and chip.icon:GetWidth() == ns.UI.iconSize.item,
+                "saved entries keep only the item edge on read-only icons for " .. name)
+        end
         click(button("Edit"))
         do
             local original = data.own
+            check(button("Wool Cloth").label:IsVisible() and button("Iron Bar").label:IsVisible()
+                and button("Wool Cloth").ground and button("Iron Bar").ground,
+                "editing restores names and control surfaces on both sides")
             click(button("Wool Cloth"))
             click(button("Iron Bar"))
             check(not window.prompt:IsShown() and data.own == original, "removing chips only changes the draft")
@@ -7036,9 +7243,81 @@ do
         check(#mock.sent == before, "guild greetings wait through chat lockdown")
         mock.state.lockdown = nil
         mock.Advance(5)
-        check(#mock.sent == before + 1 and mock.sent[#mock.sent].text == "1D~2592~3575",
-            "a burst of greetings gets one snapshot without another greeting")
+        check(#mock.sent == before + 2 and mock.sent[#mock.sent - 1].text == "1D~2592~3575"
+            and mock.sent[#mock.sent].text == "1P~164:96,197:112", "greetings get one item and one rank snapshot")
         message("1D~4306~2592", "Borin Iron")
+        do
+            local key = ns.SocialService.Key("Mira Dawn")
+            for _, value in ipairs({ "185:30", "164:0", "164:20,164:21", "197:2,164:4", "182:10,", "164:2,171:3,182:4" }) do
+                message("1P~" .. value)
+                check(not data.posts[key].professions, "ignore invalid profession snapshot " .. value)
+            end
+            message("1P~164:120,186:205", nil, "WHISPER")
+            check(not data.posts[key].professions, "ranks cannot arrive by whisper")
+            message("1P~164:120,186:205")
+            message("1D~2592,3575,4306,11001,11002~11003,11004,11005,11006")
+            local ranks = data.posts[key].professions
+            check(service.ProfessionText(ranks) == "Blacksmithing 120 · Mining 205",
+                "profession ranks survive a new item snapshot")
+            local jobs = ns.UI.Text(view, ns.UI.fontSize.caption, "textMuted")
+            ns.UI.SetExchangeJobs(jobs, service.ProfessionText(ranks), 130)
+            check(jobs:GetText() == "Blacksmithing 120\nMining 205", "break before the second profession")
+            ns.UI.SetExchangeJobs(jobs, service.ProfessionText(ranks), 300)
+            check(jobs:GetText() == service.ProfessionText(ranks), "wide cards restore the separator")
+            jobs:Hide()
+            local owned, bank = mock.state.owned, mock.state.bank
+            for id = 11001, 11006 do
+                mock.state.itemNames[id], mock.state.itemIcons[id] = "Zinc " .. id, 132905
+            end
+            mock.state.owned, mock.state.bank = { [11001] = 4, [2592] = 15, [4306] = 1 }, { [11002] = 9 }
+            mock.Fire("BAG_UPDATE_DELAYED")
+            mock.Advance(0.1)
+            local function section(side)
+                for _, frame in ipairs(mock.frames) do
+                    if frame.parent == view and frame.key == key and frame.side == side and frame:IsVisible() then
+                        return frame
+                    end
+                end
+            end
+            local wanted, offered = section(1), section(2)
+            local ranked = service.Model({
+                own = { { 11006 }, { 11005 } },
+                posts = { [key] = { { 11003, 11002, 11001, 11005 }, { 11004, 11006 } } },
+            }, feature.Members(), 1)
+            local requests, offers = ranked[1][1], ranked[1][2]
+            check(requests[1].id == 11005 and requests[2].id == 11001 and requests[3].id == 11002
+                and requests[4].id == 11003 and offers[1].id == 11006,
+                "personal matches precede alphabetical stock and remaining items on the board")
+            check(wanted.label:GetText() == "2 more items" and offered.label:GetText() == "1 more item",
+                "each fold control names the number of hidden items")
+            check(wanted and offered and wanted.bag and wanted.bag.count:GetText() == "13x"
+                and wanted.bag.tip:find("Zinc 11001", 1, true) and wanted.bag.tip:find("Zinc 11002", 1, true),
+                "folded requests sum only hidden bag and bank items and explain the total")
+            local card = wanted.actionCard
+            local height = card:GetHeight()
+            click(wanted)
+            check(card:GetHeight() > height and not wanted.bag:IsShown() and section(2).tip == ns.L.ui_exchange_expand,
+                "each section expands separately and restores item badges")
+            click(wanted)
+            check(card:GetHeight() == height, "folding restores the card height")
+            view.search.edit:SetText("Zinc")
+            mock.Advance(0.2)
+            check(not section(2) and button("Zinc 11006"):IsVisible(), "search never hides matching items")
+            view.search.edit:SetText("")
+            message("1P~")
+            check(not data.posts[key].professions, "withdrawn profession data disappears from an active post")
+            message("1D~3575~2592")
+            mock.state.owned, mock.state.bank = owned, bank
+            for id = 11001, 11006 do mock.state.itemNames[id], mock.state.itemIcons[id] = nil, nil end
+            mock.Fire("BAG_UPDATE_DELAYED")
+            mock.Advance(0.2)
+            local quantity = { bags = 2, bank = 1, total = 3 }
+            local recipe = { id = 2881, name = "Plans", stock = quantity }
+            local category = { skill = 164, name = "Smithing", stock = { total = 3, bags = 2, bank = 1, items = { [2881] = quantity } } }
+            check(service.HiddenStock({ recipe, category }, 0).total == 3
+                and not service.HiddenStock({ recipe, category }, 1)
+                and not service.HiddenStock({ category, recipe }, 1), "explicit and category recipe matches count once")
+        end
         local function bagLine(id, bag, getter)
             local original, lines = GameTooltip.AddLine, {}
             local colors = {}
@@ -7089,6 +7368,47 @@ do
             mock.Fire("ITEM_DATA_LOAD_RESULT", 2881, true)
             check(bagLine(2881) == "Wanted by:\n- Mira Dawn\n- Borin Iron" and bagLine(2406) == "" and scanned == 0,
                 "merge recipe and item requests once per person, without enumerating bags on hover")
+            local info = C_Container.GetContainerItemInfo
+            do
+                local owned, bank, index = mock.state.owned, mock.state.bank, Enum.BagIndex
+                local previousSlots = C_Container.GetContainerNumSlots
+                local mixed, atBank = false, true
+                local bound = true
+                Enum.BagIndex = { ReagentBag = 5, CharacterBankTab_1 = 12, CharacterBankTab_9 = 12 }
+                C_Container.GetContainerNumSlots = function(bag)
+                    if bag == 0 then return mixed and 2 or 1 end
+                    return bag == 12 and atBank and 1 or 0
+                end
+                C_Container.GetContainerItemInfo = function(bag, slot)
+                    return { itemID = 2881, isLocked = false, isBound = slot == 1 and bound, stackCount = 1 }
+                end
+                mock.state.owned, mock.state.bank = { [2881] = 1 }, { [2881] = 1 }
+                mock.Fire("BAG_UPDATE_DELAYED")
+                check(bagLine(2881) == "" and not feature.MailRows() and service.HelpCount() == 0
+                    and #service.Model(data, feature.Members(), 5) == 0,
+                    "soulbound plans never satisfy exact or profession requests in bags or the bank")
+                bound = mock.SECRET
+                check(bagLine(2881) == "", "restricted binding data cannot disclose a request")
+                bound, mixed, atBank = true, true, false
+                mock.state.owned[2881] = 2
+                mock.Fire("BAG_UPDATE_DELAYED")
+                local matches = service.Model(data, feature.Members(), 5)
+                check(#matches == 2 and matches[1][1][1].stock.total == 1 and matches[2][1][1].stock.bags == 1
+                    and bagLine(2881) == "" and feature.MailRows()[2].count == 1,
+                    "only the unbound copy counts and a closed bank retains its observed bindings")
+                bound = false
+                check(bagLine(2881):find("Mira Dawn", 1, true), "tooltip reads the current copy on every hover")
+                C_Container.GetContainerNumSlots = previousSlots
+                mock.state.owned, mock.state.bank, Enum.BagIndex = owned, bank, index
+                service.InventoryChanged(true)
+            end
+            C_Container.GetContainerItemInfo = function()
+                return { itemID = 2881, isLocked = false, isBound = false, stackCount = 1 }
+            end
+            local mail = feature.MailRows()
+            check(#mail == 4 and mail[2] == mail[4] and mail[2].id == 2881,
+                "mail combines category and exact requests and resolves each recipe once")
+            C_Container.GetContainerItemInfo = info
             message("1D~~")
             check(bagLine(2881) == "Wanted by:\n- Mira Dawn\n- Borin Iron", "independent snapshots work in either order")
             local owned, bank = mock.state.owned, mock.state.bank
@@ -7117,13 +7437,18 @@ do
             local original = data.own
             click(button("Edit"))
             click(button("Tailoring patterns"))
+            check(previewItem(-197) and previewItem(2592) and previewItem(3575) and data.own == original,
+                "the local preview combines recipe categories, requests and offers without publishing")
             check(button("Wool Cloth").mockPoint[5] == button("Tailoring patterns").mockPoint[5],
                 "selected recipes share a row with short item requests")
             click(button("Wool Cloth"))
             click(button("Iron Bar"))
+            check(not previewItem(2592) and not previewItem(3575) and previewItem(-197),
+                "removal updates the preview and keeps the remaining recipe request")
             click(button("Save"))
             mock.Advance(2)
-            check(data.own.recipes[1] == 197 and mock.sent[#mock.sent - 1].text == "1R~197"
+            check(data.own.recipes[1] == 197 and mock.sent[#mock.sent - 2].text == "1R~197"
+                and mock.sent[#mock.sent - 1].text == "1P~164:96,197:112"
                 and mock.sent[#mock.sent].text:match("^1K~197~"),
                 "category-only posts survive the editor and send skill IDs")
             local previous, attempts = mock.addonResult, 0
@@ -7137,7 +7462,8 @@ do
             mock.Advance(2)
             mock.Advance(5)
             mock.addonResult = previous
-            check(attempts == 4 and mock.sent[#mock.sent - 1].text == "1R~197"
+            check(attempts == 5 and mock.sent[#mock.sent - 2].text == "1R~197"
+                and mock.sent[#mock.sent - 1].text == "1P~164:96,197:112"
                 and mock.sent[#mock.sent].text:match("^1K~197~"),
                 "a category-only post retries the throttled part before sharing knowledge")
             local sync, key = ns.RecipeSyncService, ns.SocialService.Key("Mira Dawn")
@@ -7300,8 +7626,15 @@ do
                 mock.Advance(2.2)
             end
             tailor.rank = oldRank
-            check(#mock.sent == start + 1 and reads == initialReads,
-                "twenty separate rank increases cause no spell book scans or sends")
+            mock.Fire("SKILL_LINES_CHANGED")
+            mock.Advance(5.1)
+            local updates = #mock.sent - start - 1
+            check(updates > 0 and updates <= 9 and reads == initialReads and mock.sent[#mock.sent].text == "1P~164:96,197:112",
+                "twenty rank increases coalesce without rescanning the spell book")
+            for i = start + 2, #mock.sent do
+                check(mock.sent[i].text:match("^1P~164:96,197:%d+$"), "rank changes never retransmit the recipe mask")
+            end
+            start = start + updates
             learned = false
             mock.state.lockdown = true
             mock.Fire("SPELLS_CHANGED")
@@ -7356,16 +7689,17 @@ do
                 mock.Advance(2)
             end
             mock.Advance(2)
-            check(#mock.sent == beforeReplies + 6 and mock.sent[#mock.sent].text:match("^1K~197~"),
+            check(#mock.sent == beforeReplies + 8 and mock.sent[#mock.sent].text:match("^1K~197~"),
                 "staggered arrivals get one initial and one trailing reply including knowledge")
             message("1H~3575~2592")
             feature.Save(original, data)
             mock.Advance(2)
-            check(mock.sent[#mock.sent].text == "1R~", "an edit bypasses a delayed reply")
+            check(mock.sent[#mock.sent - 1].text == "1R~", "an edit bypasses a delayed reply")
             local afterEdit = #mock.sent
             mock.Advance(7)
             check(#mock.sent == afterEdit, "the delayed reply cannot resend a superseded post")
-            check(mock.sent[#mock.sent].text == "1R~", "removing the last category cancels updates and sends a withdrawal")
+            check(mock.sent[#mock.sent - 1].text == "1R~" and mock.sent[#mock.sent].text == "1P~164:96,197:112",
+                "removing the last category withdraws it and keeps ranks for the active post")
         end
         TestRecipePosts()
         local borin = "Wanted by:\n- Borin Iron"
@@ -7393,6 +7727,110 @@ do
         mock.Fire("GUILD_ROSTER_UPDATE")
         check(bagLine(4306) == mira .. "\n- Zara Sun\n- Ari Moon\nSee the Exchange for the full list.",
             "a newly online requester moves into the top three without reposting")
+        ;(function()
+            local slots, info = C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo
+            local reads, left, right = 0, 30, 430
+            MailFrame = CreateFrame("Frame", nil, UIParent)
+            MailFrame.GetLeft = function() return left end
+            MailFrame.GetRight = function() return right end
+            OpenMailFrame = CreateFrame("Frame", nil, UIParent)
+            OpenMailFrame:Hide()
+            local stacks = {
+                { itemID = 4306, isLocked = false, isBound = false, stackCount = 3 },
+                { itemID = 4306, isLocked = true, isBound = false, stackCount = 8 },
+                { itemID = 4306, isLocked = false, isBound = true, stackCount = 9 },
+                { itemID = 4306, isLocked = false, isBound = false, stackCount = mock.SECRET },
+                { itemID = 2592, isLocked = false, isBound = false, stackCount = 6 },
+                mock.SECRET,
+            }
+            C_Container.GetContainerNumSlots = function(bag)
+                if bag == 0 then return #stacks end
+                return (bag == service.LastBag() or bag == 12) and 1 or 0
+            end
+            C_Container.GetContainerItemInfo = function(bag, slot)
+                reads = reads + 1
+                return stacks[slot]
+            end
+            check(not feature.events.MAIL_SHOW, "mail assistant is opt-in")
+            ns:SetOption("exchange", "mail", true)
+            mock.Fire("MAIL_SHOW")
+            for i = 1, 25 do mock.Fire("MAIL_SEND_INFO_UPDATE") end
+            mock.Advance(0.1)
+            local panel
+            for _, frame in ipairs(mock.frames) do
+                if frame.mockPoint and frame.mockPoint[2] == MailFrame then panel = frame end
+            end
+            check(panel and panel:IsVisible() and panel.mockPoint[1] == "TOPLEFT" and reads == #stacks + 1,
+                "mail coalesces updates into one carried bag scan")
+            check(#panel.rows == 8 and panel.rows[1].name == "Mira Dawn" and panel.rows[2].count == 6
+                and panel.rows[8].id == 4306, "all four requesters see eligible stock without bank or offers")
+            panel.scroll:SetContentHeight(panel.scroll:GetHeight() + 0.001)
+            check(not panel.scroll.track:IsShown(), "rounding does not add a scrollbar to a short mail list")
+            panel.scroll:SetContentHeight(panel.scroll:GetHeight())
+            dofile("tests/mail.lua")(ns, mock, check, panel, stacks, message)
+            local bound, calls = C_Item.IsItemBindToAccountUntilEquip, 0
+            C_Item.IsItemBindToAccountUntilEquip = function(id)
+                calls = calls + 1
+                return id == 4306
+            end
+            mock.Fire("BAG_UPDATE_DELAYED")
+            mock.Advance(0.1)
+            check(not panel:IsShown() and calls == 1, "check account restrictions once per matched item")
+            C_Item.IsItemBindToAccountUntilEquip = bound
+            mock.Fire("BAG_UPDATE_DELAYED")
+            mock.Advance(0.1)
+            check(panel:IsShown(), "new stock restores matches during the same visit")
+            OpenMailFrame:Show()
+            check(not panel:IsShown(), "reading a letter hides the assistant")
+            left, right = 1500, 1900
+            OpenMailFrame:Hide()
+            mock.Advance(0.1)
+            check(panel:IsVisible() and panel.mockPoint[1] == "TOPRIGHT", "assistant reopens on the free side")
+            left = 20
+            MailFrame.scripts.OnDragStop(MailFrame)
+            mock.Advance(0.1)
+            check(not panel:IsShown(), "avoid covering a mailbox with no space on either side")
+            left = 1500
+            MailFrame.scripts.OnDragStop(MailFrame)
+            mock.Advance(0.1)
+            check(panel:IsShown(), "dragging the mailbox back into space restores the panel")
+            click(panel.close)
+            local before = reads
+            mock.Fire("MAIL_SEND_INFO_UPDATE")
+            mock.Advance(0.1)
+            check(not panel:IsShown() and reads == before, "dismissal lasts for the visit")
+            mock.Fire("MAIL_CLOSED")
+            mock.Fire("MAIL_SHOW")
+            mock.Fire("MAIL_CLOSED")
+            mock.Advance(0.1)
+            check(not panel:IsShown() and reads == before, "quick close cancels pending scans")
+            feature.Demo()
+            -- The open board refreshes independently of the mailbox.
+            mock.Advance(0.1)
+            before = reads
+            mock.Fire("MAIL_SHOW")
+            mock.Advance(0.1)
+            check(panel:IsVisible() and panel.title:GetText() == ns.L.ui_mail_demo and reads == before
+                and #panel.rows == 12 and panel.scroll.track:IsShown(), "demo mail uses sample stock only")
+            for _, row in ipairs(mock.frames) do
+                if row.parent == panel.scroll.content and row.index and row:IsVisible() then
+                    check(not row.member and not row.item.action, "demo rows cannot address or attach")
+                end
+            end
+            panel.scroll:ScrollTo(300)
+            feature.ClearDemo()
+            stacks = {}
+            mock.Advance(0.1)
+            check(not panel:IsShown(), "empty bags hide the panel after demo exit")
+            mock.Fire("MAIL_SEND_INFO_UPDATE")
+            ns:SetOption("exchange", "mail", false)
+            before = reads
+            mock.Advance(0.1)
+            check(not panel:IsShown() and reads == before and not feature.events.MAIL_SHOW,
+                "turning mail off releases events and cancels pending work")
+            MailFrame, OpenMailFrame = nil, nil
+            C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo = slots, info
+        end)()
         mock.state.guild[3], mock.state.guild[4] = nil, nil
         mock.Fire("GUILD_ROSTER_UPDATE")
         message("1D~3575~2592")
@@ -7521,7 +7959,7 @@ do
         bag.scripts.OnLeave(bag)
         do
             local card = bag.actionCard
-            check(card.header:GetHeight() + ns.UI.Pixel(card) >= 42 + 2 * ns.UI.space.card
+            check(card.header:GetHeight() + ns.UI.Pixel(card) >= ns.UI.iconSize.boardCrest + 2 * ns.UI.space.action
                 and bag:GetHeight() == ns.UI.controlHeight and bag.parent:GetHeight() >= bag:GetHeight(),
                 "exchange headers and inventory targets use board and control metrics")
             card.scripts.OnEnter(card)
@@ -7662,6 +8100,36 @@ do
                 "enabled exchange offers a direct route to the board")
             click(page.open)
             check(view:IsVisible() and feature.View() == sample, "opening the board keeps its data")
+            click(button("For me"))
+            view.search.edit:SetText("wool")
+            mock.Advance(0.1)
+            for _, action in ipairs({ "Cancel", "Save" }) do
+                window.scroll:ScrollTo(32)
+                local model, calls = service.Model, 0
+                service.Model = function(...)
+                    calls = calls + 1
+                    return model(...)
+                end
+                click(button("Edit"))
+                ns:Fire("EXCHANGE_CHANGED", "view")
+                mock.Advance(0.1)
+                service.Model = model
+                check(calls == 0 and not view.hasCards and not view.legend:IsVisible()
+                    and not view.search:IsVisible() and not view.reset:IsVisible()
+                    and not view.status:IsVisible() and window.scroll:GetVerticalScroll() == 0,
+                    "the editor starts at the top and skips the guild board on refresh")
+                local wool = previewItem(2592)
+                check(wool and previewItem(3575) and not wool.actionCard.divider:IsShown()
+                    and not (wool.match and wool.match:IsShown()) and not (wool.bag and wool.bag:IsShown())
+                    and not (wool.searchIcon and wool.searchIcon:IsShown()),
+                    "the demo preview ignores the board filter, stock, matches and search markers")
+                click(button(action))
+                check(view.search:IsVisible() and view.search.edit:GetText() == "wool" and button("For me").on
+                    and view.legend:IsVisible() and window.scroll:GetVerticalScroll() == 32,
+                    action .. " restores the previous board, search, filter and scroll position")
+            end
+            view.search.edit:SetText("")
+            click(view.reset)
             click(button("Edit"))
             view.inputs[1].edit:SetText("unfinished")
             ns:ShowNews()
@@ -7784,6 +8252,17 @@ do
                     check(view.reset:IsVisible() and search.mockPoint[4] == x and search.mockPoint[5] == y
                         and (view.reset.mockPoint[5] ~= y or view.reset.mockPoint[4] + view.reset:GetWidth() < x),
                         code .. " keeps the query field stable when the reset appears")
+                    click(button(ns.L.ui_action_edit))
+                    local cancel, save = button(ns.L.ui_action_cancel), button(ns.L.ui_action_save)
+                    check(view:IsEditing() and not legend:IsVisible() and not search:IsVisible()
+                        and cancel.mockPoint[4] == save.mockPoint[4] and cancel.mockPoint[5] < save.mockPoint[5]
+                        and save.mockPoint[4] + save:GetWidth() == view:GetWidth()
+                        and cancel:GetHeight() - cancel.mockPoint[5] == view:GetHeight()
+                        and view.inputs[1]:GetWidth() < save.mockPoint[4] and view.inputs[2].mockPoint[4] == 0,
+                        family .. " separates the editor actions and fields in " .. code)
+                    click(cancel)
+                    check(last.on and view.reset:IsVisible() and legend:IsVisible(),
+                        family .. " restores the filtered demo in " .. code)
                     click(view.reset)
                 end
             end
@@ -7964,7 +8443,8 @@ do
             local other = id == "exchange" and "readiness" or "exchange"
             openSettings(label)
             local switches = visibleEntries()
-            check(#switches == 2 and switches[1].entry.item.key == id and switches[2].entry.item.section == id
+            check(#switches == (id == "exchange" and 4 or 2)
+                and switches[1].entry.item.key == id and switches[2].entry.item.section == id
                 and not window.exchange:IsShown() and ns.features[id].enabled and ns.features[other].enabled,
                 label .. " has its own settings and runs with Campfire off")
             mock.Click(switches[1].switch)
@@ -10467,6 +10947,13 @@ mock.Advance(0.1)
                             mock.Click(entry)
                             mock.Advance(0.05)
                             local name = entry.entry.item.preview
+                            if name == "mailAssistant" then
+                                local preview = stage.scenes[name].panel
+                                check(preview and preview.title:GetText() == ns.L.o_exchange_mail
+                                    and preview.note:GetText() == ns.L.ui_mail_bags
+                                    and not preview.close and not preview.scroll,
+                                    "mail preview uses the localized panel without live controls in " .. language)
+                            end
                             if name and stage:IsShown() and stage.current == name and stage.scenes[name]:IsVisible() then
                                 drawn = drawn + 1
                             else

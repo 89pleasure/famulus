@@ -22,6 +22,10 @@ FellowService.DEMO_STOCK = {
 -- Wanted and offered item IDs, in SamplePerson order. Overlapping lists
 -- exercise both match filters and the grouped item view.
 FellowService.DEMO_EXCHANGE = {
+    professions = {
+        "164:145,186:173", "197:182,333:120", "171:115,182:141",
+        "165:186,393:209", "186:132,202:120", "171:75,182:98",
+    },
     own = { { 2592, 4306 }, { 3575, 2450 } },
     posts = {
         { { 2592, 4306, 4338 }, { 1529 }, recipes = { 164 } },

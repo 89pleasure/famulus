@@ -541,8 +541,19 @@ without "Where your people are".
   saved request. A green line and a right arrow mark requests matching a
   saved offer. Search adds a magnifier and gives other results a neutral line.
   The legend mirrors these indicators. A single inset hairline separates the
-  two sections only on mixed cards. Class labels use muted metadata text
-  below the class-coloured name.
+  two sections only on mixed cards. Request headings follow the green outgoing
+  arrow, offers the incoming accent arrow. Each section shows three entries
+  initially, prioritising personal matches, then owned requests, with names
+  sorted within each group. A chevron below the items shows the hidden count
+  and toggles the rest per member and side. Search always
+  shows every match. A folded request section sums hidden bag and bank stock
+  once per item, with a breakdown on hover. Offline advice and whisper actions
+  share the same minimum footer height. An envelope marks offline advice.
+  The compact header uses action padding. The crest identifies the class. Shared primary
+  professions and ranks use caption size under the name, as does the fold
+  control. Long pairs break between professions. See [primary professions](sharing.md#primary-professions).
+  The player's saved requests and offers use square icons with item or recipe
+  tooltips. The editor keeps the full names and removal controls.
   A fixed 38-unit legend with a full-width divider below the scroll area explains the marks on hover.
   It appears only with cards and includes the magnifier only during a search.
   Its measurements are reused until the width, font, language or search state changes.
@@ -613,11 +624,37 @@ without "Where your people are".
   `/fam exchange demo clear`, disabling Exchange or reloading restores the live view.
   Normal guild sync continues separately while the demo is visible.
 - Click Change. Drop a bag item into either field, focus the field and shift-click,
-  or type part of a name and click a suggested item. Partial matches come from guild
-  posts and the local materials table. Enter accepts an exact known name or item link.
+  or type part of a name and click a suggested item. Enter accepts an exact
+  known name, item ID or item link.
+  Since 1.0.1, both fields share ItemSearchService. It searches guild posts,
+  observed bag and personal bank items, the profession suggestions, the
+  rank-independent reagent list and all teaching items in RecipeService.spells.
+  Names use the game client language, even when the addon language differs.
+  Bank IDs are observed on bank opening or a shared inventory scan and stay
+  in memory for the session. The account bank is excluded. Demo searches use
+  sample stock. No inventory or search index is saved or sent.
+  The first query starts a bounded name lookup after a short delay. Batches
+  process up to 96 IDs with at most 12 explicit cold requests per pass.
+  Exact names rank before prefixes and other substrings. Only the best eight
+  matches need icons. Items already in the current draft column are excluded
+  before ranking. A thin rule separates results from the current selection
+  when both are visible. Matching selections use the skin's chosen state.
+  When all matches are selected, an inline gold info notice distinguishes
+  one item from multiple items without setting an input error. Clearing both
+  fields or hiding the editor stops work.
   With empty fields, Enter can save a nonempty post. Removing a post
-  requires clicking Save. Tab cycles through requests, offers and the item
-  search. Chips and unconfirmed text survive navigation and search. A
+  requires clicking Save. The editor replaces the board, toolbar and legend
+  and skips building guild cards. Tab cycles between requests and offers.
+  The left 70% groups the two columns of profession suggestions with requests
+  above the divider for offers. The right side reuses the board card for a local preview,
+  sorted by item name and independent of the board query. It excludes stock,
+  matches and contact actions. Sharing notices follow profession preferences
+  and draft recipe requests. The demo shows a local-only notice instead.
+  Publish (or Save for existing posts) and Cancel stack at the bottom right.
+  The editor and vertical divider fill the available viewport and grow with
+  either column when the form needs to scroll.
+  Saving or cancelling restores the previous filter, query and scroll offset
+  within the new content bounds. Chips and unconfirmed text survive navigation and search. A
   different guild or demo data owner starts a fresh editor. The editor
   groups suggestions by profession and rank. Click a chip to remove it.
   Adding an item to the other side moves it. Save publishes both sides, including
@@ -635,15 +672,98 @@ without "Where your people are".
   per requester, including separate bag and bank totals. A category stays
   visible on the unfiltered board even if nothing currently matches.
   The tooltip merges exact and category matches before sorting and limiting names.
-  Only a stock lookup for a category enumerates bags and accessible character
-  bank tabs. It counts each observed item ID once and retains these IDs in
-  memory to recheck totals after the bank closes. Unseen bank items can be
-  missing. Inventory events invalidate totals. Hovering never scans bags.
+  Bag tooltips read binding on the hovered slot only. Bound copies and
+  unreadable binding flags suppress both exact and profession requests.
+  Inventory lookups share a lazy scan of bags and accessible character bank
+  tabs. It retains discovered IDs for search, subtracts bound quantities
+  from stock and keeps the last observed bank bindings until the bank is
+  accessible again. Binding for unseen bank items may be unknown. Inventory
+  events invalidate totals. Explicit offers remain separate from stock.
   The editor explains that requesting a profession also shares confirmed
   recipes for that profession while the request is active. See [sharing](sharing.md#guild-exchange) for the protocol.
 - Checked against the mock. In Forever verify the guild name and roster, shift-click,
   bag drops, loading uncached items, long labels and tooltip positioning. Test joining, editing,
   removing and disabling with two guildmates, including a reconnect.
+
+### Mail assistant (2026-12-17)
+
+Source review for Forever 1.60.1.71427, matching the installed client.
+In-game screenshots confirm the panel beside the inbox, including alias and
+quantity. The owner verified recipient selection, automatic subject and item
+attachment in Forever. Draft conflicts and delayed confirmation are mock-tested.
+
+**Exchange › Settings › Mail assistant** (`exchange.mail`, off by default).
+Forever documents
+[mail events](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_APIDocumentationGenerated/MailInfoDocumentation.lua#L93-L149)
+and [bag slot data](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_APIDocumentationGenerated/ContainerDocumentation.lua#L766-L782).
+The [mail UI manifest](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_MailFrame/Blizzard_MailFrame.toc#L5-L6)
+in the same source tree lists only `mainline`. Treat the frame names below
+as candidates until verified on Forever. Check capabilities at the mailbox.
+
+- `UI/MailAssistant.lua` listens for `MAIL_SHOW` while enabled. The first
+  refresh waits for layout and builds a panel only for matches. The scroll
+  viewport reuses up to eleven rows. Closing the panel dismisses it until
+  the next visit. Closing the mailbox, disabling the option or changing
+  profiles invalidates pending work.
+- Prefer the right of the visible mailbox. Compare bounds in the same
+  effective scale and try the left if necessary. Hide if neither side
+  fits or the anchor is unavailable. The [letter reader](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_MailFrame/MailFrame.xml#L900-L903)
+  opens 46 units to the right. Suspend the panel while reading a letter.
+  Use guarded visibility hooks and reposition after dragging. Never move
+  Blizzard frames, change their strata or replace their handlers.
+- Scan carried bags including the reagent bag once per refresh. Sum eligible
+  stacks by item ID. Skip locked, bound, account-restricted, unreadable
+  and secret values. Recheck unresolved data when available. Bag metadata
+  alone cannot guarantee that the server will accept an attachment.
+  Exchange stock totals include the bank and the help filter includes
+  offers, so neither represents the contents available to mail.
+- `EachRequest` in `Exchange.lua` shares the reverse lookup with bag
+  tooltips. Mail includes all matches, online first, grouped by character
+  with aliases. An explicit request takes precedence over a known recipe.
+  Quantities describe the same stock across recipients. Both demo modes
+  use only the positive item IDs and carried counts in `DEMO_STOCK`.
+- Bag, mail attachment and relevant Exchange changes share an 80 ms
+  refresh while visiting. Each pass scans carried slots once, checks account
+  restrictions where supported and resolves each matched item once.
+  No per-frame polling, full recipe scan, saved inventory or extra guild traffic.
+
+**Compatibility checks.** Local source inspection found that FlareUI
+7.3.12 adds an address book to the recipient field and hooks sending
+(`Modules/Tweaks.lua`). OneForAll 6.17.0 lists both mail frames as movable
+(`QoL.lua`). No direct mail frame modification surfaced in the inspected
+Polestar 0.5.0.3 code. Keep all controls in Famulus. Test with the default
+UI first, then with these add-ons together, including dragging, small
+screens, opening a letter, rapid close and reopen, empty bags, split stacks,
+bank-only matches and disabling Exchange with a pending refresh.
+
+**Composing mail.** A name click selects the send tab and fills an empty
+recipient with the full roster name. An item click does the same and adds
+one stack. The tooltip specifies the next stack size, the row the total.
+Both demos and the settings preview are read-only. Another recipient,
+an unaddressed draft with contents, money, COD or reply mode block changes.
+A matching recipient can receive additional attachments without replacing
+existing ones. Every attachment checks the exact bag slot and quantity.
+Only the client sends mail. No retry follows a rejection or timeout.
+
+**Live checks.** If the actions are unavailable, run these read-only probes with the mailbox
+open, then repeat on the send tab and while reading a letter.
+
+```text
+/dump MailFrame and MailFrame:IsVisible(), OpenMailFrame and OpenMailFrame:IsVisible(), SendMailFrame and SendMailFrame:IsVisible()
+/dump type(SendMailNameEditBox), type(MailFrameTab_OnClick), type(ClickSendMailItemButton), type(HasSendMailItem), ATTACHMENTS_MAX_SEND
+/dump type(C_Container.GetContainerItemInfo), type(C_Container.PickupContainerItem)
+```
+
+Presence alone does not prove that an add-on can call these functions safely.
+The reference UI [switches tabs](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_MailFrame/MailFrame.lua#L189-L217),
+[fills the recipient on reply](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_MailFrame/MailFrame.lua#L1093)
+and [handles attachment clicks](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_MailFrame/MailFrame.lua#L1495-L1499).
+Verify each action separately with a disposable item and an unsent draft.
+Require explicit clicks, a verified full roster name and an empty or matching
+recipient. Preserve existing drafts. Before attaching, recheck the recipient,
+cursor, source slot, stack size, locks and free attachment slot. Confirm the
+result on `MAIL_SEND_INFO_UPDATE`. Never retry automatically or send mail.
+Keep the panel read-only if capabilities are missing or another UI owns the draft.
 
 ## Readiness (`readiness`)
 

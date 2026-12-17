@@ -3,6 +3,17 @@
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
 That section becomes the changelog of the file on CurseForge.
 
+## 1.0.1
+
+Find items in **Exchange** even if you don't own them. Type part of a name
+in your game's language, such as **Tin** for **Tin Ore**. Requests and offers
+now search a larger range of crafting materials, all 1,495 recipe items in
+Famulus, guild posts and items seen in your bags and personal bank.
+Search results skip items already on that list. A thin line separates
+suggestions from your selection. Matching items on your list are highlighted,
+and a hint tells you when you've already added all matches.
+If an item is missing, try its link or item ID.
+
 ## 1.0.0
 
 Who needs the Wool Cloth in your bags? Open **Exchange**, the new guild

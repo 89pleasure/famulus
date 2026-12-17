@@ -2,6 +2,10 @@
 local _, ns = ...
 local exchange = ns:NewFeature({
     id = "exchange", category = "exchange", default = true, icon = "chest", preview = "exchange",
+    options = {
+        { key = "mail", type = "toggle", default = false, standalone = true, icon = "backpack", preview = "mailAssistant" },
+        { key = "professions", type = "toggle", default = true, standalone = true, icon = "hammer", preview = "exchangeProfessions" },
+    },
     requires = { "C_ChatInfo.SendAddonMessage", "C_ChatInfo.RegisterAddonMessagePrefix",
         "GetGuildInfo", "GetGuildRosterInfo", "GetNumGuildMembers", "IsInGuild", "UnitName",
         "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant" },
@@ -87,6 +91,7 @@ function exchange.View()
     local people = {}
     for i in ipairs(demo.posts) do
         local person = ns.FellowService.SamplePerson(i)
+        person.professions = ns.FellowService.DEMO_EXCHANGE.professions[i]
         person.online = not ns.FellowService.DEMO_EXCHANGE.offline[i]
         people[i] = person
     end
@@ -105,6 +110,34 @@ local function Throttled(text)
 end
 
 local sentItems, waitingRoster, replyAfter, replying
+-- Send ranks separately so old clients can still decode both existing snapshots.
+local rankTicket, lastRanks
+local function PublishRanks(force)
+    rankTicket = nil
+    local data = exchange.Data()
+    if not data or not exchange.HasPost(data.own) then
+        lastRanks = nil
+        return
+    end
+    local value = exchange:Get("professions") and Service.PrimarySkills() or ""
+    if value == "" and not data.sharedRanks then return end
+    if not force and lastRanks == value then return end
+    local retry, accepted = ns.ChatService.InLockdown()
+    if not retry then retry, accepted = Throttled("1P~" .. value) end
+    if accepted then
+        lastRanks = value
+        data.sharedRanks = true
+    elseif retry then
+        local ticket = {}
+        rankTicket = ticket
+        exchange:After(5, function() if rankTicket == ticket then PublishRanks(force) end end)
+    end
+end
+
+function exchange:OnOptionChanged(key)
+    if key == "professions" then PublishRanks(true) end
+end
+
 local function Send()
     local data = exchange.Data()
     if not data or (greeting and not next(members)) then
@@ -113,15 +146,18 @@ local function Send()
         return
     end
     local retry = ns.ChatService.InLockdown()
+    local published = false
     if not retry then
         local own = data.own
         local text = (greeting and "1H~" or "1D~") .. table.concat(own[1], ",") .. "~" .. table.concat(own[2], ",")
-        retry = sentItems ~= own and Throttled(text)
+        if sentItems == own then published = true
+        else retry, published = Throttled(text) end
         if not retry and (data.clearRecipes or (greeting and data.sharedRecipes) or #(own.recipes or empty) > 0) then
             greeting, sentItems = nil, own
             data.sharedRecipes = true
             local accepted
             retry, accepted = Throttled("1R~" .. table.concat(own.recipes or empty, ","))
+            published = published or accepted
             data.clearRecipes = not accepted and #(own.recipes or empty) == 0 or nil
             if accepted then Sync.Publish(data, Throttled) end
         end
@@ -130,6 +166,7 @@ local function Send()
         local ticket = pending
         exchange:After(5, function() if pending == ticket then Send() end end)
     else
+        if published then PublishRanks(true) end
         if replying then replyAfter = GetTime() + 6 end
         pending, greeting, sentItems, replying = nil, nil, nil, nil
     end
@@ -176,7 +213,7 @@ function exchange.Save(post, owner)
     return true, true
 end
 
--- Build the reverse lookup only on the first bag hover after a roster or post change.
+-- Bag tooltips and the mailbox share one lazy index per roster and post snapshot.
 local requests
 local TOOLTIP_LIMIT = 3
 local function OnlineFirst(a, b)
@@ -184,28 +221,18 @@ local function OnlineFirst(a, b)
     return a.name < b.name
 end
 
-local function BagTooltip(tooltip)
-    if tooltip ~= GameTooltip or not tooltip.GetProcessingTooltipInfo
-        or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
-    local info = tooltip:GetProcessingTooltipInfo()
-    if not info or info.append or info.getterName ~= "GetBagItem" or not info.getterArgs then return end
-    local bag, slot = (SafeUnpack or unpack)(info.getterArgs)
-    local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or (Enum.BagIndex and Enum.BagIndex.ReagentBag) or 5
-    if ns.IsSecret(bag) or ns.IsSecret(slot) or type(bag) ~= "number" or type(slot) ~= "number"
-        or bag < 0 or bag > lastBag or slot < 1 then return end
-    local data = demo or exchange.Data()
-    if not data or not next(data.posts) then return end
-    local id = C_Container.GetContainerItemID(bag, slot)
-    if ns.IsSecret(id) or not id then return end
+local function EachRequest(data, id, visit)
     -- Sample names follow the selected language. Resolve them only when rebuilding.
     local demoLocale = demo and ns:GetLocaleCode()
-    if not requests or requests.demoLocale ~= demoLocale then
-        requests = { demoLocale = demoLocale, posts = {} }
+    if not requests or requests.source ~= data or requests.demoLocale ~= demoLocale then
+        requests = { source = data, demoLocale = demoLocale, posts = {} }
         local roster = members
         if demo then roster = select(2, exchange.View()) end
+        local player = not demo and Social.FullName(UnitName("player"))
+        local me = player and Social.Key(player)
         for key, post in pairs(data.posts) do
             local member = roster[key]
-            if member then
+            if member and key ~= me then
                 requests.posts[member] = post
                 for i = 1, #post[1] + #(post.recipes or empty) do
                     local item = Service.RequestKey(post, i)
@@ -238,23 +265,87 @@ local function BagTooltip(tooltip)
         people.sorted = true
     end
     local now = skill and GetServerTime()
-    local shown = 0
     for _, member in ipairs(people) do
         local name = member.name
         local post = requests.posts[member]
         local skip = skill and Sync.Known(post, skill, id, now) and not Service.Contains(post[1], id)
         if not skip and (member.demo or not Social.Ignored(name)) then
-            if shown == TOOLTIP_LIMIT then
-                local r, g, b = ns.UI.Color("text")
-                tooltip:AddLine(ns.L.tt_exchange_more, r, g, b, true)
-                break
-            end
-            if shown == 0 then tooltip:AddLine(ns.L.tt_exchange_wanted, ns.UI.Color("accent")) end
-            local r, g, b = ns.UI.Color(member.online and "tooltipGuild" or "tooltipOffline")
-            tooltip:AddLine("- " .. ns.ExchangeService.DisplayName(member), r, g, b, true)
-            shown = shown + 1
+            if visit(member, id) then break end
         end
     end
+end
+
+local function BagTooltip(tooltip)
+    if tooltip ~= GameTooltip or not tooltip.GetProcessingTooltipInfo
+        or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
+    local info = tooltip:GetProcessingTooltipInfo()
+    if not info or info.append or info.getterName ~= "GetBagItem" or not info.getterArgs then return end
+    local bag, slot = (SafeUnpack or unpack)(info.getterArgs)
+    if ns.IsSecret(bag) or ns.IsSecret(slot) or type(bag) ~= "number" or type(slot) ~= "number"
+        or bag < 0 or bag > Service.LastBag() or slot < 1 then return end
+    local data = demo or exchange.Data()
+    if not data or not next(data.posts) then return end
+    local id = Service.TradeableBagID(bag, slot)
+    if not id then return end
+    local shown = 0
+    EachRequest(data, id, function(member)
+        if shown == TOOLTIP_LIMIT then
+            local r, g, b = ns.UI.Color("text")
+            tooltip:AddLine(ns.L.tt_exchange_more, r, g, b, true)
+            return true
+        end
+        if shown == 0 then tooltip:AddLine(ns.L.tt_exchange_wanted, ns.UI.Color("accent")) end
+        local r, g, b = ns.UI.Color(member.online and "tooltipGuild" or "tooltipOffline")
+        tooltip:AddLine("- " .. Service.DisplayName(member), r, g, b, true)
+        shown = shown + 1
+    end)
+end
+
+-- A click can arrive before the queued refresh after a post or roster change.
+function exchange.MailRecipient(member, id)
+    if not exchange.enabled or not exchange:Get("mail") or demo or ns.demoMode or not member or member.demo then return end
+    local data = exchange.Data()
+    local key = Social.Key(member.name)
+    if not data or not members or members[key] ~= member or not data.posts[key] or Social.Ignored(member.name) then return end
+    local found
+    EachRequest(data, id, function(person)
+        if person == member then found = person.recipient return true end
+    end)
+    return found
+end
+
+function exchange.MailRows()
+    local data = demo or exchange.Data()
+    if not data or not next(data.posts) or (ns.demoMode and not demo) then return end
+    local stock, sources = Service.MailStock(data.demo)
+    local groups, byMember, items = {}, {}, {}
+    local function Add(member, id)
+        if not items[id] then
+            if not data.demo and Service.AccountRestricted(id) then return true end
+            local item = Service.Resolve(id)
+            item.count, item.source = stock[id], sources[id]
+            items[id] = item
+        end
+        local group = byMember[member]
+        if not group then
+            group = { member = member, online = member.online, name = member.name }
+            byMember[member], groups[#groups + 1] = group, group
+        end
+        group[#group + 1] = items[id]
+    end
+    for id in pairs(stock) do EachRequest(data, id, Add) end
+    if #groups == 0 then return end
+    table.sort(groups, OnlineFirst)
+    local rows = { recipients = {} }
+    for _, group in ipairs(groups) do
+        table.sort(group, Service.ByName)
+        rows[#rows + 1] = group.member
+        for _, item in ipairs(group) do
+            rows[#rows + 1] = item
+            rows.recipients[#rows] = group.member
+        end
+    end
+    return rows, data.demo
 end
 
 local function Roster()
@@ -262,6 +353,7 @@ local function Roster()
     local name = Guild()
     local joined = guild ~= name
     if joined then
+        rankTicket, lastRanks = nil, nil
         Sync.Stop()
         pending, greeting, sentItems, replying, replyAfter = nil, nil, nil, nil, nil
         waitingRoster = name ~= nil
@@ -280,10 +372,10 @@ local function Roster()
                 local key, plain = Social.Key(full), Social.Plain(full)
                 local old = not joined and previous and previous[key]
                 local available = online and not mobile
-                if old and old.name == plain and old.class == class and old.online == available then
+                if old and old.recipient == full and old.class == class and old.online == available then
                     members[key] = old
                 else
-                    members[key] = { name = plain, class = class, online = available }
+                    members[key] = { name = plain, recipient = full, class = class, online = available }
                 end
             end
         end, joined)
@@ -317,6 +409,19 @@ function exchange:CHAT_MSG_ADDON(_, prefix, text, channel, sender)
     if not data or not me or key == Social.Key(me) or Social.Ignored(sender) then return end
     if next(members) and not members[key] then return end
     if not Plain(text) then return end
+    if text:sub(1, 3) == "1P~" then
+        local post = data.posts[key]
+        if not members[key] or not post or #text > 18 then return end
+        local value = text:sub(4)
+        if post.professions == value then return end
+        if value == "" then value = nil
+        elseif not Service.ProfessionText(value) then return end
+        if post.professions ~= value then
+            post.professions = value
+            if not demo then ns:Fire("EXCHANGE_CHANGED", "view") end
+        end
+        return
+    end
     if text:sub(1, 3) == "1K~" then
         if members[key] then
             local _, changed = Sync.Receive(data.posts[key], text, data.recipeHistory, key)
@@ -337,6 +442,7 @@ function exchange:CHAT_MSG_ADDON(_, prefix, text, channel, sender)
     if not exchange.HasPost(post) then post = nil end
     if old and post and not exchange.PostChanged(post, old) then return end
     if post or data.posts[key] then
+        if post and old then post.professions = old.professions end
         Sync.Retire(data, key, old, post)
         data.posts[key] = post
         requests = nil
@@ -348,6 +454,7 @@ end
 -- Keep the request marked until a subsequent read actually resolves it.
 local function ItemLoaded(_, event, id, success)
     if ns.IsSecret(id) or ns.IsSecret(success) then return end
+    ns.ItemSearchService.Loaded(id, success)
     local resolved = success and Service.RecipeLoaded(id)
     local request = exchange.waiting[id]
     if request and request[event] ~= success then
@@ -418,13 +525,14 @@ end
 exchange.OnDemoEnable = WatchItems
 
 function exchange:OnDemoDisable()
+    ns.ItemSearchService.Stop(true)
     watchScheduled = nil
     wipe(exchange.waiting)
 end
 
 function exchange:OnEnable()
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType
-        and Enum.TooltipDataType.Item and C_Container and C_Container.GetContainerItemID then
+        and Enum.TooltipDataType.Item and C_Container and C_Container.GetContainerItemInfo then
         self:Once("bagTooltip", function()
             TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, self:Guard(BagTooltip))
         end)
@@ -437,6 +545,12 @@ function exchange:OnEnable()
     end)
     self:RegisterEvent("SKILL_LINES_CHANGED", function()
         Sync.SkillsChanged()
+        local data = exchange.Data()
+        if not rankTicket and data and exchange.HasPost(data.own) and self:Get("professions") then
+            local ticket = {}
+            rankTicket = ticket
+            self:After(5, function() if rankTicket == ticket then PublishRanks(false) end end)
+        end
         ns:Fire("EXCHANGE_CHANGED", "view")
     end)
     self:RegisterEvent("SPELLS_CHANGED", SpellChanged)
@@ -447,7 +561,11 @@ function exchange:OnEnable()
     WatchItems(self)
     if C_Item.GetItemCount then
         self:RegisterEvent("BAG_UPDATE_DELAYED", InventoryChanged)
-        self:RegisterEvent("BANKFRAME_OPENED", InventoryChanged)
+        self:RegisterEvent("BANKFRAME_OPENED", function()
+            Service.InventoryChanged()
+            Service.InventoryIDs()
+            Changed()
+        end)
         self:RegisterEvent("PLAYERBANKSLOTS_CHANGED", InventoryChanged)
     end
     if HandleModifiedItemClick and IsModifiedClick then
@@ -462,6 +580,8 @@ function exchange:OnEnable()
 end
 
 function exchange:OnDisable(restarting)
+    rankTicket, lastRanks = nil, nil
+    ns.ItemSearchService.Stop(true)
     Sync.Stop()
     Service.InventoryChanged(true)
     refreshingRecipes = nil
