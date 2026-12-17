@@ -1937,6 +1937,8 @@ do
     UI.OpenMenu(owner, { values[1] }, 1, choose)
     check(menu.mockPoint[1] == "TOPRIGHT" and not menu.scroll.track:IsShown()
         and not menu.scripts.OnKeyDown and not menu.rows[2]:IsShown(), "combat menu leaves the keyboard alone")
+    menu.scroll:SetContentHeight(menu.scroll:GetHeight() + 0.001)
+    check(not menu.scroll.track:IsShown(), "a rounded single-row menu stays free of a scrollbar")
     mock.Click(menu.catcher, "RightButton")
     mock.state.inCombat = false
     check(not picked and not menu:IsShown(), "outside click dismisses without selecting")
@@ -6390,6 +6392,23 @@ do
     local track = scroll.track
     scroll:SetSize(300, 200)
     check(not track:IsShown(), "a page that fits has no mouse target in the gutter")
+    do
+        local factor, scale = PixelUtil.GetPixelToUIUnitFactor, scroll.GetEffectiveScale
+        PixelUtil.GetPixelToUIUnitFactor = function() return 0.5 end
+        for _, zoom in ipairs({ 0.5, 1, 2 }) do
+            scroll.GetEffectiveScale = function() return zoom end
+            local pixel = 0.5 / zoom
+            scroll:SetContentHeight(200 + pixel)
+            scroll:ScrollTo(48)
+            check(track:IsShown() and scroll:GetVerticalScroll() == pixel, "one full pixel is reachable at scale " .. zoom)
+            scroll:SetContentHeight(200 + pixel * 0.75)
+            scroll.scripts.OnMouseWheel(scroll, -1)
+            check(not track:IsShown() and scroll:GetVerticalScroll() == 0,
+                "fractional overflow leaves no track or wheel movement at scale " .. zoom)
+        end
+        PixelUtil.GetPixelToUIUnitFactor, scroll.GetEffectiveScale = factor, scale
+        scroll:ScrollToTop()
+    end
     scroll:SetContentHeight(800)
     check(track:IsShown() and track.mouseEnabled and track:GetWidth() == 16, "wide target for the slim thumb")
     local thumb = track.thumb:Look().parts[1]
@@ -6947,6 +6966,13 @@ do
                 "profession suggestions stay between requests and offers")
             check(view:GetHeight() == height and cancel:GetHeight() - cancel.mockPoint[5] == height,
                 "a short editor fills the viewport with actions at the bottom")
+            local viewport = window.scroll
+            local previousHeight = viewport:GetHeight()
+            viewport:SetHeight(height - 0.001)
+            viewport.scripts.OnSizeChanged(viewport, view:GetWidth())
+            check(not viewport.track:IsShown(), "a rounded exchange viewport has no full-height scrollbar")
+            viewport:SetHeight(previousHeight)
+            viewport.scripts.OnSizeChanged(viewport, view:GetWidth())
             local split
             for _, line in ipairs(view.regions or {}) do
                 if line:IsVisible() and line.mockPoint and line.mockPoint[1] == "BOTTOMLEFT"
@@ -7738,6 +7764,9 @@ do
                 "mail coalesces updates into one carried bag scan")
             check(#panel.rows == 8 and panel.rows[1].name == "Mira Dawn" and panel.rows[2].count == 6
                 and panel.rows[8].id == 4306, "all four requesters see eligible stock without bank or offers")
+            panel.scroll:SetContentHeight(panel.scroll:GetHeight() + 0.001)
+            check(not panel.scroll.track:IsShown(), "rounding does not add a scrollbar to a short mail list")
+            panel.scroll:SetContentHeight(panel.scroll:GetHeight())
             dofile("tests/mail.lua")(ns, mock, check, panel, stacks, message)
             local bound, calls = C_Item.IsItemBindToAccountUntilEquip, 0
             C_Item.IsItemBindToAccountUntilEquip = function(id)

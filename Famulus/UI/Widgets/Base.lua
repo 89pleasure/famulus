@@ -1811,7 +1811,10 @@ function UI.Scroll(parent)
     local travel, offset, grab, lastY
 
     local function Range()
-        return math.max(0, content:GetHeight() - scroll:GetHeight())
+        local overflow = content:GetHeight() - scroll:GetHeight()
+        -- Anchors and explicit heights can round differently at the same scale.
+        if overflow <= 0 or overflow < UI.ScreenPixel(scroll) then return 0 end
+        return overflow
     end
 
     function scroll:UpdateThumb()
