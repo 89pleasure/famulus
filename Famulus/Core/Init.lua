@@ -208,7 +208,18 @@ end
 -- Inn", seen in game), so outside instances the world map's zone comes
 -- first; inside an instance, the instance's name.
 function ns.Zone()
+    if ns.demoMode then
+        local zones = ns.ChronicleService.DEMO_ZONES
+        return (zones[ns:GetLocaleCode()] or zones.enUS)[4]
+    end
     return MapZone() or ZoneName(GetRealZoneText and GetRealZoneText())
+end
+
+-- Keep the level in all demo views consistent with the latest sample level-up.
+function ns.PlayerLevel()
+    if ns.demoMode then return 40 end
+    local level = UnitLevel and UnitLevel("player")
+    if not ns.IsSecret(level) then return tonumber(level) end
 end
 
 -- The map ID of the instance the character is in (GetInstanceInfo's eighth

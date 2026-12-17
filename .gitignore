@@ -1,4 +1,5 @@
 .DS_Store
 .release/
 .release-notes.md
-dist/gallery/
+/dist/
+tools/gallery/node_modules/

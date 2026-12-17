@@ -139,8 +139,7 @@ local function ChronicleWeek(character, all)
     end
     local levels = { value = tostring(counts.level), label = L.o_liveFeed_level }
     if not all and character == playing then
-        local level = UnitLevel and UnitLevel("player")
-        level = not ns.IsSecret(level) and tonumber(level) or nil
+        local level = ns.PlayerLevel()
         levels = { value = level and tostring(level) or "?", plus = counts.level > 0 and ("+" .. counts.level) or nil, label = L.c_week_level }
     end
     return {

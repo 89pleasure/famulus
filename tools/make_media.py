@@ -108,6 +108,8 @@ write_tga("ring.tga", 128, lambda x, y: white(min(
 CHEVRON = [(9, 12.5), (16, 19.5), (23, 12.5)]
 write_tga("chevron.tga", 32, stroke([CHEVRON], PEN))
 
+write_tga("arrow.tga", 32, stroke([[(4, 16), (27, 16)], [(17, 6), (27, 16), (17, 26)]], PEN))
+
 CROSS_A = [(9, 9), (23, 23)]
 CROSS_B = [(23, 9), (9, 23)]
 write_tga("close.tga", 32, stroke([CROSS_A, CROSS_B], PEN))
@@ -501,6 +503,7 @@ def phosphor(name, icon, size=64):
     write_tga(name, size, lambda x, y: white(grid[int(y)][int(x)]))
 
 
+phosphor("discord.tga", "discord-logo-fill")
 phosphor("sad.tga", "smiley-sad-bold")  # a death
 phosphor("cheer.tga", "confetti-bold")  # a level, a special event: a party popper
 phosphor("strong.tga", "hand-fist-bold")  # a boss

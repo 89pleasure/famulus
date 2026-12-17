@@ -635,7 +635,7 @@ function UI.TextWidth(text)
 end
 
 -- Keep dense inline controls distinct from standalone icon buttons.
-UI.iconSize = { inline = 14, action = 16, item = 20, boardCrest = 42 }
+UI.iconSize = { inline = 14, action = 16, item = 20, boardItem = 18, boardCrest = 42 }
 UI.disabledAlpha = 0.78
 
 -- Both boards reuse one set of column offsets for the lifetime of the view.
@@ -953,7 +953,11 @@ function UI.Button(parent, onClick, variant, icon)
             button.icon:SetPoint("CENTER", 0, -pushed)
         elseif button.icon then
             button.icon:ClearAllPoints()
-            button.icon:SetPoint("LEFT", button, "CENTER", -width / 2, -pushed)
+            if button.alignLeft then
+                button.icon:SetPoint("LEFT", button, "LEFT", 0, -pushed)
+            else
+                button.icon:SetPoint("LEFT", button, "CENTER", -width / 2, -pushed)
+            end
             label:ClearAllPoints()
             label:SetPoint("LEFT", button.icon, "RIGHT", UI.iconGap, 0)
         else
@@ -1202,12 +1206,17 @@ end
 -- what its default is. Lit, it takes the accent.
 ---------------------------------------------------------------------------
 
-function UI.Pill(parent)
+function UI.Pill(parent, starred)
     local pill = CreateFrame("Frame", nil, parent)
     pill:SetHeight(22)
     pill.ground = UI.Rect(pill, "chip")
     pill.text = UI.Text(pill, UI.fontSize.caption, "textDim", "medium")
-    pill.text:SetPoint("LEFT", 8, 0)
+    local extra = starred and 16 or 0
+    if starred then
+        pill.star = UI.Icon(pill, "star", 12, "accent")
+        pill.star:SetPoint("LEFT", 8, 0)
+    end
+    pill.text:SetPoint("LEFT", 8 + extra, 0)
     pill.text:SetJustifyV("MIDDLE")
     pill.text:SetWordWrap(false)
 
@@ -1215,7 +1224,7 @@ function UI.Pill(parent)
         self.text:SetText(text)
         self.ground:SetColor(lit and "accentSoft" or "chip")
         UI.Ink(self.text, lit and "accent" or "textDim")
-        self:SetWidth(math.floor(self.text:GetStringWidth() + 16.5))
+        self:SetWidth(math.floor(self.text:GetStringWidth() + extra + 16.5))
     end
     return pill
 end
@@ -1807,6 +1816,7 @@ function UI.Scroll(parent)
 
     function scroll:UpdateThumb()
         local range, view = Range(), self:GetHeight()
+        if self.viewport then self.viewport:UpdateViewport(self:GetVerticalScroll(), view) end
         if range <= 0 or view <= 0 or not self:IsShown() then
             track:Hide()
             return

@@ -1,5 +1,5 @@
 -- The readiness (Modules/Readiness/Readiness.lua) in the window: the player's
--- own at the top of the campfire's tab "Readiness".
+-- own plan appears above the other players on the Readiness board.
 -- UI/Window/Areas/Readiness.lua builds its model.
 --
 --   local card = UI.ReadinessCard(parent)
@@ -10,7 +10,7 @@
 --       kinds = { { id, label, icon, on } }, dungeons = { { id, label, on, detail } } or nil,
 --       zones = { { id, label, on, detail } } or nil, summary, canSave,   -- edit
 --       labels = { what, which, edit, stop, show, save, cancel },
---       onEdit(), onStop(), onKind(id), onDungeon(id), onZone(id), onSave(), onCancel(),
+--       onEdit(), onStop(), onKind(id), onRole(id), onDungeon(id), onZone(id), onSave(), onCancel(),
 --   }
 
 local _, ns = ...
@@ -21,6 +21,8 @@ local TILE = 40
 local GAP = UI.space.action
 local CHIP_H = UI.controlHeight
 local HEADING = 22 -- a heading's row in the editor
+
+local ROLE_ICON = { t = "shield", h = "help", d = "swords" }
 
 local function Tile(parent)
     local tile = CreateFrame("Frame", nil, parent)
@@ -72,7 +74,7 @@ local function LayChips(card, pool, specs, y, width, onClick)
             pool[index] = chip
         end
         chip.id, chip.onClick = spec.id, onClick
-        chip:Set(spec.label, spec.icon or "circle", spec.on)
+        chip:Set(spec.label, ROLE_ICON[spec.role] or spec.icon or "circle", spec.on)
         chip:SetWidth(column)
         height = math.max(height, ChipContent(chip, spec, column))
     end
@@ -145,6 +147,69 @@ local function SetTip(frame, tip, note)
     end
 end
 
+local ROLE_SIZE, ROLE_GAP = 20, 2
+
+-- One hover target for the selected roles, reused across plans and locales.
+function UI.ReadinessRoleStrip(parent, roles, width)
+    local strip = parent.roleStrip
+    if not roles then
+        if strip then strip:Hide() end
+        return 0
+    end
+    if not strip then
+        strip = WithTip(CreateFrame("Frame", nil, parent))
+        strip.icons, strip.labels = {}, {}
+        parent.roleStrip = strip
+    end
+    strip:ClearAllPoints()
+    strip:Show()
+    local locale = ns:GetLocaleCode()
+    local font = width and ns:GetOption("general", "font")
+    if strip.roles == roles and strip.locale == locale and strip.width == width and strip.font == font then
+        return width and strip:GetHeight() or strip:GetWidth() + GAP
+    end
+    strip.roles, strip.locale, strip.width, strip.font = roles, locale, width, font
+    local tip, x, y = "", 0, 0
+    for i = 1, #roles do
+        local id = roles:sub(i, i)
+        local icon = strip.icons[i] or strip:CreateTexture(nil, "ARTWORK")
+        strip.icons[i] = icon
+        local name = ns.L["ui_ready_role_" .. id]
+        local size = width and UI.iconSize.inline or ROLE_SIZE
+        icon:SetSize(size, size)
+        if icon.role ~= id then
+            icon:SetTexture(UI.media[ROLE_ICON[id]])
+            UI.Tint(icon, "accent")
+            icon.role = id
+        end
+        icon:ClearAllPoints()
+        if width then
+            local label = strip.labels[i] or UI.Text(strip, UI.fontSize.caption, "text", "medium")
+            strip.labels[i] = label
+            label:SetText(name)
+            local length = size + UI.space.text + math.ceil(UI.TextWidth(label))
+            if x > 0 and x + length > width then x, y = 0, y + ROLE_SIZE end
+            icon:SetPoint("LEFT", strip, "TOPLEFT", x, -y - ROLE_SIZE / 2)
+            label:ClearAllPoints()
+            label:SetPoint("LEFT", icon, "RIGHT", UI.space.text, 0)
+            label:Show()
+            x = x + length + UI.space.card
+        else
+            icon:SetPoint("LEFT", (i - 1) * (size + ROLE_GAP), 0)
+        end
+        icon:Show()
+        tip = tip .. (i > 1 and ", " or "") .. name
+    end
+    for i = #roles + 1, #strip.icons do
+        strip.icons[i]:Hide()
+        if strip.labels[i] then strip.labels[i]:Hide() end
+    end
+    SetTip(strip, tip)
+    strip:SetSize(width or (#roles * ROLE_SIZE + (#roles - 1) * ROLE_GAP), y + ROLE_SIZE)
+    if width then return strip:GetHeight() end
+    return strip:GetWidth() + GAP
+end
+
 function UI.ReadinessCard(parent)
     local card = CreateFrame("Frame", nil, parent)
     card:SetFrameLevel(parent:GetFrameLevel() + 1)
@@ -160,7 +225,7 @@ function UI.ReadinessCard(parent)
     card.line:SetWordWrap(false)
     card.divider = UI.Line(card, "divider")
     card.split = UI.VLine(card)
-    card.summary = {}
+    card.summary, card.roleChips = {}, {}
     card.headings, card.kindChips, card.dungeonChips, card.zoneChips = {}, {}, {}, {}
     card.noticeIcon = WithTip(CreateFrame("Frame", nil, card))
     card.noticeIcon:SetSize(18, 18)
@@ -212,7 +277,7 @@ function UI.ReadinessCard(parent)
         self:SetWidth(width)
         local mode = model.mode
         local labels = model.labels or {}
-        for _, list in ipairs({ self.headings, self.kindChips, self.dungeonChips, self.zoneChips, self.summary }) do
+        for _, list in ipairs({ self.headings, self.kindChips, self.roleChips, self.dungeonChips, self.zoneChips, self.summary }) do
             for _, part in pairs(list) do
                 part:Hide()
             end
@@ -227,6 +292,7 @@ function UI.ReadinessCard(parent)
         self.notice:Hide()
         self.tile:SetShown(mode == "note" or mode == "empty")
         self.fire:SetShown(mode == "view")
+        local roleWidth = UI.ReadinessRoleStrip(self, mode == "view" and model.roles)
         self.title:SetShown(mode ~= "edit")
         self.text:SetShown(mode ~= "edit")
         self.title:ClearAllPoints()
@@ -245,8 +311,13 @@ function UI.ReadinessCard(parent)
             local left = 30 + math.ceil(UI.TextWidth(self.title)) + 12
             UI.SetFont(self.text, UI.fontSize.body, "regular")
             UI.Ink(self.text, "text")
-            self.text:SetWidth(width - left - 12 - room)
             self.text:SetText(model.text)
+            local available = width - left - 12 - room - roleWidth
+            if roleWidth > 0 then
+                available = math.min(available, math.ceil(UI.TextWidth(self.text)) + 1)
+                self.roleStrip:SetPoint("LEFT", self.text, "RIGHT", GAP, 0)
+            end
+            self.text:SetWidth(available)
             local height = self.text:GetStringHeight()
             self.text:SetPoint("TOPLEFT", left, -math.max(0, UI.controlHeight / 2 - height / 2))
             local y = math.max(UI.controlHeight, height)
@@ -306,6 +377,10 @@ function UI.ReadinessCard(parent)
         self.split:Show()
         local y = Heading(self, 1, labels.what, 0)
         y = LayChips(self, self.kindChips, model.kinds, y, left, model.onKind) + PAD
+        if model.roles then
+            y = Heading(self, 5, ns.L.ui_ready_roles, y)
+            y = LayChips(self, self.roleChips, model.roles, y, left, model.onRole) + PAD
+        end
         if model.dungeons then
             y = Heading(self, 2, labels.which, y)
             y = LayChips(self, self.dungeonChips, model.dungeons, y, left, model.onDungeon) + PAD
@@ -420,7 +495,7 @@ local function PlanHeader(card, person, room)
         local height = card.alias:GetStringHeight()
         titleHeight = below and titleHeight + height or math.max(titleHeight, height + 1)
     end
-    local detailTop = titleHeight + UI.space.text
+    local detailTop = titleHeight + UI.space.action
     card.level:ClearAllPoints()
     card.level:SetPoint("TOPLEFT", card.name, "TOPLEFT", 0, -detailTop)
     card.level:SetText(person.level or "")
@@ -430,7 +505,7 @@ local function PlanHeader(card, person, room)
     card.diff:SetShown(gap ~= nil)
     if gap then
         card.diff:Set(gap.text)
-        card.diff.ground:SetColor(gap.tone, 0.13)
+        card.diff.ground:SetColor(gap.tone, 0.08)
         UI.Ink(card.diff.text, gap.tone)
         offset = offset + 6 + card.diff:GetWidth()
     end
@@ -484,20 +559,17 @@ local function SharedQuests(card, row, spec, width, y)
     local quests = spec.quests
     if not quests or #quests == 0 then
         if row.lines then
-            row.questHeading:Hide()
             for _, line in ipairs(row.lines) do line:Hide() end
             row.more:Hide()
         end
-        row.expanded = false
         return y
     end
     if not row.lines then
-        row.questHeading = UI.Text(row, UI.fontSize.body, "accent", "regular")
         row.lines = {}
         row.more = UI.Button(row, function()
-            row.expanded = not row.expanded
-            card:GetParent().model.onToggleQuests()
+            card:GetParent().model.onToggleQuests(card.person.full, row.kind, row.destination)
         end, "ghost", "chevron")
+        row.more.alignLeft = true
         -- Only the label and arrow respond to hover, without a background.
         local function Rest(button)
             button:SetTone("textDim")
@@ -507,26 +579,24 @@ local function SharedQuests(card, row, spec, width, y)
         row.more:HookScript("OnHide", Rest)
         UI.CardFeedback(card, row.more)
     end
-    if row.owner ~= card.person.full or row.kind ~= spec.kind then
-        row.expanded = false
-    end
-    row.owner, row.kind = card.person.full, spec.kind
-    y = y + 5
+    row.kind, row.destination = spec.kind, spec.destination
     local left, room = SIDE_PAD + ACTIVITY_INSET, width - ACTIVITY_INSET
-    row.questHeading:SetWidth(room)
-    row.questHeading:SetText(ns.L.ui_ready_common .. " (" .. #quests .. ")")
-    row.questHeading:ClearAllPoints()
-    row.questHeading:SetPoint("TOPLEFT", card, "TOPLEFT", left, -y)
-    row.questHeading:Show()
-    y = y + row.questHeading:GetStringHeight() + 3
-    local count = row.expanded and #quests or math.min(#quests, 3)
+    local expanded = spec.expanded
+    row.more.icon:SetTexCoord(0, 1, expanded and 1 or 0, expanded and 0 or 1)
+    row.more:SetLabel(ns.L.ui_ready_common .. " (" .. #quests .. ")")
+    row.more:SetSize(width, 24)
+    row.more:ClearAllPoints()
+    row.more:SetPoint("TOPLEFT", card, "TOPLEFT", SIDE_PAD, -y)
+    row.more:Show()
+    y = y + row.more:GetHeight()
+    local count = expanded and #quests or 0
     for i = 1, count do
         local quest = quests[i]
         local line = row.lines[i] or QuestLine(row)
         row.lines[i] = line
         if line.questID ~= quest.id then UI.HideQuestTip(line) end
-        line.questID = quest.id
-        line:EnableMouse(quest.id ~= nil)
+        line.questID, line.demoQuest = quest.id, quest.demo
+        line:EnableMouse(quest.id ~= nil or quest.demo == true)
         local prefix = quest.level and UI.QuestLevel(quest.id, quest.level) .. " " or ""
         line.label:SetWidth(room)
         line.label:SetText(prefix .. quest.title)
@@ -538,22 +608,91 @@ local function SharedQuests(card, row, spec, width, y)
         y = y + line:GetHeight()
     end
     for i = count + 1, #row.lines do row.lines[i]:Hide() end
-    y = y + GAP - 3
-    if #quests > 3 then
-        row.more.icon:SetTexCoord(0, 1, row.expanded and 1 or 0, row.expanded and 0 or 1)
-        row.more:SetLabel(row.expanded and ns.L.ui_ready_less or ns.L.ui_ready_more .. " (+" .. (#quests - 3) .. ")")
-        row.more:SetSize(width, 24)
-        row.more:ClearAllPoints()
-        row.more:SetPoint("TOPLEFT", card, "TOPLEFT", SIDE_PAD, -y)
-        row.more:Show()
-        y = y + 24 + GAP
-    else
-        row.more:Hide()
-    end
-    return y
+    return y + GAP
 end
 
-local function PlanActivities(card, activities, width, y)
+-- Leave the top of the panorama clear. Keep the entire label on the same
+-- dark surface even when the current font needs more than one line.
+local FADE_START, TITLE_TOP = 20, 44
+
+-- Only bind a loading screen while its banner intersects the scroll window.
+-- A client without the artwork still shows the normal activity icon and name.
+local function ReleaseScreen(row)
+    if row.loaded then
+        row.picture:SetTexture(nil)
+        row.picture:Hide()
+        row.shade:Hide()
+        row.base:Hide()
+        row.loaded = nil
+    end
+end
+
+local unavailable = {}
+local function ShowScreen(row, refresh)
+    local file = row.screen
+    if unavailable[file] then
+        ReleaseScreen(row)
+        return
+    end
+    if row.loaded == file and row.cropHeight == row:GetHeight() and row.cropWidth == row:GetWidth() then return end
+    if not row.picture then
+        row.picture = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+        row.picture:SetAllPoints()
+        -- Finish the fade before the first line, even with multi-line names.
+        row.shade = row:CreateTexture(nil, "BORDER")
+        row.shade:SetPoint("TOPLEFT", 0, -FADE_START)
+        row.shade:SetPoint("TOPRIGHT", 0, -FADE_START)
+        row.shade:SetHeight(TITLE_TOP - FADE_START)
+        UI.Shade(row.shade, "VERTICAL", "panoramaTop", "panoramaBottom")
+        row.base = row:CreateTexture(nil, "BORDER")
+        row.base:SetPoint("TOPLEFT", row.shade, "BOTTOMLEFT")
+        row.base:SetPoint("BOTTOMRIGHT")
+        UI.Paint(row.base, "panoramaBottom")
+    end
+    if row.picture:SetTexture(file) == false then
+        row.picture:Hide()
+        row.shade:Hide()
+        row.base:Hide()
+        row.loaded = nil
+        unavailable[file] = true
+        refresh("layout")
+        return
+    end
+    row.loaded = file
+    -- Centre crop inside the illustration, excluding the loading screen borders.
+    local aspect = row.wide and 16 / 9 or 4 / 3
+    local ratio = row:GetWidth() / row:GetHeight() / aspect
+    local dx = math.min(row.wide and 0.5 or 0.46, ratio * (row.wide and 0.33 or 0.29))
+    local dy = dx / ratio
+    row.picture:SetTexCoord(0.5 - dx, 0.5 + dx, 0.5 - dy, 0.5 + dy)
+    row.cropHeight, row.cropWidth = row:GetHeight(), row:GetWidth()
+    row.picture:Show()
+    row.shade:Show()
+    row.base:Show()
+end
+
+local function FitActivity(row, screen, width, y, cardTop, column)
+    row.icon:ClearAllPoints()
+    row.link:ClearAllPoints()
+    local height = math.max(18, row.label:GetStringHeight())
+    if not screen then
+        row.icon:SetPoint("LEFT")
+        row.link:SetPoint("RIGHT")
+        row:SetSize(width, height)
+        return
+    end
+    -- Keep the title in the dark lower portion, including wrapped translations.
+    local h = math.max(72, height + TITLE_TOP + GAP)
+    row:SetSize(width, h)
+    local center = GAP - 3 + height / 2
+    row.icon:SetPoint("LEFT", row, "BOTTOMLEFT", GAP, center)
+    row.link:SetPoint("RIGHT", row, "BOTTOMRIGHT", -GAP, center)
+    row.screen = screen
+    row.screenTop, row.screenBottom = cardTop + y, cardTop + y + h
+    column[#column + 1] = row
+end
+
+local function PlanActivities(card, activities, width, y, cardTop, column)
     card.suggest:Hide()
     card.open:SetText(ns.L.ui_ready_open)
     card.open:ClearAllPoints()
@@ -573,21 +712,26 @@ local function PlanActivities(card, activities, width, y)
         local row = card.activities[index]
         if not row then
             row = CreateFrame("Frame", nil, card)
+            -- Rows are pooled by index. Only subsequent activities need a rule.
+            if index > 1 then
+                row.divider = UI.Line(row, "divider")
+                row.divider:SetPoint("BOTTOMLEFT", row, "TOPLEFT", 0, GAP)
+                row.divider:SetPoint("BOTTOMRIGHT", row, "TOPRIGHT", 0, GAP)
+            end
             row.match = row:CreateTexture(nil, "BACKGROUND")
             row.match:SetPoint("TOPLEFT", -GAP, 3)
             row.match:SetPoint("BOTTOMRIGHT", GAP, -3)
             UI.Paint(row.match, "accentSoft", 0.7)
             row.icon = UI.Icon(row, spec.icon, ACTIVITY_ICON)
-            row.icon:SetPoint("LEFT")
             row.label = UI.Text(row, UI.fontSize.body, "text", "medium")
             row.label:SetPoint("LEFT", row.icon, "RIGHT", ICON_GAP, 0)
             row.link = WithTip(CreateFrame("Frame", nil, row))
             UI.CardFeedback(card, row.link)
             row.link:SetSize(24, 24)
-            row.link:SetPoint("RIGHT")
             UI.Icon(row.link, "link", ACTIVITY_ICON, "accent"):SetPoint("CENTER")
             card.activities[index] = row
         end
+        if row.divider then y = y + GAP + row.divider:GetHeight() end
         row.icon:SetTexture(UI.media[spec.icon])
         UI.Tint(row.icon, spec.shared and "accent" or "textDim")
         UI.Ink(row.label, spec.shared and "accent" or "text")
@@ -595,9 +739,28 @@ local function PlanActivities(card, activities, width, y)
         row.match:SetShown(shared)
         SetTip(row.link, shared and spec.label or nil, shared and ns.L.ui_ready_shared or nil)
         row.link:SetShown(shared)
-        row.label:SetWidth(width - ACTIVITY_INSET - (shared and row.link:GetWidth() + GAP or 0))
+        local screen = spec.dungeon and spec.dungeon.screen
+        if unavailable[screen] then screen = nil end
+        row.wide = spec.dungeon and spec.dungeon.wide
+        local inset = screen and 2 * GAP or 0
+        local room = width - ACTIVITY_INSET - inset - (shared and row.link:GetWidth() + GAP or 0)
         row.label:SetText(spec.label)
-        row:SetSize(width, math.max(18, row.label:GetStringHeight()))
+        if spec.range then
+            if not row.range then
+                row.range = UI.Text(row, UI.fontSize.caption, "textDim")
+                row.range:SetWordWrap(false)
+                row.range:SetPoint("BOTTOMLEFT", row.label, "BOTTOMRIGHT", ICON_GAP, 0)
+            end
+            row.range:SetText(spec.range)
+            row.range:Show()
+            -- Reserve the whole suffix before measuring wrapped destination names.
+            room = math.min(math.ceil(UI.TextWidth(row.label)) + 1,
+                room - ICON_GAP - math.ceil(UI.TextWidth(row.range)))
+        elseif row.range then
+            row.range:Hide()
+        end
+        row.label:SetWidth(room)
+        FitActivity(row, screen, width, y, cardTop, column)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", SIDE_PAD, -y)
         if spec.kind == "dungeon" and card.person.suggestion then
@@ -605,16 +768,11 @@ local function PlanActivities(card, activities, width, y)
         end
         row:Show()
         y = y + row:GetHeight() + GAP
-        if spec.range then
-            row.range = row.range or UI.Text(row, UI.fontSize.caption, "textMuted")
-            row.range:ClearAllPoints()
-            row.range:SetPoint("TOPLEFT", card, "TOPLEFT", SIDE_PAD + ACTIVITY_INSET, -(y - GAP + 4))
-            row.range:SetWidth(width - ACTIVITY_INSET)
-            row.range:SetText(spec.range)
-            row.range:Show()
-            y = y + 4 + row.range:GetStringHeight()
-        elseif row.range then
-            row.range:Hide()
+        local roleHeight = UI.ReadinessRoleStrip(row, spec.roles, width)
+        if roleHeight > 0 then
+            UI.CardFeedback(card, row.roleStrip)
+            row.roleStrip:SetPoint("TOPLEFT", card, "TOPLEFT", SIDE_PAD, -y)
+            y = y + roleHeight + GAP
         end
         y = SharedQuests(card, row, spec, width, y)
     end
@@ -624,9 +782,10 @@ local function PlanActivities(card, activities, width, y)
     return y
 end
 
-local function FillPlan(card, person, width)
+local function FillPlan(card, person, width, cardTop, column)
     local L = ns.L
     card.person = person
+    card.shape:Set(person.priority > 0 and "chosen" or nil)
     card:SetWidth(width)
     card.story:SetShown(person.guid ~= nil)
     card.story.tip = L.ui_fellow_story
@@ -638,7 +797,7 @@ local function FillPlan(card, person, width)
     end
     local inner = width - SIDE_PAD * 2
     local y = PlanHeader(card, person, inner - card.crest:GetWidth() - SIDE_PAD)
-    y = PlanActivities(card, person.activities, inner, y)
+    y = PlanActivities(card, person.activities, inner, y, cardTop, column)
     -- Keep the action width stable when the confirmation replaces the hand.
     card.interest:SetLabel(L.ui_ready_interest)
     card.interest.tip = person.interested and L.ui_ready_interested or nil
@@ -649,13 +808,74 @@ local function FillPlan(card, person, width)
     return y + FOOTER_HEIGHT
 end
 
-function UI.ReadinessGrid(parent)
+local function RoleFilters(grid, specs, width, y)
+    if not specs then
+        if grid.roleHeading then
+            grid.roleHeading:Hide()
+            for _, chip in ipairs(grid.roleFilters) do chip:Hide() end
+        end
+        return y
+    end
+    if not grid.roleHeading then
+        grid.roleHeading = UI.Text(grid, UI.fontSize.control, "textDim", "medium")
+        grid.roleFilters = {}
+    end
+    local heading = grid.roleHeading
+    heading:SetText(ns.L.ui_ready_role_filter)
+    heading:SetPoint("LEFT", grid, "TOPLEFT", 0, -y - CHIP_H / 2)
+    heading:Show()
+    local x = math.ceil(UI.TextWidth(heading)) + GAP
+    for i, spec in ipairs(specs) do
+        local chip = grid.roleFilters[i]
+        if not chip then
+            chip = UI.Chip(grid, function(self) grid.model.onRole(self.id) end)
+            grid.roleFilters[i] = chip
+        end
+        chip.id = spec.id
+        chip:Set(spec.label .. " · " .. spec.count, ROLE_ICON[spec.role], spec.on, spec.count == 0)
+        local length = math.ceil(UI.TextWidth(chip.label)) + UI.iconSize.inline + UI.iconGap + 2 * GAP + UI.space.text
+        if x + length > width then x, y = 0, y + CHIP_H + GAP end
+        chip:SetWidth(length)
+        chip:SetPoint("TOPLEFT", grid, "TOPLEFT", x, -y)
+        chip:Show()
+        x = x + length + GAP
+    end
+    return y + CHIP_H + UI.space.card
+end
+
+function UI.ReadinessGrid(parent, refresh)
     local grid = CreateFrame("Frame", nil, parent)
-    local nextY = {}
+    local nextY, columns, visible = {}, {}, {}
+    -- Each masonry column is already ordered by vertical offset. Skip directly
+    -- to its first visible banner even when dragging through a large roster.
+    function grid:UpdateViewport(top, height)
+        local bottom = top + height
+        for row in pairs(visible) do
+            if not row.screen or row.screenBottom <= top or row.screenTop >= bottom or height <= 0 then
+                ReleaseScreen(row)
+                visible[row] = nil
+            end
+        end
+        if height <= 0 or not self:IsVisible() then return end
+        for _, column in ipairs(columns) do
+            local first, last = 1, #column
+            while first <= last do
+                local mid = math.floor((first + last) / 2)
+                if column[mid].screenBottom <= top then first = mid + 1 else last = mid - 1 end
+            end
+            for i = first, #column do
+                local row = column[i]
+                if row.screenTop >= bottom then break end
+                ShowScreen(row, refresh)
+                visible[row] = true
+            end
+        end
+    end
     grid.filters, grid.cards, grid.offsets = {}, {}, {}
     grid.title = UI.Text(grid, UI.fontSize.featuredTitle, "text", "medium")
     grid.title:SetPoint("TOPLEFT")
     grid:SetScript("OnHide", function(self)
+        self:UpdateViewport(0, 0)
         if self.model then
             self.model.onHide()
         end
@@ -704,7 +924,14 @@ function UI.ReadinessGrid(parent)
         if #model.filters > 0 then
             y = y + CHIP_H + UI.space.card
         end
+        y = RoleFilters(self, model.roles, width, y)
         local column = UI.StartBoard(nextY, width, y)
+        for i = 1, #nextY do
+            local list = columns[i] or {}
+            for _, row in ipairs(list) do row.screen = nil end
+            wipe(list)
+            columns[i] = list
+        end
         for index, person in ipairs(model.rows) do
             local slot, left, offset = UI.BoardSlot(nextY, column)
             local card = self.cards[index] or PlanCard(self)
@@ -714,7 +941,7 @@ function UI.ReadinessGrid(parent)
             end
             card:ClearAllPoints()
             card:SetPoint("TOPLEFT", self, "TOPLEFT", left, -offset)
-            local height = math.max(MIN_CARD_HEIGHT, FillPlan(card, person, column))
+            local height = math.max(MIN_CARD_HEIGHT, FillPlan(card, person, column, top + offset, columns[slot]))
             card:SetHeight(height)
             card:Show()
             nextY[slot] = offset + height + UI.space.card

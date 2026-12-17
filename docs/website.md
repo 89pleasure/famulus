@@ -19,6 +19,10 @@ owner.
   (as `website` in `.claude/launch.json`). The Windows machine has no `python3`; there
   `website-node` in the same file starts a small Node server without packages (since
   2026-11-24).
+- **Inline emphasis:** use one short `<strong>` phrase per feature lead for its benefit,
+  `<b>` for a control label and `<i>` for an example name. Mark the phrase in each
+  translation and in the English HTML. CSS uses the current world's accent pair and the
+  existing semibold face. The browser handles line breaks, including on mobile.
 - **Fade-in only for heads (2026-11-30, the owner picked it from the list of what still looked
   generic, then chose "only the sections' heads" of three ways):** the hero's words, buttons and
   facts and the window below them fade in on loading, and each section's head (area line,
@@ -33,7 +37,7 @@ owner.
   menu entry, the footer's version), while avatars, crests, sparks and snow stay round; the text is Commissioner instead of Inter. Headings stay
   Commissioner: the addon's Friz Quadrata is Blizzard's and not ours to put on a web page. The
   rebuilt window's outline is the darker accent, as in the addon
-  (`color-mix(in srgb, var(--accent) 62%, #000)`). The pictures for CurseForge and Wago
+  (`color-mix(in srgb, var(--accent) 62%, #000)`). The pictures for CurseForge
   (`tools/make_curseforge_art.js`) have square frames, heads and icon tiles too; the tool sets
   its own `border-radius` and does not take it from the page. Checked at 1440 px in all five
   languages (title on two lines, fact chips on one row) and at 375 px; no horizontal scrolling,
@@ -86,29 +90,45 @@ owner.
   behind (Safari runs scroll-driven animations with the scroll since 26.3/26.4). Checked in
   Chromium: the same offsets as before at 375 and 1024 px; not yet seen on an iPhone. The embers
   are CSS animations. `prefers-reduced-motion` switches off all motion.
-- **Structure (since 2026-11-24, aliases last, see "Requirements"):** header (landscape, live
-  feed cards beside the title) → the addon's window as a screenshot (see "Window in the header") →
-  01 Chronicle (the picture book with the tabs Everyone, My journey, Friends) →
-  02 Campfire → 03 Live feed (can be triggered, position can be moved) → 04 Aliases (the
-  window rebuilt and usable, below it chat and tooltip "in game") → 05 Screenshots ("What Famulus
-  looks like in the game", since 2026-11-27, see "Gallery") → 06 Installation → 07 Help (see
-  "Help") → footer (see "Footer and legal page"). A tinted background (`section--tinted`:
-  Campfire, Aliases, Screenshots, Installation) alternates with the plain ground; the
-  screenshots are tinted since 2026-12-01 (the owner: it needs a change of ground and the
-  light like the others), so they and the installation follow each other tinted, which works
-  because a tinted ground runs out into the plain one at 70 %. Since 2026-11-30 (the
+- **Structure for 1.0.0 (2026-12-17):** The hero links to the live feed, Exchange and Readiness.
+  The interactive preview leads into #overview. Its five static links use the same
+  translated names and small SVG symbols as the feature sections. The larger
+  decorative engravings in the top right follow `header_atlas()` in
+  `tools/make_media.py`. They share the ring and quill in the inline SVG sprite.
+  CSS applies the current accent and increases opacity on hover or keyboard focus.
+  The overview has up to 96 px above, 56 px before the links and 140 px
+  below. The grid shows five
+  columns above 1040 px, two centred rows on tablets and a list up to 700 px.
+  Chronicle, Exchange, Readiness, Campfire and Aliases follow in that order.
+  Both navigation and the two footers follow this order. The interactive live feed keeps
+  its #feed anchor inside Chronicle, so the active navigation item stays on Chronicle.
+  Screenshots, sharing controls and privacy information, installation and help follow.
+  Each of the five main features starts with its own hairline and accent glow
+  (`.section--tinted`). The live feed stays inside Chronicle without a second
+  separator. Each feature head reuses its tile's SVG engraving at 8.5% opacity,
+  up to 320 px wide. Exchange and Campfire put it on the left, the others on
+  the right. Only the fade is mirrored. The engraving moves up by up to 40 px
+  and inward by up to 50 px. Copy stays left-aligned and demos use the full
+  container width. At 760 px and below the
+  engraving disappears and the text uses the full width. Screenshots and
+  Installation also use the tinted background.
+  Since 2026-11-30 (the
   owner's idea, seen by the owner: "sieht richtig gut aus") only a tinted section has light: a
   soft half circle of the accent hanging from its top edge, where the ground changes
   (`.section--tinted::before`, 8 % accent, at most 560 px deep); the round glows that drifted
   behind five sections (`.glow`, `data-parallax`) are gone from the main page, only
   `legal.html` keeps one. The change from the hero to the first section has only the hairline,
-  across the page behind the window's screenshot (`.shot::after`, at the hero's foot, `--lift`
+  across the page behind the preview (`.shot::after`, at the hero's foot, `--lift`
   below the window's top); a half circle there was tried and taken back. Tried and rejected the
   same day: the area's icon as a large engraved
   relief and as an emblem plate beside the head, and a breathing two-light glow. The campfire of the foot (`section--last`,
   `#scene-foot`) stands behind the last section, since 2026-11-27 the help instead of the
-  installation. The skip link and "What it does" lead to the chronicle (the arrow in the
-  header has been gone since the window in the header).
+  installation. The skip link leads to the overview. The hero demo button
+  leads directly to Chronicle.
+  The decorative feed and alias landscapes are built once within 600 px of the
+  viewport. Their containers reserve space before the observer runs.
+  The feed preview has explicit 100% width so its minimum height cannot force
+  the aspect ratio past the right edge on tablets.
   Before: 01 Aliases, 02 Chronicle, 03 Fellows, 04 Live feed. The demos show invented
   people and the samples from `/fam chronicle demo`, with our own drawings instead of
   game icons. An alias from the aliases demo also appears in the picture book, in the
@@ -202,15 +222,9 @@ owner.
     the text (its own space, `padding-bottom` on the header) and is shifted so that the camp is
     centred (`FamulusScene.pan`). Otherwise it lay off to the right and the moon behind the
     buttons.
-  - **Live feed cards above the moon (since 2026-11-27, the owner's request):** in the hero's
-    second column (`.hero__feed`), top-aligned with the title, the cards left-aligned as in the
-    game (centred they looked wrong to the owner) in a box of 340 px (the widest card) in the
-    middle of the column; the stack grows down towards the moon. The column's middle lies about
-    over the moon's
-    (measured at 1440 × 900: 1058 against 1063 px; three cards end at about 346, the moon
-    starts at 375; at 1280 × 720 the third card touches the moon's top). Hidden in one column
-    (up to 980 px). From 2026-11-24 to 2026-11-27 they lay over the window's screenshot, where
-    they looked out of place.
+  - **Examples above the moon:** Two static links in `.hero__examples` introduce Mira's
+    request for wool and Lysa's dungeon plan. They move below the copy at 980 px.
+    Only the Chronicle demo runs the feed timer while visible.
   - Checked in the built-in browser and with headless Chrome at 375, 768, 1280, 1440 and
     1920 px width, German and English; no messages in the console. Not checked: Safari,
     Firefox, real mobile devices.
@@ -223,7 +237,7 @@ owner.
   waterfall far off on the left), `forest` (a world tree on the horizon, a moonwell with a
   beam, glowing mushrooms, wisps instead of fireflies, mist) and `frost` (snowy peaks, green
   northern lights, a mountain hold with braziers, snow falling). The camp, the oak with the
-  owl and the moon's place stay, so the live feed cards above the moon fit every world.
+  owl and the moon's place stay, so the example links above the moon fit every world.
   - **The owner's corrections after the first look (2026-11-27):** the castle and the hold
     floated in the air; they now stand on a rock that reaches far down (any slope), filled with
     the ridge's own haze (a gradient per figure in its own units, so the rock runs into the
@@ -260,8 +274,8 @@ owner.
     `moonBlue` in the addon). The script in the head of `index.html` settles the world before
     the first paint (`?world=`, `famulus-scene` or chance; its list of keys must match
     `WORLDS`), otherwise the page would show Lemon for a moment; `legal.html` takes the
-    remembered world's colours the same way, without one Lemon. The window's screenshot below
-    the header follows the scheme too (see "Window in the header"); the gallery stays Lemon.
+    remembered world's colours the same way, without one Lemon. The interactive preview below
+    the header follows the scheme too (see "Window in the header"); the gallery preserves the captured colours.
   - **Choice:** a world picked by the reader is remembered like the language
     (`famulus-scene`, the owner's request); without one, a world by chance on every visit
     (`Math.random`). `?world=<key>` shows one without changing what is remembered (for links
@@ -303,9 +317,17 @@ owner.
     horizontal scrolling, no console messages. Not checked: reduced motion, Safari, Firefox,
     real phones.
 - **Window in the header (2026-11-24, the owner's request, modelled on polestar.guide):**
-  Below the campfire there is a screenshot of the addon window (`figure.shot`, first element in
-  `<main>`). It reaches up into the header from below (below 980 px only 40 px, because there the
-  camp sits below the text) and fades out towards the bottom (mask on `.shot__frame`).
+  Below the campfire, the preview opens on Chronicle. Five buttons in the sidebar
+  (above the content on narrow screens) switch features manually. The selected panel
+  links to that feature's demo. Language changes keep the selection and CSS applies
+  the world's colours. Exchange is marked as new in 1.0.0 in its section header.
+  - **Data and motion:** each view uses the corresponding demo data. Chronicle uses
+    the existing live feed entries, Readiness shares dungeon art and roles, Campfire
+    draws bond rings and Aliases uses saved demo names. Exchange shares the demo's
+    choices, stock and recipe matches. The timeline plays a single CSS sequence
+    when the preview comes into view or Chronicle is reopened. Mira learns to ride
+    and her entry appears at the top. Reduced motion shows the complete timeline.
+    No extra timer, frame loop or screenshot is required.
   - **Pulled higher (2026-11-24, the owner's request):** The header text sits at the top,
     72 px below the navigation (`padding-top: 140px`), instead of centred (before about 65 px at
     1440 × 900; 36 px was too little for the owner). The window reaches as far into the header as
@@ -336,23 +358,9 @@ owner.
   - **Copy pass (2026-11-29, the owner's request, with the skills `copy-editing` and
     `ux-writing`):** all five languages, `legal.html` included; shorter sentences, buttons and hints
     say what happens. The last fact chip (`fact_free`, before 2026-11-30 `fact_libs`, "Share with
-    friends") says "Free download"; longer wordings such as "Free on CurseForge and Wago" break the
+    friends") says "Free download"; longer wordings such as "Free on CurseForge" break the
     chips onto two rows at 1024 px in every language. Feature names stay the
     addon's; the demo's descriptions of the alias features are the page's own shorter texts.
-  - **Screenshot instead of a rebuild** (the assistant's recommendation, chosen by the owner): It
-    is the real addon, and an image is quickly swapped while the window is still changing;
-    Polestar shows screenshots there too. Consequence: game icons and the game's book font
-    are visible in the image; until then the page showed no graphics from Blizzard.
-  - **Chronicle screenshots in the header and Modern preview.** Each colour scheme has
-    two widths, `assets/shots/window-<lemon|lilac|rose|mint|amber>-<1180|1593>.webp`.
-    Since 2026-12-14 the German page uses `window-de-<scheme>-<width>.webp`.
-    Other languages use the English captures. The gallery stays in English and Lemon.
-    The scheme comes from
-    `--shot` of the world (`:root[data-world]` in `styles.css`). A small script right behind
-    the `<img>` in `index.html` sets its `srcset`, so that only the shown world's picture is
-    loaded. The script sets the initial language from `?lang=`, the saved language or English,
-    in that order. On a change of world or language, `showShot()` in `main.js` decodes
-    the next picture before swapping it in. Without scripts a `<noscript>` shows English Lemon.
   - **Current captures (2026-12-14).** The owner's 3840 × 2160 screenshots show the window
     without its old header (`window-without-header`, PR #215). Use `WoWScrnShot_121426_<time>.jpg`
     with `tools/make_shot.js`, widths `1180 1593`. Modern crops are 1770 × 1095 at (1044, 347).
@@ -372,9 +380,8 @@ owner.
     encodes, otherwise only Node is needed. The edges can be found at the hairline (brightness
     about 48 against 10 to 20 next to it; on the Windows machine measured via PowerShell with
     `System.Drawing`). Capture in 4K, then the window is about 1770 px wide.
-  - **For the capture:** client and Famulus in English (otherwise item and class names stay
-    German, see "Sample entries"), then `/fam chronicle demo` and
-    `/fam fellows demo`.
+  - **For the capture:** use the [isolated demo](testing.md#isolated-demo-mode)
+    with client and Famulus in English for the international gallery.
   - **Earlier captures (2026-11-30, sample data only):** the owner's saved data
     was backed up (`_forever_/WTF/Famulus-Sicherung-2026-11-30/`) and removed, so the window
     held only `/fam chronicle demo` and `/fam fellows demo` (the rail's friends and "Online now"
@@ -396,26 +403,25 @@ owner.
     `105755` Mint, `105800` Rose, `105805` Lilac, `105810` Amber → `window-<scheme>` (they
     replace `104251`). Real friends' entries in it (Stray Blackthorn, Deethra Leuchtmoos, "via
     Rhodea Glimmerhut") name their zones in German, as the friends' clients wrote them.
-    The pictures for CurseForge and Wago are drawn anew from them, with square frames and heads;
+    The pictures for CurseForge are drawn anew from them, with square frames and heads;
     the heads keep the numbered eyebrow.
     **The welcome page again (2026-12-01, its start laid out like a step):**
     `WoWScrnShot_120126_181315` (English, Lemon, Modern, the chronicle chosen; the book's
     picture names the owner's character), 1593 × 986 at x 1158, y 385 →
     `welcome`, its alt text `sh_welcome_alt` rewritten in all five languages, and only
-    `shot-welcome` redrawn for CurseForge and Wago (`make_curseforge_art.js <dir> shot-welcome`;
+    `shot-welcome` redrawn for CurseForge (`make_curseforge_art.js <dir> shot-welcome`;
     the banner comes out a little different on every run, so it is left alone).
     **Updated on 2026-12-04:** `WoWScrnShot_120426_154915` (English, Lemon, Modern, Chronicle
     preview) shows the guild introduction and the separate channel statuses and actions.
     Crop: 1770 × 1095 at x 826, y 306. Checked the 1180 and 1593 website variants in Chrome
-    and regenerated `shot-welcome` for CurseForge and Wago.
+    and regenerated `shot-welcome` for CurseForge.
     **Forever bronze (2026-12-01, the window's second look, see "Skins" in docs/window.md; the
     owner chose the chronicle over the welcome page):** `WoWScrnShot_120126_181201` (English,
     Chronicle › Everyone, real friends and their German zone names as their clients wrote
     them) → `bronze`, shown in the section "Looks" (see there). The metal frame reaches past
     the Modern window: 1601 × 1023 at x 1154, y 352 with its dark outline, the close button
     inside it; cut there, 1593 × 1018 and 1180 × 754. A first cut kept 26 px of the game world
-    left and right for the others' 1593 : 986; the owner found the strips ugly. CurseForge and
-    Wago: a paragraph "Forever bronze" and `shot-bronze` below the welcome page in "Getting
+    left and right for the others' 1593 : 986; the owner found the strips ugly. CurseForge: a paragraph "Forever bronze" and `shot-bronze` below the welcome page in "Getting
     started".
   - **State (since 2026-11-27, evening):** Chronicle › Everyone in the five schemes, from the
     owner's screenshots on Windows (`_forever_/Screenshots/WoWScrnShot_112726_1845xx.jpg`,
@@ -434,73 +440,39 @@ owner.
     (`_forever_/Screenshots` does not exist); the owner uses macOS's own (Cmd+Shift+3), which
     lands on the desktop as `Bildschirmfoto <date> um <time>.png`. The window stood at the same
     place in every shot of 2026-11-27, so one frame fits them all.
-  - Nothing lies over the window (the live feed cards stand above the moon, see "Campfire in the
-    header").
+  - Nothing lies over the window.
   - Checked in the built-in browser at 1440, 1024 and 375 px, German and English; no
     horizontal scrolling. Structure in detail: the assistant's decisions, not yet seen by the
     owner.
   - The interactive demos use the English names of the addon's samples in every language
     (Mira Stormfeather, Borin Ironbeard, Lysa Morningdew, Ena Silverbrook).
     Kaelric, Thessa and Yorick exist only on the page.
-- **Gallery "Screenshots" (2026-11-27, the owner's request: "header and gallery"; layout and
-  captions the assistant's decisions, not yet seen by the owner):** section 05 between the
-  aliases and the installation, two columns (one below 760 px), each picture a link to its
-  large version in a new tab, a caption below (`sh_<name>`) and its own alt text
-  (`sh_<name>_alt`). Pictures (`assets/shots/<name>-<width>.webp`, cut with
-  `tools/make_shot.js` from the same screenshots): `fellows` (tab "Fellows", 15.35.04), `story`
-  (Mira, 15.35.17), `groups` (15.36.03), `feed` (`/fam feed test` over the game world, 15.44.25,
-  2233 × 1380 at x 1418, y 60, the window's shape and about the same scale as the window shots;
-  the first crop, 1110 × 687 at x 1980, y 230, was blown up past its size in the slider and the
-  cards looked too large, the owner noticed), `welcome`
-  (expanded, 15.37.59), `aliases` (Aliases › Settings with the chat picture, 15.38.29); all at
-  1180 and 1770, about 40 to 100 KB each, loaded lazily. Not used:
-  "Nearby" and Chronicle › Friends filtered to one person, because they show real Battle.net
-  friends; the game world around the window, because it shows other players' names. No entry in
-  the navigation. Checked at 1056 and 375 px, English and German: all six load, no horizontal
-  scrolling, no console messages (a `figure` keeps the browser's margin of 40 px unless set to
-  0; it did at first).
-  - **A slider instead of the grid (2026-11-27, the owner's request: "one screen and an
-    auto-scroll slider, then the picture can be larger"; details the assistant's decisions):**
-    one screenshot at a time at the full width of the page (up to 1180 px, the 1770 version on
-    sharp screens), its caption below it inside the frame. It moves on by itself every six
-    seconds (`EVERY` in `main.js`); the shown dot fills up over that time. It stands still with
-    reduced motion (and the pause button is hidden then), while paused by the button, while the
-    mouse or the focus is on the slider, while it is less than 40 % on screen and while the tab
-    is in the background. Two large arrows left and right of the picture, outside the content's
-    width in the page's margin (the owner's request after two versions: small ones below, then
-    on the picture's edges), level with the picture's middle through container units on
-    `.slider` (`30.9cqw`); below 1400 px, where the margin is too small, they sit on the
-    picture's edges. The dots and pause below, the arrow keys and a sideways swipe move it too;
-    a slide
-    chosen by the reader is read out (`aria-live` polite), one that moves on by itself is not.
-    The other slides are `inert`. No link to the large picture any more (the picture is large
-    now, and a link would fight the swipe). Checked at 1440 and 375 px, English and German:
-    moves on after six seconds, arrows, dots and pause, no horizontal scrolling, no console
-    messages.
-- **Looks (2026-12-01, the owner's idea: a section of its own for the window's looks, with
-  Forever bronze as the example; texts the assistant's):** in the screenshots' section below
-  the slider (`#looks`, the owner's request: below the slider, with a smaller, less present
-  title; first it was a section of its own between the aliases and the screenshots), under a
-  small head (`h3`, 1.25 to 1.5 rem, weight 500) and a paragraph in the body size instead of
-  a section's title and lead ("The choice is yours." / "Du hast die Wahl.", the owner's words; `lk_title`, `lk_lead`); no entry
-  in the navigation. **One row per look (the owner's design, after tabs with one large
-  picture and then two pictures side by side, which looked bleak):** the picture on the left
-  (7 : 5 of the width), on the right the look's name in its own colours and two sentences
-  (`.look`, `lk_modern`/`lk_modern_d`, `lk_bronze`/`lk_bronze_d`); below 760 px the text
-  under the picture. The names are the owner's: "Fabuluz (Modern)" (a play on "fabulous") in
-  a rainbow of the five schemes' accents, "Forever (Classic)" / "Forever (Klassisch)" in the
-  game's gold `#ffd100` and the page's serif (`--serif`, the stand-in for the game's book
-  font; Friz Quadrata is Blizzard's and not ours to put on the page). Behind each picture a
-  soft glow in its colour (the world's accent, the gold). No frame around the pictures
-  (bronze has its own metal), only a shadow. Modern is the header's picture in the world's
-  colour scheme (`showShot()` sets both, its alt text `shot_alt`), Forever bronze `bronze`
-  (`lk_bronze_alt`). A new skin is a row here. The scheme word as the addon's `g_accent`
-  ("Farbwelten", "esquemas de color", "palettes de couleurs", "schemi di colori"). Checked at
-  1440 and 375 px in all five languages: the rainbow across the whole name, the names on one
-  line on a phone, a change of world changes Modern's picture, no horizontal scrolling, no
-  console messages.
-- **Help (07, since 2026-11-27):** "Questions around the campfire": on the left ten questions
-  as an accordion (`details`, keys `hp_q_*`/`hp_a_*`), grouped under Getting started, Friends &
+- **In-game gallery (3.4.2):** five tabs in website order (Chronicle, Exchange,
+  Readiness, Campfire, Aliases). Each links to the large WebP without JavaScript.
+  With scripts, the shared tablist helper handles arrows, Home and End. The
+  selected image stays put until another tab is chosen. Switching languages
+  updates the caption and alt text while preserving the choice.
+  - Each screenshot has three lossless WebPs. The 560 px mobile and 1118 px
+    desktop previews use Lanczos3 with mild sharpening. The native full crop
+    (currently 1770 px wide) is also the high-density source. The gallery width
+    excludes the two border pixels from the 1120 px wrapper. Keep the responsive
+    image sizes in sync with the wrapper, mobile margins and crop widths.
+    Only the screenshot frame sits above the grain layer and below the fixed nav.
+    Only the selected image loads, lazily. The dialog uses the native file
+    without upscaling. Original size with scrolling is available if it does
+    not fit. Escape or the close button returns focus to the gallery.
+  - [Generate both galleries](curseforge/gallery.md) with `node tools/gallery`.
+    All five images use English demo data captured as Windows PNGs.
+    When replacing these, update the language note (`sh_lead`),
+    `sh_<feature>`, `sh_<feature>_alt` and the English fallback in index.html.
+    Keep the appearance note (`#looks`) text-only.
+- **Sharing and installation (1.0.0):** The audience list groups posts, events,
+  plans, party announcements and local data by who can see them. Keep it in sync
+  with Setup and the detailed privacy page. The download links precede the three
+  installation steps. A native disclosure holds the manual ZIP path and folder check.
+- **Help (1.0.0):** The 16 native disclosures use the existing translation system.
+  The character switch answer reuses `rd_switch_d`. The groups are Playing together,
+  Getting started, Friends &
   privacy and In the game; on the right a panel that stays in view while they scroll past
   (`position: sticky`; below 980 px it follows the questions): three steps to `/fam report`, the
   main button to a new issue with the template `bug_report.yml` (no hint on `/fam dev` below it:
@@ -523,7 +495,7 @@ owner.
   - **Footer:** on top the brand (logo, name, tagline, one sentence on what Famulus is) with the
     current version as a pill ("v<x> · What's new", to `CHANGELOG.md` on GitHub, because
     there are no GitHub releases), beside it three columns: Explore (the four areas,
-    Screenshots, Help & FAQ), Community (GitHub, Discord, CurseForge, Wago since 2026-11-29, Report a bug) and Legal
+    Screenshots, Help & FAQ), Community (GitHub, Discord, CurseForge, Report a bug) and Legal
     (Privacy, Copyright & trademarks, Licence = `LICENSE` on GitHub). Below a line the notice on Blizzard's
     trademarks (now also: the screenshots show game content © Blizzard) and "© 2026 89pleasure.
     All rights reserved." Discord links the server's permanent invite
@@ -571,7 +543,9 @@ owner.
   **English is the default** (the owner's request, 2026-11-25; before that the page followed the
   browser's language, so a German browser got German). Another language only comes up when the
   reader switches to it (remembered in `localStorage`) or with `?lang=<code>`. If a language lacks
-  a key, the console warns.
+  a key, the console warns. Links between the home and legal pages carry the
+  current language in the query string, preserving the destination anchor
+  even when the reader opened a localized link without saving a preference.
   - **The switch** is the dropdown of `pick.js` (see "The dropdown"); its menu lists the five
     codes and names (Deutsch, English, Español, Français, Italiano).
   - **Spanish, French and Italian** (2026-11-27) were written by the assistant from the English
@@ -633,7 +607,7 @@ owner.
   publishes `main`. Until 2026-11-25 it ran on the tag itself; that would have failed, because the
   environment `github-pages` lets only the branch `main` deploy (read from the repo settings).
   In the repo the texts carry the last release by hand
-  (`v0.4.0` since 2026-11-30), only so that the local preview is right. A new text with the version must
+  (`v1.0.0` for the 1.0.0 preview), only so that the local preview is right. A new text with the version must
   keep the form "v<x>". The assistant's decision; the replacement ran on GitHub on
   2026-11-25 ("Version 0.1.0-alpha.2") and after the release of `v0.1.0` on 2026-11-27 (the page
   showed "Version 0.1.0").
@@ -644,13 +618,7 @@ owner.
   new tab (project verified on CurseForge, not yet listed publicly as of 2026-11-25). The project page,
   not a direct file link (the assistant's recommendation, the owner agreed): it always shows the
   newest file, offers the CurseForge app as well as the zip, and a file link would change with
-  every upload. Since 2026-11-29 a second, ghost button beside it leads to Wago
-  (`addons.wago.io/addons/famulus`, `in_rel_btn_wago`; see "Wago" in docs/release.md), and the
-  texts `in_s1_d` and `in_rel_d` name both; the two buttons sit in `.release__btns` and wrap
-  when the box gets narrow. Each shows its store's mark before the text (the owner's request,
-  2026-11-29): `#i-curseforge` (Simple Icons, CC0) in the text's colour, `#i-wago` (Wago's own
-  logo from `addons.wago.io/images/wago-logo.svg`) in the text's colour with its red quarter;
-  filled symbols in the sprite, so the text sits in a `<span data-i18n>` of its own.
+  every upload. The button uses the CurseForge mark from Simple Icons (CC0).
 - **Head and link previews (2026-11-25, the owner's request to check the metadata; details the
   assistant's decisions):** The description is at most about 155 characters in both languages
   (Google cuts longer ones). Open Graph and `twitter:card` (`summary`) tags make a card in
@@ -670,8 +638,7 @@ owner.
   heads and the framed screenshots of the CurseForge description, drawn from this page by
   `tools/make_curseforge_art.js` (see "Description with pictures" in docs/release.md). The page
   itself does not use them; it only publishes them, so the description can load them from
-  famulus.camp. Redraw them when a screenshot here or an area's title changes. The same pictures
-  on Wago's page colour lie in `assets/wago/` (since 2026-11-29, see "Wago" in docs/release.md).
+  famulus.camp. Redraw them when a screenshot here or an area's title changes.
 - **Deliberately not included yet:** a preview image
   for shared links (see "Head and link previews"), WOFF2 fonts (the TTFs from the addon are
   loaded, ~100 KB each).
@@ -737,7 +704,14 @@ owner.
     your own card shows the number and, on the mouse, who (`from` on an entry; the level 40 has
     three, a death yesterday one). Today's sample data gained your own death in Feralas at
     18:40, so the route has two stops.
-  - **Live feed:** cards in three rows as `UI/Feed.lua` since #64: whose (with a glowing dot,
+  - **Groups:** the fourth Chronicle tab groups the last seven days of sample
+    encounters by day, zone and start time. A run counts once for party time and boss
+    kills. Each person keeps their own duration. Yesterday's Uldaman log starts open.
+  - **Live feed:** all six milestone examples use the same event objects as the
+    Chronicle. After reacting, the return button opens Friends and focuses the exact
+    reaction, including grouped levels. Switching language or motion settings clears
+    the queue. With reduced motion, manually triggered cards appear immediately.
+    The cards appear in three rows as `UI/Feed.lua` since #64: whose (with a glowing dot,
     none for your own), what (without place), where and the rest; 64 or 76 px tall, 230 to
     340 px wide, slots 84 px apart; a friend's card has the reaction button at its right end
     (a click lights it and the card goes a second later); a line along the foot runs out over
@@ -750,7 +724,7 @@ owner.
     built: the edges of the waiting cards behind the top one, keeping the last three
     (`SetKeep`), and the faster pace with three waiting. The feed's room is 170 px (a tall card
     and two rows). Checked at 1056 px: four chips in a row count +3, +2, +1 and stack
-    the rows; the header's cards play on their own.
+    the rows.
     **Actions (2026-12-01, after the addon's #173):** left of the reaction up to two buttons as
     `story.actions` (`ACTIONS` and `ACTION` in `main.js`; icons `i-help`, `i-wave`, `i-invite`
     in the sprite, as `help/wave/invite.tga`): a friend's death offers help beside the reaction
@@ -758,27 +732,35 @@ owner.
     ("Offers help", invite and whisper), Mira arrives in Tanaris (offer a group and whisper),
     Borin is up for a group (invite and whisper). Each button names itself (`title`); a click
     on one says in the hint below the chips (`#feed-hint`) what the game would do, and every
-    one but the whisper lights up and lets the card go. The section's autoplay shows the new cards too;
-    the hero keeps its six events (its death gets the help button). Checked at 800 and 375 px, English and German, no
+    one but the whisper lights up and lets the card go. The section's autoplay shows the new cards too. Checked at 800 and 375 px, English and German, no
     horizontal scrolling, no console messages.
-  - **Campfire:** tabs "Nearby", "Readiness" and "Fellows" above the demo (`#campfire-tabs`).
-    Nearby opens first. Readiness shows a sample plan for Uldaman and four cards with activity
-    filters, shared destinations, interest and whisper actions (2026-12-14). The grid fits
-    three columns on desktop and drops to two or one as space narrows. Filtering leaves
+  - **Exchange** (1.0.0): the hero links to #exchange. The local sample post toggles
+    requests, offers and blacksmithing plans. A learned plan only matches an explicit
+    request. Arrows mark matches independently of text search. "For me" checks offers,
+    "I can help" checks requests against offers and sample bag and bank counts. Editing
+    preserves the open inventory details. Expand a count to see the breakdown and names,
+    online first. Names follow the Aliases demo. Whispers only update a local hint.
+    The screenshots still show the previous interface pending new in-game captures.
+  - **Campfire and Readiness** (1.0.0): The website opens on Fellows and offers Nearby second. The addon still opens on Nearby.
+    Readiness has its own section (#readiness). Returning from a story restores the
+    originating demo. Readiness opens with the Dungeon filter selected. Choose Uldaman
+    or The Stockade and any combination of roles. The preview reflects your roles independently
+    of the role filter for other players. The selected destination comes first, with expandable
+    sample quests for matching plans. Changing destinations resets the filters. The two
+    original SVG panoramas load lazily and use no game assets. The grid fits three columns
+    on desktop and drops to two or one as space narrows. Filtering leaves
     the column widths intact. Cards show the
-    alias in muted parentheses and colour the level difference. The two Uldaman plans
-    come first. Within each group, level proximity takes precedence over recency.
+    alias in muted parentheses and colour the level difference. Within each group, level proximity takes precedence over recency.
     A subtle tint and a full-width divider separate the character details from the activities.
     Three cards show sample ages opposite "Open to" in whole hours, including one under an hour. The player's
     own plan and a fourth card without a timestamp have no clock.
-    Shared activities come first on a tinted row with linked rings on the right.
+    Linked rings mark the matching dungeon.
     Hovering the rings explains that both players selected the activity.
     The hand marks the main action and turns
     into a check after a reply. Hovering the crest reveals the bond and time together.
     Hovering the difference shows the player's level and advice for that range. The people
     icon opens a story and Back restores the filter. Footer actions align to the right,
-    including on cards without a story. The demo omits the plan editor
-    and incoming replies. Checked in Chrome at 320, 375 and 1280 px in all five languages.
+    including on cards without a story. The demo omits incoming replies. Checked in Chrome from 320 to 1440 px in all five languages.
     The confirmation explains what would happen in game. Nearby uses the same groups as
     `UI.NearbyList`: "Here in Tanaris", "Similar level" (up to 5 apart) and "Also online",
     rows with crest, name and below it name, class and where from, level with the difference to
@@ -791,46 +773,23 @@ owner.
     in the preview): title by time of day, on the left from–to or the date, on the right the
     time together; the stretch card is "On the road in <zone>" with "18:50 to 21:15" (no
     duration, as in the addon). A day of the log is one session, as in the addon. Not built:
-    "Forget", the card of Nearby (only in the live feed's demo since 2026-12-01), "Where your people are", the tab "Groups".
+    "Forget", the card of Nearby (only in the live feed's demo since 2026-12-01), "Where your people are".
   - **Class colours (2026-11-27, the owner's request after the addon's #83):** a class named in
     the fellows' tiles, list, the person's card and the rows of Nearby stands in the
     addon's muted colour (`.cls--<class>` in `styles.css`, the values of `class<FILE>` in
     `UI/Theme.lua`; `classWord`, `levelClass` and `joined` in `main.js` build the line as nodes).
-    The game's tooltip below the aliases window keeps the game's look. The page has nobody out of
+    The game's tooltip below the alias editor keeps the game's look. The page has nobody out of
     reach, so no faction colours. Checked at 1440 and 375 px, English and German: colours, the
     rows still cut with "…", no horizontal scrolling, no console messages.
   - **Still behind then:** the aliases window and the screenshot; both caught up the same day.
   - Checked in the built-in browser at 1440 and 375 px, English and German: book (positions of
     cards and dots measured), live feed (three cards), Nearby, the story's buttons, whisper;
     no horizontal scrolling, no console messages.
-- **Aliases window (2026-11-27, issue #50; built after the owner's screenshot of Aliases ›
-  Settings, details the assistant's decisions, not yet seen by the owner):** as the window in
-  the addon (see "Layout" in docs/window.md), since 2026-11-29 with the Settings page: a head
-  across the top (logo and name, then the chosen page's name, without a line below it since
-  2026-11-30 as in the addon, close), a sidebar that is the same on every page (search, the three
-  areas as cards with a tile and name. The static Chronicle and Campfire cards show the
-  state without new events or active plans. Aliases has the
-  live count, `#alias-count`, "Off" while its main switch is off; below a line Settings and About
-  as rows). The Aliases card and the Settings row are buttons (`data-tab`, the chosen one with
-  `aria-current`, the fading accent and the glowing bar); Chronicle, Campfire and About do
-  nothing. Aliases shows the list alone. Settings shows the Settings page's tabs (General,
-  Chronicle, Campfire, Aliases, Appearance, Language & time; only Aliases is chosen, the others
-  are pictures) with "Reset" at their right end, asking first, and below them Settings › Aliases:
-  a list of the entries (`ALIAS_FEATURES` in `main.js`: the main switch `master`, chosen first as
-  in the addon, then chat, tooltip, menu, Battle.net characters and Guildy, as if Guildy were
-  loaded; its switch changes nothing in the picture), each with its icon (`i-tag`, `i-chat`,
-  `i-tooltip`, `i-menu`, `i-link`, `i-shield`, from `tools/make_media.py`), name, "On · 1 option" and
-  its switch, and beside it the chosen one in full: area, name, switch, "On" and "Default: on",
-  description and, for chat, the option "Display". No live picture: the game view below the
-  window shows the effect; the main switch off shows the real names there. "Characters of
-  Battle.net friends" switches nothing else in the demo (in the addon it only stops learning new
-  characters). From the morning of 2026-11-29 to the evening the window showed the addon's
-  sidebar with the tabs inside the open card (#136); back with the addon. Below 900 px one column
-  with the cards and the Settings row as one row (search and About hidden), below 680 px only
-  their icons, on the Settings page only the chosen tab, and the settings stack. Checked on
-  2026-11-29 at 1440, 768 and 375 px in German: the list, Settings › Aliases, the main switch
-  (count "Off", real names in the chat, Reset active), no horizontal scrolling, no console
-  messages.
+- **Alias demo (1.0.0):** The compact editor and game preview replace the simulated
+  settings window. Pick a character or follow the tag button on a fellow's profile.
+  Grimtusk and Balduk share one demo account, Kaelric and Thessa another. Character
+  aliases take precedence over account aliases. Edits preview in chat and the tooltip.
+  Saving updates the other demos for the current page only. Nothing is sent or persisted.
 - **Animated title of the aliases (2026-11-27, the owner's request: a title that shows by example
   how you name your friends; wording, examples and timing the assistant's decisions, not yet seen
   by the owner):** "To you, Grimtusk is just Tom." / "Nenn Grimtusk einfach Tom." (`al_title`
@@ -843,18 +802,17 @@ owner.
   lead, Kaelric → Papa as in the demo, Balduk → BigBossDaddy for fun (the owner's example),
   Dârkñêss → Ben for a name you can't type, Mira → Lena). A typed alias was too abrupt for the
   owner. In Spanish and French the first wording wrapped at 1440 px, so they are short too
-  ("Para ti, %s es solo %s.", "Pour vous, %s, c'est %s."). **One line on the desktop, wrapping on a phone** (the owner): the title may reach past
-  the head's 780 px to the page's width; only where the longest example does not fit there does
-  it wrap (`is-wrapping`, set by `fitTitle` for all examples at once). Measured: one line at
-  1440, 1024 and 768 px at the normal size, two lines at 375 px. All examples stand invisible
+  ("Para ti, %s es solo %s.", "Pour vous, %s, c'est %s."). The title wraps only
+  where the longest example does not fit the text column beside the engraving
+  (`is-wrapping`, set by `fitTitle` for all examples at once). All examples stand invisible
   in the same grid cell, so the title keeps the height of the longest one and the lead does not
   jump. It moves only while half of it is on screen and the
   tab is in front; with reduced motion the first example stands; screen readers read the first
   example once. Without scripts the HTML shows the first example. Checked at 1440 and 375 px,
   English and German: the four examples in turn, a steady height, no horizontal scrolling, no
   console messages. Not checked: reduced motion (cannot be switched on in the app's browser).
-- **Keep in step with changes to the addon:** the screenshot in the header as soon as the window
-  visibly changes; the aliases' features in Settings (`ALIAS_FEATURES` in `main.js`), new main
+- **Keep in step with changes to the addon:** the hero preview when Exchange or the sidebar
+  changes; the character and account examples in the alias editor, new main
   features as entries in the window's sidebar and as their own section with an entry in the
   navigation; the bond tiers (`TIERS` in `main.js`) like `FellowService.TIERS`; the answers of
   the help (`hp_a_*`) when a command, a language or what Famulus sends changes; the privacy

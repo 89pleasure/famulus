@@ -12,9 +12,7 @@
 // on CurseForge's page colour, so their edges vanish into it. With names, only
 // those pictures are drawn. Chrome is looked up at the usual places;
 // CHROME=<path> overrides that; DEBUG=1 prints each step. PAGE=<colour> draws
-// them for another page; the Wago set (docs/wago/description.md):
-//
-//   PAGE=#212121 node tools/make_curseforge_art.js website/assets/wago
+// them for another page.
 
 'use strict';
 
@@ -32,7 +30,7 @@ const outDir = path.resolve(outArg || path.join(site, 'assets', 'curseforge'));
 // pictures are drawn at twice that.
 const COLUMN = 836;
 const SCALE = 2;
-// The page colour of curseforge.com, read 2026-11-27 (addons.wago.io: #212121, 2026-11-29).
+// The page colour of curseforge.com, read 2026-11-27.
 const PAGE = process.env.PAGE || '#0d0d0d';
 
 const chrome = process.env.CHROME || [
@@ -98,12 +96,21 @@ const PICTURES = [
     script: `
       prepare({ keepHero: true });
       const hero = document.querySelector('.hero');
-      hero.querySelector('.hero__feed').remove();
+      const eyebrow = hero.querySelector('.eyebrow');
+      const tagline = document.querySelector('[data-i18n="tagline"]').textContent;
+      const features = document.querySelectorAll('.overview__links strong');
+      hero.querySelector('.hero__examples').remove();
       hero.querySelector('.hero__copy').innerHTML = \`
-        <p class="eyebrow"><span class="eyebrow__mark"></span><span>An addon for World of Warcraft: Forever</span></p>
         <h1 class="cf-name"><img src="assets/logo.svg" alt="">Famulus</h1>
-        <p class="cf-tagline">Together <em>through Azeroth.</em></p>
-        <ul class="hero__facts"><li>Chronicle</li><li>Campfire</li><li>Aliases</li><li>Five languages</li></ul>\`;
+        <p class="cf-tagline"><em></em></p>
+        <ul class="hero__facts"></ul>\`;
+      hero.querySelector('.hero__copy').prepend(eyebrow);
+      hero.querySelector('.cf-tagline em').textContent = tagline + '.';
+      for (const feature of features) {
+        const item = document.createElement('li');
+        item.textContent = feature.textContent;
+        hero.querySelector('.hero__facts').append(item);
+      }
       hero.id = 'cf-target';
     `,
   },
@@ -143,7 +150,7 @@ const PREPARE = `
       .cf-tagline em, .cf-head h2 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--accent2));
         -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.06em; }
       .hero .eyebrow { font-size: 19px; }
-      .hero .hero__facts { margin-top: 40px; font-size: 21px; color: var(--text-dim); }
+      .hero .hero__facts { width: max-content; margin-top: 40px; font-size: 21px; color: var(--text-dim); }
 
       .cf-head { position: relative; overflow: hidden; width: 1000px; margin: 40px; box-sizing: border-box;
         display: flex; align-items: center; justify-content: space-between; gap: 40px; padding: 46px 52px;

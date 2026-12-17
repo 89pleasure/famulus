@@ -185,6 +185,7 @@ end
 
 -- Listens while a feature with OnBoss is on.
 ns:On("FEATURE_STATE", function()
+    if ns.demoMode then return end
     local wanted = false
     for _, feature in ipairs(ns.featureList) do
         if feature.enabled and feature.OnBoss then

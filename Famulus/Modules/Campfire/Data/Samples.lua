@@ -6,19 +6,42 @@
 local _, ns = ...
 local FellowService = ns.FellowService
 
+-- Temporary aliases and stock for the isolated demo session.
+FellowService.DEMO_ALIASES = {
+    ["Kaelric Stormblade"] = "Kai", ["Thessa Moonfall"] = "Tess",
+    ["Balduk Stoneheart"] = "Ben", ["Grimtusk Ironhide"] = "Max",
+}
+FellowService.DEMO_STOCK = {
+    [4306] = { bags = 8, bank = 12, total = 20 },
+    [3575] = { bags = 6, bank = 0, total = 6 },
+    [2450] = { bags = 3, bank = 9, total = 12 },
+    [2319] = { bags = 0, bank = 7, total = 7 },
+    [-164] = { bags = 1, bank = 0, total = 1 },
+}
+
 -- Wanted and offered item IDs, in SamplePerson order. Overlapping lists
 -- exercise both match filters and the grouped item view.
 FellowService.DEMO_EXCHANGE = {
     own = { { 2592, 4306 }, { 3575, 2450 } },
     posts = {
-        { { 2592, 4306, 4338 }, { 1529 } },
-        { { 3575, 3860, 4306 }, { 2592, 2589 } },
+        { { 2592, 4306, 4338 }, { 1529 }, recipes = { 164 } },
+        { { 3575, 3860, 4306 }, { 2592, 2589 }, recipes = { 197 } },
         { { 2450 }, { 4306, 2592, 3356 } },
         { { 2319, 4234, 4306 }, {} },
         { {}, { 3575, 2840, 2841, 3860 } },
         { { 2450, 3356, 1529, 4306 }, { 2592 } },
     },
     offline = { [4] = true, [6] = true },
+}
+
+-- Person 4 remains the interested player. The first dungeon follows the
+-- player's quest log; the other two illustrate different loading screens.
+FellowService.DEMO_PLANS = {
+    { person = 1, kinds = { "dungeon" }, roles = "d" },
+    { person = 2, kinds = { "quest", "level" } },
+    { person = 3, kinds = { "pvp" } },
+    { person = 5, kinds = { "dungeon" }, roles = "td", dungeon = 70 }, -- Uldaman
+    { person = 6, kinds = { "dungeon" }, roles = "hd", dungeon = 36 }, -- The Deadmines
 }
 
 -- Fictional titles for the readiness cards when the character has no

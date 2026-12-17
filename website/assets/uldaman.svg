@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+  <defs>
+    <radialGradient id="sun" cx="70%" cy="28%" r="74%">
+      <stop stop-color="#ffe7a4"/><stop offset=".42" stop-color="#c57848"/><stop offset="1" stop-color="#402839"/>
+    </radialGradient>
+    <g id="pillar">
+      <path fill="#57302b" d="M0 0h44v10h-5v7h-3v86h6v9h4v8H-2v-8h4v-9h6V17H5v-7H0z"/>
+      <path fill="#ad5b32" d="M5 10h34v3H5zm3 7h6v86H8zm-6 86h40v3H2z"/>
+      <path fill="#331e25" d="M20 17h16v86H20zm3-17h21v10H23z"/>
+    </g>
+  </defs>
+  <path fill="url(#sun)" d="M0 0h640v160H0z"/>
+  <path fill="#aa5b3e" d="M0 28l182 19 27-16 87 28 40-3 15-12 22 17 10-3 25 16 24-4 38 15 23-26 19 1 11-27 90-20 27 6v141H0z"/>
+  <path fill="#763b30" d="M0 22l195 4 14 21 55 8 21 19 17-3 65 20 29-8 20 9 23-4 24 11 77-37 100-30v128H0z"/>
+  <path fill="#49232a" d="M0 40l157 9 85 43 114 23 64 1 73-9 85-35 62-8v96H0z"/>
+  <path fill="#cb7843" d="M382 112h93v5h13v6h12v7h21v7h-189v-7h20v-7h16v-6h14z"/>
+  <use href="#pillar" transform="translate(353 30) scale(.8)"/>
+  <use href="#pillar" transform="translate(465 30) scale(.8)"/>
+  <use href="#pillar" transform="translate(295 -9) scale(1.2)"/>
+  <use href="#pillar" transform="translate(517 5) scale(1.1)"/>
+  <path fill="#351f28" d="M276 0h120v12l-12 6v12h-42v9h-47l-11-15h-8zm184 0h180v69l-59-21-19-23-50-8-20 14h-29z"/>
+  <path fill="#231820" d="M0 0h181l51 24-16 22 65 31-4 16 30 26 70 17 53 24H0zm640 4-47 34-10 55-32 19-1 16-76 21-32 11h198z"/>
+  <path fill="#120f19" d="M0 99l83-9 25 14 85-2 65 32 44 2 64 24H0zm640-17-31 16-28 33-38 6-14 23h111z"/>
+</svg>

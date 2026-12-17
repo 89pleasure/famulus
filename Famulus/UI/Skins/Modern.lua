@@ -162,15 +162,12 @@ UI.skins.modern = {
     },
 
     control = control,
-    -- The close button: a control where its window puts it.
+    -- The bare icon already provides hover and press feedback.
     close = {
         Draw = function(frame, opts)
-            local look = control.Draw(frame, opts)
-            look.frame, look.opts = frame, opts
-            return look
+            return { frame = frame, opts = opts, parts = {} }
         end,
-        Set = function(look, state)
-            control.Set(look, state)
+        Set = function(look)
             UI.PlaceClose(look.frame, look.opts.size or 26, look.opts.x or 0, look.opts.y or 0, look.opts.above or 1)
         end,
     },

@@ -36,8 +36,14 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     Readiness's flame counts other players with plans. Exchange's backpack counts
     guildmates the player can help and opens the “I can help” filter. The shortcuts
     hide at zero and explain the count on hover. Aliases shows its total in muted text.
-    A disabled category shows an OFF pill on each of its cards. Settings and About
-    remain at the bottom. The five-card layout has been checked against the mock only.
+    A disabled category shows an OFF pill on each of its cards. Settings,
+    What's new and About sit above the installed version and Discord link.
+    The icon-only Discord link has a 32-unit target. Hover brightens the
+    16-unit Phosphor mark and shows the localized invitation title. The 22-unit dialog mark keeps Discord Blurple.
+    The link opens a reusable dialog on first click. The invitation is selected
+    for manual copying. Escape closes the dialog and keeps the current page.
+    The logo and text are centred together using the current font and tagline width.
+    The five-card layout has been checked against the mock only.
   - **Content:** below the page introduction, the content tabs (`window.tabs`, 48 high, stroke with
     gradient under the selected one). A tab may carry a number beside
     its name (`tab.count`, in the accent, hidden at 0). Content tabs stay on the
@@ -79,8 +85,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   font. Campfire settings refresh the cleanup count on data changes.
 - **Profile migration 7:** on account and character profiles where Campfire was
   off, both new switches start off too. The individual feature choices stay saved.
-  Otherwise both category switches default to on. Sharing plans and exchanging
-  requests remain opt-in.
+  Otherwise both category switches default to on. Sharing events, plans and requests defaults to on as of 1.0.0.
+  Migration 9 preserves saved opt-outs. See docs/sharing.md.
 - **Master switch** (since 2026-11-24, the owner's decision: "Only the master switches"):
   the first entry on the feature's Settings tab (`CategoryItem`, texts
   `area_<id>` and `area_<id>_desc`), above the switches of its features. That tab has no
@@ -88,87 +94,37 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   the sidebar is greyed out and carries "OFF", its tabs are greyed out, and instead of the
   content its page shows a notice with the button "Open settings" (`window.offNotice`),
   which opens the category's own Settings tab. Groups links to Campfire settings.
-- **Welcome page (`UI/Window/Welcome.lua`, since 2026-11-26, issue #46; set up step by step since
-  2026-11-27, the owner's request, chosen on the mockup "Famulus-Einrichtung in Schritten", claude.ai
-  artifact `BhZh9kh6ZaBWSaaX84Rxxi`):** With the defaults a new player sees only the journey
-  (`ownJourney`, on from the start since 2026-11-27, the owner's decision: it is the core), so the
-  window opens on a page that says what Famulus does, in the website's words, and walks through
-  the four main features that stay off by default. The rule for defaults stays as it is.
-  - **When:** until the player chooses (`FamulusDB.welcome`, account-wide) and only while none of
-    the four in `Welcome.FEATURES` (friends, sharing, rememberFellows, nearbyFriends) is on;
-    whoever switched one on never gets it. Closing (X, Escape) is no choice and starts it again
-    from the beginning. Opening the chronicle or finishing setup records the choice. An alias asked for from a
-    player's menu (`ns:EditAlias`) opens the aliases page instead, without choosing. Again from
-    "About" (row "Welcome", button "Show welcome page").
-  - **Opens by itself (since 2026-12-01, the owner's request):** three seconds after the first
-    login on an account (`ns:Fire("LOGIN", first)`, no `FamulusDB.seen` yet) the window opens on
-    the welcome page, once. A new guild member had waited for something to happen after
-    installing and never typed `/fam`, so sharing stayed off. Not in combat (then only the chat
-    line names `/fam`); a later login never opens it. Checked against the mock only.
-  - **Splash frame (`UI/Window/Splash.lua`, since 2026-12-02):** what has nothing to do with
-    features (the page over the window, its ground and sparks, the stage at the right, the
-    column's head, the rows, the foot) is `UI.Splash`, which the news page shares (see "What is
-    new"); the welcome page keeps its logic.
-  - **Look:** an opaque page of its own over the whole window (frame level +100, since 2026-12-07;
-    until then below the head, which kept logo and close), only Close above it (+110); the search's title is hidden
-    (`window.area`). It draws the window's ground itself (grain, dusk, sparks of its own; while it
-    is shown only they move). Three views:
-    - **Start (built like a step since 2026-12-01, the owner's choice "C" on the mockup
-      "Famulus Willkommen Layout", claude.ai artifact `FHFQ4iiSzEtVxZwRaXYwCs`: with the row
-      for the look the page, until then one centred stack, had grown too full):** at the left,
-      as wide as a step's text, the logo with glow beside "Welcome to Famulus", the website's
-      title ("For everyone you play with."), a lead of its own since 2026-12-01 (one sentence
-      on why to use Famulus, the owner's choice; the website keeps its longer one) and the website's four parts as rows
-      one below the other (chronicle, fellows, live feed, aliases; "Already on" on
-      what runs). Pointing at a row (or clicking it) chooses it: it lies on a card with the
-      accent mark, as an entry of a settings tab, and the stage at the right shows its picture
-      (`book`, `campfire`, `feed`, `chat`; the chronicle at first). Start and step share the
-      one stage (`page.stage`), placed by each. Below the picture one row to choose the look
-      (a chip per skin the client can draw, the owner's choice "B" on the mockup
-      "Famulus Willkommen Aussehen", claude.ai artifact `FDV1DewJ2VVGQHjEaBacKe`, 2026-12-01)
-      and beside it the colour scheme as swatches (`UI.Swatches`, the owner's request,
-      2026-11-27), the scheme only in a look without colours of its own, on a second line
-      where both do not fit under the picture (French); the window follows at once. The footer
-      offers "Open chronicle" and "Set up social features". Beside them are the effective states of
-      sharing through Famulus and of party chat announcements. Opening the chronicle keeps all settings.
-    - **A step** per feature in `Welcome.STEPS` the client can run, five: the four and, after
-      sharing, the live feed with the reactions (the owner's request after the first look in game,
-      2026-11-27). "Step 2 of 5" with a bar per step, the area, the
-      feature's name (since 2026-11-27 in the owner's wording "Record my fellows", German
-      "Gefährten aufzeichnen", and "Nearby", German "In der Nähe"), "Only for you" or, for
-      sharing, "Goes to friends and guild members who use Famulus" (`shareInk`), a lead and two points (`ui_welcome_<id>_lede`, `_p1_t`, `_p1`,
-      `_p2_t`, `_p2`), and the one option worth deciding at once (`option` in `Welcome.STEPS`,
-      `owner` if it belongs to another feature: the reactions are sharing's, with a shorter text
-      of their own here, `desc`; friends and guild
-      only, include the guild) as a row with its switch, which works
-      at once; pointing at it focuses the picture. On the right the feature's picture from the
-      settings (`feature.preview`, `UI.Previews`) on a larger stage (340 high), lit
-      (`stage.lit`): it shows the feature as if it were on. At the foot "Back", "Skip" and "Switch
-      on and continue" (on the last "Switch on and finish"). A step that is on already says
-      "Continue" and "Switch off and continue" instead (the owner found no way to skip sharing
-      when it was on): skipping always leaves the feature off. "On" is whether it runs
-      (`feature.enabled`), as the buttons act on: with its own switch on but its area's off it is
-      offered to be switched on. Sharing comes first. Its buttons name the sharing decision,
-      with the recipients, past milestones and character stats beside them. Declining a paused
-      sharing preference also clears its saved switch so another step cannot resume it.
-      A step that would resume saved party chat announcements mentions this before the click.
-      The feed step identifies the recipient of reactions when sharing is active. With sharing
-      off, it explains the dependency and disables the reaction control.
-    - **End:** "All done.", what runs now in two columns (the journey "From the start", the steps,
-      skipped ones marked, the aliases "Already running"), "Get started" (German "Jetzt loslegen", the owner's wording; it opens the chronicle), "Back".
-  - **Switching:** a step switches its feature and the master switch of its area on at once
-    (`Welcome.Enable`). One chat line (`msg_welcome_on`) says how many (what a step
-    switched on and a later one off again is not counted, and closing the page starts the count
-    anew), and the end opens Chronicle › Everyone. An empty book says "Your chronicle is running" (`c_empty_on`).
-  - Rejected on the first mockup ("Famulus-Willkommensseite", claude.ai artifact
-    `4QWBiRsCVYusMxfEbDAmn8`): the three areas as cards with every switch, and one question "with
-    friends / only for me / decide myself". Replaced on 2026-11-27: the one big button with a list
-    "What exactly?" and "Choose myself".
-  - The start seen in game in English, Modern and Forever bronze (2026-12-01, the screenshot
-    `welcome` on the website, CurseForge and Wago). Open in game: how the pictures look on the
-    larger stage (the book and the tiles are made smaller to fit only when needed, the sharing
-    scene centres itself in the height), whether the text column fits in French (the mock says the
-    tallest step ended at 480 of 568 before the page grew by the head, 76, and its column moved down by 36), whether dragging the page moves the window.
+- **Setup (UI/Window/Welcome.lua, phase 7.2, 2026-12-16).** The existing
+  account flag FamulusDB.welcome records completion or choosing the shortcut.
+  On a first login Setup opens after three seconds outside combat. Until a
+  decision it opens with the window unless friends, rememberFellows or
+  nearbyFriends is already enabled. Requests for an alias or news take
+  precedence. Reopen it from About. Closing restarts at the introduction
+  without undoing switch changes. Hiding UIParent pauses the effects.
+  - The introduction shows the five areas in sidebar order, live Chronicle
+    sharing and party chat states, the default sharing audience, skin and
+    colour choices. Hovering a row changes the preview. The shortcut keeps
+    the current choices and names defaults only for unchanged social settings.
+  - Each area has one page. The icon strip jumps directly between them.
+    Navigation alone never changes a setting. Area switches preserve paused
+    preferences. Readiness and Exchange have a combined switch for the feature
+    and its category. Readiness points back to Chronicle if sharing is off.
+    Exchange works independently. The final rows reopen the respective areas
+    of Setup and show effective states. Finishing opens the Chronicle.
+  - Setup and News use the same compass, header wash and detail layout.
+    Only visited steps are tinted. The progress strip links adjacent visits.
+    Readiness and Exchange explain two uses and what switching off does.
+    The audience block sits below the preview choices. The final overview
+    includes separate badges for sharing and party chat under Chronicle.
+    Its logo sparks replace the header sparks and respect the effects switch.
+    Closing clears the visited steps and stops both animation layers.
+  - Setup and News each build preview scenes on first use. Setup displays
+    the chronicle or feed, fellows or nearby players, local sample plans with
+    interest buttons, the guild board or stock tooltip, and chat or player
+    tooltip aliases. Samples never publish a plan or a post. The fade stops
+    on hide. All five offered languages, both font families, five schemes and
+    the bronze skin have mock coverage. Verify real text metrics and input
+    behaviour in game.
 - **What is new (`Core/NewsService.lua`, since 2026-11-28, the owner's request):** no window
   after an update (most addons open one at login, and several updated at once pile up). Instead:
   - **Once per account a card in the live feed**, eight seconds after login (not under the
@@ -190,32 +146,39 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     release is newer than its own alphas and betas (`NewsService.IsNewer`); a reported alpha,
     beta or `dev` is never announced, and a player on `dev` gets no card. The card: the logo,
     "Famulus 0.5.0", "A newer version is out", the installed version and where to get it
-    ("You have 0.4.0. Get it from CurseForge or Wago"), without a button (since 2026-12-02,
+    ("You have 0.4.0. Get it from CurseForge"), without a button (since 2026-12-02,
     when the rows "Updates" and "Idea" left About at the owner's request; until then its button
-    opened About, whose row "Updates" named CurseForge and Wago). The chat line at login still
+    opened About, whose row "Updates" named CurseForge). The chat line at login still
     names the newer release (`msg_login_newer`). No restart notice: `/reload` is enough (docs/testing.md).
   - **Until the news is seen**, a glowing dot on the minimap button (with a line in its tooltip)
-    and on "About" in the sidebar (`page.dot`). Seen means: the news page was in front of the
+    and on "What's new" in the sidebar (`page.dot`). Seen means: the news page was in front of the
     player (`ns:ShowNews` calls `NewsService.MarkRead`, signal `NEWS_READ`); until 2026-12-02
     About itself, which showed the news.
-  - **The news page (`UI/Window/NewsPage.lua`, since 2026-12-02, the owner's request: a proper
-    update screen in the welcome page's style; approach A of the spec
-    `docs/superpowers/specs/2026-12-02-update-screen-design.md`):** over the window on the splash
-    frame, like the welcome page: "NEW IN v0.6.0" (the version as the website names it), "What changed", a lede, a row per piece of news
-    with its icon lit, its kind as a pill ("New", "Improved", "Fixed": `kind` in
-    `NewsService.ITEMS`, `ui_news_kind_<kind>`), its title and a short line (`ui_news_<n>_s`), to
-    skim (the owner after the first look in game, 2026-12-02: the whole texts under the titles
-    were too long). A click chooses one (pointing does not); at the right its picture
-    (`preview`, `focus`) with the whole text (`ui_news_<n>`) below it, or without a picture its
-    title and text in the picture's place. One button at the foot, "Got it", leaves the window on the page it
-    showed. **Never opens by itself** (the owner: too many addons update at once, players click
-    everything away); only the news card's button and the row under About open it, and it marks
-    the news read. Closing
-    the window ends it; the next opening shows the window (or the welcome page, if still wanted).
-    Checked against the mock only, not yet seen in game.
-  - **Again from About (since 2026-12-02, the owner's request):** a row "What's new" ("See
-    what's new in Famulus v0.6.0.") with the button "Show what's new" (`about_news`), as the row
-    "Welcome" opens the welcome page.
+  - **Release news (1.0.0, Phase 7.1)**. A live-feed card and the sidebar open
+    `UI/Window/NewsPage.lua` on demand. The page uses the Welcome splash
+    layout. Release news pairs a larger heading with the About compass engraving.
+    Five extra sparks follow the window's particle setting and visibility.
+    The release opens with two starred highlights followed by three shorter
+    entries. A story click fades the preview in over 160 ms unless the skin
+    requests stillness. Closing or refreshing cancels the transition.
+    All preview grounds share a one-pixel accent edge. News and Setup share the same
+    quest and dungeon cards with localized role icons and a local interest button.
+    The category and optional disabled notice sit above the story title.
+    The footer centres two localized lines between the actions. When all stories have the same kind the pills disappear.
+    A click updates only the selected story and its action. The content model
+    refreshes on language, font or theme changes. Without a preview the title
+    and description occupy the top of the right column.
+    `UI/Previews/News.lua` builds the sample board, stock tooltip and interactive
+    window preview on first use. Both sample Wool Cloth rows, the blacksmithing
+    plans request and the stock count have tooltips. The layout example follows the selected theme. These use sample people and local colour
+    tokens. Previewing a scheme never writes to the profile. The other two
+    stories reuse the Readiness and area scenes.
+    Dismissal returns to the previous view. Optional destinations use existing
+    navigation. A disabled feature leads to its switch without enabling it.
+    Closing resets the selection and preview. No automatic opening on login.
+    Checked against the mock. Verify the packaged version in the client.
+  - **Replay:** The sidebar shortcut and its search result open the same overlay.
+    Before 1.0.0, About held the replay action.
     From 2026-11-28 to 2026-12-02 About showed the news itself, as a card at its top
     (`UI.NewsCard` in `UI/Window/News.lua`, the owner's choice B on the mockup "Famulus:
     Neuigkeiten auf „Über“", claude.ai artifact `3nybWdTPGmUZpyvd9jANag`); git has it. The texts (`ui_news_<n>_t`,
@@ -348,7 +311,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   accent, a recessed line and a fine inner highlight. A mouse-transparent frame above
   the grain holds the trim and four reflections of the same split-flame bracket
   (`corner.tga`, generated by `tools/make_media.py`). Each 32-unit corner casts a small
-  shadow. The close button sits 24 units from the right edge to clear the ornament.
+  shadow. The frameless close icon sits 24 units from the right edge to clear the ornament.
   The skin draws the top highlight on card surfaces, including their hidden state.
   Checked against the mock only. From 2026-11-25 to 2026-11-30 the lines were a
   little darker than the grounds (`cardBorder` 0.074, `controlBorder` 0.105, `fieldBorder`
@@ -530,9 +493,9 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   dividers without inner shadows. The modern window shadow uses
   40% opacity and active elements use a 25% glow.
   `tools/make_media.py` draws eight engravings in `headers.tga`. Keep the cells
-  in sync with `HEADER_ART` in `Window/Options.lua`. One texture changes its crop
-  by page, keeping the feature motif in local settings. Search and About have
-  shorter headers. The art dims for long descriptions and Reset.
+  in sync with `HEADER_ART` in `Window/Shared.lua`. One texture changes its crop
+  by page, keeping the feature motif in local settings. About and news use the same 104-unit compass as the feature engravings.
+  Search keeps its shorter header. The art dims for long descriptions and Reset.
   The bronze skin clears these effects. The main window has ten extra moving
   sparks and thirteen still points of light near the engraving. Both use
   `ember.tga` and the same Appearance switch. Only moving sparks use animation

@@ -110,7 +110,17 @@ local function RefreshNav(only)
     local searching = O.searchText ~= ""
     if only then return RefreshButton(only, searching) end
     for _, id in ipairs(pageOrder) do RefreshButton(id, searching) end
-    O.window.tagline:SetText(L.ui_tagline)
+end
+
+function O.LayoutBrand()
+    local window = O.window
+    window.tagline:SetText(L.ui_tagline)
+    local width = math.max(UI.TextWidth(window.wordmark), UI.TextWidth(window.tagline))
+    local height = window.wordmark:GetStringHeight() + UI.space.text + window.tagline:GetStringHeight()
+    window.logo:SetPoint("LEFT", window.sidebar, "TOPLEFT", math.floor((SIDEBAR - window.logo:GetWidth() - 10 - width) / 2 + 0.5),
+        -math.floor((HEAD + UI.space.panel) / 2))
+    window.wordmark:SetPoint("TOPLEFT", window.logo, "RIGHT", 10, math.floor(height / 2))
+    if window.linkDialog and window.linkDialog:IsShown() then window.linkDialog:Refresh() end
 end
 
 -- The page heading and its navigation card use the same inset and icon crop.
@@ -214,6 +224,95 @@ local function Ground(left, top, right, bottom)
     return piece
 end
 
+-- Links are copied by the player. Keep the dialog inside the scaled window.
+local function ShowDiscord()
+    local window = O.window
+    local dialog = window.linkDialog
+    if not dialog then
+        local url = "https://discord.gg/DXddEabwPY"
+        dialog = CreateFrame("Frame", nil, window)
+        window.linkDialog = dialog
+        dialog:SetAllPoints(window)
+        dialog:SetFrameStrata("DIALOG")
+        dialog:EnableMouse(true)
+        dialog:EnableMouseWheel(true)
+        UI.Rect(dialog, "dusk")
+        local panel = CreateFrame("Frame", nil, dialog)
+        panel:SetPoint("CENTER")
+        panel:SetWidth(420)
+        UI.Surface(panel, "window", { border = "windowBorder" })
+        local icon = UI.Icon(panel, "discord", 22, "discord")
+        dialog.icon = icon
+        icon:SetPoint("TOPLEFT", 24, -22)
+        local title = UI.Text(panel, UI.fontSize.detailTitle, "text", "heading")
+        title:SetPoint("LEFT", icon, "RIGHT", UI.iconGap, 0)
+        dialog.title = title
+        local hint = UI.Text(panel, UI.fontSize.body, "textDim")
+        hint:SetPoint("TOPLEFT", 24, -58)
+        hint:SetWidth(372)
+        hint:SetSpacing(3)
+        local field = UI.Input(panel, #url)
+        field:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -16)
+        field:SetWidth(372)
+        local edit = field.edit
+        dialog.edit = edit
+        local function Close() dialog:Hide() end
+        dialog.close = UI.CloseButton(panel, Close, 26, -18, -18)
+        edit:SetScript("OnEscapePressed", Close)
+        edit:SetScript("OnEnterPressed", Close)
+        edit:HookScript("OnTextChanged", function(self, typed)
+            if typed then
+                self:SetText(url)
+                self:HighlightText()
+            end
+        end)
+        edit:HookScript("OnMouseUp", function(self) self:HighlightText() end)
+        dialog:SetScript("OnHide", function() edit:ClearFocus() end)
+        function dialog:Refresh()
+            title:SetText(L.ui_discord_title)
+            hint:SetText(L.ui_discord_desc)
+            panel:SetHeight(58 + hint:GetStringHeight() + 16 + field:GetHeight() + 24)
+        end
+        edit:SetText(url)
+    end
+    dialog:Refresh()
+    dialog:Show()
+    dialog.edit:SetFocus()
+    dialog.edit:HighlightText()
+end
+
+local function Footer(sidebar)
+    local version = UI.Text(sidebar, UI.fontSize.caption, "textMuted", "medium")
+    version:SetPoint("LEFT", sidebar, "BOTTOMLEFT", UI.space.panel, 26)
+    version:SetText(ns.version == "dev" and "dev" or "v" .. ns.version)
+    sidebar.version = version
+    local discord = CreateFrame("Button", nil, sidebar)
+    sidebar.discord = discord
+    discord:SetPoint("RIGHT", sidebar, "BOTTOMRIGHT", -UI.space.panel, 26)
+    discord:SetSize(32, 32)
+    local icon = UI.Icon(discord, "discord", UI.iconSize.action, "accent")
+    discord.icon = icon
+    icon:SetPoint("CENTER")
+    local function Rest()
+        UI.Tint(icon, "accent")
+        UI.HideTip(discord)
+    end
+    discord:SetScript("OnEnter", function()
+        UI.Tint(icon, "accent2")
+        UI.ShowTip(discord, nil, L.ui_discord_title)
+    end)
+    discord:SetScript("OnLeave", Rest)
+    discord:SetScript("OnHide", Rest)
+    discord:SetScript("OnClick", function()
+        Rest()
+        ShowDiscord()
+    end)
+    local line = UI.Line(sidebar, "mainDivider")
+    line:SetPoint("BOTTOMLEFT", UI.space.panel, 52)
+    line:SetPoint("BOTTOMRIGHT", -UI.space.panel, 52)
+    return 52 + UI.space.action
+end
+
 local function BuildSidebar()
     local sidebar = CreateFrame("Frame", nil, O.window)
     sidebar:SetPoint("TOPLEFT")
@@ -252,17 +351,17 @@ local function BuildSidebar()
     -- Logo: the flame, at the sidebar's top. It is a picture with
     -- its own colours and glow and looks the same in every scheme.
     local logo = CreateFrame("Frame", nil, O.window)
-    logo:SetSize(40, 40)
-    logo:SetPoint("TOPLEFT", UI.space.panel, -(HEAD - 40) / 2)
+    logo:SetSize(44, 44)
+    O.window.logo = logo
     local picture = logo:CreateTexture(nil, "ARTWORK")
     picture:SetTexture(UI.media.logo)
     picture:SetAllPoints(logo)
 
     local wordmark = UI.Text(logo, UI.fontSize.wordmark, "text", "heading")
-    wordmark:SetPoint("TOPLEFT", logo, "TOPRIGHT", 8, 0)
+    O.window.wordmark = wordmark
     wordmark:SetText("Famulus")
 
-    O.window.tagline = UI.Text(logo, UI.fontSize.caption, "textMuted")
+    O.window.tagline = UI.Text(logo, UI.fontSize.tagline, "textMuted")
     O.window.tagline:SetPoint("TOPLEFT", wordmark, "BOTTOMLEFT", 0, -UI.space.text)
 
     -- The search at the top; below it the main features, the addon's own
@@ -277,7 +376,7 @@ local function BuildSidebar()
     O.window.search:SetPoint("TOPLEFT", UI.space.panel, -HEAD - UI.space.panel)
     O.window.search:SetPoint("TOPRIGHT", -UI.space.panel, -HEAD - UI.space.panel)
 
-    local top, bottom = HEAD + 2 * UI.space.panel + O.window.search:GetHeight(), UI.space.card
+    local top, bottom = HEAD + 2 * UI.space.panel + O.window.search:GetHeight(), Footer(sidebar)
     for index = #pageOrder, 1, -1 do
         local page = pages[pageOrder[index]]
         local button = CreateNavButton(sidebar, page)

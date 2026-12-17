@@ -72,15 +72,19 @@ local function Rewards(items)
     end
 end
 
+-- Fictional demo rows have no quest log entry. Never query the client for them.
+local sample = { objectives = {}, rewards = {}, choices = {} }
+
 function UI.ShowQuestTip(line)
-    if not line.questID then return end
-    local data = ns.ReadinessQuestService.Details(line.questID)
+    if not line.questID and not line.demoQuest then return end
+    local data = line.demoQuest and sample or ns.ReadinessQuestService.Details(line.questID)
     tip = tip or CreateTip()
     tip.owner, tip.used, tip.y = line, 0, PAD
     local scale = line:GetEffectiveScale() / UIParent:GetEffectiveScale()
     tip:SetScale(scale)
     Add(line.label:GetText(), UI.fontSize.featuredTitle, "title", "medium", 0)
-    if data.summary then Add(data.summary, UI.fontSize.body, "textDim", "regular", GAP) end
+    local summary = line.demoQuest and ns.L.ui_quest_demo or data.summary
+    if summary then Add(summary, UI.fontSize.body, "textDim", "regular", GAP) end
     if #data.objectives > 0 then
         Add(ns.L.ui_quest_objectives, UI.fontSize.section, "accent", "semibold", 14)
         for _, task in ipairs(data.objectives) do

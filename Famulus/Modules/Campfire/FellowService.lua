@@ -613,6 +613,15 @@ local function DemoGuid(index)
     return ("Player-0-FAMDEMO%02d"):format(index)
 end
 
+function FellowService.DemoFriends(visit)
+    for i in ipairs(FellowService.DEMO_EXCHANGE.posts) do
+        local person = FellowService.SamplePerson(i)
+        visit({ name = person.name, guid = DemoGuid(i), level = person.level, area = person.zone,
+            className = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[person.class],
+            connected = not FellowService.DEMO_EXCHANGE.offline[i] })
+    end
+end
+
 function FellowService.ClearDemo()
     local fellows = Store()
     local removed = 0

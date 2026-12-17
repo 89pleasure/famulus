@@ -30,27 +30,80 @@ function Service.Contains(list, id)
     end
 end
 
-function Service.Suggestions(own)
+function Service.Supported(skill)
+    for _, value in pairs(Service.recipeSkills) do
+        if value == skill then return true end
+    end
+    return false
+end
+
+function Service.AvailableRecipes(own, professions)
     local result = {}
-    for _, profession in ipairs(ns.ProfessionService.List()) do
-        local bands = Service.materials[profession.skill]
+    for _, profession in ipairs(professions) do
+        local skill = profession.skill
+        if profession.rank > 0 and Service.Supported(skill) and not Service.Contains(result, skill)
+            and not (own.recipes and Service.Contains(own.recipes, skill)) then
+            result[#result + 1] = skill
+        end
+    end
+    table.sort(result)
+    return result
+end
+
+-- Negative keys exist only in the view and its lookups, never in item API calls or posts.
+function Service.RecipeItem(skill)
+    local name = ns.L["ui_exchange_recipe_" .. skill]
+    return { id = -skill, skill = skill, name = name, sort = ns.Lower(name),
+        icon = "Interface\\Icons\\INV_Scroll_03" }
+end
+
+local classified, unresolved = {}, {}
+function Service.RecipeLoaded(id)
+    if unresolved[id] then
+        unresolved[id] = nil
+        Service.InventoryChanged()
+        return true
+    end
+end
+function Service.RecipeSkill(id)
+    if classified[id] == nil then
+        local found, _, _, _, _, class, sub = C_Item.GetItemInfoInstant(id)
+        if ns.IsSecret(found) or ns.IsSecret(class) or ns.IsSecret(sub)
+            or found ~= id or type(class) ~= "number" or type(sub) ~= "number" then
+            unresolved[id] = true
+            return
+        end
+        unresolved[id] = nil
+        classified[id] = class == 9 and Service.recipeSkills[sub] or false
+    end
+    return classified[id] or nil
+end
+
+function Service.Suggestions(own, professions)
+    professions = professions or ns.ProfessionService.List()
+    local result, seen = {}, {}
+    local available = Service.AvailableRecipes(own, professions)
+    for _, profession in ipairs(professions) do
+        local skill, ids = profession.skill, {}
+        local bands = Service.materials[skill]
+        if Service.Contains(available, skill) then ids[1] = -skill end
         if bands then
             for i = #bands, 1, -1 do
                 local row = bands[i]
                 if profession.rank >= row[1] then
-                    local ids = {}
                     for j = 2, #row do
                         local id = row[j]
                         if not Service.Contains(own[1], id) and not Service.Contains(own[2], id) then
                             ids[#ids + 1] = id
                         end
                     end
-                    if #ids > 0 then
-                        result[#result + 1] = { profession = profession, ids = ids }
-                    end
                     break
                 end
             end
+        end
+        if #ids > 0 and not seen[skill] then
+            result[#result + 1] = { profession = profession, ids = ids }
+            seen[skill] = true
         end
     end
     return result
@@ -123,16 +176,124 @@ local function ItemCounts(id)
     return { total = total, bags = carried, bank = total - carried }
 end
 
+-- The badge is reused across renders, but only until the first relevant
+-- record expires. Recheck on access without scheduling any idle work.
+local expiry
+local Sync = ns.RecipeSyncService
+local function Record(post, skill, now)
+    local record = Sync.Record(post, skill, now)
+    if record then
+        local deadline = math.ceil(record.revision / 1000) + 86400
+        if not expiry or deadline < expiry then expiry = deadline end
+    end
+    return record
+end
+
+-- Discover IDs on demand. Retain observed IDs and invalidate totals on inventory changes.
+local observed, totals = {}
+function Service.InventoryChanged(reset)
+    totals = nil
+    if reset then observed, classified, unresolved, expiry = {}, {}, {}, nil end
+end
+
+local function Scan(bag)
+    local slots = C_Container.GetContainerNumSlots(bag)
+    if ns.IsSecret(slots) or type(slots) ~= "number" then return end
+    for slot = 1, slots do
+        local id = C_Container.GetContainerItemID(bag, slot)
+        if not ns.IsSecret(id) and type(id) == "number" then
+            observed[id] = Service.RecipeSkill(id)
+        end
+    end
+end
+
+local function RecipeCounts(skill, record)
+    if not totals then
+        totals = {}
+        local index = Enum and Enum.BagIndex
+        if C_Item.GetItemCount and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID then
+            for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or (index and index.ReagentBag) or 5 do Scan(bag) end
+            if index and index.CharacterBankTab_1 and index.CharacterBankTab_9 then
+                for bag = index.CharacterBankTab_1, index.CharacterBankTab_9 do Scan(bag) end
+            end
+        end
+        for id, profession in pairs(observed) do
+            local stock = ItemCounts(id)
+            if stock then
+                local sum = totals[profession] or { bags = 0, bank = 0, total = 0, items = {} }
+                sum.items[id] = stock
+                sum.bags, sum.bank = sum.bags + stock.bags, sum.bank + stock.bank
+                sum.total = sum.total + stock.total
+                totals[profession] = sum
+            end
+        end
+    end
+    local total = totals[skill]
+    if not total or not record then return total end
+    -- A new mask replaces its record. Old entries disappear with the old
+    -- record, and inventory changes discard the whole per-skill cache.
+    total.filtered = total.filtered or setmetatable({}, { __mode = "k" })
+    if total.filtered[record] ~= nil then return total.filtered[record] or nil end
+    local bags, bank = total.bags, total.bank
+    for id, stock in pairs(total.items) do
+        if Sync.Contains(record, skill, id) then
+            bags, bank = bags - stock.bags, bank - stock.bank
+        end
+    end
+    local result = bags + bank > 0 and { bags = bags, bank = bank, total = bags + bank }
+    total.filtered[record] = result
+    return result or nil
+end
+
 local function StockLookup()
+    if ns.demoMode then
+        local stock = ns.FellowService.DEMO_STOCK
+        return function(id) return stock[id] end
+    end
     local counts = {}
-    return function(id)
+    return function(id, record)
+        if id < 0 then return RecipeCounts(-id, record) end
         if counts[id] == nil then counts[id] = ItemCounts(id) or false end
         return counts[id] or nil
     end
 end
 
-local function CanHelp(data, id, stock)
-    return Service.Contains(data.own[2], id) or stock(id)
+-- Exact offers are shared. A category match depends on the individual requester.
+local function HelpLookup(data, stock, countOnly, now)
+    local offers = {}
+    return function(id, post)
+        local offered, record
+        if id < 0 then
+            if post.knowledge then
+                now = now or GetServerTime()
+                record = Record(post, -id, now)
+            end
+            if not offers[id] then
+                local list = {}
+                for _, item in ipairs(data.own[2]) do
+                    if Service.RecipeSkill(item) == -id then list[#list + 1] = item end
+                end
+                offers[id] = list
+            end
+            offered = false
+            for _, item in ipairs(offers[id]) do
+                if not Sync.Contains(record, -id, item) then
+                    offered = true
+                    break
+                end
+            end
+        else
+            if offers[id] == nil then offers[id] = Service.Contains(data.own[2], id) ~= nil end
+            offered = offers[id]
+        end
+        if countOnly and offered then return true end
+        local owned = stock(id, record)
+        return offered or owned, offered, owned
+    end
+end
+
+function Service.RequestKey(post, i)
+    return post[1][i] or -post.recipes[i - #post[1]]
 end
 
 -- Count each person once, without resolving item names or requesting icons.
@@ -143,14 +304,17 @@ end)
 function Service.HelpCount()
     local exchange = ns.features.exchange
     if not exchange.enabled then return 0 end
+    local now = expiry and GetServerTime()
+    if expiry and now >= expiry then helpCount, expiry = nil, nil end
     if helpCount then return helpCount end
     local data, members = exchange.View()
     if not data then return 0 end
-    local stock, count = StockLookup(), 0
+    local CanHelp, count = HelpLookup(data, StockLookup(), true, now), 0
     for key, post in pairs(data.posts) do
         if members[key] then
-            for _, id in ipairs(post[1]) do
-                if CanHelp(data, id, stock) then
+            local ids = post[1]
+            for i = 1, #ids + (post.recipes and #post.recipes or 0) do
+                if CanHelp(Service.RequestKey(post, i), post) then
                     count = count + 1
                     break
                 end
@@ -165,8 +329,24 @@ function Service.Model(data, members, filter, search, updateBadge)
     local cards, items = {}, {}
     local loading, failed = false, false
     local Stock = StockLookup()
+    local CanHelp = HelpLookup(data, Stock)
+    local wanted, professions = {}, nil
+    local function Requested(id)
+        if wanted[id] == nil then
+            local match = Service.Contains(data.own[1], id) ~= nil
+            if not match and data.own.recipes and #data.own.recipes > 0 then
+                local skill = Service.RecipeSkill(id)
+                if skill and Service.Contains(data.own.recipes, skill) then
+                    professions = professions or ns.ProfessionService.List()
+                    match = not ns.RecipeService.Known(skill, id, professions)
+                end
+            end
+            wanted[id] = match
+        end
+        return wanted[id]
+    end
     local function Item(id)
-        if not items[id] then items[id] = Resolve(id) end
+        if not items[id] then items[id] = id < 0 and Service.RecipeItem(-id) or Resolve(id) end
         return items[id]
     end
     local query = ns.Lower(search or "")
@@ -198,22 +378,29 @@ function Service.Model(data, members, filter, search, updateBadge)
             local card
             for side, ids in ipairs(post) do
                 local special = side == 1 and 5 or 4
-                for _, id in ipairs(ids) do
+                local extra = side == 1 and post.recipes and #post.recipes or 0
+                for i = 1, #ids + extra do
+                    local id = ids[i] or Service.RequestKey(post, i)
                     if Match(id) then
                         Count(1, key)
                         Count(side + 1, key)
-                        local relevant
+                        local relevant, offered, owned
                         if side == 1 then
-                            relevant = CanHelp(data, id, Stock)
+                            relevant, offered, owned = CanHelp(id, post)
                         else
-                            relevant = Service.Contains(data.own[1], id)
+                            relevant = Requested(id)
                         end
                         if relevant then Count(special, key) end
                         if filter == 1 or filter == side + 1 or (filter == special and relevant) then
                             card = card or { member = member, id = key, {}, {} }
-                            local item = Item(id)
+                            -- Never share mutable category badges between different members.
+                            local item = id < 0 and Service.RecipeItem(-id) or Item(id)
                             card[side][#card[side] + 1] = item
-                            if side == 1 then item.stock = Stock(id) end
+                            if side == 1 then
+                                item.stock, item.offeredByMe = owned, offered
+                            else
+                                item.requestedByMe = relevant
+                            end
                         end
                     end
                 end

@@ -122,7 +122,7 @@ local function CopyTable(source)
 end
 
 function ns:UsesCharacterProfile()
-    return FamulusCharDB ~= nil and FamulusCharDB.useCharacter == true
+    return ns.character ~= nil and ns.character.useCharacter == true
 end
 
 function ns:SetUseCharacterProfile(enabled)
@@ -131,14 +131,14 @@ function ns:SetUseCharacterProfile(enabled)
         return
     end
     if enabled then
-        if type(FamulusCharDB.profile) ~= "table" then
-            FamulusCharDB.profile = CopyTable(FamulusDB.profile)
+        if type(ns.character.profile) ~= "table" then
+            ns.character.profile = CopyTable(ns.global.profile)
         end
-        FamulusCharDB.useCharacter = true
-        profile = FamulusCharDB.profile
+        ns.character.useCharacter = true
+        profile = ns.character.profile
     else
-        FamulusCharDB.useCharacter = false
-        profile = FamulusDB.profile
+        ns.character.useCharacter = false
+        profile = ns.global.profile
     end
     self:Fire("PROFILE_CHANGED")
 end
@@ -207,6 +207,19 @@ local function RemoveExchangeView(db)
     if type(db.profile) == "table" then db.profile.exchangeView = nil end
 end
 
+-- Before 1.0, enabling sharing stored an explicit true. Remove redundant
+-- overrides so reset indicators agree with the new defaults in both profiles.
+local function SharingDefaults(db)
+    if type(db.profile) ~= "table" then return end
+    for _, id in ipairs({ "sharing", "readiness", "exchange" }) do
+        local options = db.profile[id]
+        if type(options) == "table" and options.enabled == true then
+            options.enabled = nil
+            if not next(options) then db.profile[id] = nil end
+        end
+    end
+end
+
 local MIGRATIONS = {
     -- 1: the journal left with the quality-of-life features (2026-11-23).
     { account = function(db) db.journal = nil end },
@@ -260,6 +273,17 @@ local MIGRATIONS = {
     { account = SplitCampfire, character = SplitCampfire },
     -- 8: the Exchange now always opens on the notice board.
     { account = RemoveExchangeView, character = RemoveExchangeView },
+    -- 9: sharing features default to on. Keep saved opt-outs and category switches.
+    { account = SharingDefaults, character = SharingDefaults },
+    -- 10: only plans with a known character can safely resume after an upgrade.
+    { account = function(db)
+        local plan = db.readiness
+        if type(plan) == "table" and type(plan.questOwner) == "string" and plan.questOwner ~= "" then
+            plan.owner, plan.questOwner = plan.questOwner, nil
+        else
+            db.readiness = nil
+        end
+    end },
 }
 ns.MIGRATIONS = MIGRATIONS
 ns.DATA_VERSION = #MIGRATIONS
@@ -283,6 +307,27 @@ function ns.MigrateSaved(saved, part)
 end
 
 local function InitDatabase()
+    -- Consume the one-shot request before any service sees the database.
+    -- The saved globals never point at temporary data, even during logout.
+    if type(FamulusCharDB) == "table" and FamulusCharDB.demoNext == true then
+        FamulusCharDB.demoNext = nil
+        ns.demoMode = true
+        local source = FamulusCharDB.useCharacter and FamulusCharDB.profile
+            or type(FamulusDB) == "table" and FamulusDB.profile
+        local general = type(source) == "table" and source.general
+        profile = {}
+        if type(general) == "table" then
+            local appearance = {}
+            for _, key in ipairs({ "language", "accent", "font", "windowScale" }) do
+                local value = general[key]
+                if type(value) == type(defaults.general[key]) then appearance[key] = value end
+            end
+            profile.general = appearance
+        end
+        ns.global = { dataVersion = ns.DATA_VERSION, profile = profile, seen = true, welcome = true }
+        ns.character = ns.MigrateSaved(nil, "character")
+        return
+    end
     FamulusDB = ns.MigrateSaved(FamulusDB, "account")
     if type(FamulusDB.profile) ~= "table" then
         FamulusDB.profile = {}
@@ -294,7 +339,7 @@ local function InitDatabase()
         FamulusCharDB.useCharacter = false
         profile = FamulusDB.profile
     end
-    ns.global = FamulusDB
+    ns.global, ns.character = FamulusDB, FamulusCharDB
 end
 
 local loader = {}

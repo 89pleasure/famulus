@@ -10,7 +10,7 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 
 ## Installation
 
-1. Get Famulus from CurseForge or Wago, or copy the `Famulus/` folder of this repository to
+1. Get Famulus from CurseForge, or copy the `Famulus/` folder of this repository to
    `World of Warcraft/_forever_/Interface/AddOns/`.
 2. Restart the game (a `/reload` may not pick up a new addon folder).
 3. `/fam` or `/famulus` opens the window, as do the minimap button and the addon menu at the minimap.
@@ -36,20 +36,21 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 | Area | Feature | Default |
 |---|---|---|
 | Chronicle | Record my journey | **on** |
-| Chronicle | Share events | off |
+| Chronicle | Share events | **on** |
 | Chronicle | Show events on screen | **on** |
 | Chronicle | Follow my friends (level-ups on your WoW friends list) | off |
 | Chronicle | Party chat announcements (challenges, cleared dungeons) | **on** |
 | Campfire | Record my fellows | off |
 | Campfire | Nearby (friends and guild in your zone; the Nearby tab) | off |
-| Readiness | Share plans (tell guildmates and WoW friends what you are up for) | off |
-| Exchange | Share requests and offers with your guild | off |
+| Readiness | Share plans (tell guildmates and WoW friends what you are up for) | **on** |
+| Exchange | Share requests and offers with your guild | **on** |
 | Aliases | In chat, in the tooltip, in the context menu | **on** |
 | Aliases | Characters of Battle.net friends | **on** |
 | Aliases | In Guildy (only when Guildy is loaded) | **on** |
 
-Your own journey is recorded from the start and stays with you. Everything else that listens to game
-events or sends messages to other players starts switched off, except the party chat lines. Each
+Sharing starts on, including for existing profiles without a saved off switch. Guildmates and
+mutual WoW friends using Famulus can receive earlier and new milestones, selected stats and saved
+plans. Exchange sends posted items to your guild. Bag and bank counts stay local. Each
 area has a master switch in its own Settings tab, marked with a gear on the right.
 The sidebar Settings page holds General, Appearance and Language & time.
 
@@ -105,7 +106,7 @@ in `AGENTS.md` (German).
 
 ## Releasing
 
-A tag builds the addon on GitHub and uploads it to CurseForge and Wago: `v1.2.3` as a release,
+A tag builds the addon on GitHub and uploads it to CurseForge: `v1.2.3` as a release,
 `v1.2.3-beta.1` as a beta, `v1.2.3-alpha.1` as an alpha. Other tags stop before the build; pushes
 and pull requests only run the tests. `CHANGELOG.md` needs a section `## 1.2.3` first.
 

@@ -89,6 +89,11 @@ else
     print("Run /fam test in the game, then /reload.")
 end
 
+if type(db.recipeProbes) == "table" and #db.recipeProbes > 0 then
+    print("Recipe diagnostics (oldest first):")
+    for _, line in ipairs(db.recipeProbes) do print(line) end
+end
+
 local log = db.devLog
 if type(log) == "table" and #log > 0 then
     print("")

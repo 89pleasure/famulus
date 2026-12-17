@@ -2,7 +2,6 @@
 -- Run from the repository root:  luajit tests/run.lua
 
 package.path = "tests/?.lua;" .. package.path
-local mock = require("wowmock")
 
 local passed, failed = 0, 0
 
@@ -14,6 +13,10 @@ local function check(condition, description)
         print("  FAIL: " .. description)
     end
 end
+
+print("Two guild clients")
+require("clients")(check)
+local mock = require("wowmock")
 
 local function section(title)
     print(title)
@@ -400,14 +403,28 @@ do
         local migrated = ns.MigrateSaved({ dataVersion = 7, profile = {
             exchangeView = { list = true }, exchange = { enabled = true },
         }, exchange = { own = { { 4306 }, {} } } }, part)
-        check(migrated.profile.exchangeView == nil and migrated.profile.exchange.enabled
+        check(migrated.profile.exchangeView == nil and migrated.profile.exchange == nil and ns:GetDefault("exchange", "enabled")
             and migrated.exchange.own[1][1] == 4306, "retiring the list preserves exchange data in " .. part)
         local paused = ns.MigrateSaved({ dataVersion = 6, profile = {
             categories = { campfire = false }, readiness = { enabled = true },
         } }, part).profile
         check(paused.categories.readiness == false and paused.categories.exchange == false
-            and paused.readiness.enabled, "splitting Campfire preserves paused choices in " .. part)
+            and paused.readiness == nil and ns:GetDefault("readiness", "enabled"),
+            "splitting Campfire preserves paused choices in " .. part)
+        local existing = ns.MigrateSaved({ dataVersion = 8, profile = {
+            sharing = { enabled = true, reactions = false }, readiness = { enabled = false },
+            exchange = { enabled = false }, categories = { chronicle = false },
+        } }, part).profile
+        check(existing.sharing.enabled == nil and existing.sharing.reactions == false
+            and existing.categories.chronicle == false and existing.readiness.enabled == false
+            and existing.exchange.enabled == false, "sharing defaults preserve stored opt-outs in " .. part)
     end
+    local oldPlan = { kinds = { "quest" }, questOwner = "Player-1-SELF", zone = 103, leftAt = time() }
+    local migratedPlan = ns.MigrateSaved({ dataVersion = 6, readiness = oldPlan }, "account").readiness
+    check(migratedPlan and migratedPlan.owner == "Player-1-SELF" and migratedPlan.zone == 103
+        and not migratedPlan.questOwner, "an older destination keeps its character and quest permissions")
+    check(not ns.MigrateSaved({ dataVersion = 6, readiness = { kinds = { "chat" } } }, "account").readiness,
+        "an older plan without a known character cannot transfer on upgrade")
     local newer = { dataVersion = ns.DATA_VERSION + 1, journal = { "kept" } }
     ns.MigrateSaved(newer, "account")
     check(newer.dataVersion == ns.DATA_VERSION + 1 and newer.journal ~= nil,
@@ -482,38 +499,66 @@ do
 end
 mock.Fire("PLAYER_LOGIN")
 check(FamulusDB.newcomer == true, "Famulus new on the account is remembered at the first login")
-FamulusDB.newcomer = nil -- announced in a test of its own (sharing, "joined")
+
 -- New on the account, the window opens by itself on the welcome page.
 check(FamulusOptionsFrame == nil, "the window is not built at login")
 mock.Advance(3)
 check(FamulusOptionsFrame ~= nil and FamulusOptionsFrame:IsShown() and ns.UI.Welcome.Wanted() and FamulusDB.welcome == nil,
     "a moment after the first login the window opens by itself on the welcome page")
+for _, frame in ipairs(mock.frames) do
+    if frame.setup and frame.step and frame.done then
+        check(frame.chronicle.label:GetText() == ns.L.ui_setup_defaults
+            and frame.notice:GetText() == ns.L.ui_setup_default_info
+            and frame.areas[3].pill:IsShown() and frame.areas[4].pill:IsShown(),
+            "a fresh account sees the sharing disclosure and the defaults shortcut")
+        break
+    end
+end
 FamulusOptionsFrame:Hide()
 mock.Advance(70) -- the fade and the wait for the fonts end
 
 do
     local active, total = ns:CountActiveFeatures()
     check(total == 14, "14 features registered (got " .. total .. ")")
-    check(active == 8, "8 features on by default (got " .. active .. ")")
+    check(active == 11, "11 features on by default (got " .. active .. ")")
 end
 for _, feature in ipairs(ns.featureList) do
-    -- The journey is the core and stays with the player; the rest that listens or sends waits for a choice.
+    -- The three sharing features start together on a fresh profile.
     local onByDefault = feature.id == "ownJourney" or feature.id == "liveFeed" or feature.id == "groupChat"
-        or feature.category == "aliases"
-    check(feature.enabled == onByDefault, "only the journey and the harmless features are on by default: " .. feature.id)
+        or feature.category == "aliases" or feature.id == "sharing" or feature.id == "readiness" or feature.id == "exchange"
+    check(feature.enabled == onByDefault, "expected startup state: " .. feature.id)
 end
--- With the defaults only the journey listens to the game, and the boss service
--- for it (outdoors: the two boss events; the change of zone the journey has too).
+do
+    local entries = ns.ChronicleService.Entries()
+    check(not FamulusDB.newcomer and #entries == 1 and entries[1].k == "joined",
+        "default sharing records a single newcomer entry on first login")
+    wipe(entries) -- The journey scenarios below start with an empty book.
+end
+check(next(FamulusDB.profile) == nil, "nothing is saved while everything is on default")
+check(mock.ActiveTimers() == 0 and mock.CountOnUpdateFrames() == 0, "default sharing settles without polling")
+do
+    local expected = { ENCOUNTER_END = true, BOSS_KILL = true }
+    for _, id in ipairs({ "ownJourney", "sharing", "readiness", "exchange" }) do
+        for event in pairs(ns.features[id].events) do expected[event] = true end
+    end
+    local count = 0
+    for _ in pairs(expected) do count = count + 1 end
+    check(ns:CountRegisteredEvents() == count, "default event budget with all sharing features")
+end
+-- Exercise the isolated features below with communication explicitly off.
+for _, id in ipairs({ "sharing", "readiness", "exchange" }) do
+    ns:SetOption(id, "enabled", false)
+    check(FamulusDB.profile[id].enabled == false and not ns.features[id].enabled, id .. " opt-out is saved")
+end
 local journeyEvents = 2
 for _ in pairs(ns.features.ownJourney.events) do
     journeyEvents = journeyEvents + 1
 end
 check(ns.features.ownJourney.events.ZONE_CHANGED_NEW_AREA and ns:CountRegisteredEvents() == journeyEvents,
-    "after login only the journey and its boss service listen to the game (got " .. ns:CountRegisteredEvents() .. ")")
+    "after switching off sharing only the journey and its boss service listen to the game (got " .. ns:CountRegisteredEvents() .. ")")
 check((mock.chat[#mock.chat - 1] or ""):find("/fam", 1, true) ~= nil, "first login prints the hint")
 check(lastChat():find(ns.version, 1, true) and lastChat():find("famulus.camp", 1, true),
     "every login prints the version and the website")
-check(next(FamulusDB.profile) == nil, "nothing is saved while everything is on default")
 check(mock.CountOnUpdateFrames() == 0, "no OnUpdate handler runs while idle (got " .. mock.CountOnUpdateFrames() .. ")")
 check(mock.ActiveTimers() == 0, "no timer runs while idle")
 check(mock.count("Settings.RegisterAddOnCategory") == 1, "entry in the game options is registered")
@@ -629,8 +674,11 @@ local aliasLines = {}
 GameTooltip.AddDoubleLine = function(_, left, right)
     aliasLines[#aliasLines + 1] = left .. "=" .. right
 end
-local unitHook = TooltipDataProcessor.postCalls[1]
-check(#TooltipDataProcessor.postCalls == 1 and unitHook.dataType == Enum.TooltipDataType.Unit, "one tooltip hook for units")
+local unitHook
+for _, hook in ipairs(TooltipDataProcessor.postCalls) do
+    if hook.dataType == Enum.TooltipDataType.Unit then unitHook = hook end
+end
+check(#TooltipDataProcessor.postCalls == 2 and unitHook, "unit and exchange tooltip hooks coexist")
 setState({ tooltipUnit = "mouseover", units = {
     mouseover = { name = "Jaina", surname = "Proudmoore", isPlayer = true },
     target = { name = "Thrall", isPlayer = false },
@@ -647,7 +695,7 @@ enable("tooltipAliases", false)
 unitHook.fn(GameTooltip, {})
 check(#aliasLines == 1, "switched off, the tooltip hook is silent")
 enable("tooltipAliases")
-check(#TooltipDataProcessor.postCalls == 1, "switching on again does not hook twice")
+check(#TooltipDataProcessor.postCalls == 2, "switching on again does not hook twice")
 
 -- Context menu
 local function menuTexts(entries)
@@ -867,29 +915,25 @@ end
 do
     local page = welcomePage()
     check(page ~= nil and page:IsShown() and page.start:IsShown() and not page.step:IsShown()
-        and page.title:GetText() == "For everyone you play with." and page.eyebrow:GetText() == "WELCOME TO FAMULUS",
+        and page.title:GetText() == ns.L.ui_welcome_title and page.eyebrow:GetText() == "FAMULUS SETUP",
         "with the defaults the window opens on the welcome page, in the website's words; the head keeps only logo, name and close")
-    local lit = {}
-    for index, row in ipairs(page.areas) do
-        lit[index] = row.pill:IsShown()
-    end
-    check(#page.areas == 4 and lit[1] and not lit[2] and lit[3] and lit[4],
-        "the website's four parts in a column; the journey, the live feed and the aliases run already")
+    check(#page.areas == 5 and page.areas[4].name:GetText() == ns.L.area_exchange
+        and page.areas[5].name:GetText() == ns.L.area_aliases, "setup introduces all five areas in sidebar order")
     check(page.stage:IsShown() and page.stage.current == "book" and page.stage.lit and page.areas[1].mark:IsShown()
         and not page.areas[2].mark:IsShown(), "beside them the chronicle's picture, its row chosen")
     mock.Click(page.areas[3])
-    check(page.stage.current == "feed" and page.areas[3].mark:IsShown() and not page.areas[1].mark:IsShown(),
+    check(page.stage.current == "setupPlans" and page.areas[3].mark:IsShown() and not page.areas[1].mark:IsShown(),
         "pointing at another part shows its picture")
     mock.Click(page.areas[1])
-    check(page.setup.label:GetText() == ns.L.ui_welcome_setup and page.chronicle.label:GetText() == "Open chronicle"
-        and page.channels:GetText() == "Famulus sharing: Off\nParty chat announcements: On",
+    check(page.setup.label:GetText() == ns.L.ui_welcome_setup and page.chronicle.label:GetText() == ns.L.ui_setup_keep
+        and page.channels:GetText() == "Chronicle sharing: Off\nParty chat announcements: On",
         "opening the book and setting up are separate; both channels give their actual state")
     ns:SetOption("groupChat", "enabled", false)
     mock.Advance(0.1)
-    check(page.channels:GetText() == "Famulus sharing: Off\nParty chat announcements: Off", "the open start follows a party chat change alone")
+    check(page.channels:GetText() == "Chronicle sharing: Off\nParty chat announcements: Off", "the open start follows a party chat change alone")
     ns:SetOption("sharing", "enabled", true)
     mock.Advance(0.1)
-    check(page.channels:GetText() == "Famulus sharing: On\nParty chat announcements: Off", "the two channels are independent")
+    check(page.channels:GetText() == "Chronicle sharing: On\nParty chat announcements: Off", "the two channels are independent")
     ns:SetOption("sharing", "enabled", false)
     ns:SetOption("groupChat", "enabled", true)
     page:Refresh()
@@ -922,12 +966,10 @@ do
     check(ns.UI.skin == "modern" and page.scheme:IsShown() and page.embers.playing and lookChips[1].on,
         "back to the window's own look: the scheme is offered again, the sparks rise")
     mock.Click(page.setup)
-    check(page.step:IsShown() and not page.start:IsShown() and page.count:GetText() == "Step 1 of 5"
-        and page.name:GetText() == ns.L.f_sharing and page.tag.text:GetText() == ns.L.ui_welcome_shares
-        and page.consent:IsVisible() and page.consent:GetText() == ns.L.ui_welcome_consent
-        and not page.option:IsShown() and page.stage:IsShown() and page.stage.current == "share"
-        and page.skip.label:GetText() == ns.L.ui_welcome_without_sharing and page.on.label:GetText() == ns.L.ui_welcome_share
-        and not ns.features.sharing.enabled, "setup explains what will be shared before it switches anything on")
+    check(page.step:IsShown() and not page.start:IsShown() and page.count:GetText() == "STEP 1 OF 5  ·  CHRONICLE"
+        and page.name:GetText() == ns.L.ui_setup_chronicle and page.audience:GetText() == ns.L.ui_welcome_shares
+        and page.stage.current == "book" and not ns.features.sharing.enabled,
+        "setup explains what will be shared before it switches anything on")
     SlashCmdList.FAMULUS("")
     check(not window:IsShown() and FamulusDB.welcome == nil and not page.embers.playing, "closing the window is no choice")
     SlashCmdList.FAMULUS("")
@@ -1333,7 +1375,7 @@ for _, language in ipairs({ "enUS", "esES", "frFR", "itIT", "deDE" }) do
             local title = id == "about" and ns.L.ui_about_title or ns.L[page]
             local cell = ({ chronicle = 0, aliases = 4, general = 5, about = 6 })[id]
             check(window.area.artCell == cell and window.area.art:IsShown()
-                and window.area.art:GetHeight() == (id == "about" and 68 or 104),
+                and window.area.art:GetHeight() == (ns.UI.Options.ART_SIZE),
                 "the header engraving fits " .. page .. " in " .. language)
             check(window.area.name:GetText() == title and window.area.desc:GetText() == ns.L["area_" .. id .. "_desc"]
                 and window.area.symbol:IsShown() == (id == "about" or id == "general"),
@@ -2105,6 +2147,7 @@ do
         end
         for _, name in ipairs({ "input", "inputCard" }) do contrast("inputHint", colors[name], name, 4.5) end
         contrast("accent", over(colors.accentSoft, over(colors.cardHover, colors.board)), "matched stock", 4.5)
+        check(colors.panoramaBottom[4] == 0.89, "roles share the dark title band across palettes")
         contrast("textMuted", colors.board, "out of reach", 4.5, ns.UI.disabledAlpha)
         contrast("listHeading", colors.window, "list header", 4.5)
         contrast("text", over(colors.hover, chip), "hovered chip", 4.5)
@@ -2303,6 +2346,7 @@ do -- The bronze look: the game's art, its colours and font, no effects; back wi
         and tabButton("Appearance").caption.mockPoint[2] == nil,
         "back to the window's own look: its fonts, its colours, the scheme and sparks offered, labels in the middle")
     check(trim:IsShown(), "the modern trim returns with its skin")
+    check(#closeButton.ground:Look().parts == 0, "the modern close icon has no surrounding frame")
     check(closeAt(-24, -(ns.UI.Options.TABS - 28) / 2, 28), "the close button clears the modern corner bracket")
 end
 
@@ -2319,7 +2363,7 @@ do
     check(window:IsShown() and page:IsShown() and sparkGroups() == 0 and page.embers.playing,
         "without a choice the window opens on the welcome page; only its own sparks move")
     enable("rememberFellows")
-    check(not Welcome.Wanted(), "whoever has one of the four on does not get it")
+    check(not Welcome.Wanted(), "whoever has one of the three on does not get it")
     enable("rememberFellows", false)
 
     -- An alias asked for from a player's menu wins; the page comes again later.
@@ -2341,69 +2385,8 @@ do
     SlashCmdList.FAMULUS("")
     check(page:IsShown() and not welcomePage(true):IsShown(), "and the welcome page comes again at the next opening")
 
-    -- Accept each step, then see what runs and open the chronicle.
+    -- Navigation and local previews leave the current choices alone.
     mock.reset()
-    mock.Click(page.setup)
-    for _, step in ipairs(Welcome.Steps()) do
-        check(page.current.id == step.id, "setup visits " .. step.id)
-        if step.id == "liveFeed" then
-            check(page.tag.text:GetText() == ns.L.ui_welcome_reactions_tag and page.option.toggle.on,
-                "reactions identify their recipient once sharing is active")
-            mock.Click(page.option)
-            mock.Advance(0.1)
-            check(not ns.features.sharing:Get("reactions") and not page.option.toggle.on and page.tag.text:GetText() == ns.L.ui_welcome_local,
-                "reactions can be turned off here and the recipient tag follows")
-            mock.Click(page.option)
-        end
-        mock.Click(page.on)
-    end
-    local running = true
-    for _, id in ipairs(Welcome.FEATURES) do
-        running = running and ns:GetOption(id, "enabled") == true and ns.features[id].enabled
-    end
-    check(running and ns.features.sharing.enabled, "the four accepted features run")
-    local function shownRows()
-        local list = {}
-        for _, row in ipairs(page.rows) do
-            if row:IsShown() then
-                list[#list + 1] = row
-            end
-        end
-        return list
-    end
-    local done = shownRows()
-    check(page.done:IsShown() and #done == 7 and done[1].name:GetText() == ns.L.f_ownJourney
-        and done[1].note:GetText() == "From the start" and done[2].name:GetText() == ns.L.f_sharing
-        and done[2].note:GetText() == "" and done[3].name:GetText() == ns.L.f_friends and done[4].name:GetText() == ns.L.f_liveFeed
-        and done[7].name:GetText() == "Aliases" and done[7].note:GetText() == "Already running",
-        "the end lists what runs now: the journey from the start, the steps, and the aliases that ran already")
-    local roomy = true
-    for _, row in ipairs(done) do
-        roomy = roomy and row.name:GetStringWidth() + row.note:GetStringWidth() + 64 <= row:GetWidth()
-    end
-    check(roomy, "every name fits beside its note")
-    mock.Click(page.open)
-    local lines = 0
-    for _, line in ipairs(mock.chat) do
-        lines = lines + (line:find("features switched on", 1, true) and 1 or 0)
-    end
-    check(lines == 1 and mock.chat[#mock.chat]:find("4 features switched on. You can change them under "
-        .. ns.UI.Colored("accent", "Settings") .. ".", 1, true) ~= nil,
-        "one line in the chat says how many, the path to the settings in the accent")
-    local rows = visibleRows()
-    check(not page:IsShown() and navButton("Chronicle").selected
-        and tabButton("Everyone") and tabButton("Everyone").selected
-        and #rows == 1 and rows[1].label:GetText() == "Your chronicle is running",
-        "then the chronicle opens; empty, it says that it is recording")
-    SlashCmdList.FAMULUS("")
-    SlashCmdList.FAMULUS("")
-    check(not page:IsShown(), "after the choice the window opens as usual")
-
-    -- "About" offers it again.
-    for _, id in ipairs(Welcome.FEATURES) do
-        enable(id, false)
-    end
-    FamulusDB.welcome = nil
     local function openAgain()
         mock.Click(navButton(ns.L.cat_about))
         for _, row in ipairs(visibleRows()) do
@@ -2413,166 +2396,194 @@ do
             end
         end
     end
-    local again = openAgain()
-    check(again ~= nil and again.label:GetText() == "Welcome" and again.action.label:GetText() == "Show welcome page"
-        and page:IsShown() and page.start:IsShown(), "\"About\" offers the welcome page again")
-
-    -- Step by step.
-    mock.reset()
-    mock.Click(page.setup)
-    mock.Click(page.skip)
-    check(not ns.features.sharing.enabled and page.count:GetText() == "Step 2 of 5" and page.name:GetText() == ns.L.f_friends
-        and page.tag.text:GetText() == ns.L.ui_welcome_local and not page.consent:IsShown(),
-        "continuing without sharing leads to the local friend feature")
-    mock.Click(page.on)
-    check(not ns.features.sharing.enabled and page.name:GetText() == ns.L.f_liveFeed and page.stage.current == "feed"
-        and page.option:IsShown() and page.option.name:GetText() == "Reactions" and not page.option.toggle.on
-        and page.option.desc:GetText() == ns.L.ui_welcome_reactions_off
-        and page.on.label:GetText() == "Continue" and page.skip.label:GetText() == "Switch off and continue",
-        "skipped stays off; the live feed is on already, with the reactions beside it")
-    mock.Click(page.option)
-    check(ns.features.sharing:Get("reactions") and not ns.features.sharing.enabled, "a disabled reaction choice leaves both preferences intact")
-    mock.Click(page.skip)
-    check(not ns.features.liveFeed.enabled and page.name:GetText() == ns.L.f_rememberFellows, "\"Switch off and continue\" switches it off")
-    mock.Click(page.back)
-    check(page.name:GetText() == ns.L.f_liveFeed and page.on.label:GetText() == "Switch on and continue"
-        and page.skip.label:GetText() == "Skip", "back goes one step back; off now, it can be switched on again")
-    mock.Click(page.on)
-    mock.Click(page.on)
-    check(ns.features.liveFeed.enabled and ns.features.rememberFellows.enabled and page.count:GetText() == "Step 5 of 5"
-        and page.on.label:GetText() == "Switch on and finish" and page.option.name:GetText() == "Include the guild",
-        "the last step finishes")
-    mock.Click(page.skip)
-    done = shownRows()
-    check(page.done:IsShown() and done[3].note:GetText() == "" and done[2].note:GetText() == "Skipped"
-        and done[4].note:GetText() == "" and done[6].note:GetText() == "Skipped" and not done[6].check:IsShown(),
-        "the end says what was skipped")
-    mock.Click(page.again)
-    check(page.count:GetText() == "Step 5 of 5", "back from the end is the last step")
-    mock.Click(page.skip)
-    mock.Click(page.open)
-    check(FamulusDB.welcome == true and ns.features.friends.enabled and ns.features.rememberFellows.enabled
-        and ns.features.liveFeed.enabled and not ns.features.sharing.enabled and not ns.features.nearbyFriends.enabled
-        and mock.chat[#mock.chat]:find("3 features switched on", 1, true) ~= nil and not page:IsShown(),
-        "finished: what was switched on runs, what was skipped does not, one line in the chat")
-
-    -- The campfire's tile says that it runs, as the others do.
-    openAgain()
-    check(page.start:IsShown() and page.areas[2].pill:IsShown(), "the campfire's row says so once one of its features runs")
-
-    -- The line at the end counts what the steps left switched on.
-    local function toTheEnd() -- From the feed on, keep what is running.
-        mock.Click(page.on)
-        mock.Click(page.on)
-        mock.Click(page.skip)
-    end
-    enable("friends", false)
-    mock.Click(page.setup)
-    mock.Click(page.skip)
-    mock.Click(page.on)
-    mock.Click(page.back)
-    mock.Click(page.skip)
-    check(not ns.features.friends.enabled and page.name:GetText() == ns.L.f_liveFeed, "switched on in a step, then off again")
-    toTheEnd()
-    local lines = #mock.chat
-    mock.Click(page.open)
-    check(page.switched and next(page.switched) == nil and #mock.chat == lines and not page:IsShown(),
-        "what was switched off again is not counted: no line in the chat")
-    openAgain()
-    mock.Click(page.setup)
-    mock.Click(page.skip)
-    mock.Click(page.on)
-    window:Hide()
-    SlashCmdList.FAMULUS("")
-    openAgain()
-    mock.Click(page.setup)
-    mock.Click(page.skip)
-    check(ns.features.friends.enabled and page.on.label:GetText() == "Continue", "closed half-way, the feature stays on")
-    mock.Click(page.on)
-    toTheEnd()
-    lines = #mock.chat
-    mock.Click(page.open)
-    check(#mock.chat == lines, "and the count starts anew with the page: nothing switched on this time, no line")
-
-    -- A feature whose own switch is on but whose area is off does not run:
-    -- its step says what its buttons do.
-    ns:SetOption("categories", "chronicle", false)
-    ns:SetOption("sharing", "enabled", true)
-    openAgain()
-    mock.Click(page.setup)
-    check(page.body:GetText():find(ns.L.ui_welcome_resume_chat, 1, true) and not ns.features.groupChat.enabled,
-        "a step that resumes the chronicle discloses the saved party chat announcements")
-    mock.Click(page.skip)
-    check(not ns:GetOption("sharing", "enabled") and not ns:IsCategoryEnabled("chronicle"),
-        "declining sharing clears a paused sharing choice without starting the area")
-    mock.Click(page.on)
-    check(ns.features.friends.enabled and not ns.features.sharing.enabled, "resuming the area for friends honours the sharing decision")
-    ns:SetOption("categories", "chronicle", false)
-    page:Refresh()
-    check(page.name:GetText() == ns.L.f_liveFeed and ns:GetOption("liveFeed", "enabled") == true and not ns.features.liveFeed.enabled
-        and page.on.label:GetText() == "Switch on and continue" and page.skip.label:GetText() == "Skip",
-        "a feature whose area is switched off is offered to be switched on, not to be switched off")
-    mock.Click(page.skip)
-    check(ns:GetOption("liveFeed", "enabled") == true and not ns:IsCategoryEnabled("chronicle"), "skipped, both switches stay as they were")
-    ns:SetOption("categories", "chronicle", true)
-    window:Hide()
-    SlashCmdList.FAMULUS("")
-
-    -- In every language the page has its words, and every view fits.
-    local PAGE_H = page:GetHeight()
-    for _, language in ipairs(ns:GetLocaleCodes()) do
-        ns:SetOption("general", "language", language)
-        mock.Advance(0.1)
-        openAgain()
-        -- The start: the column (logo 36 from 40, gaps 16, 10, 22 and 4) and
-        -- the picture with the look below fit above the foot.
-        local column = 40 + 36 + 16 + page.title:GetStringHeight() + 10 + page.lede:GetStringHeight() + 22 + 3 * 4
-        for _, row in ipairs(page.areas) do
-            column = column + row:GetHeight()
-        end
-        local picture = 40 + 340 + 16 + page.choice:GetHeight()
-        local fits = page.start:IsShown() and page.title:GetText() == ns.L.ui_welcome_title
-            and column <= PAGE_H - 76 - 8 and picture <= PAGE_H - 76 - 8
-            and page.choice:GetWidth() <= page.stage:GetWidth()
-            and page.channels:GetWidth() >= 160 and page.channels:GetStringHeight() <= 76 - 16
-        if not fits then
-            print(language, "start: column " .. column .. ", picture " .. picture .. ", look " .. page.choice:GetWidth()
-                .. " of " .. page.stage:GetWidth() .. ", channels " .. page.channels:GetWidth())
-        end
+    local expected = { "book", "fellows", "setupPlans", "guildBoard", "chat" }
+    local function walk(locale)
+        local bottom = page.height - ns.UI.Splash.FOOT_H
+        local left = ns.UI.Splash.START_TOP + ns.UI.Splash.LOGO + 16 + page.title:GetStringHeight() + 10
+            + page.lede:GetStringHeight() + ns.UI.space.section + 16
+        for _, row in ipairs(page.areas) do left = left + row:GetHeight() end
+        check(left < bottom and page.channels:GetStringHeight() < ns.UI.Splash.FOOT_H
+            and page.channels:GetWidth() > 0 and page.choice:GetWidth() <= page.stage.width
+            and page.stageTop + page.stage.height + 38 + page.choice:GetHeight()
+                + page.notice:GetStringHeight() < bottom, locale .. " fits setup introduction, colours and disclosure")
         mock.Click(page.setup)
-        local tallest = 0
-        for number, current in ipairs(Welcome.Steps()) do
-            local bottom = 64 + 14 + 12 + page.name:GetStringHeight() + 12 + 24 + 16 + page.body:GetStringHeight()
-            for _, point in ipairs(page.points) do
-                bottom = bottom + 16 + point:GetHeight()
+        for i, key in ipairs(ns.categories) do
+            check(page.view == i and page.progress[i].mark.level == 1 and page.stage.current == expected[i]
+                and page.count:GetText() == ns.Upper(ns.L.ui_welcome_step:format(i, 5) .. "  ·  " .. ns.L["area_" .. key])
+                and page.controls[1].label:GetText() == ns.L["area_" .. key], locale .. " visits " .. key)
+            local y = page.stageTop + page.count:GetStringHeight() + 9 + page.name:GetStringHeight() + 12 + page.body:GetStringHeight() + 22
+            for _, row in ipairs(page.controls) do
+                if row:IsShown() then y = y + row:GetHeight() end
             end
-            if page.option:IsShown() then
-                bottom = bottom + 20 + page.option:GetHeight()
+            if page.guide:IsShown() then
+                y = y + 22 + page.guide:GetHeight()
+                check(page.guide.points[2].text:GetText() == ns.L["ui_setup_" .. key .. "_example"]
+                    and page.note:GetText() == ns.L["ui_setup_" .. key .. "_off"], locale .. " shows both examples and the off notice")
             end
-            tallest = math.max(tallest, bottom)
-            fits = fits and page.name:GetText() == ns.L["f_" .. current.id] and page.count:GetText():find(tostring(number), 1, true) ~= nil
-                and page.body:GetText() ~= nil
-                and (not page.consent:IsShown() or (page.consent:GetWidth() >= 160 and page.consent:GetStringHeight() <= 76 - 16))
-                and page.back:GetWidth() + page.skip:GetWidth() + page.on:GetWidth() + 40 <= page:GetWidth() - 96
-            mock.Click(page.skip)
+            if page.reason:IsShown() then y = y + 16 + page.reason:GetStringHeight() end
+            if page.dependency:IsShown() then y = y + 12 + page.dependency:GetHeight() end
+            local tip = page.stageTop + page.stage.height + (page.change:IsShown() and 68 or 24)
+                + page.detail.kind:GetStringHeight() + 4 + page.audience:GetStringHeight()
+                + ns.UI.space.panel + page.privacy:GetStringHeight()
+            check(y < bottom and tip < bottom and page.privacy:GetText() ~= ""
+                and page.detail.kind:GetText() == ns.Upper(ns.L.ui_setup_visibility)
+                and ns.UI.TextWidth(page.count) < ns.UI.Splash.TEXT_W,
+                locale .. " fits " .. key .. " controls and audience " .. y .. "/" .. tip)
+            if page.change:IsShown() then
+                check(page.primary.on and not page.change.on and ns.UI.TextWidth(page.primary.label) + 44 <= page.primary:GetWidth()
+                    and ns.UI.TextWidth(page.change.label) + 44 <= page.change:GetWidth(), locale .. " fits both preview choices")
+                mock.Click(page.change)
+                check(page.stage.current ~= expected[i] and page.stage:IsVisible() and page.change.on
+                    and not page.primary.on, locale .. " alternate preview for " .. key)
+                mock.Click(page.primary)
+                check(page.stage.current == expected[i], locale .. " returns to the main example")
+            else
+                local cards = page.stage.scenes.setupPlans.cards
+                for _, card in ipairs(cards) do
+                    mock.Click(card.action)
+                    check(card.action:GetWidth() < card:GetWidth() - 20 and card.action.on
+                        and ns.UI.TextWidth(card.action.label) + 48 <= card.action:GetWidth()
+                        and card.first:GetStringHeight() <= 36 and card.second:GetStringHeight() <= 36,
+                        locale .. " local interest and sample quests fit")
+                    mock.Click(card.action)
+                end
+            end
+            mock.Click(page.on)
         end
-        mock.Click(page.again)
-        mock.Click(page.skip)
-        local doneBottom = -page.again.mockPoint[5] + page.again:GetHeight()
-        check(fits and page.done:IsShown() and tallest <= PAGE_H - 76 - 8 and doneBottom <= PAGE_H,
-            "the welcome page in " .. language .. " (steps end at " .. tallest .. ", the end at " .. doneBottom .. " of " .. PAGE_H .. ")")
-        mock.Click(page.open)
+        check(page.done:IsShown() and not page.stage:IsShown() and #page.rows == 5
+            and -page.thanks.mockPoint[5] + page.thanks:GetStringHeight() < page.height
+            and page.thanks:GetText() == ns.L.ui_news_thanks and not page.sparks.playing
+            and page.logoSparks.playing == page.embers.playing, locale .. " fits the final overview and its logo effects")
+        check(page.sharing.note:GetText() == (ns.features.sharing.enabled and ns.L.ui_state_on or ns.L.ui_state_off)
+            and page.party.note:GetText() == (ns.features.groupChat.enabled and ns.L.ui_state_on or ns.L.ui_state_off),
+            locale .. " summary separates sharing from party chat")
+        for i, row in ipairs(page.rows) do
+            check(row.name:GetText() == ns.L["area_" .. ns.categories[i]]
+                and row.name:GetStringWidth() + row.badge:GetWidth() + 100 <= row:GetWidth(),
+                locale .. " fits summary row " .. i)
+        end
     end
+    local sent = #mock.sent
+    walk("enUS")
+    check(#mock.sent == sent and not ns.features.sharing.enabled and not ns.features.exchange.enabled
+        and not ns.features.readiness.enabled and not ns.features.rememberFellows.enabled,
+        "walking setup and trying example actions cannot send messages or change opt-outs")
+    check(page.sky.artCell == 6 and page.sky.art:GetHeight() == ns.UI.Options.ART_SIZE
+        and page.logoSparks.playing and not page.sparks.playing, "setup shares the news compass and moves sparks to the logo")
+    ns:SetOption("general", "embers", false)
+    check(not page.logoSparks.playing and not page.sparks.playing and not page.embers.playing,
+        "the particle switch stops every setup layer")
+    ns:SetOption("general", "embers", true)
+    check(page.logoSparks.playing and not page.sparks.playing, "only the active logo resumes")
+    mock.Click(page.party)
+    check(page.view == 1 and page.sparks.playing and not page.logoSparks.playing,
+        "the party chat status opens Chronicle and restores the header effects")
+    mock.Click(page.controls[7])
+    mock.Click(page.progress[5])
+    mock.Click(page.on)
+    check(page.party.note:GetText() == ns.L.ui_state_off and not ns.features.groupChat.enabled,
+        "the party chat badge reflects a change in setup")
+    mock.Click(page.sharing)
+    mock.Click(page.controls[7])
+    mock.Click(page.progress[5])
+    mock.Click(page.on)
+    check(page.party.note:GetText() == ns.L.ui_state_on and page.sharing.note:GetText() == ns.L.ui_state_off,
+        "the party chat badge can be on while Chronicle sharing is off")
+    mock.Click(page.again)
+    check(page.view == 5, "back from the summary returns to aliases")
+    mock.Click(page.on)
+    mock.Click(page.rows[3])
+    check(page.dependency:IsVisible(), "readiness explains its dependency without enabling sharing")
+    mock.Click(page.controls[1])
+    check(ns.features.readiness.enabled and not ns.features.sharing.enabled, "readiness leaves sharing off")
+    mock.Click(page.dependency)
+    local controls = page.controls
+    check(page.view == 1 and controls[6].locked, "reactions wait for an explicit sharing choice")
+    mock.Click(controls[2])
+    check(ns.features.sharing.enabled and not controls[6].locked, "sharing is switched on by explicit choice")
+    mock.Click(controls[6])
+    check(not ns.features.sharing:Get("reactions"), "reactions have their own switch")
+    mock.Click(controls[6])
+    mock.Click(controls[1])
+    check(not ns:IsCategoryEnabled("chronicle") and not ns.features.sharing.enabled
+        and ns:GetOption("sharing", "enabled") and controls[2].locked, "pausing the area preserves sharing preferences")
+    mock.Click(page.on)
+    mock.Click(page.back)
+    check(not ns.features.sharing.enabled and not ns:IsCategoryEnabled("chronicle"), "back never resumes sharing")
+    mock.Click(controls[1])
+    mock.Click(controls[2])
+    mock.Click(page.on)
+    mock.Click(controls[2])
+    mock.Click(controls[4])
+    check(ns.features.rememberFellows.enabled and ns.features.nearbyFriends.enabled, "both campfire features are editable")
+    mock.Click(controls[2])
+    mock.Click(controls[4])
+    mock.Click(page.progress[3])
+    mock.Click(controls[1])
+    mock.Click(page.on)
+    mock.Click(controls[1])
+    check(ns.features.exchange.enabled and not ns.features.sharing.enabled, "guild board works independently")
+    mock.Click(controls[1])
+    mock.Click(page.on)
+    mock.Click(controls[1])
+    check(not ns:IsCategoryEnabled("aliases") and controls[2].locked, "alias master pauses individual settings")
+    mock.Click(controls[1])
+    mock.Click(page.on)
+    check(page.rows[4].note:GetText() == ns.L.ui_state_off and page.rows[5].note:GetText() == ns.L.ui_state_on,
+        "summary displays actual status")
+    mock.Click(page.open)
+    check(FamulusDB.welcome and not page:IsShown() and navButton("Chronicle").selected, "finishing opens the chronicle")
+    local again = openAgain()
+    check(again and page.start:IsVisible() and page.chronicle.label:GetText() == ns.L.ui_setup_keep,
+        "About reopens Setup with existing preferences")
+    mock.Click(page.setup)
+    mock.Click(page.progress[4])
+    check(page.visited[1] and not page.visited[2] and not page.visited[3] and page.visited[4]
+        and page.progress[4].mark.level == 1 and page.progress[1].mark.level == 0,
+        "skipping to Exchange marks only visited pages on a fresh setup run")
+    mock.Click(page.progress[1])
+    mock.Click(page.back)
+    mock.Click(page.chronicle)
+    check(not ns.features.sharing.enabled and not ns.features.exchange.enabled, "skip keeps explicit opt-outs")
+    local font = ns:GetOption("general", "font")
+    local accent = ns:GetOption("general", "accent")
+    for _, family in ipairs({ "openSans", "inter" }) do
+        ns:SetOption("general", "font", family)
+        for _, language in ipairs(ns:GetLocaleCodes()) do
+            ns:SetOption("general", "language", language)
+            for _, scheme in ipairs(ns.UI.accents) do
+                ns:SetOption("general", "accent", scheme)
+                mock.Advance(0.1)
+                openAgain()
+                walk(language .. " " .. family .. " " .. scheme)
+                mock.Click(page.open)
+            end
+        end
+    end
+    ns:SetOption("general", "font", font)
+    ns:SetOption("general", "accent", accent)
     ns:SetOption("general", "language", "auto")
-    -- Skipping switched the live feed off; it is on by default.
-    enable("liveFeed")
     mock.Advance(0.1)
-
-    for _, id in ipairs(Welcome.FEATURES) do
-        enable(id, false)
-    end
+    ns:SetOption("general", "skin", "bronze")
     mock.Advance(0.1)
-    check(ns:CountRegisteredEvents() == journeyEvents, "switched off again, the four listen to nothing")
+    openAgain()
+    walk("bronze")
+    mock.Click(page.open)
+    ns:SetOption("general", "skin", "modern")
+    mock.Advance(0.1)
+    openAgain()
+    walk("warm")
+    mock.Click(page.open)
+    mock.Advance(0.3)
+    local widgets = mock.widgetCount
+    openAgain()
+    walk("repeat")
+    mock.Click(page.open)
+    mock.Advance(0.3)
+    check(mock.widgetCount == widgets and not page.stage:IsVisible() and not page.embers.playing
+        and not page.logoSparks.playing and not page.sparks.playing,
+        "reopening the full setup reuses widgets and stops effects when closed")
+    check(ns:CountRegisteredEvents() == journeyEvents, "setup leaves no listeners after restoring choices")
 end
 
 -- Minimap button.
@@ -3486,6 +3497,20 @@ do -- telling the group: challenges and first boss victories go to party chat
     mock.Advance(2.1)
     check(#mock.said == 4 and mock.said[4].text == "{rt2} Famulus: Challenge completed: Explorer", "after it, it goes")
     check(#mock.chat == told, "the notice comes only once")
+    mock.state.group = { members = { { guid = "Player-1-A", name = "Mira" } } }
+    mock.state.lockdown = true
+    Chronicle.Add("boss", { name = "Archaedas", instance = "Uldaman", with = { "Mira" }, t = time() - 51, probe = true })
+    mock.state.group = { members = { { guid = "Player-1-B", name = "Borin" } } }
+    mock.state.lockdown = nil
+    mock.Advance(2.1)
+    check(#mock.said == 4, "a delayed thank-you never reaches a replacement party of the same size")
+    mock.state.group.members[2] = { guid = "Player-1-A", name = "Mira" }
+    local recipients = ns.GroupService.PartyKey()
+    local members = mock.state.group.members
+    members[1], members[2] = members[2], members[1]
+    check(recipients and ns.GroupService.PartyKey() == recipients, "reordering the same party preserves its audience")
+    members[1].guid = mock.SECRET
+    check(not ns.GroupService.PartyKey(), "unreadable party identities cannot authorize a delayed message")
     mock.state.group = { raid = true, members = {} }
     Chronicle.Add("achievement", { id = 9, name = "Raider", t = time() - 49, probe = true })
     mock.Advance(2)
@@ -4481,8 +4506,7 @@ do
         check(#own.kinds == 3 and FamulusDB.readiness == own and mock.sent[1] and mock.sent[1].target == "Jaina Proudmoore"
             and own.updatedAt == published and mock.sent[1].text == "1~B~dungeon,chat,pvp~36~" .. published,
             "at most three kinds, kept account-wide, told to her at once: " .. sent())
-        -- A logout keeps when the player left: back within the hour (a /reload,
-        -- another character) it runs on, after more than an hour it ended.
+        -- The same character still has the full hour without a character switch.
         mock.Fire("PLAYER_LOGOUT")
         check(type(own.leftAt) == "number" and readiness.Own() == nil, "a logout marks when the player left")
         own.leftAt = time() - 30 * 60
@@ -4493,6 +4517,34 @@ do
         own.leftAt = time() - readiness.AWAY - 1
         readiness:OnEnable()
         check(readiness.Own() == nil and FamulusDB.readiness == nil, "back after more than an hour, it ended")
+        do
+            readiness.Set({ "chat" })
+            local plan = readiness.Own()
+            mock.Fire("PLAYER_LOGOUT")
+            readiness:OnEnable()
+            check(readiness.Own() == plan, "reload keeps a plan without a destination")
+            mock.Fire("PLAYER_LOGOUT")
+            local left = time() - 300
+            plan.leftAt = left
+            mock.state.playerGUID = "Player-1-BANK"
+            readiness:OnEnable()
+            check(not readiness.Own(), "a bank character never takes over the plan")
+            mock.Fire("PLAYER_LOGOUT")
+            readiness:OnEnable()
+            check(not readiness.Own() and plan.leftAt == left, "a bank reload does not extend the return window")
+            mock.state.playerGUID = nil
+            plan.leftAt = time() - 600
+            readiness:OnEnable()
+            check(readiness.Own() == plan and not plan.leftAt, "return at exactly ten minutes restores the original plan")
+            mock.Fire("PLAYER_LOGOUT")
+            mock.state.playerGUID = "Player-1-BANK"
+            readiness:OnEnable()
+            mock.Fire("PLAYER_LOGOUT")
+            mock.state.playerGUID = nil
+            plan.leftAt = time() - 601
+            readiness:OnEnable()
+            check(not readiness.Own() and not FamulusDB.readiness, "return after ten minutes expires the parked plan")
+        end
         readiness.Set({ "dungeon", "chat", "pvp" }, 36)
         mock.Advance(1)
         published = readiness.Own().updatedAt
@@ -4525,6 +4577,10 @@ do
         check(table.concat(readiness.Of("Jaina Proudmoore").instance, ",") == "386,387"
             and #Feed.Shown() == 0 and readiness.Interested("Jaina Proudmoore"),
             "quest changes preserve interest and carry distinct dungeon IDs through sharing")
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~dungeon,quest~36~" .. published .. "~::386~th",
+            "WHISPER", "Jaina Proudmoore")
+        check(readiness.Of("Jaina Proudmoore").roles == "th" and not readiness.Interested("Jaina Proudmoore")
+            and readiness.Of("Jaina Proudmoore").instance[1] == 386, "a role change updates the plan and retires old interest")
         for _, invalid in ipairs({ "0", "7", "-10", "1e9", "NaN", "99999999999", tostring(GetServerTime() + 3600) }) do
             mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~dungeon,quest~36~" .. invalid, "WHISPER", "Jaina Proudmoore")
             local plan = readiness.Of("Jaina Proudmoore")
@@ -4553,9 +4609,25 @@ do
             ended = ended or message.text == "1~B~~"
         end
         check(ended, "her hello hears it ended too, in case the end was lost in the queue: " .. sent())
+        mock.sent = {}
+        local function queueInterest()
+            mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~quest~", "WHISPER", "Jaina Proudmoore")
+            check(readiness.Interest("Jaina Proudmoore"), "interest queues for the current plan")
+        end
+        local function sentInterest()
+            mock.Advance(3)
+            for _, message in ipairs(mock.sent) do
+                if message.text == "1~I" then return true end
+            end
+        end
+        queueInterest()
+        mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~B~~", "WHISPER", "Jaina Proudmoore")
+        check(not sentInterest(), "queued interest expires when the plan ends")
+        mock.sent = {}
+        queueInterest()
         enable("readiness", false)
         Feed.Clear()
-        mock.Advance(3)
+        check(not sentInterest(), "disabling readiness cancels unsent interest")
         mock.sent = {}
     end
 
@@ -5112,6 +5184,34 @@ do
     mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~0", "WHISPER", "Nova Newcomer-Forever")
     check(sharing.Famulus("Nova Newcomer") == true, "greeting the guild again links them again")
     local roster = mock.state.guild
+    mock.sent = {}
+    sharing.Tell("Nova Newcomer", "1~B~quest~")
+    mock.state.ignored = { ["Nova Newcomer"] = true }
+    mock.Advance(3)
+    check(not sentTo("Nova Newcomer"), "ignoring a contact also blocks already queued whispers")
+    mock.state.ignored = nil
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~0", "WHISPER", "Arisa Werkatz-Forever")
+    check(sharing.Famulus("Arisa Werkatz"), "a roster member is linked before switching guilds")
+    mock.sent = {}
+    sharing.Tell("Arisa Werkatz", "1~B~quest~")
+    mock.state.guild, mock.state.guildName = {}, "Second Guild"
+    mock.Fire("PLAYER_GUILD_UPDATE", "player")
+    mock.Advance(3)
+    check(not sharing.Famulus("Nova Newcomer") and not sharing.Famulus("Arisa Werkatz")
+        and not sentTo("Arisa Werkatz"), "a guild change immediately retires old contacts and queued whispers")
+    mock.Fire("GUILD_ROSTER_UPDATE")
+    check(not ns.SocialService.Online()("Arisa Werkatz"), "an empty roster cannot reuse another guild's members")
+    mock.state.guild = { { name = "Boris Bloom-Forever", online = true } }
+    mock.Fire("GUILD_ROSTER_UPDATE")
+    mock.Advance(3)
+    local greeted
+    for _, m in ipairs(mock.sent) do
+        if m.chatType == "GUILD" and m.text:match("^1~P") then greeted = true end
+    end
+    check(greeted, "a new guild receives its own greeting")
+    mock.state.guildName = nil
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~P", "GUILD", "Nova Newcomer-Forever")
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~H~0", "WHISPER", "Nova Newcomer-Forever")
     mock.state.guild = nil -- the player left the guild
     mock.Fire("GUILD_ROSTER_UPDATE")
     check(sharing.Famulus("Nova Newcomer") == false, "out of the guild, a new member known by their greeting alone goes")
@@ -6719,13 +6819,16 @@ do
             end
             error("missing exchange button " .. text)
         end
-        check(view:IsShown() and not feature.enabled and not feature.Data(), "the exchange starts private")
+        check(view:IsShown() and not feature.enabled and not feature.Data(), "the exchange respects an explicit opt-out")
         click(view.status.button)
         check(detail.current.id == "exchange" and not feature.enabled, "the notice selects the exchange switch without enabling it")
         click(navButton("Exchange"))
         SlashCmdList.FAMULUS("exchange demo")
         check(not feature.View() and not feature.enabled, "demo does not enable guild communication")
+        local eventsAPI = C_EventUtils
+        C_EventUtils = { IsEventValid = function(event) return event == "NEW_RECIPE_LEARNED" end }
         enable("exchange")
+        C_EventUtils = eventsAPI
         mock.Advance(0.1)
         local data = feature.Data()
         check(button("All"):GetHeight() == view.search:GetHeight() and view.search:GetWidth() > 250
@@ -6803,8 +6906,8 @@ do
             and -view.search.mockPoint[5] == view.inputs[1].parent:GetHeight() + 16,
             "exchange fields span the transparent form with a rule above the filters")
         check(hints[1].profession.name == "Tailoring" and hints[1].profession.rank == 112
-            and table.concat(hints[1].ids, ",") == "2592,4306" and hints[2].profession.name == "Cooking"
-            and hints[2].ids[1] == 6291, "private suggestions grouped by profession and rank")
+            and table.concat(hints[1].ids, ",") == "-197,2592,4306" and hints[2].profession.name == "Cooking"
+            and hints[2].ids[1] == -185 and hints[2].ids[2] == 6291, "private suggestions grouped by profession and rank")
         check(button("Wool Cloth"):GetWidth() < 200, "suggestions use content-sized chips")
         local function loading(id)
             for _, frame in ipairs(mock.frames) do
@@ -6952,6 +7055,319 @@ do
             mock.state.bagItem, mock.state.tooltipInfo = nil, nil
             return table.concat(lines, "\n"), colors
         end
+        local loginPacket
+        local function TestRecipePosts()
+            local available = service.AvailableRecipes(data.own, {
+                { skill = 186, rank = 100 }, { skill = 164, rank = 1 },
+                { skill = 164, rank = 1 }, { skill = 185, rank = 0 },
+            })
+            check(#available == 1 and available[1] == 164, "only supported learned professions appear once")
+            local instant, slots = C_Item.GetItemInfoInstant, C_Container.GetContainerNumSlots
+            local scanned, cold = 0, true
+            C_Item.GetItemInfoInstant = function(id)
+                if id == 2881 and cold then return id, nil, nil, nil, nil, 9, mock.SECRET end
+                if id == 2881 then return id, nil, nil, nil, nil, 9, 4 end
+                if id == 2406 then return id, nil, nil, nil, nil, 9, 0 end
+                return instant(id)
+            end
+            C_Container.GetContainerNumSlots = function(bag)
+                scanned = scanned + 1
+                return bag == 0 and 1 or 0
+            end
+            service.InventoryChanged(true)
+            message("1R~164", nil, "WHISPER")
+            message("1R~164", "Stranger")
+            for _, invalid in ipairs({ "1R~186", "1R~164,164", "1R~0164", "1R~197,164", "1R~164,", "1R~164~" }) do
+                message(invalid)
+            end
+            check(bagLine(2881) == "", "reject invalid or non-guild recipe snapshots")
+            message("1R~164")
+            message("1D~2881~2592")
+            message("1R~164", "Borin Iron")
+            check(bagLine(2881) == "Wanted by:\n- Mira Dawn", "unknown recipe metadata preserves the explicit request")
+            cold = false
+            mock.Fire("ITEM_DATA_LOAD_RESULT", 2881, true)
+            check(bagLine(2881) == "Wanted by:\n- Mira Dawn\n- Borin Iron" and bagLine(2406) == "" and scanned == 0,
+                "merge recipe and item requests once per person, without enumerating bags on hover")
+            message("1D~~")
+            check(bagLine(2881) == "Wanted by:\n- Mira Dawn\n- Borin Iron", "independent snapshots work in either order")
+            local owned, bank = mock.state.owned, mock.state.bank
+            mock.state.bagItem, mock.state.owned, mock.state.bank = 2881, { [2881] = 1 }, { [2881] = 2 }
+            mock.Fire("BAG_UPDATE_DELAYED")
+            local cards = service.Model(data, feature.Members(), 5, "Blacksmith")
+            local item = cards[1] and cards[1][1][1]
+            check(#cards == 2 and item and item.stock.total == 3 and not item.offeredByMe and service.HelpCount() == 2,
+                "recipe stock qualifies each requester once without suggesting a saved offer")
+            local first = scanned
+            local sample = { own = { {}, { 2881 } }, posts = data.posts }
+            cards = service.Model(sample, feature.Members(), 5, "plans")
+            check(scanned == first and first > 0 and cards[1][1][1].offeredByMe, "saved plans mark category requests without rescanning")
+            sample.own = { {}, {}, recipes = { 164 } }
+            message("1D~~2881")
+            cards = service.Model(sample, feature.Members(), 4)
+            check(#cards == 1 and cards[1][2][1].requestedByMe, "a category highlights a specific offer")
+            message("1R~")
+            message("1R~", "Borin Iron")
+            check(bagLine(2881) == "" and bagLine(4306) ~= "", "category withdrawal retains exact items")
+            message("1D~3575~2592")
+            C_Item.GetItemInfoInstant, C_Container.GetContainerNumSlots = instant, slots
+            mock.state.bagItem, mock.state.owned, mock.state.bank = nil, owned, bank
+            service.InventoryChanged(true)
+            mock.Advance(0.2)
+            local original = data.own
+            click(button("Edit"))
+            click(button("Tailoring patterns"))
+            check(button("Wool Cloth").mockPoint[5] == button("Tailoring patterns").mockPoint[5],
+                "selected recipes share a row with short item requests")
+            click(button("Wool Cloth"))
+            click(button("Iron Bar"))
+            click(button("Save"))
+            mock.Advance(2)
+            check(data.own.recipes[1] == 197 and mock.sent[#mock.sent - 1].text == "1R~197"
+                and mock.sent[#mock.sent].text:match("^1K~197~"),
+                "category-only posts survive the editor and send skill IDs")
+            local previous, attempts = mock.addonResult, 0
+            mock.addonResult = function(msg)
+                if msg.prefix == "FamulusTrade" then
+                    attempts = attempts + 1
+                    if attempts == 2 then return Enum.SendAddonMessageResult.ChannelThrottle end
+                end
+            end
+            message("1H~3575~2592")
+            mock.Advance(2)
+            mock.Advance(5)
+            mock.addonResult = previous
+            check(attempts == 4 and mock.sent[#mock.sent - 1].text == "1R~197"
+                and mock.sent[#mock.sent].text:match("^1K~197~"),
+                "a category-only post retries the throttled part before sharing knowledge")
+            local sync, key = ns.RecipeSyncService, ns.SocialService.Key("Mira Dawn")
+            local emptyBook, book = mock.sent[#mock.sent].text, C_SpellBook
+            local reads, learned, unrelated = 0, true, false
+            C_SpellBook = { IsSpellKnown = function(spell)
+                reads = reads + 1
+                if spell == 21143 then unrelated = true end
+                return learned and (spell == 2389 or spell == 1257013)
+            end }
+            local start = #mock.sent
+            for i = 1, 10 do mock.Fire("SPELLS_CHANGED") end
+            mock.Advance(2.2)
+            local packet = mock.sent[#mock.sent]
+            check(#mock.sent == start + 1 and reads == 300 and not unrelated and packet.chatType == "GUILD"
+                and packet.prefix == "FamulusTrade" and #packet.text < 100 and packet.text:match("^1K~197~"),
+                "burst updates read only the requested profession once and send one bounded packet")
+            message(packet.text)
+            check(not data.posts[key].knowledge, "unsolicited knowledge does not create a request")
+            message("1R~197")
+            local post = data.posts[key]
+            message(packet.text, nil, "WHISPER")
+            message(packet.text:sub(1, -2))
+            message(packet.text .. "A")
+            message((packet.text:gsub("~%d+~%d+~", "~1800000000000~0~")))
+            message((packet.text:gsub("^1K", "2K")))
+            message((packet.text:gsub("~%d%d%d%d%d%d%d%d%d%d%d%d%d~", "~1000000000000~")))
+            message(packet.text:sub(1, -2) .. "!")
+            check(not post.knowledge, "reject private, expired, malformed, incompatible and partial masks")
+            message(packet.text)
+            message(emptyBook)
+            check(sync.Known(post, 197, 2598) and sync.Known(post, 197, 253665)
+                and not sync.Known(post, 197, 2881) and not sync.Known(post, 164, 2881),
+                "only positive bits survive the wire and older revisions cannot replace them")
+            local function CheckRecipeLoad()
+                local now, validate, contains = GetServerTime, sync.Record, sync.Contains
+                local instant, count = C_Item.GetItemInfoInstant, C_Item.GetItemCount
+                local slots, get = C_Container.GetContainerNumSlots, C_Container.GetContainerItemID
+                local clockReads, validations, bitReads, slotReads = 0, 0, 0, 0
+                local ids = { 2598 }
+                for id in pairs(ns.RecipeService.spells[197]) do
+                    if id ~= 2598 and id ~= 253665 then ids[#ids + 1] = id end
+                    if #ids == 40 then break end
+                end
+                local roster, sample = {}, { own = { {}, {} }, posts = {} }
+                for i = 1, 1000 do
+                    local name = "Mock" .. i
+                    roster[name] = { name = name }
+                    local entry = { {}, {}, recipes = { 197 } }
+                    assert(sync.Receive(entry, packet.text))
+                    sample.posts[name] = entry
+                end
+                service.InventoryChanged(true)
+                C_Item.GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, 9, 2 end
+                C_Item.GetItemCount = function() return 1 end
+                C_Container.GetContainerNumSlots = function(bag) return bag == 0 and #ids or 0 end
+                C_Container.GetContainerItemID = function(_, slot) slotReads = slotReads + 1 return ids[slot] end
+                GetServerTime = function() clockReads = clockReads + 1 return now() end
+                sync.Record = function(...) validations = validations + 1 return validate(...) end
+                sync.Contains = function(...) bitReads = bitReads + 1 return contains(...) end
+                local cards = service.Model(sample, roster, 5)
+                check(#cards == 1000 and cards[1][1][1].stock.total == 39 and slotReads == 40 and clockReads == 1
+                    and validations == 1000 and bitReads == 40000, "large recipe board validates once per member and reads time once")
+                cards = service.Model(sample, roster, 5, "tail")
+                check(#cards == 1000 and slotReads == 40 and clockReads == 2 and bitReads == 40000,
+                    "search reuses the filtered stock of each active mask")
+                local new = emptyBook:gsub("^1K~197~%d+~", "1K~197~" .. (data.recipeRevision + 1) .. "~")
+                assert(sync.Receive(sample.posts.Mock1, new))
+                cards = service.Model(sample, roster, 5)
+                check(cards[1][1][1].stock.total == 40 and bitReads == 40040 and slotReads == 40,
+                    "replacing one mask invalidates only its stock calculation")
+                service.InventoryChanged()
+                service.Model(sample, roster, 5)
+                check(slotReads == 80 and bitReads == 80040, "inventory changes invalidate all affected stock calculations")
+                GetServerTime, sync.Record, sync.Contains = now, validate, contains
+                C_Item.GetItemInfoInstant, C_Item.GetItemCount = instant, count
+                C_Container.GetContainerNumSlots, C_Container.GetContainerItemID = slots, get
+                service.InventoryChanged(true)
+            end
+            CheckRecipeLoad()
+            local function CheckRecipeMatches()
+                local clock, current = mock.state.serverTime, C_Item.GetItemInfoInstant
+                local get, slots = C_Container.GetContainerItemID, C_Container.GetContainerNumSlots
+                local owned, bank = mock.state.owned, mock.state.bank
+                local scans, size = 0, 1
+                C_Item.GetItemInfoInstant = function(id)
+                    if id == 2598 or id == 253665 or id == 999001 then return id, nil, nil, nil, nil, 9, 2 end
+                    return current(id)
+                end
+                C_Container.GetContainerNumSlots = function(bag)
+                    scans = scans + 1
+                    return bag == 0 and size or 0
+                end
+                C_Container.GetContainerItemID = function(bag, slot)
+                    if mock.state.bagItem then return get(bag, slot) end
+                    return slot == 1 and 2598 or 999001
+                end
+                service.InventoryChanged(true)
+                mock.state.owned, mock.state.bank = { [2598] = 2, [999001] = 1 }, { [2598] = 3, [999001] = 2 }
+                message("1R~197", "Borin Iron")
+                check(bagLine(2598) == "Wanted by:\n- Borin Iron" and scans == 0,
+                    "only the member who still needs this pattern appears, with no inventory scan")
+                local sample = { own = { {}, { 2598 } }, posts = data.posts }
+                local cards, _, _, _, counts = service.Model(sample, feature.Members(), 1, "patterns")
+                local borin, mira = cards[1][1][1], cards[2][1][1]
+                check(borin.stock.total == 5 and borin.offeredByMe and not mira.stock and not mira.offeredByMe
+                    and counts[5] == 1 and service.HelpCount() == 1,
+                    "shared category names retain separate member stock, arrows and help counts")
+                local first = scans
+                cards = service.Model(sample, feature.Members(), 5)
+                check(#cards == 1 and cards[1].member.name == "Borin Iron" and scans == first,
+                    "help filter excludes known patterns without rescanning")
+                mock.state.serverTime = GetServerTime() + 86401
+                check(service.HelpCount() == 2, "cached sidebar help count expires with the earliest positive record")
+                mock.state.serverTime = clock
+                size = 2
+                mock.Fire("BAG_UPDATE_DELAYED")
+                cards = service.Model(sample, feature.Members(), 5, "patterns")
+                mira = cards[2][1][1]
+                check(mira.stock.bags == 1 and mira.stock.bank == 2 and mira.stock.total == 3
+                    and not mira.offeredByMe and cards[1][1][1].stock.total == 8,
+                    "subtract only confirmed patterns and keep uncatalogued ones across bags and bank")
+                mock.state.serverTime = GetServerTime() + 86401
+                check(not sync.Known(post, 197, 2598) and bagLine(2598) == "Wanted by:\n- Mira Dawn\n- Borin Iron",
+                    "expired records no longer suppress a cached tooltip")
+                mock.state.serverTime = clock
+                message("1D~2598~")
+                check(bagLine(2598) == "Wanted by:\n- Mira Dawn\n- Borin Iron", "explicit requests override confirmed knowledge once")
+                cards = service.Model(sample, feature.Members(), 5)
+                local found
+                for _, item in ipairs(cards[2][1]) do
+                    if item.id == 2598 then found = item.offeredByMe and item.stock.total == 5 end
+                end
+                check(found, "an explicit request retains its own stock and offer arrow")
+                message("1D~~2598,999001")
+                local mine = { own = { {}, {}, recipes = { 197 } }, posts = data.posts }
+                cards = service.Model(mine, feature.Members(), 4)
+                check(#cards == 1 and #cards[1][2] == 1 and cards[1][2][1].id == 999001
+                    and cards[1][2][1].requestedByMe, "For me uses my spell book and retains unknown offers")
+                mine.own[1][1] = 2598
+                cards = service.Model(mine, feature.Members(), 4)
+                check(#cards[1][2] == 2, "my explicit request overrides my own spell book")
+                message("1R~", "Borin Iron")
+                message("1D~3575~2592")
+                mock.state.owned, mock.state.bank = owned, bank
+                C_Item.GetItemInfoInstant = current
+                C_Container.GetContainerItemID, C_Container.GetContainerNumSlots = get, slots
+                service.InventoryChanged(true)
+            end
+            CheckRecipeMatches()
+            message("1D~3575~4306")
+            check(sync.Known(data.posts[key], 197, 2598), "independent exact item updates preserve the active book")
+            message("1D~3575~2592")
+            local initialReads = reads
+            local tailor = mock.state.professions[1]
+            local oldRank = tailor.rank
+            for i = 1, 20 do
+                tailor.rank = oldRank + i
+                mock.Fire("SKILL_LINES_CHANGED")
+                mock.Advance(2.2)
+            end
+            tailor.rank = oldRank
+            check(#mock.sent == start + 1 and reads == initialReads,
+                "twenty separate rank increases cause no spell book scans or sends")
+            learned = false
+            mock.state.lockdown = true
+            mock.Fire("SPELLS_CHANGED")
+            mock.Advance(2.2)
+            check(#mock.sent == start + 1, "chat lockdown delays a changed mask")
+            mock.state.lockdown = nil
+            mock.Advance(5.2)
+            message(mock.sent[#mock.sent].text)
+            check(#mock.sent == start + 2 and not sync.Known(data.posts[key], 197, 2598),
+                "a fresh empty mask removes stale knowledge")
+            message("1R~")
+            message(packet.text)
+            check(not data.posts[key].knowledge, "withdrawn categories discard their stored masks")
+            message("1R~197")
+            message(packet.text)
+            check(not sync.Known(data.posts[key], 197, 2598), "relisting rejects the previous positive after an empty revision")
+            learned, reads = true, 0
+            mock.Fire("NEW_RECIPE_LEARNED", 2389)
+            mock.Fire("NEW_RECIPE_LEARNED", 2389)
+            mock.Advance(2.2)
+            local newer = mock.sent[#mock.sent].text
+            loginPacket = newer
+            message(newer)
+            check(reads == 1 and sync.Known(data.posts[key], 197, 2598) and not sync.Known(data.posts[key], 197, 253665),
+                "a specific learned spell reads once and sets only its own bit")
+            local incompatible = newer:gsub("^1K~197~%d+~%d+~", "1K~197~" .. (data.recipeRevision + 1) .. "~1~")
+            message(incompatible)
+            message(newer)
+            check(not sync.Known(data.posts[key], 197, 2598),
+                "a newer incompatible catalog retires older positives even after replay")
+            tailor.rank = 0
+            mock.Fire("SKILL_LINES_CHANGED")
+            mock.Advance(2.2)
+            message(mock.sent[#mock.sent].text)
+            check(reads == 1 and not sync.Known(data.posts[key], 197, 2598), "losing a profession publishes no positives")
+            tailor.rank = oldRank
+            mock.Fire("SKILL_LINES_CHANGED")
+            mock.Advance(2.2)
+            message(mock.sent[#mock.sent].text)
+            check(reads == 301 and sync.Known(data.posts[key], 197, 2598), "learning a profession refreshes its requested book")
+            message("1R~")
+            C_SpellBook = book
+            mock.Fire("SPELLS_CHANGED")
+            click(button("Edit"))
+            click(button("Tailoring patterns"))
+            click(button("Cancel"))
+            check(data.own.recipes[1] == 197, "discarding recipe edits leaves the saved list intact")
+            mock.Advance(3)
+            local beforeReplies = #mock.sent
+            for i = 1, 4 do
+                message("1H~3575~2592")
+                mock.Advance(2)
+            end
+            mock.Advance(2)
+            check(#mock.sent == beforeReplies + 6 and mock.sent[#mock.sent].text:match("^1K~197~"),
+                "staggered arrivals get one initial and one trailing reply including knowledge")
+            message("1H~3575~2592")
+            feature.Save(original, data)
+            mock.Advance(2)
+            check(mock.sent[#mock.sent].text == "1R~", "an edit bypasses a delayed reply")
+            local afterEdit = #mock.sent
+            mock.Advance(7)
+            check(#mock.sent == afterEdit, "the delayed reply cannot resend a superseded post")
+            check(mock.sent[#mock.sent].text == "1R~", "removing the last category cancels updates and sends a withdrawal")
+        end
+        TestRecipePosts()
         local borin = "Wanted by:\n- Borin Iron"
         check(bagLine(4306) == borin and bagLine(2592) == "",
             "bag tooltips include offline requests and skip offers and the player's own requests")
@@ -7094,7 +7510,7 @@ do
         local bag = badge(4306)
         bag.scripts.OnEnter(bag)
         check(ns.UI.tip.text:GetText() == "Bags  0x\nBank  3x", "hovering the backpack shows both counts")
-        check(bag.parent.iconEdge:IsVisible() and bag.parent.icon:GetWidth() == ns.UI.iconSize.item,
+        check(bag.parent.iconEdge:IsVisible() and bag.parent.icon:GetWidth() == ns.UI.iconSize.boardItem,
             "a resolved request has a trimmed item icon")
         local previousWidth = bag:GetWidth()
         mock.state.owned[4306] = 123
@@ -7113,11 +7529,23 @@ do
             check(card.actionWash.level == 1 and card.actionWash.token == "cardHover",
                 "the exchange card has a theme-aware hover wash")
             card.scripts.OnLeave(card)
+            local iconPaint, countPaint = bag.icon.SetVertexColor, bag.count.SetTextColor
+            local iconColor, countColor
+            bag.icon.SetVertexColor = function(_, ...) iconColor = { ... } end
+            bag.count.SetTextColor = function(_, ...) countColor = { ... } end
+            local function StockColor(token)
+                local r, g, b = ns.UI.Color(token)
+                return iconColor and countColor and iconColor[1] == r and iconColor[2] == g and iconColor[3] == b
+                    and countColor[1] == r and countColor[2] == g and countColor[3] == b
+            end
             bag.scripts.OnEnter(bag)
+            check(StockColor("accent"), "hover accents both the backpack and the total")
             mock.Advance(0.16)
             check(card.actionWash.level == 1 and ns.UI.tip.owner == bag,
                 "moving directly to stock preserves the card highlight and tooltip")
             bag.scripts.OnLeave(bag)
+            check(StockColor("textMuted"), "leaving stock restores neutral ink")
+            bag.icon.SetVertexColor, bag.count.SetTextColor = iconPaint, countPaint
             mock.Advance(0.16)
             check(card.actionWash.level == 0, "leaving the card clears its wash")
         end
@@ -7125,6 +7553,8 @@ do
         mock.Advance(0.1)
         do
             local stock = badge(4306)
+            check(view.legend:IsVisible() and view.legend.parent == window and view.legend.entries[4]:IsVisible()
+                and stock.parent.searchIcon:IsVisible(), "search shows the magnifier on the item and fixed legend")
             check(stock and stock.parent.match and stock.parent.match:IsVisible() and not badge(3575)
                 and stock.count:GetText() == "126x" and button("I can help").on,
                 "a case-insensitive board search highlights the matching request and keeps its stock")
@@ -7137,16 +7567,17 @@ do
             for _, accent in ipairs(ns.UI.accents) do
                 tint = nil
                 ns:SetOption("general", "accent", accent)
-                local expected = ns.UI.colors.accentSoft
+                local expected = ns.UI.colors.textMuted
                 check(match:IsVisible() and tint and tint[1] == expected[1] and tint[2] == expected[2]
                     and tint[3] == expected[3] and tint[4] == expected[4],
-                    accent .. " repaints a visible search hit in the current accent")
+                    accent .. " keeps a neutral search hit across accent changes")
             end
             match.SetColorTexture = paint
             ns:SetOption("general", "accent", original)
             view.search.edit:SetText("")
             mock.Advance(0.1)
-            check(not stock.parent.match:IsShown() and badge(3575) and badge(4306),
+            check(not stock.parent.searchIcon:IsShown() and not view.legend.entries[4]:IsShown()
+                and not stock.parent.match:IsShown() and badge(3575) and badge(4306),
                 "clearing search removes the pooled highlight and restores the filtered board")
         end
         mock.state.bank[3575] = 1
@@ -7154,6 +7585,25 @@ do
         mock.Advance(0.1)
         check(badge(3575) and badge(3575).count:GetText() == "3x" and badge(3575).tip == "Bags  2x\nBank  1x" and badge(4306),
             "the board updates when an item is held in both places")
+        do
+            local short = badge(3575)
+            local initial = short:GetWidth()
+            check(initial == badge(4306):GetWidth() and view.legend:GetHeight() == 38
+                and window.scroll.mockPoint[5] == 38 + 4 + ns.UI.space.action,
+                "the fixed legend clears the scroll area and stock aligns across cards")
+            mock.state.owned[4306] = 1234
+            mock.Fire("BAG_UPDATE_DELAYED")
+            mock.Advance(0.1)
+            check(short:GetWidth() == badge(4306):GetWidth() and short:GetWidth() > initial
+                and short.count:GetText() == "3x" and badge(4306).count:GetText() == "1237x",
+                "a four-digit stock total widens every visible backpack column")
+            mock.state.owned[4306] = 14
+            mock.Fire("BAG_UPDATE_DELAYED")
+            mock.Advance(0.1)
+            check(short:GetWidth() == badge(4306):GetWidth() and short:GetWidth() < initial
+                and badge(4306).count:GetText() == "17x", "3x and 17x keep aligned backpacks as totals shrink")
+            mock.state.owned[4306] = 123
+        end
         mock.state.owned, mock.state.bank = { [3575] = mock.SECRET }, nil
         mock.state.accountBank = { [4306] = 1 }
         mock.Fire("BANKFRAME_OPENED")
@@ -7204,6 +7654,43 @@ do
         SlashCmdList.FAMULUS("exchange demo")
         mock.Advance(0.1)
         local sample, people = feature.View()
+        ;(function()
+            local sent = #mock.sent
+            ns:ShowNews()
+            local page = welcomePage(true)
+            check(page.open.label:GetText() == ns.L.ui_news_open_exchange and not page.hint:IsShown(),
+                "enabled exchange offers a direct route to the board")
+            click(page.open)
+            check(view:IsVisible() and feature.View() == sample, "opening the board keeps its data")
+            click(button("Edit"))
+            view.inputs[1].edit:SetText("unfinished")
+            ns:ShowNews()
+            click(page.done)
+            check(view:IsEditing() and view.inputs[1].edit:GetText() == "unfinished",
+                "dismissing release notes preserves an unsaved exchange draft")
+            click(navButton(ns.L.cat_about))
+            for _, row in ipairs(visibleRows()) do
+                if row.item.id == "welcome" then click(row.action) break end
+            end
+            local setup = welcomePage()
+            click(setup.setup)
+            click(setup.progress[4])
+            click(setup.change)
+            click(setup.on)
+            click(setup.on)
+            click(setup.open)
+            click(navButton("Exchange"))
+            check(view:IsEditing() and view.inputs[1].edit:GetText() == "unfinished" and #mock.sent == sent,
+                "reviewing setup from About preserves unpublished exchange drafts")
+            click(button("Cancel"))
+            ns:ShowNews()
+            mock.Click(page.rows[3])
+            check(page.open.label:GetText() == ns.L.ui_news_open_help, "the stock story offers the help filter")
+            click(page.open)
+            check(view:IsVisible() and button(ns.L.ui_exchange_help).on and #mock.sent == sent,
+                "the stock story opens matching requests without publishing")
+            click(view.reset)
+        end)()
         local sampleSilk = "Wanted by:\n- " .. people[2].name .. "\n- " .. people[1].name
             .. "\n- " .. people[6].name .. "\nSee the Exchange for the full list."
         ns.AliasService.Set(people[1].name, "Lisa")
@@ -7212,6 +7699,47 @@ do
         check(bagLine(4306) == sampleSilk and people[2].online and people[1].online
             and not people[6].online and not people[4].online,
             "Silk Cloth demonstrates two online names, one offline name and the overflow hint")
+        local function highlighted(id, token)
+            local count = 0
+            for _, row in ipairs(mock.frames) do
+                if row.parent == view and row.id == id and row.match and row.match:IsVisible()
+                    and (not token or row.matchToken == token) then
+                    check(row.match:GetWidth() == 2 and row.match:GetHeight() == 18 and row.icon:GetWidth() == 18
+                        and not row.label:GetText():find("|c", 1, true), "compact board icons and neutral names beside narrow markers")
+                    check((row.incoming and row.incoming:IsShown() or false) == (row.matchToken == "accent")
+                        and (row.outgoing and row.outgoing:IsShown() or false) == (row.matchToken == "success")
+                        and (row.searchIcon and row.searchIcon:IsShown() or false) == view.legend.entries[4]:IsShown(),
+                        "direction and search marks agree with the current item after reuse")
+                    count = count + 1
+                end
+            end
+            return count
+        end
+        mock.Advance(0.1)
+        check(highlighted(2592, "accent") == 3, "Borin, Lysa and Ena offer requested Wool Cloth, Mira only requests it")
+        check(highlighted(3575, "success") == 1 and highlighted(2450, "success") == 2,
+            "only requests for the player's offered items receive the green highlight")
+        check(highlighted(4306, "success") == 0 and highlighted(4306, "accent") == 1,
+            "a request and an offer of the same item keep separate highlights")
+        local function SectionRules()
+            local count = 0
+            for _, panel in ipairs(mock.frames) do
+                if panel.parent == view and panel.sectionRule and panel.sectionRule:IsVisible() then
+                    check(panel.sectionRule:GetHeight() == ns.UI.Pixel(panel), "exchange section rules use one physical pixel")
+                    count = count + 1
+                end
+            end
+            return count
+        end
+        check(SectionRules() == 4, "only mixed demo cards separate wanted from offered items")
+        view.search.edit:SetText("Iron Bar")
+        mock.Advance(0.1)
+        check(SectionRules() == 0, "search recycles cards without leaving section lines behind")
+        check(highlighted(3575, "success") == 1 and highlighted(3575, "textMuted") == 1,
+            "search preserves the offer match and separates the neutral result")
+        view.search.edit:SetText("")
+        mock.Advance(0.1)
+        check(highlighted(3575) == 1, "clearing search retains only the matching request")
         local board = service.Model(sample, people, 1)
         check(sample.demo and #board == 6 and people[1].demo and not people[4].online
             and button("Whisper").disabled, "the demo shows six sample cards with disabled whispers and grouped items")
@@ -7229,6 +7757,23 @@ do
                     check(localized == select(2, feature.View())
                         and localized[1].name == ns.FellowService.SamplePerson(1).name,
                         family .. " reuses demo members in " .. code)
+                    local legend = view.legend
+                    legend:Layout(view:GetWidth(), true)
+                    local edge = 0
+                    for i, entry in ipairs(legend.entries) do
+                        local left = entry.mockPoint[4]
+                        check(entry:IsVisible() and entry.label:GetText() == ns.L[entry.key] and left >= edge
+                            and left + entry:GetWidth() <= view:GetWidth(), family .. " fits legend " .. i .. " in " .. code)
+                        edge = left + entry:GetWidth() + 4
+                    end
+                    local first = legend.entries[1]
+                    check(first.marker and legend.entries[2].marker and not legend.entries[3].marker
+                        and legend.entries[4].marker, "legend mirrors direction and search markers, leaving stock neutral")
+                    first.scripts.OnEnter(first)
+                    mock.Advance(0.2)
+                    check(ns.UI.tip.owner == first, "legend hover explains a personal request in " .. code)
+                    first.scripts.OnLeave(first)
+                    legend:Layout(view:GetWidth(), false)
                     local last = button(ns.L.ui_exchange_help)
                     local search = view.search
                     local x, y = search.mockPoint[4], search.mockPoint[5]
@@ -7253,6 +7798,7 @@ do
                     click(navButton(page))
                 end
                 click(navButton("Readiness"))
+                check(not view.legend:IsShown(), "the exchange legend stays off other pages")
                 local before = window.drawn
                 before.testMarker = true
                 ns:Fire("FELLOWS_CHANGED")
@@ -7268,6 +7814,8 @@ do
             for _, scheme in ipairs(ns.UI.accents) do
                 ns:SetOption("general", "accent", scheme)
                 cycle()
+                check(highlighted(3575, "success") == 1 and highlighted(2592, "accent") == 3,
+                    scheme .. " keeps both match directions distinct after reusing the rows")
                 check(mock.widgetCount == widgets and #mock.frames == frames,
                     ("%s: %d new widgets after visiting all pages once"):format(scheme, mock.widgetCount - widgets))
             end
@@ -7295,6 +7843,7 @@ do
         click(button("Wool Cloth"))
         click(button("Save"))
         mock.Advance(2)
+        check(highlighted(2592) == 0, "removing the saved request clears the offer highlights")
         check(#sample.own[1] == 1 and data.own[1][1] == 2592 and #mock.sent == before,
             "editing the demo board never writes or sends a real post")
         message("1D~3575~2592")
@@ -7311,8 +7860,37 @@ do
         enable("exchange")
         check(bagLine(4306) == borin, "re-enabling adds the tooltip list only once")
         check(feature.Data().own[1][1] == 2592 and #model(1) == 1, "same guild keeps saved lists and offline posts")
+        local currentMembers = feature.Members()
+        mock.Fire("PLAYER_GUILD_UPDATE", "party1")
+        check(feature.Members() == currentMembers, "another unit's guild update skips the exchange roster scan")
+        do
+            local prior, book = mock.state.professions, C_SpellBook
+            mock.state.professions = { { id = 165, name = "Leatherworking", rank = 1 } }
+            C_SpellBook = { IsSpellKnown = function() return true end }
+            feature.Save({ {}, {}, recipes = { 165 } }, data)
+            mock.Advance(2)
+            local packet, sync = mock.sent[#mock.sent].text, ns.RecipeSyncService
+            local receiver = { {}, {}, recipes = { 165 } }
+            check(#packet <= 95 and not sync.Receive(receiver, packet:sub(1, -2) .. "_")
+                and sync.Receive(receiver, packet), "largest catalog fits one message and rejects nonzero padding")
+            local matched = 0
+            for id in pairs(ns.RecipeService.spells[165]) do
+                if sync.Known(receiver, 165, id) then matched = matched + 1 end
+            end
+            check(matched == 356, "all bit positions round trip for the largest profession")
+            mock.state.professions, C_SpellBook = prior, book
+        end
+        feature.Save({ {}, {}, recipes = { 185, 197 } }, data)
+        mock.Advance(3)
+        check(mock.sent[#mock.sent - 1].text:match("^1K~185~") and mock.sent[#mock.sent].text:match("^1K~197~"),
+            "two active requests publish separate profession snapshots")
+        mock.Fire("SPELLS_CHANGED")
+        local lastGuildSend = #mock.sent
         mock.state.guildName = "Other"
         mock.Fire("PLAYER_GUILD_UPDATE", "player")
+        mock.Advance(3)
+        check(#mock.sent == lastGuildSend + 1 and mock.sent[#mock.sent].text == "1H~~",
+            "a guild switch cancels queued knowledge and sends only a new greeting")
         check(not next(feature.Data().posts) and #feature.Data().own[1] == 0, "guild changes never republish old lists")
         mock.state.guild = nil
         mock.Fire("PLAYER_GUILD_UPDATE", "player")
@@ -7323,6 +7901,7 @@ do
         mock.Fire("PLAYER_GUILD_UPDATE", "player")
         mock.Advance(0.1)
         local wait = view.status.playerWait
+        local beforeRoster = #mock.sent
         check(wait and view.status.strip.animation:IsPlaying(), "a missing initial roster is still loading")
         mock.Advance(4)
         ns.UI.Options.Render()
@@ -7330,11 +7909,36 @@ do
         mock.Advance(5)
         check(view.status.label:GetText() == ns.L.ui_state_unavailable and not view.status.strip.animation:IsPlaying(),
             "roster timeout stops the placeholder")
+        check(#mock.sent == beforeRoster, "no initial exchange greeting before the roster is ready")
+        local miraKey = ns.SocialService.Key("Mira Dawn")
+        message("1R~197")
+        message(loginPacket)
+        check(not feature.Data().posts[miraKey].knowledge, "pre-roster knowledge cannot bypass the membership check")
+        message("1R~")
         mock.state.guild = { { name = "Mira Dawn" } }
         mock.Fire("GUILD_ROSTER_UPDATE")
-        mock.Advance(0.1)
+        mock.Fire("GUILD_ROSTER_UPDATE")
+        mock.Advance(2)
+        check(#mock.sent == beforeRoster + 1 and mock.sent[#mock.sent].text == "1H~~",
+            "the first real roster starts exactly one postponed guild exchange")
         check(view.status.label:GetText() == ns.L.ui_exchange_empty and not view.status.playerWait,
             "the first valid roster restores the board even without posts")
+        message("1R~197")
+        message(loginPacket)
+        check(ns.RecipeSyncService.Known(feature.Data().posts[miraKey], 197, 2598),
+            "the postponed greeting can recover knowledge lost before roster confirmation")
+        message("1R~")
+        check(not feature.Data().posts[miraKey] and feature.Data().recipeHistory[miraKey][197],
+            "the revision survives complete post removal")
+        message("1R~197")
+        message(loginPacket)
+        check(not feature.Data().posts[miraKey].knowledge, "replaying a withdrawn post cannot restore its old mask")
+        message("1R~")
+        local serverClock = mock.state.serverTime
+        mock.state.serverTime = GetServerTime() + 86401
+        mock.Fire("GUILD_ROSTER_UPDATE")
+        mock.state.serverTime = serverClock
+        check(not next(feature.Data().recipeHistory), "expired withdrawn revisions are pruned on roster refresh")
         mock.state.guild = nil
         mock.Fire("PLAYER_GUILD_UPDATE", "player")
         SlashCmdList.FAMULUS("exchange demo")
@@ -8776,8 +9380,9 @@ do
         -- Simulate a saved plan from before timestamps were introduced.
         local published = own.updatedAt
         own.updatedAt = nil
-        local function plan(name, kinds, dungeon, updatedAt)
-            ns:Fire("FRIEND_READINESS", name, kinds and ns.SharingCodecService.DecodeReadiness(kinds, dungeon or "", updatedAt and tostring(updatedAt)))
+        local function plan(name, kinds, dungeon, updatedAt, roles)
+            ns:Fire("FRIEND_READINESS", name, kinds and ns.SharingCodecService.DecodeReadiness(
+                kinds, dungeon or "", updatedAt and tostring(updatedAt), nil, roles))
             mock.Advance(0.1)
         end
         local readyPage = navButton("Readiness")
@@ -8816,6 +9421,7 @@ do
                 height = math.max(height, card.alias:GetStringHeight() - card.alias.mockPoint[5])
             end
             if card.level:GetText() ~= "" then
+                if -card.level.mockPoint[5] ~= height + 8 then return false end
                 height = math.max(height, card.level:GetStringHeight() - card.level.mockPoint[5])
             end
             if card.details:GetText() ~= "" then
@@ -8828,7 +9434,7 @@ do
             and first.name:GetText() == "Kael Dornhain" and first.alias:GetText() == "(Kiki)" and first.alias:IsShown()
             and first.activities[1].label:GetText() == "PvP" and first.interest:IsShown()
             and first.open:GetText() == ns.L.ui_ready_open and first.person.activities[1].icon == readiness.ICONS.pvp
-            and first.level:GetText() == "Level 42" and first.diff.text:GetText() == "+2" and first.diff.ground.token == "levelClose"
+            and first.level:GetText() == "Level 42" and first.diff.text:GetText() == "+2" and first.diff.ground.token == "levelClose" and first.diff.ground.alpha == 0.08
             and first.details:GetText():find("Tanaris") and not first.details:GetText():find("Kael")
             and not first.story:IsShown() and not first.crest.tip, "a full card, without a story or bond for a stranger")
         check(centredHeader(first), "the name and details share the vertical centre of the class crest")
@@ -9020,6 +9626,39 @@ do
         check(not first.suggest:IsShown() and first.whisper:IsShown(), "draft support is optional")
         ChatFrameUtil.SendTellWithMessage = sendDraft
         check(#grid.model.filters == 0 and not grid.filters[1]:IsShown(), "identical activities need no filter")
+        do
+            local planWithRoles = ns.SharingCodecService.DecodeReadiness("dungeon", "", nil, nil, "thd")
+            ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", planWithRoles)
+            mock.Advance(0.1)
+            local activity = first.activities[1]
+            check(activity.roleStrip and activity.roleStrip.mockPoint[1] == "TOPLEFT"
+                and activity.roleStrip:GetWidth() == activity:GetWidth() and activity.roleStrip.tip == "Tank, Healer, Damage"
+                and activity.roleStrip.mockPoint[5] <= activity.mockPoint[3] - activity:GetHeight(),
+                "generic destinations keep the role strip clear of the suggestion")
+            mock.Click(grid.roleFilters[2])
+            check(#grid.model.rows == 1 and grid.roleFilters[2].on, "a dungeon-only board can narrow to healers")
+            plan("Kael Dornhain-Realm", "dungeon")
+            check(not ns.UI.Options.readyRoles and not grid.roleFilters[2]:IsVisible()
+                and #grid.model.rows == 2 and not activity.roleStrip:IsVisible(),
+                "an older client plan clears a stale role filter and the pooled strip")
+        end
+        do
+            local scroll = window.scroll
+            local origin = scroll:GetVerticalScroll()
+            check(not first.activities[1].screen, "a generic dungeon plan stays compact")
+            for _, destination in ipairs(ns.FellowService.dungeons) do
+                plan("Kael Dornhain-Realm", "dungeon", tostring(destination.map))
+                local row = first.activities[1]
+                if row.screen then scroll:ScrollTo(row.screenTop) end
+                check(type(destination.screen) == "number" and row.loaded == destination.screen
+                    and row.label:GetText() == readiness.DungeonName(destination.map)
+                    and row.wide == destination.wide, "readiness selects the client panorama for " .. destination.name)
+            end
+            plan("Kael Dornhain-Realm", "dungeon")
+            check(not first.activities[1].screen and not first.activities[1].loaded and not first.activities[1].picture:IsShown(),
+                "reusing the last dungeon row for an open plan removes its panorama")
+            scroll:ScrollTo(origin)
+        end
         plan("Kael Dornhain-Realm", "dungeon,quest,level")
         check(grid.filters[2].kind == "quest" and #grid.model.filters == 3 and grid.filters[1]:IsShown(),
             "skip a universal activity while keeping the other filters")
@@ -9032,10 +9671,15 @@ do
         check(first.suggest.label:GetText() == ns.L.ui_ready_suggest_short and first.suggest.mockPoint[3] == "BOTTOMLEFT"
             and first.activities[2].mockPoint[3] - first.activities[3].mockPoint[3] >= first.activities[2]:GetHeight() + first.suggest:GetHeight(),
             "long dungeon suggestions wrap below their activity without covering the next one")
-        plan("Kael Dornhain-Realm", "dungeon,quest", "43")
+        plan("Kael Dornhain-Realm", "dungeon,quest", "43", nil, "thd")
         local shared = first.activities[1]
         check(shared:GetHeight() > 18 and shared.link:IsShown() and shared.link.mockPoint[1] == "RIGHT"
-            and shared.icon:GetWidth() + ns.UI.iconGap + shared.label:GetWidth() + 8 + shared.link:GetWidth() == shared:GetWidth()
+            and shared.screen == 131882 and shared:GetHeight() >= shared.label:GetStringHeight() + 52
+            and shared.icon:GetWidth() + 2 * ns.UI.iconGap + shared.label:GetWidth()
+                + math.ceil(ns.UI.TextWidth(shared.range)) + 8 + shared.link:GetWidth()
+                + 2 * ns.UI.space.action == shared:GetWidth()
+            and first.shape.state == "chosen" and shared.roleStrip:GetWidth() == shared:GetWidth()
+            and shared.link.mockPoint[4] == -ns.UI.space.action
             and shared.mockPoint[3] - first.activities[2].mockPoint[3] >= shared:GetHeight(),
             "long shared destinations wrap beside the rings without covering the next activity")
         mock.state.instanceNames = names
@@ -9060,12 +9704,12 @@ do
         mock.Advance(0.1)
         check(grid:IsShown() and first.name:GetText() == "Kael Dornhain" and first.alias:GetText() == "(Kiki)"
             and first.activities[1].label:GetText() == "PvP" and not first.activities[1].link:IsShown()
-            and not first.diff:IsShown() and first.level:GetText() == "" and not first.activities[3]:IsShown()
+            and not first.shape.state and not first.diff:IsShown() and first.level:GetText() == "" and not first.activities[3]:IsShown()
             and first.details:GetText() == "" and first.interest:IsShown(),
             "sharing works without Nearby and omits unavailable level and zone")
         check(centredHeader(first), "without a level, class or zone the title alone is centred on the crest")
         plan("Kael Dornhain-Realm", "dungeon")
-        check(not first.suggest:IsShown(), "a missing live level hides the suggestion")
+        check(not first.suggest:IsShown() and first.diff:IsShown(), "dungeon levels work independently of Nearby actions")
         plan("Kael Dornhain-Realm", "pvp")
         mock.Click(first.whisper)
         check(mock.calls[#mock.calls][1] == "ChatFrameUtil.SendTell" and mock.calls[#mock.calls][2] == "Kael Dornhain-Realm",
@@ -9104,10 +9748,63 @@ do
             "the tab \"Fellows\" is the fellows alone: readiness has a tab of its own")
         mock.Click(navButton("Readiness"))
         mock.Advance(0.1)
-        -- Sample readiness: three of the samples' people, and one more who would come along.
+        -- Sample readiness: five of the samples' people, and one more who would come along.
         local sent = #told
         SlashCmdList.FAMULUS("readiness demo")
         mock.Advance(0.1)
+        do
+            local seen = {}
+            for _, chip in ipairs(grid.filters) do
+                if chip:IsShown() and chip.kind == "dungeon" then mock.Click(chip) break end
+            end
+            for i, person in ipairs(grid.model.rows) do
+                if person.demo then
+                    local row = cards[i].activities[1]
+                    check(row.screen and cards[i].mockPoint[5] == cards[1].mockPoint[5],
+                        "the dungeon filter puts all three sample panoramas side by side")
+                    if row.screen then seen[row.screen] = true end
+                    if row.screen ~= 131870 then
+                        check(not row.more or not row.more:IsShown(),
+                            "the new destinations never inherit fictional Stockade quests")
+                    end
+                end
+            end
+            check(seen[131870] and seen[131876] and seen[131833] and #told == sent,
+                "the demo shows the Stockade, Uldaman and the Deadmines without sharing")
+            local roles = grid.roleFilters
+            local previousFont, previousLanguage = ns:GetOption("general", "font"), ns:GetOption("general", "language")
+            for _, family in ipairs({ "openSans", "inter" }) do
+                ns:SetOption("general", "font", family)
+                for _, code in ipairs(ns:GetLocaleCodes()) do
+                    ns:SetOption("general", "language", code)
+                    mock.Advance(0.1)
+                    for i, chip in ipairs(roles) do
+                        check(chip:IsVisible() and chip.mockPoint[4] + chip:GetWidth() <= grid:GetWidth()
+                            and chip.label:GetText():find(ns.L["ui_ready_role_" .. readiness.ROLES[i]], 1, true) == 1,
+                            family .. " fits localized role filter " .. i .. " in " .. code)
+                    end
+                end
+            end
+            ns:SetOption("general", "font", previousFont)
+            ns:SetOption("general", "language", previousLanguage)
+            mock.Advance(0.1)
+            check(roles and roles[1].label:GetText() == "Tank · 1" and roles[2].label:GetText() == "Healer · 1"
+                and roles[3].label:GetText() == "Damage · 3", "role chips count each matching demo plan")
+            mock.Click(roles[1])
+            local strip = cards[1].activities[1].roleStrip
+            check(strip.icons[1]:GetWidth() == ns.UI.iconSize.inline
+                and strip.labels[1]:GetText() == "Tank" and strip.labels[2]:GetText() == "Damage"
+                and strip.icons[2].mockPoint[4] > strip.icons[1].mockPoint[4] and strip:GetHeight() == 20,
+                "the role line fits the labelled tank and damage icons")
+            check(#grid.model.rows == 1 and strip.tip == "Tank, Damage" and strip.mockPoint[3] == "TOPLEFT",
+                "a tank filter finds the multi-role plan and its panorama tooltip")
+            mock.Click(roles[2])
+            check(#grid.model.rows == 2 and roles[1].on and roles[2].on, "role filters match either choice")
+            mock.Click(roles[3])
+            check(#grid.model.rows == 3 and #told == sent, "multiple matches never duplicate a plan or send messages")
+            mock.Click(grid.reset)
+            check(not ns.UI.Options.readyRoles and not roles[1]:IsVisible(), "reset clears the role filter too")
+        end
         local second = ns.FellowService.SamplePerson(2).name
         local demoRow, dungeonRow
         for _, row in ipairs(cards) do
@@ -9117,18 +9814,24 @@ do
                 dungeonRow = row
             end
         end
-        check(lastChat():find("3 sample friends are up for something now.", 1, true) ~= nil
-            and grid.filters[1].label:GetText() == "Everyone · 4"
+        check(lastChat():find("5 sample friends are up for something now.", 1, true) ~= nil
+            and grid.filters[1].label:GetText() == "Everyone · 6"
             and demoRow and demoRow.activities[1].label:GetText() == "Questing · Duskwood"
             and not demoRow.activities[1].link:IsShown() and not demoRow.activities[1].match:IsShown()
             and not card.rows[1].divider:IsShown() and card.rows[2].divider:IsShown()
             and demoRow.age:GetText() == "1 h" and demoRow.clock:IsShown()
             and #readiness.Fans() == 2 and #told == sent,
-            "/fam readiness demo: three sample friends up for something, one more interested, nothing sent")
+            "/fam readiness demo: five sample friends up for something, one more interested, nothing sent")
         check(demoRow.level:GetText() == "Level " .. ns.FellowService.SamplePerson(2).level
             and dungeonRow.level:GetText() == "Level " .. ns.FellowService.SamplePerson(1).level
-            and not demoRow.diff:IsShown() and not dungeonRow.diff:IsShown(),
-            "sample cards show their own levels before the class without a live level difference")
+            and demoRow.diff:IsShown() and dungeonRow.diff:IsShown(),
+            "sample cards compare their levels to the current player")
+        for _, tile in ipairs({ demoRow, dungeonRow }) do
+            local row = tile.activities[1]
+            check(row.more:IsShown() and row.more.label:GetText() == "Quests in common (4)"
+                and (not row.lines[1] or not row.lines[1]:IsShown()), "sample quests start collapsed")
+            mock.Click(row.more)
+        end
         check(dungeonRow and dungeonRow.activities[1].label:GetText() == "The Stockade"
             and dungeonRow.activities[1].lines[1].label:GetText():find("[25] The Jailer", 1, true)
             and dungeonRow.activities[1].more:IsShown() and demoRow.activities[1].more:IsShown()
@@ -9136,27 +9839,82 @@ do
             and not demoRow.activities[1].lines[1].questID
             and (not demoRow.activities[2].lines or not demoRow.activities[2].lines[1]:IsShown()),
             "an empty log still previews both quest lists, only under their own activities")
+        do
+            local banner, scroll = dungeonRow.activities[1], window.scroll
+            local origin = scroll:GetVerticalScroll()
+            check(scroll.viewport == grid and banner.screen == 131870 and banner:GetHeight() == 72
+                and not demoRow.activities[1].screen, "only named dungeons reserve a panorama")
+            scroll:ScrollTo(banner.screenTop)
+            check(banner.shade.mockPoint[3] == -20 and banner.shade:GetHeight() == 24
+                and ns.UI.colors.panoramaTop[4] == 0 and ns.UI.colors.panoramaBottom[4] >= 0.89,
+                "the delayed fade leaves the top clear and ends before the title")
+            check(banner.loaded == 131870 and banner.picture:IsVisible() and banner.shade:IsVisible() and banner.base:IsVisible(),
+                "scrolling to the Stockade loads its client picture under the title")
+            local picture = banner.picture
+            local set, bound, reads = picture.SetTexture, nil, 0
+            picture.SetTexture = function(_, id) bound, reads = id, reads + 1 return true end
+            scroll:ScrollTo(banner.screenTop + 1)
+            check(reads == 0, "scrolling within the panorama keeps its texture")
+            scroll:ScrollTo(banner.screenBottom)
+            check(reads == 1 and not bound and not banner.loaded and not picture:IsShown(),
+                "a panorama outside the viewport releases its client texture")
+            scroll:ScrollTo(banner.screenTop)
+            check(bound == 131870 and reads == 2 and banner.picture == picture, "scrolling back reuses the same texture")
+            scroll:ScrollTo(banner.screenBottom)
+            local file = banner.screen
+            banner.screen = -1
+            picture.SetTexture = function() return false end
+            scroll:ScrollTo(banner.screenTop)
+            check(not banner.loaded and not picture:IsShown() and not banner.shade:IsShown()
+                and banner.label:GetText() == "The Stockade", "a failed texture leaves the localized destination readable")
+            picture.SetTexture = set
+            banner.screen = file
+            scroll:ScrollTo(origin)
+            mock.Advance(0.1)
+        end
+        for _, tile in ipairs({ demoRow, dungeonRow }) do
+            local line = tile.activities[1].lines[1]
+            if line.mouseEnabled then line.scripts.OnEnter(line) end
+            local tip = ns.UI.questTip
+            check(tip and tip:IsShown() and tip.owner == line and tip.used == 2
+                and tip.rows[1].text:GetText() == line.label:GetText()
+                and tip.rows[2].text:GetText() == ns.L.ui_quest_demo and not tip.divider:IsShown(),
+                "fictional zone and dungeon quests explain the demo on hover")
+            line.scripts.OnLeave(line)
+            check(not tip or not tip:IsShown(), "leaving a demo quest closes the tooltip")
+        end
         local function checkBoard()
+            local quest, level = demoRow.activities[1], demoRow.activities[2]
+            local gap = ns.UI.space.action
+            local last = quest.lines[4]:IsShown() and quest.lines[4] or quest.more
+            check(not quest.divider and level.divider:IsVisible() and level.divider.mockPoint[5] == gap
+                and math.abs(last.mockPoint[5] - last:GetHeight() - level.mockPoint[3]
+                    - 2 * gap - level.divider:GetHeight()) < 0.01,
+                "only the following activity gets a divider with equal gaps after the quest toggle")
             local shortest, bottom = first, 0
-            for i = 1, 4 do
+            for i = 1, #grid.model.rows do
                 local tile = cards[i]
                 if i < 4 and tile:GetHeight() < shortest:GetHeight() then shortest = tile end
                 bottom = math.max(bottom, -tile.mockPoint[5] + tile:GetHeight())
             end
             check(cards[3].mockPoint[4] == 608 and cards[3].mockPoint[4] + cards[3]:GetWidth() == grid:GetWidth()
-                and cards[3].mockPoint[5] == first.mockPoint[5] and shortest:GetHeight() == 180
+                and cards[3].mockPoint[5] == first.mockPoint[5] and shortest:GetHeight() == 182
                 and demoRow:GetHeight() > shortest:GetHeight() and cards[4].mockPoint[4] == shortest.mockPoint[4]
                 and cards[4].mockPoint[5] == shortest.mockPoint[5] - shortest:GetHeight() - 12
                 and cards[4]:GetWidth() == first:GetWidth() and grid:GetHeight() == bottom + 12,
                 "short cards stay compact, the fourth fills the shortest column and the grid covers every footer")
         end
         checkBoard()
-        check(navButton("Readiness").count:GetText() == "4", "the sidebar count includes sample plans")
-        check(badge.count:GetText() == "4" and badge.tip == "4 players are ready.",
+        check(navButton("Readiness").count:GetText() == "6", "the sidebar count includes sample plans")
+        check(badge.count:GetText() == "6" and badge.tip == "6 players are ready.",
             "the badge includes sample plans and uses the plural")
         mock.Click(demoRow.activities[1].more)
         mock.Click(dungeonRow.activities[1].more)
         checkBoard()
+        check(not demoRow.activities[1].lines[1]:IsShown() and not dungeonRow.activities[1].lines[1]:IsShown(),
+            "collapsing hides every quest")
+        mock.Click(demoRow.activities[1].more)
+        mock.Click(dungeonRow.activities[1].more)
         check(demoRow.activities[1].lines[4].label:GetText():find("The Last Night Watch", 1, true)
             and dungeonRow.activities[1].lines[4].label:GetText():find("The Secret Passage", 1, true) and #told == sent,
             "both sample lists expand independently without sending anything")
@@ -9177,6 +9935,49 @@ do
         mock.Advance(0.1)
         check(readiness.Interested(second) and demoRow.person.interested and #told == sent,
             "the hand on a sample friend only lights up")
+        do
+            local font = ns:GetOption("general", "font")
+            local probe = CreateFrame("Frame", nil, grid)
+            for _, family in ipairs({ "openSans", "inter" }) do
+                ns:SetOption("general", "font", family)
+                for _, code in ipairs(ns:GetLocaleCodes()) do
+                    ns:SetOption("general", "language", code)
+                    mock.Advance(0.1)
+                    local height = ns.UI.ReadinessRoleStrip(probe, "thd", 120)
+                    local strip = probe.roleStrip
+                    check(height > 20 and strip.labels[2]:GetText() == ns.L.ui_ready_role_h
+                        and strip.icons[3].mockPoint[5] < strip.icons[1].mockPoint[5],
+                        family .. " wraps whole roles in " .. code)
+                    check(ns.UI.ReadinessRoleStrip(probe, "h", 120) == 20
+                        and not strip.labels[2]:IsShown() and not strip.icons[3]:IsShown(),
+                        "reused roles release their extra line and labels")
+                    ns.UI.ReadinessRoleStrip(probe, nil, 120)
+                    for _, tile in ipairs(cards) do
+                        if tile:IsShown() and tile.person.demo then
+                            local row = tile.activities[1]
+                            if row.more and row.more:IsShown() then
+                                check(row.more.icon.mockPoint[3] == "LEFT" and row.more:GetWidth() == row:GetWidth()
+                                    and ns.UI.TextWidth(row.more.label) + row.more.icon:GetWidth() + ns.UI.iconGap <= row:GetWidth(),
+                                    family .. " fits the left-aligned shared quest toggle in " .. code)
+                            end
+                            if row.screen then
+                                local room = row:GetWidth() - 2 * ns.UI.space.action - row.icon:GetWidth()
+                                    - 2 * ns.UI.iconGap - (row.link:IsShown() and row.link:GetWidth() + ns.UI.space.action or 0)
+                                check(row.roleStrip.mockPoint[5] <= row.mockPoint[3] - row:GetHeight()
+                                    and row.roleStrip:GetWidth() == row:GetWidth()
+                                    and row.roleStrip.labels[1]:GetText() == ns.L["ui_ready_role_" .. row.roleStrip.roles:sub(1, 1)]
+                                    and row.range:IsVisible() and row.range.mockPoint[2] == row.label
+                                    and row.range.mockPoint[3] == "BOTTOMRIGHT"
+                                    and row.label:GetWidth() + ns.UI.TextWidth(row.range) <= room
+                                    and row.icon.mockPoint[5] == 5 + math.max(18, row.label:GetStringHeight()) / 2,
+                                    family .. " fits the inline level and lowered shield in " .. code)
+                            end
+                        end
+                    end
+                end
+            end
+            ns:SetOption("general", "font", font)
+        end
         plan("Lysa Morgentau", "chat,craft,level")
         for _, language in ipairs({ "deDE", "esES", "frFR", "itIT", "enUS" }) do
             ns:SetOption("general", "language", language)
@@ -9202,7 +10003,7 @@ do
         plan("Lysa Morgentau", nil)
         SlashCmdList.FAMULUS("readiness demo clear")
         mock.Advance(0.1)
-        check(lastChat():find("Removed the readiness of 3 sample friends.", 1, true) ~= nil
+        check(lastChat():find("Removed the readiness of 5 sample friends.", 1, true) ~= nil
             and badge.count:GetText() == "1"
             and not grid.filters[1]:IsShown() and #readiness.Fans() == 1 and not card.rows[2]:IsShown(),
             "and clear takes them away again, the real ones stay")
@@ -9211,6 +10012,37 @@ do
         check(readiness.Own() == nil and told[#told] == "all:1~B~~" and card.title:GetText() == "What are you up for right now?",
             "ended: told, and the card asks again")
         check(window.feedback.key == "ui_feedback_plan_ended", "ending a plan has a confirmation")
+        do
+            local before = #told
+            mock.Click(card.primary)
+            mock.Click(card.kindChips[1])
+            local roles = card.roleChips
+            check(roles[1]:IsVisible() and not roles[1].on and not roles[2].on and not roles[3].on,
+                "a new dungeon plan has no role requirement")
+            mock.Click(roles[3])
+            mock.Click(roles[1])
+            mock.Click(card.dungeonChips[2])
+            mock.Click(card.dungeonChips[1])
+            check(roles[1].on and roles[3].on and not roles[2].on and #told == before,
+                "switching destination keeps the draft roles private")
+            mock.Click(card.primary)
+            mock.Advance(0.1)
+            check(readiness.Own().roles == "td" and not readiness.Own().dungeon and told[#told]:match("~~td$")
+                and card.roleStrip:GetWidth() == 42 and card.roleStrip.tip == "Tank, Damage" and not roles[1]:IsShown(),
+                "roles alone work with any dungeon in one published message")
+            mock.Click(card.third)
+            check(roles[1].on and roles[3].on and not ns.UI.Options.PlanChanged(), "editing restores the saved roles")
+            mock.Click(roles[2])
+            check(ns.UI.Options.PlanChanged() and ns.UI.Options.readinessDraft.roles == "thd",
+                "selecting all roles changes only the draft")
+            mock.Click(card.kindChips[1])
+            check(not roles[1]:IsVisible() and not ns.UI.Options.readinessDraft.roles, "removing dungeon clears the selection")
+            mock.Click(card.second)
+            check(readiness.Own().roles == "td", "cancel leaves the published roles intact")
+            mock.Click(card.second)
+            mock.Advance(0.1)
+            check(not readiness.Own() and not card.roleStrip:IsVisible(), "ending the plan removes its roles")
+        end
         local clock = GetServerTime
         GetServerTime = nil
         readiness.Set({ "quest" })
@@ -9346,7 +10178,7 @@ do
             ns:Fire("FRIEND_READINESS", "Kael Dornhain-Realm", friend)
             mock.Advance(0.1)
             local rows = grid.cards[1].activities
-            check(rows[1].range:GetText() == "Level 18–34" and rows[2].range:GetText() == "Level 29–38" and reads == 3,
+            check(rows[1].range:GetText() == "(18–34)" and rows[2].range:GetText() == "(29–38)" and reads == 3,
                 "cards and editor share cached Group Finder recommendations and ignore secret levels")
             C_LFGList = oldFinder
             levels.Clear()
@@ -9362,18 +10194,28 @@ do
             check(not rows[1].range:IsShown() and rows[2].range:IsShown(),
                 "reused rows hide an unreadable zone range without losing the dungeon range")
             C_Map.GetMapLevels = oldLevels
+            mock.Click(rows[1].more)
+            check(not rows[2].lines[1] or not rows[2].lines[1]:IsShown(), "the second activity stays collapsed")
+            mock.Click(rows[2].more)
             local lines = rows[1].lines
             local activity = rows[1]
             local inset = activity.icon:GetWidth() + activity.label.mockPoint[4]
-            check(activity.questHeading.mockPoint[4] == activity.mockPoint[2] + inset
-                and lines[1].mockPoint[4] == activity.questHeading.mockPoint[4]
+            local toggle = activity.more
+            toggle.scripts.OnMouseDown(toggle)
+            check(toggle.icon.mockPoint[3] == "LEFT" and toggle.icon.mockPoint[4] == 0,
+                "pressing the quest toggle keeps its arrow on the left")
+            toggle.scripts.OnMouseUp(toggle)
+            check(toggle.mockPoint[4] == activity.mockPoint[2] and toggle:GetWidth() == activity:GetWidth()
+                and toggle.icon.mockPoint[3] == "LEFT" and toggle.icon.mockPoint[4] == 0
+                and toggle.label.mockPoint[2] == toggle.icon and toggle.icon:GetWidth() + toggle.label.mockPoint[4] == inset
+                and lines[1].mockPoint[4] == toggle.mockPoint[4] + inset
                 and lines[1].label:GetWidth() == activity:GetWidth() - inset
                 and lines[1]:GetWidth() == lines[1].label:GetWidth(),
                 "quest headings and titles align with the activity text and use the full remaining width")
-            check(rows[1].questHeading:GetText() == "Quests in common (4)"
+            check(rows[1].more.label:GetText() == "Quests in common (4)"
                 and lines[1].label:GetText() == "|cffffff00[25]|r First" and lines[2].label:GetText() == "Second"
                 and lines[3].label:GetText() == "Third" and rows[1].more:IsShown()
-                and rows[2].questHeading:GetText() == "Quests in common (1)" and rows[2].lines[1].label:GetText() == "[32] Inside",
+                and rows[2].more.label:GetText() == "Quests in common (1)" and rows[2].lines[1].label:GetText() == "[32] Inside",
                 "only the level uses the quest difficulty colour, secret difficulty leaves a plain level")
             C_PlayerInfo, GetDifficultyColor = playerInfo, difficulty
             do
@@ -9480,6 +10322,7 @@ do
                 GetNumQuestLogRewards, GetQuestLogRewardInfo, GetNumQuestLogChoices, GetQuestLogChoiceInfo = nil, nil, nil, nil
             end
             local toggle, tone, arrowTop = rows[1].more
+            mock.Click(toggle)
             local setTone = toggle.SetTone
             toggle.SetTone = function(self, token)
                 tone = token
@@ -9489,7 +10332,7 @@ do
             toggle.scripts.OnEnter(toggle)
             check(tone == "accent" and not toggle.ground, "the quest toggle highlights on hover without a frame")
             mock.Click(toggle)
-            check(arrowTop == 1 and toggle.label:GetText() == ns.L.ui_ready_less, "expanded quests point up")
+            check(arrowTop == 1 and toggle.label:GetText() == "Quests in common (4)", "expanded quests point up")
             toggle.scripts.OnLeave(toggle)
             mock.Click(toggle)
             check(tone == "textDim" and arrowTop == 0 and not lines[4]:IsShown(),
@@ -9504,22 +10347,43 @@ do
             mock.Fire("QUEST_LOG_UPDATE")
             mock.Advance(0.8)
             check(#told == before + 1 and told[#told] == "all:1~B~quest,dungeon~90~" .. stamp .. "~103:56,96139,173:386"
-                and lines[1].questID == 56 and not rows[1].more:IsShown(),
+                and lines[1].questID == 56 and lines[1]:IsShown() and rows[1].more.label:GetText() == "Quests in common (3)",
                 "completion updates both directions once without republishing the plan")
             mock.Fire("QUEST_LOG_UPDATE")
             mock.Advance(0.8)
             check(#told == before + 1, "unchanged quest sets stay silent")
-            readiness.Own().questOwner = "Player-1-OTHER"
+            local originalPlan = readiness.Own()
+            readiness:PLAYER_LOGOUT()
+            mock.state.playerGUID = "Player-1-OTHER"
             readiness:OnEnable()
             ns:Fire("FRIEND_HELLO", "Mira")
-            check(not readiness.Own().zone and told[#told] == "Mira:1~B~quest,dungeon~90~" .. stamp,
-                "another character keeps the activities but shares no quests")
+            check(not readiness.Own() and told[#told] == "Mira:1~B~~",
+                "another character shares neither the plan nor the owner's quest IDs")
+            readiness:PLAYER_LOGOUT()
+            mock.state.playerGUID = nil
+            readiness:OnEnable()
+            check(readiness.Own() == originalPlan and originalPlan.zone == 103 and originalPlan.dungeon == 90,
+                "a short switch preserves the original character's destinations")
             local bad = codec.DecodeReadiness("quest", "", nil, "103:12e5:34")
             check(not bad.zone and not bad.outdoor and not bad.instance, "invalid IDs do not invalidate the base plan")
             local ids = {}
             for i = 1, 100 do ids[i] = 100000 + i end
             local wire = codec.EncodeReadiness({ "quest", "dungeon" }, 90, stamp, 103, ids, ids)
             check(#wire <= 255 and wire:match("%d%d%d%d%d%d:$"), "oversize messages end on whole IDs")
+            for _, roles in ipairs({ "t", "h", "d", "th", "td", "hd", "thd" }) do
+                local encoded = codec.EncodeReadiness({ "dungeon" }, nil, nil, nil, nil, nil, roles)
+                local _, _, kinds, map, at, quests, suffix = codec.Decode(encoded)
+                local decoded = codec.DecodeReadiness(kinds, map, at, quests, suffix)
+                check(decoded.roles == roles and not decoded.updatedAt and not decoded.zone and not decoded.dungeon,
+                    "roles round trip without a map, timestamp or quests: " .. roles)
+            end
+            wire = codec.EncodeReadiness({ "quest", "dungeon" }, 90, stamp, 103, ids, ids, "thd")
+            check(#wire <= 255 and wire:match("%d%d%d%d%d%d:~thd$"), "large quest lists leave room for all roles")
+            check(not codec.DecodeReadiness("quest", "", nil, nil, "t").roles, "ignore roles without a dungeon")
+            for _, invalid in ipairs({ "", "tt", "dt", "T", "thdx", "1", "|c" }) do
+                local plan = codec.DecodeReadiness("dungeon", "90", nil, "::386", invalid)
+                check(not plan.roles and plan.instance[1] == 386, "bad role data leaves the rest intact")
+            end
             local locale = mock.state.locale
             mock.state.locale = "deDE"
             mock.state.quests = { { isHeader = true, title = "Das Verlies" }, { questID = 387, title = "Inside" } }
@@ -9905,6 +10769,112 @@ SlashCmdList.FAMULUS("test")
 check(#mock.frames - framesBeforeTest == 2, "and reuses them on the next run")
 check(findCheck(result, "chronicle", "ability spells").status == "warn" and findCheck(result, "chronicle", "special items").status == "warn",
     "without the API to look them up, the chronicle's IDs stay unchecked, and the report says so")
+;(function() -- Recipe knowledge belongs to the active character, independent of any open trade view.
+    local service = ns.RecipeService
+    local book, trade, professions = C_SpellBook, C_TradeSkillUI, mock.state.professions
+    local seen, count, skills = {}, 0, 0
+    for skill, catalog in pairs(service.spells) do
+        skills = skills + 1
+        check(ns.ExchangeService.Supported(skill), "recipe catalog has a supported skill line")
+        for item, spell in pairs(catalog) do
+            assert(type(item) == "number" and item > 0 and type(spell) == "number" and spell > 0 and not seen[item])
+            seen[item], count = skill, count + 1
+        end
+    end
+    check(count == 1495 and skills == 8, "catalog has unique corroborated teaching items across eight professions")
+    for _, sample in ipairs(ns.ProfessionService.recipeSamples) do
+        check(service.Spell(sample[4], sample[1]) == sample[2]
+            and ns.ExchangeService.recipeSkills[sample[3]] == sample[4], "diagnostic pair agrees with the catalog")
+    end
+    local sterling
+    for _, sample in ipairs(ns.ProfessionService.recipeSamples) do
+        if sample[1] == 251336 then sterling = sample[2] end
+    end
+    check(sterling == 1252233 and service.Spell(164, 10424) == 12259,
+        "the live probe checks Sterling Silver Leggings separately from Silvered Bronze Leggings")
+    check(not service.Spell(164, 2864) and not service.Spell(197, 2881)
+        and not service.Spell(164, mock.SECRET) and not service.Spell(mock.SECRET, 2881),
+        "ignore output items, other professions and secret values")
+    mock.state.professions = { { id = 164, rank = 1, name = "Localized" } }
+    local reads, known = 0, true
+    C_SpellBook = { IsSpellKnown = function(spell)
+        reads = reads + 1
+        if spell == 2667 then return known end
+        if spell == 2673 then return mock.SECRET end
+        if spell == 12259 then error("not available") end
+        return false
+    end }
+    C_TradeSkillUI = { IsTradeSkillLinked = function() return true end,
+        GetRecipeInfo = function(id) return { learned = id ~= 2667 } end }
+    check(service.Known(164, 2881) and not service.Known(197, 2598) and not service.Known(164, 0) and reads == 1,
+        "a single mapped query reads only the player's own crafting spell, independent of a linked window")
+    local items, checked, positives, unavailable = service.Snapshot(164)
+    check(reads == 290 and checked == 289 and positives == 1 and unavailable == 2 and items[2881]
+        and not items[5578] and not items[10424], "one skill only, with no manufactured knowledge after errors")
+    known = false
+    check(service.Known(164, 2881) == nil and not service.Snapshot(164)[2881], "relearning and character changes have no stale cache")
+    known = true
+    mock.state.professions[1].rank = 0
+    check(not service.Known(164, 2881) and not service.Snapshot(164), "untrained professions do not confirm recipe knowledge")
+    mock.state.professions[1].rank = 20
+    C_SpellBook = nil
+    check(not service.Known(164, 2881) and select(4, service.Snapshot(164)) == 289, "missing player data stays unknown")
+    C_SpellBook, C_TradeSkillUI, mock.state.professions = book, trade, professions
+end)()
+;(function() -- The optional recipe diagnostic stays separate from ordinary self-tests.
+    local previousReport = FamulusDB.selfTest
+    local profession, modern = mock.state.professions, C_TradeSkillUI
+    local instant, use = C_Item.GetItemInfoInstant, C_Item.GetItemSpell
+    local count, link = GetNumTradeSkills, GetTradeSkillRecipeLink
+    local sent, frames, events = #mock.sent, #mock.frames, ns:CountRegisteredEvents()
+    check(not FamulusDB.recipeProbes, "ordinary checks never scan recipe data")
+    SlashCmdList.FAMULUS("test recipes")
+    local history = FamulusDB.recipeProbes
+    check(history and history[1]:find("modern=?/0/0/0", 1, true), "missing profession APIs leave an unknown result")
+    mock.state.professions = { { id = 197, rank = 25, name = "Localized name" } }
+    C_Item.GetItemInfoInstant = function(id)
+        if id == 2598 then return id, "ignored", "ignored", "", 0, 9, 2 end
+        return id, nil, nil, nil, nil, mock.SECRET, mock.SECRET
+    end
+    C_Item.GetItemSpell = function(id)
+        if id == 2598 then return "ignored", 483 end
+        if id == 6325 then return "ignored", 7751 end
+        return nil, mock.SECRET
+    end
+    local reads = 0
+    GetNumTradeSkills = function() return 1000 end
+    GetTradeSkillRecipeLink = function(i)
+        reads = reads + 1
+        if i == 1 then return "|Henchant:2389|h[Private]|h" end
+        if i == 2 then return "|Hspell:7751|h[Private]|h" end
+        if i == 3 then return mock.SECRET end
+    end
+    C_TradeSkillUI = {
+        GetAllRecipeIDs = function() return { 2389, 7751, mock.SECRET, 123 } end,
+        GetRecipeInfo = function(id)
+            if id == 123 then error("unavailable") end
+            if id == 2389 or id == 7751 then return { learned = id == 2389 } end
+            return { learned = mock.SECRET }
+        end,
+    }
+    SlashCmdList.FAMULUS("test recipes")
+    local line = history[2]
+    check(line:find("book197=0/300/0", 1, true) and not line:find("book164=", 1, true),
+        "diagnostics separate spell book positives from potentially foreign learned flags")
+    check(line:find("2598=9/2+/483?/+*", 1, true) and line:find("6325=?/??/7751+/-", 1, true),
+        "numeric subclasses and use spells are independent of learned state: " .. line)
+    check(reads == 64 and line:find("trade=1000/64/2/1", 1, true) and line:find("modern=4/4/1/1", 1, true)
+        and line:find("errors=1", 1, true), "bounded reads separate missing, unlearned and learned data")
+    for i = 1, 6 do SlashCmdList.FAMULUS("test recipes") end
+    check(#history == 6 and not line:find("Private") and not line:find("Localized") and FamulusDB.selfTest == previousReport,
+        "only six anonymous snapshots survive without replacing the self-test")
+    check(#mock.frames == frames and #mock.sent == sent and ns:CountRegisteredEvents() == events,
+        "the recipe probe creates no frames, subscriptions or outgoing messages")
+    FamulusDB.recipeProbes = nil
+    mock.state.professions, C_TradeSkillUI = profession, modern
+    C_Item.GetItemInfoInstant, C_Item.GetItemSpell = instant, use
+    GetNumTradeSkills, GetTradeSkillRecipeLink = count, link
+end)()
 do -- whether the client knows the chronicle's spells and items
     local unknownSpell, unknownItem = 2651, 5178
     C_Spell = { GetSpellName = function(id) return id ~= unknownSpell and "Spell" or nil end }
@@ -10133,6 +11103,36 @@ check(ns.features.friends.enabled, "and switching again starts it with the kept 
 ns:SetUseCharacterProfile(false)
 FamulusCharDB.profile = nil
 
+do
+    local ready, trade = ns.features.readiness, ns.features.exchange
+    local oldGuild, oldTrade = mock.state.guild, FamulusCharDB.exchange
+    mock.state.guild = { { name = "Mira Dawn", online = true } }
+    FamulusCharDB.exchange = nil
+    enable("exchange")
+    local store = trade.Data()
+    check(trade.Save({ { 4306 }, {} }, store), "a guild post exists before the profile switch")
+    local before = #mock.sent
+    enable("readiness")
+    check(ready.Set({ "quest" }), "a saved plan exists before the profile switch")
+    local plan = ready.Own()
+    ns:SetUseCharacterProfile(true)
+    check(ready.enabled and ready.Own() == plan, "switching to an enabled profile preserves the active plan")
+    ns:SetUseCharacterProfile(false)
+    check(ready.Own() == plan, "returning to the enabled account profile preserves the plan")
+    check(trade.Data() == store and #mock.sent == before, "restarting exchange does not withdraw the post")
+    FamulusCharDB.profile.exchange = { enabled = false }
+    FamulusCharDB.profile.readiness = { enabled = false }
+    ns:SetUseCharacterProfile(true)
+    check(not ready.enabled and not ready.Own(), "a disabled target profile ends the plan")
+    check(not trade.enabled and #mock.sent == before + 1 and mock.sent[#mock.sent].text == "1D~~",
+        "a disabled target profile withdraws the post")
+    ns:SetUseCharacterProfile(false)
+    enable("exchange", false)
+    mock.state.guild, FamulusCharDB.exchange = oldGuild, oldTrade
+    enable("readiness", false)
+    FamulusCharDB.profile = nil
+end
+
 ---------------------------------------------------------------------------
 section("What is new")
 ---------------------------------------------------------------------------
@@ -10141,8 +11141,17 @@ do
     local News, Feed = ns.NewsService, ns.UI.Feed
     check(not News.Unread() and FamulusDB.news.read == News.RELEASE and not FamulusMinimapButton.dot:IsShown(),
         "a new install has seen the news: no card and no dot")
+    for _, code in ipairs(ns:GetLocaleCodes(true)) do
+        local strings = ns.locales[code]
+        check(strings.ui_news_1:find("{" .. strings.area_exchange .. "}", 1, true)
+            and strings.ui_news_5:find("{" .. strings.area_chronicle .. " » " .. strings.cat_general .. "}", 1, true)
+            and strings.ui_news_3:find("{" .. strings.ui_exchange_help .. "}", 1, true)
+            and strings.ui_news_4:find("{" .. strings.area_readiness .. "}", 1, true)
+            and strings["ui_news_" .. (News.COUNT + 1)] == nil,
+            code .. " uses the actual menu and filter labels in release news")
+    end
     -- An update from a version whose news the player had seen.
-    FamulusDB.news = { read = "0.1.0", card = "0.1.0" }
+    FamulusDB.news = { read = "0.8.0", card = "0.8.0" }
     ns:Fire("NEWS_READ") -- (only to draw the minimap button again)
     check(News.Unread() and FamulusMinimapButton.dot:IsShown(), "after an update the minimap button has a dot")
     enable("liveFeed")
@@ -10176,7 +11185,8 @@ do
     chronicle:GetScript("OnClick")()
     FamulusDB.news.read = nil
     about:GetScript("OnClick")()
-    check(about.dot:IsShown() and News.Unread(), "the window marks About with a dot, which About alone does not take away")
+    check(navButton(ns.L.about_news).dot:IsShown() and News.Unread() and not about.dot,
+        "only the news shortcut marks unread news")
     chronicle:GetScript("OnClick")()
     window:Hide()
     FamulusDB.news.read = nil
@@ -10184,35 +11194,97 @@ do
     News.Story().reaction.give()
     local page = welcomePage(true)
     check(window:IsShown() and page and page:IsShown() and not News.Unread()
-        and not FamulusMinimapButton.dot:IsShown() and not about.dot:IsShown(),
+        and not FamulusMinimapButton.dot:IsShown() and not navButton(ns.L.about_news).dot:IsShown(),
         "the card's button opens the news page over the window, and the dots go")
+    check(News.ITEMS[1].preview == "guildBoard" and #page.stage.scenes.guildBoard.cards == 2,
+        "the release opens with the guild exchange example")
     check(page.eyebrow:GetText() == "NEW IN v" .. News.RELEASE and page.title:GetText() == ns.L.ui_news_heading
         and #page.rows == News.COUNT and page.rows[1].name:GetText() == ns.L.ui_news_1_t
         and page.rows[1].line:GetText() == ns.L.ui_news_1_s and page.rows[News.COUNT].line:IsShown()
         and page.rows[1].pill:IsShown() and page.rows[1].pill.text:GetText() == ns.L["ui_news_kind_" .. News.ITEMS[1].kind]
         and page.rows[1].mark:IsShown() and not page.rows[2].mark:IsShown()
-        and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_1) and not page.detail.title:IsShown()
+        and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_1) and page.detail.title:GetText() == ns.L.ui_news_1_t
         and page.stage:IsShown() and page.stage.current == News.ITEMS[1].preview and page.stage.focus == News.ITEMS[1].focus
         and page.done.label:GetText() == ns.L.ui_news_done,
         "the news page: a row each with kind, title and short line; the first chosen, its picture and whole text at the right")
     check(not page.rows[2]:GetScript("OnEnter"), "pointing at a row does not choose it")
+    ;(function()
+        local cards = page.stage.scenes.guildBoard.cards
+        for _, card in ipairs(cards) do
+            local item = card.itemTarget
+            item.scripts.OnEnter(item)
+            check(ns.UI.tip.owner == item and ns.UI.tip.text:GetText():find(ns.L.tt_exchange_wanted, 1, true)
+                and ns.UI.tip.text:GetText():find(ns.UI.Colored("tooltipOffline", "- " .. cards[1].name:GetText()), 1, true),
+                "both preview items show the sample requesters, including the offline guildmate")
+            item.scripts.OnLeave(item)
+            check(not ns.UI.tip:IsShown(), "leaving the preview clears the item tooltip")
+        end
+        local recipe = cards[1].recipeTarget
+        recipe.scripts.OnEnter(recipe)
+        mock.Advance(0.2)
+        check(ns.UI.tip.owner == recipe and ns.UI.tip.text:GetText() == ns.L.ui_exchange_recipe_164
+            and ns.UI.tip.note:GetText() == ns.L.ui_exchange_recipe_desc,
+            "the sample plans explain recipe requests")
+        recipe.scripts.OnLeave(recipe)
+        local stock = cards[1].stockTarget
+        stock.scripts.OnEnter(stock)
+        check(ns.UI.tip.owner == stock and ns.UI.tip.text:GetText() == "Bags  5x\nBank  12x",
+            "the preview backpack explains the sample total without inspecting live bags")
+    end)()
+    mock.Click(page.rows[2])
+    check(not ns.UI.tip:IsShown(), "switching stories closes the sample tooltip")
+    check(page.rows[1].pill.star and page.rows[2].pill.star and not page.rows[3].pill.star
+        and page.rows[1].icon:GetWidth() > page.rows[3].icon:GetWidth(), "only highlights have a star and larger icon")
+    check(page.stage:GetAlpha() < 1, "a story click starts the preview fade")
+    mock.Click(page.rows[4])
+    mock.Advance(0.2)
+    check(page.stage:GetAlpha() == 1, "a second click replaces the fade and returns to full opacity")
+    ;(function()
+        ns:SetOption("general", "embers", false)
+        mock.Advance(0.1)
+        check(not page.sparks.playing and not page.embers.playing, "the particle switch stops both news layers")
+        ns:SetOption("general", "embers", true)
+        mock.Advance(0.1)
+        check(page.sparks.playing and page.embers.playing, "the particle switch resumes both news layers")
+        local scene = page.stage.scenes.setupPlans
+        local first, last = scene.cards[1], scene.cards[2]
+        check(first.mockPoint[1] == "CENTER" and first.mockPoint[2] == -last.mockPoint[2]
+            and not first.roleStrip and last.roleStrip.roles == "td",
+            "news centres the sample plans and shows roles only on the dungeon card")
+        local before = #mock.sent
+        mock.Click(last.action)
+        check(last.action.on and #mock.sent == before, "sample interest stays local in news")
+        mock.Click(last.action)
+        local saved = ns:GetOption("general", "accent")
+        for _, accent in ipairs(ns.UI.accents) do
+            ns:SetOption("general", "accent", accent)
+            mock.Advance(0.1)
+            check(page.stage.scenes.setupPlans == scene and page.stage.current == "setupPlans"
+                and page.sky.artCell == 6 and page.sky.art:GetHeight() == ns.UI.Options.ART_SIZE
+                and ns.UI.colors.previewEdge and page.sparks.playing == page.embers.playing,
+                "the news preview stays in place in " .. accent)
+        end
+        ns:SetOption("general", "accent", saved)
+        mock.Advance(0.1)
+    end)()
     mock.Click(page.rows[2])
     check(page.chosen == 2 and page.rows[2].mark:IsShown()
         and not page.rows[1].mark:IsShown() and page.stage.current == News.ITEMS[2].preview
         and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_2),
         "a click chooses another row and shows its picture and text")
+    mock.Click(page.rows[5])
     check(not page.detail.text:GetText():find("{", 1, true)
-        and page.detail.text:GetText():find(ns.UI.Colored("accent", "Chronicle » Friends"), 1, true),
+        and page.detail.text:GetText():find(ns.UI.Colored("accent", ns.L.area_chronicle .. " » " .. ns.L.cat_general), 1, true),
         "a path through the window stands in the accent, without its braces")
     -- (In functions of their own: the main chunk is near Lua's 200 locals.)
     ;(function()
-        local picture = News.ITEMS[3].preview
-        News.ITEMS[3].preview = nil
+        local picture = page.model.items[3].preview
+        page.model.items[3].preview = nil
         mock.Click(page.rows[3])
         check(page.chosen == 3 and not page.stage:IsShown() and page.detail.title:IsShown()
             and page.detail.title:GetText() == ns.L.ui_news_3_t and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_3),
             "a row without a picture shows its title and text in the picture's place")
-        News.ITEMS[3].preview = picture
+        page.model.items[3].preview = picture
         -- "Who uses Famulus" (news of 0.6.0): the readiness tab's rows, the logo lit for two, faint for the third.
         mock.Click(page.rows[2])
         ns.UI.Previews.Show(page.stage, "famulus")
@@ -10222,27 +11294,74 @@ do
             and not rows[1].famulus.logo:IsDesaturated() and rows[3].famulus.logo:IsDesaturated(),
             "the picture of who uses Famulus: their rows, the logo lit for whoever answered")
     end)()
+    ;(function()
+        local old, sent = ns:GetOption("general", "accent"), #mock.sent
+        local palette = page.stage.scenes.palette
+        page:SelectStory()
+        for i, id in ipairs(ns.UI.accents) do
+            mock.Click(palette.choices[i])
+            check(palette.selected == id and palette.caption:GetText() == ns.L["g_accent_" .. id]
+                and palette.window.shape.fill.token == "schemeWindow_" .. id
+                and palette.choices[i].mark:IsShown() and ns:GetOption("general", "accent") == old,
+                id .. " stays inside the interactive preview")
+        end
+        for _, row in ipairs(page.rows) do mock.Click(row) end
+        local widgets, model = mock.widgetCount, page.model
+        for _, row in ipairs(page.rows) do mock.Click(row) end
+        check(mock.widgetCount == widgets and page.model == model and #mock.sent == sent,
+            "revisiting all stories reuses the scenes and never contacts the guild")
+        local stock = page.stage.scenes.stock
+        check(stock.count:GetText() == "17x" and stock.bags:GetText():find("5x", 1, true)
+            and stock.bank:GetText():find("12x", 1, true), "the stock example adds up")
+    end)()
     -- Column and text end above the foot in every language, whichever row is chosen.
     ;(function()
-        for _, language in ipairs(ns:GetLocaleCodes()) do
-            ns:SetOption("general", "language", language)
-            mock.Advance(0.1)
-            for index = 1, News.COUNT do
-                page.chosen = index
-                page:Refresh()
-                local column = 40 + 36 + 16 + page.title:GetStringHeight() + 10 + page.lede:GetStringHeight() + 22
-                    + (News.COUNT - 1) * 4
-                for _, row in ipairs(page.rows) do
-                    column = column + row:GetHeight()
+        local original = ns:GetOption("general", "font")
+        for _, family in ipairs({ "openSans", "inter" }) do
+            ns:SetOption("general", "font", family)
+            for _, language in ipairs(ns:GetLocaleCodes()) do
+                ns:SetOption("general", "language", language)
+                mock.Advance(0.1)
+                for index = 1, News.COUNT do
+                    page.chosen = index
+                    page:Refresh()
+                    check(page.stage.current == News.ITEMS[index].preview
+                        and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L["ui_news_" .. index]),
+                        family .. " shows the localized preview and description for " .. language .. " row " .. index)
+                    if index == 1 then
+                        local scene = page.stage.scenes.guildBoard
+                        local label = scene.cards[1].recipe
+                        check(label:GetText() == ns.L.ui_exchange_recipe_164 and label:GetStringHeight() <= 32
+                            and -scene.hint.mockPoint[3] >= (scene.height + scene.cards[1]:GetHeight()) / 2 + 12
+                            and scene.hint:GetStringHeight() <= scene.height + scene.hint.mockPoint[3],
+                            "sample recipe and hint fit in " .. language .. " with " .. family)
+                    elseif index == 4 then
+                        local strip = page.stage.scenes.setupPlans.cards[2].roleStrip
+                        check(strip.tip == ns.L.ui_ready_role_t .. ", " .. ns.L.ui_ready_role_d,
+                            "sample roles follow the language in " .. language .. " with " .. family)
+                    end
+                    local column = 44 + 46 + 16 + page.title:GetStringHeight() + 8 + page.lede:GetStringHeight() + ns.UI.space.section
+                        + (News.COUNT - 1) * 4
+                    for _, row in ipairs(page.rows) do
+                        column = column + row:GetHeight()
+                    end
+                    local right = -page.stage.mockPoint[5] + page.stage.height + ns.UI.space.panel
+                        + page.detail.kind:GetStringHeight() + 4 + page.detail.title:GetStringHeight()
+                        + ns.UI.space.panel + page.detail.text:GetStringHeight()
+                    local room = page:GetWidth() - 2 * (ns.UI.Splash.SIDE + math.max(page.done:GetWidth(), page.open:GetWidth()) + 12)
+                    check(page.detail.kind:GetText() == ns.Upper(ns.L["ui_news_kind_" .. News.ITEMS[index].kind])
+                        and page.thanks:GetText() == ns.L.ui_news_thanks and page.adventure:GetText() == ns.L.ui_news_adventure
+                        and math.max(page.thanks:GetStringWidth(), page.adventure:GetStringWidth()) <= room,
+                        "localized category and centred footer fit in " .. language .. " with " .. family)
+                    check(column <= page:GetHeight() - 76 - 8 and right <= page:GetHeight() - 76 - 8,
+                        "the news page fits above its foot in " .. language .. " with row " .. index .. " chosen")
                 end
-                local right = 40 + 340 + 18 + page.detail.text:GetStringHeight()
-                check(column <= page:GetHeight() - 76 - 8 and right <= page:GetHeight() - 76 - 8,
-                    "the news page fits above its foot in " .. language .. " with row " .. index .. " chosen")
-            end
-            if language == "deDE" then
-                check(page:IsShown() and page.title:GetText() == "Was sich geändert hat", "switching the language, the page follows")
+                if language == "deDE" then
+                    check(page:IsShown() and page.title:GetText() == "Willkommen bei Famulus 1.0", "switching the language, the page follows")
+                end
             end
         end
+        ns:SetOption("general", "font", original)
     end)()
     ns:SetOption("general", "language", "enUS")
     mock.Advance(0.1)
@@ -10254,22 +11373,93 @@ do
     mock.Click(page.rows[2])
     window:Hide()
     window:Show()
-    check(not page:IsShown() and page.chosen == 1,
+    check(not page:IsShown() and page.chosen == 1 and page.stage:GetAlpha() == 1 and not page.sparks.playing,
         "closed with the window, it does not come back by itself, and starts again at the first row")
     about:GetScript("OnClick")()
     ;(function()
-        local again
-        for _, row in ipairs(visibleRows()) do
-            if row.item.id == "news" then
-                again = row
-            end
+        local shortcut = navButton(ns.L.about_news)
+        check(navButton(ns.L.cat_general).mockPoint[3] > shortcut.mockPoint[3]
+            and shortcut.mockPoint[3] > about.mockPoint[3], "news sits between Settings and About")
+        check(window.sidebar.version:GetText() == (ns.version == "dev" and "dev" or "v" .. ns.version),
+            "the sidebar shows the installed version")
+        check(not window.linkDialog, "the Discord dialog is lazy")
+        mock.Click(window.sidebar.discord)
+        local dialog = window.linkDialog
+        local link, ui = window.sidebar.discord, ns.UI
+        check(link.icon:GetWidth() == 16 and dialog.icon:GetWidth() == 22, "the Discord dialog uses the larger mark")
+        local function track(region, r, g, b)
+            region.observed = { r, g, b }
         end
-        check(again ~= nil and again.label:GetText() == ns.L.about_news and again.action.label:GetText() == ns.L.about_news_button,
-            "About offers the news page again, as it offers the welcome page")
-        mock.Click(again.action)
-        check(page:IsShown(), "and its button opens it")
+        local function matches(region, token)
+            local r, g, b = ui.Color(token)
+            local rgb = region.observed
+            return rgb and rgb[1] == r and rgb[2] == g and rgb[3] == b
+        end
+        local saved = ns:GetOption("general", "accent")
+        link.icon.SetVertexColor, dialog.icon.SetVertexColor = track, track
+        for _, accent in ipairs(ui.accents) do
+            ns:SetOption("general", "accent", accent)
+            mock.Advance(0.1)
+            link.scripts.OnEnter(link)
+            check(matches(link.icon, "accent2") and not link.label and ui.tip.owner == link, "the Discord icon lights up with its tooltip in " .. accent)
+            link.scripts.OnLeave(link)
+            check(matches(link.icon, "accent") and ui.tip.owner ~= link, "the Discord link resets in " .. accent)
+            local r, g, b = ui.Color("discord")
+            check(r == 88/255 and g == 101/255 and b == 242/255 and (accent == saved or matches(dialog.icon, "discord")),
+                "the invitation keeps Discord Blurple in " .. accent)
+        end
+        link.icon.SetVertexColor, dialog.icon.SetVertexColor = nil, nil
+        ns:SetOption("general", "accent", saved)
+        mock.Advance(0.1)
+        check(dialog:IsShown() and dialog.edit:GetText() == "https://discord.gg/DXddEabwPY"
+            and dialog.edit.highlighted and mock.focus == dialog.edit, "the invitation is selected for copying")
+        dialog.edit:SetText("mistake")
+        dialog.edit.scripts.OnTextChanged(dialog.edit, true)
+        check(dialog.edit:GetText() == "https://discord.gg/DXddEabwPY", "typing cannot change the invitation")
+        dialog.edit.scripts.OnEscapePressed(dialog.edit)
+        check(not dialog:IsShown() and window:IsShown() and mock.focus ~= dialog.edit, "Escape closes only the invitation")
+        mock.Click(window.sidebar.discord)
+        for _, language in ipairs(ns:GetLocaleCodes()) do
+            ns:SetOption("general", "language", language)
+            mock.Advance(0.1)
+            local width = math.max(window.wordmark:GetStringWidth(), window.tagline:GetStringWidth())
+            local total = window.logo:GetWidth() + 10 + width + 2 * window.logo.mockPoint[4]
+            check(math.abs(total - window.sidebar:GetWidth()) <= 1 and window.logo.mockPoint[4] >= 0
+                and dialog.title:GetText() == ns.L.ui_discord_title and navButton(ns.L.about_news),
+                "the brand stays centred and the open invitation and news shortcut follow " .. language)
+        end
+        ns:SetOption("general", "language", "enUS")
+        mock.Advance(0.1)
+        mock.Click(dialog.close)
+        check(window.linkDialog == dialog and not dialog:IsShown(), "the Discord window is reusable")
+        mock.Click(shortcut)
+        check(page:IsShown(), "the sidebar opens news directly")
         mock.Click(page.done)
         check(not page:IsShown() and navButton(ns.L.cat_about).selected, "closed, About is where it was")
+    end)()
+    ;(function()
+        local O = ns.UI.Options
+        local sent = #mock.sent
+        for _, index in ipairs({ 1, 3, 4 }) do
+            local id = News.ITEMS[index].target
+            ns:ShowNews()
+            mock.Click(page.rows[index])
+            check(page.hint:IsShown() and page.open.label:GetText() == ns.L.ui_off_enable,
+                "disabled " .. id .. " explains how to open settings")
+            mock.Click(page.open)
+            check(not page:IsShown() and O.currentPage == id and O.CurrentTab().id == "settings"
+                and not ns.features[id].enabled and #mock.sent == sent, "news never opts into " .. id)
+        end
+        ns:ShowNews()
+        mock.Click(page.rows[5])
+        mock.Click(page.open)
+        check(O.currentPage == "chronicle" and O.CurrentTab().id == "settings" and not ns.features.sharing.enabled,
+            "the privacy action opens chronicle settings without changing sharing")
+        ns:ShowNews()
+        mock.Click(page.rows[2])
+        mock.Click(page.open)
+        check(not page:IsShown() and O.currentPage == "general" and O.CurrentTab().id == "appearance",
+            "the redesign story opens appearance settings")
     end)()
     window:Hide()
     check(News.UpdateStory("9.9.9").reaction == nil and News.UpdateStory("9.9.9").detail:find("CurseForge", 1, true),
@@ -10377,7 +11567,12 @@ do
     -- are made now, in it), the search, the bug report: nothing for it to add.
     local walked = 0
     for _, frame in ipairs(mock.frames) do
-        if frame.navId and frame:IsShown() then
+        if frame.navId == "news" then
+            mock.Click(frame)
+            local news = welcomePage(true)
+            check(news:IsShown() and not news.sparks.playing, "the news shortcut respects the still skin")
+            mock.Click(news.done)
+        elseif frame.navId and frame:IsShown() then
             mock.Click(frame)
             for _, button in ipairs(window.tabs.buttons) do
                 if button:IsShown() then
@@ -10438,6 +11633,8 @@ do
 end
 
 ---------------------------------------------------------------------------
+print("Isolated demo session")
+dofile("tests/demo.lua")(check)
 print("")
 if mock.errors then
     for _, message in ipairs(mock.errors) do

@@ -80,7 +80,7 @@ end
 
 -- The player's own zone and level.
 local function Own()
-    return ns.Zone(), UnitLevel and Level(UnitLevel("player")) or nil
+    return ns.Zone(), Level(ns.PlayerLevel())
 end
 NearbyService.Here = Own
 
@@ -188,9 +188,9 @@ end
 
 function NearbyService.People(withGuild)
     local here, level = Own()
-    local own = UnitGUID and Plain(UnitGUID("player")) or nil
+    local own = not ns.demoMode and UnitGUID and Plain(UnitGUID("player")) or nil
     -- The full name, as the lists write it: UnitName gives first name and surname apart.
-    local ownName = UnitName and Social.FullName(UnitName("player"))
+    local ownName = ns.demoMode and ns.ChronicleService.Character() or UnitName and Social.FullName(UnitName("player"))
     local ownKey = ownName and Social.Key(ownName) or nil
 
     local people, byKey = {}, {}
@@ -242,7 +242,8 @@ function NearbyService.People(withGuild)
         end)
         pendingGuild = pending
     end
-    local ownMode = OwnMode()
+    local ownMode
+    if not ns.demoMode then ownMode = OwnMode() end
     local playing = {}
     Social.EachBattleNetFriend(function(_, games, account)
         for _, game in ipairs(games) do
@@ -285,6 +286,7 @@ end
 local askedAt
 
 function NearbyService.Ask()
+    if ns.demoMode then return end
     local now = GetTime()
     if askedAt and now - askedAt < ASK_GAP then
         return

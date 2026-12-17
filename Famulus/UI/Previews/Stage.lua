@@ -80,7 +80,7 @@ function Previews.Show(stage, name)
         scene:SetScript("OnShow", function(self)
             Animate(self, true)
         end)
-        scene:SetScript("OnHide", function(self)
+        scene:HookScript("OnHide", function(self)
             Animate(self, false)
         end)
         stage.scenes[name] = scene

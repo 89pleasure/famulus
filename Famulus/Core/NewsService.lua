@@ -1,8 +1,6 @@
 -- What is new: no window after an update. Once per account a card in the
 -- live feed says that there is news (its button opens the news page over the
--- window, UI/Window/NewsPage.lua), and until the player has looked, a dot on
--- the minimap button and on "About" in the window, whose row "What's new"
--- opens the news page again.
+-- window, UI/Window/NewsPage.lua). The sidebar also opens the news page.
 --
 -- The texts (ui_news_<n>_t, ui_news_<n>) and their ITEMS are written anew for
 -- a release that brings news, and RELEASE names it; a release without news leaves them, and
@@ -15,16 +13,18 @@ local _, ns = ...
 local News = {}
 ns.NewsService = News
 
-News.RELEASE = "0.8.0"
--- One per piece of news: its kind (new, improved, fixed: ui_news_kind_<kind>),
+News.RELEASE = "1.0.0"
+-- One per piece of news: its kind (highlight, new, improved, fixed: ui_news_kind_<kind>),
 -- its icon (a name from UI.media) and the picture the news page shows for it
 -- (a scene of UI/Previews/, pointed at focus; without one the page shows only
 -- the text). Its texts: the title ui_news_<n>_t, a short line ui_news_<n>_s
 -- for the news page's rows, the whole text ui_news_<n>.
 News.ITEMS = {
-    { kind = "new", icon = "fire", preview = "readiness" },
-    { kind = "new", icon = "bell", preview = "friends" },
-    { kind = "improved", icon = "people" },
+    { kind = "highlight", icon = "chest", preview = "guildBoard", target = "exchange" },
+    { kind = "highlight", icon = "tiles", preview = "palette", target = "appearance" },
+    { kind = "new", icon = "backpack", preview = "stock", target = "exchange", filter = "help" },
+    { kind = "improved", icon = "fire", preview = "setupPlans", target = "readiness" },
+    { kind = "improved", icon = "gear", preview = "areas", target = "chronicle" },
 }
 News.COUNT = #News.ITEMS
 local DELAY = 8 -- seconds after login, so the card does not go under in the loading screen
@@ -54,6 +54,7 @@ function News.Model()
     local L, items = ns.L, {}
     for index, item in ipairs(News.ITEMS) do
         items[index] = { icon = item.icon, preview = item.preview, focus = item.focus,
+            target = item.target, filter = item.filter, highlight = item.kind == "highlight",
             kind = L["ui_news_kind_" .. item.kind], title = L["ui_news_" .. index .. "_t"],
             short = L["ui_news_" .. index .. "_s"], text = L["ui_news_" .. index] }
     end
@@ -101,6 +102,7 @@ end
 
 -- At login: the card once, if there is news the player has not seen.
 function News.Check()
+    if ns.demoMode then return end
     if not News.Unread() or Saved().card == News.RELEASE then
         return
     end
@@ -219,6 +221,7 @@ ns:On("LOGIN", News.Check)
 -- At every login and /reload one line: the version, a newer release friends
 -- told of in an earlier session, and where to give feedback.
 ns:On("LOGIN", function()
+    if ns.demoMode then return end
     local L, newer = ns.L, News.Available()
     local text = L.msg_login:format(ns.version)
     if newer then

@@ -19,6 +19,14 @@ local function Indices(...)
 end
 
 function ProfessionService.List()
+    if ns.demoMode then
+        local names = ns.ChronicleService.DEMO_NAMES
+        local sample = names[ns:GetLocaleCode()] or names.enUS
+        return {
+            { skill = 197, name = sample.tailoring, rank = 180, max = 225 },
+            { skill = 186, name = sample.mining, rank = 225, max = 300 },
+        }
+    end
     local list = {}
     if not (GetProfessions and GetProfessionInfo) then
         return list

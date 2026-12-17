@@ -146,6 +146,7 @@ end
 ---------------------------------------------------------------------------
 
 function SocialService.EachFriend(visit)
+    if ns.demoMode then return ns.FellowService.DemoFriends(visit) end
     if not (C_FriendList and C_FriendList.GetFriendInfoByIndex) then
         return
     end
@@ -158,6 +159,7 @@ function SocialService.EachFriend(visit)
 end
 
 local function InGuild()
+    if ns.demoMode then return false end
     return IsInGuild and Yes(IsInGuild()) and GetGuildRosterInfo ~= nil
 end
 
@@ -170,6 +172,19 @@ local function NewRoster()
     return { n = 0, named = false, names = {}, online = {}, mobile = {}, guids = {}, classes = {}, levels = {}, zones = {} }
 end
 local kept, incoming = NewRoster(), NewRoster()
+local rosterGuild
+
+-- PLAYER_GUILD_UPDATE may also concern another unit. A missing unit
+-- is treated as a general refresh.
+function SocialService.PlayerGuildUpdate(unit)
+    return not ns.IsSecret(unit) and (unit == nil or unit == "player")
+end
+
+function SocialService.GuildName()
+    if ns.demoMode then return end
+    local name = GetGuildInfo and GetGuildInfo("player")
+    if IsPlainText(name) then return name end
+end
 
 -- Release stale names, zones and GUIDs when a buffer is reused for a smaller guild.
 local function TrimRoster(roster, n)
@@ -182,6 +197,7 @@ end
 
 function SocialService.EachGuildMember(visit, fresh)
     if not InGuild() then
+        rosterGuild = nil
         TrimRoster(kept, 0)
         TrimRoster(incoming, 0)
         kept.named, incoming.named = false, false
@@ -202,7 +218,9 @@ function SocialService.EachGuildMember(visit, fresh)
     TrimRoster(incoming, n)
     incoming.named = named
     -- An empty roster, or one that names nobody, keeps the last one that did.
-    local keeping = not fresh and not named and kept.named
+    local guild = SocialService.GuildName()
+    local keeping = not fresh and guild ~= nil and guild == rosterGuild and not named and kept.named
+    rosterGuild = guild
     if not keeping then
         kept, incoming = incoming, kept
     end
@@ -216,6 +234,7 @@ function SocialService.EachGuildMember(visit, fresh)
 end
 
 function SocialService.EachBattleNetFriend(visit, index)
+    if ns.demoMode then return end
     if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo) then
         return
     end
@@ -251,6 +270,7 @@ end
 ---------------------------------------------------------------------------
 
 function SocialService.BattleTag(guid)
+    if ns.demoMode then return end
     if not IsPlainText(guid) or not (C_BattleNet and C_BattleNet.GetAccountInfoByGUID) then
         return nil
     end
@@ -267,6 +287,7 @@ function SocialService.BattleTag(guid)
 end
 
 function SocialService.Unit(unit, guid)
+    if ns.demoMode then return false end
     if not IsPlainText(guid) then
         return false, nil
     end
@@ -289,6 +310,7 @@ function SocialService.Unit(unit, guid)
 end
 
 function SocialService.Ignored(name)
+    if ns.demoMode then return false end
     if not IsPlainText(name) or not (C_FriendList and C_FriendList.IsIgnored) then
         return false
     end
@@ -354,7 +376,9 @@ function SocialService.Circle()
     end
 
     local waiting
-    if C_FriendList and C_FriendList.GetFriendInfoByIndex then
+    if ns.demoMode then
+        SocialService.EachFriend(function(info) Note(info.guid, info.name) end)
+    elseif C_FriendList and C_FriendList.GetFriendInfoByIndex then
         if Number(C_FriendList.GetNumFriends) > 0 then
             waits.friends.seen = true
         elseif not waits.friends.seen then
@@ -378,7 +402,7 @@ function SocialService.Circle()
     end
 
     -- Without Battle.net the client lists no Battle.net friends at all.
-    if BNConnected then
+    if not ns.demoMode and BNConnected then
         local connected = BNConnected()
         if not ns.IsSecret(connected) and not connected then
             waiting = waiting or "battlenet"

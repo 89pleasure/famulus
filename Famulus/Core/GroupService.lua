@@ -64,6 +64,7 @@ end
 -- Everyone else in the group, or an empty list outside a group, in PvP, and
 -- in a raid unless withRaid is set.
 function GroupService.Members(withRaid)
+    if ns.demoMode then return {} end
     local members = {}
     local count = GetNumGroupMembers and GetNumGroupMembers() or 0
     if ns.IsSecret(count) or type(count) ~= "number" or count < 2 or InPvP() then
@@ -88,6 +89,21 @@ function GroupService.Members(withRaid)
     return members
 end
 
+-- A delayed party line may only go to the original recipients. Include
+-- offline members and ignore changes in party slot order.
+function GroupService.PartyKey()
+    local count = GetNumGroupMembers and GetNumGroupMembers()
+    if ns.IsSecret(count) or type(count) ~= "number" or count < 1 or not UnitGUID then return nil end
+    local guids = {}
+    for i = 1, count - 1 do
+        local guid = UnitGUID("party" .. i)
+        if not IsPlainText(guid) then return nil end
+        guids[i] = guid
+    end
+    table.sort(guids)
+    return table.concat(guids, ",")
+end
+
 -- True while the player is in a raid group.
 function GroupService.InRaid()
     local raid = IsInRaid and IsInRaid()
@@ -98,6 +114,7 @@ end
 -- the player is in no group or leads it (or assists in a raid). Asked when a
 -- card is made, not again on the click; the game says why if it fails.
 function GroupService.CanInvite()
+    if ns.demoMode then return false end
     if not (C_PartyInfo and C_PartyInfo.InviteUnit) then
         return false
     end

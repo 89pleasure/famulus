@@ -513,7 +513,7 @@ function feed.Test()
     local L, Chronicle = ns.L, ns.ChronicleService
     local IsPlainText = ns.ChatService.IsPlainText
     local seconds = feed.SECONDS[feed:Get("duration")] or feed.SECONDS.normal
-    local level = UnitLevel and tonumber(UnitLevel("player")) or 1
+    local level = ns.PlayerLevel() or 1
     local who = Chronicle.Character() or (UnitName and UnitName("player"))
     Feed.Show({
         kind = "level",

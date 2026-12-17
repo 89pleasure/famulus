@@ -1151,7 +1151,9 @@ picture-book look are built and checked against the mock only.
   battleground or an arena. Left out on purpose (the owner: only what matters to a group):
   level-ups ("they make no sense in a group"), deaths, zones, dungeons entered, professions, abilities, mounts, items, PvP ranks, friends'
   news. Lines go out 1.5 s apart, wait during chat lockdown, and are dropped after 120 s or when
-  the player leaves the group. The first line tells the player once per account where to switch
+  the player leaves the group. Delayed lines also require the same chat channel
+  and the same readable party GUIDs at dispatch. Slot order does not matter.
+  The first line tells the player once per account where to switch
   it off (`FamulusDB.groupChatTold`). On from the start (see "Defaults" in AGENTS.md); it listens
   to `CHRONICLE_CHANGED`, not to the game. Not checked in game: whether `{rt2}` and
   `C_ChatInfo.SendChatMessage` work in party chat as Polestar's code assumes, and whether the

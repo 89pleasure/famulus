@@ -8,8 +8,6 @@ local SCENES = Previews.scenes
 local Shared = Previews.Shared
 local TextWidth = UI.TextWidth
 
-local AREA_ICONS = { chronicle = "flag", campfire = "people", readiness = "fire", exchange = "chest", aliases = "tag" }
-
 -- The master switches: the main features in the sidebar, as the window
 -- shows them; a switched-off one greyed out with "OFF".
 SCENES.areas = {
@@ -25,7 +23,7 @@ SCENES.areas = {
             row:SetHeight(rowHeight)
             row:SetPoint("TOPLEFT", 8, -(8 + (index - 1) * rowHeight))
             row:SetPoint("TOPRIGHT", -8, -(8 + (index - 1) * rowHeight))
-            row.icon = UI.Icon(row, AREA_ICONS[category] or "sparkle", 16, "textMuted")
+            row.icon = UI.Icon(row, UI.areaIcons[category] or "sparkle", 16, "textMuted")
             row.icon:SetPoint("LEFT", 12, 0)
             row.label = UI.Text(row, UI.fontSize.body, "textDim", "medium")
             row.label:SetPoint("LEFT", 38, 0)
@@ -287,8 +285,14 @@ SCENES.profile = {
     end,
 
     Fill = function(scene)
-        local own = ns:GetOption("general", "charProfile") == true
-        local me = UnitName and UnitName("player") or L.ui_preview_you
+        local own = ns:UsesCharacterProfile()
+        local me
+        if ns.demoMode then
+            me = ns.ChronicleService.Character()
+        elseif UnitName then
+            me = UnitName("player")
+        end
+        me = ns.ChatService.IsPlainText(me) and me:match("^%S+") or L.ui_preview_you
         local all, only = scene.boxes[1], scene.boxes[2]
         all.label:SetText(L.ui_preview_profile_all)
         only.label:SetText(L.ui_preview_profile_only:format(me))

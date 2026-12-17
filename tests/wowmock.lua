@@ -1092,7 +1092,7 @@ end
 function UnitGUID(unit)
     local member = GroupMember(unit)
     if unit == "player" or (member and member.player) then
-        return "Player-1-SELF"
+        return mock.state.playerGUID or "Player-1-SELF"
     end
     local info = mock.state.units and mock.state.units[unit]
     return member and member.guid or info and info.guid or nil

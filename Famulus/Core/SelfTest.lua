@@ -564,6 +564,104 @@ local function OnCheckError(message)
     return Describe(message)
 end
 
+-- Explicit /fam test recipes only. The generated API catalog and legacy
+-- profession windows differ between builds. Do not retain player recipe lists.
+function ns:ProbeRecipes()
+    local trade = C_TradeSkillUI or {}
+    local errors = 0
+    local function Read(fn, ...)
+        if type(fn) ~= "function" then return end
+        local ok, a, b, _, _, _, f, g = pcall(fn, ...)
+        if not ok then errors = errors + 1 return end
+        return a, b, f, g
+    end
+    local function Number(value)
+        if not ns.IsSecret(value) and type(value) == "number" then return value end
+    end
+    local function Shown(frame)
+        if frame then
+            local shown = Read(frame.IsShown, frame)
+            if not ns.IsSecret(shown) and shown then return 1 end
+        end
+        return 0
+    end
+    local function Learned(id)
+        local info = Read(trade.GetRecipeInfo, id)
+        if ns.IsSecret(info) or type(info) ~= "table" or ns.IsSecret(info.learned) then return "?" end
+        if info.learned == true then return "+" end
+        if info.learned == false then return "-" end
+        return "?"
+    end
+    local _, build = Read(GetBuildInfo)
+    local parts = { "build=" .. Describe(build), "game=" .. GetLocale(), "addon=" .. ns:GetLocaleCode(),
+        "frames=" .. Shown(TradeSkillFrame) .. "/" .. Shown(CraftFrame) .. "/" .. Shown(ProfessionsFrame) }
+    local item = C_Item or {}
+    local function Available(fn) return type(fn) == "function" and "+" or "-" end
+    parts[#parts + 1] = "api=" .. Available(item.GetItemInfoInstant) .. Available(item.GetItemSpell)
+        .. Available(trade.GetAllRecipeIDs) .. Available(trade.GetRecipeInfo)
+        .. Available(GetTradeSkillRecipeLink) .. Available(GetCraftRecipeLink)
+    local skills = {}
+    for _, profession in ipairs(ns.ProfessionService.List()) do skills[profession.skill] = true end
+    local function Window(label, countFn, linkFn)
+        local n = Number(Read(countFn))
+        local count, links, confirmed = math.min(n or 0, 64), 0, 0
+        for i = 1, count do
+            local link = Read(linkFn, i)
+            if not ns.IsSecret(link) and type(link) == "string" then
+                local id = tonumber(link:match("enchant:(%d+)") or link:match("spell:(%d+)"))
+                if id then
+                    links = links + 1
+                    if Learned(id) == "+" then confirmed = confirmed + 1 end
+                end
+            end
+        end
+        parts[#parts + 1] = label .. "=" .. (n or "?") .. "/" .. count .. "/"
+            .. (type(linkFn) == "function" and links or "?") .. "/" .. confirmed
+    end
+    Window("trade", GetNumTradeSkills, GetTradeSkillRecipeLink)
+    Window("craft", GetNumCrafts, GetCraftRecipeLink)
+    local ids = Read(trade.GetAllRecipeIDs)
+    local size, checked, known, unknown = "?", 0, 0, 0
+    if not ns.IsSecret(ids) and type(ids) == "table" then
+        size = #ids
+        for i = 1, math.min(size, 64) do
+            local id = Number(ids[i])
+            local state = id and Learned(id)
+            checked = checked + 1
+            if state == "+" then known = known + 1 elseif state == "-" then unknown = unknown + 1 end
+        end
+    end
+    parts[#parts + 1] = "modern=" .. size .. "/" .. checked .. "/" .. known .. "/" .. unknown
+    local books, totalKnown, totalChecked, totalUnreadable = {}, 0, 0, 0
+    for skill in pairs(skills) do
+        local items, scanned, learned, unavailable = ns.RecipeService.Snapshot(skill)
+        if items then
+            books[skill] = items
+            totalKnown = totalKnown + learned
+            totalChecked = totalChecked + scanned
+            totalUnreadable = totalUnreadable + unavailable
+            parts[#parts + 1] = "book" .. skill .. "=" .. learned .. "/" .. scanned .. "/" .. unavailable
+        end
+    end
+    for _, sample in ipairs(ns.ProfessionService.recipeSamples) do
+        local id, spell, subclass, skill = unpack(sample)
+        local found, _, class, sub = Read(item.GetItemInfoInstant, id)
+        local _, use = Read(item.GetItemSpell, id)
+        local match = Number(found) == id and Number(class) == 9 and Number(sub) == subclass
+        parts[#parts + 1] = id .. "=" .. (Number(class) or "?") .. "/" .. (Number(sub) or "?")
+            .. (match and "+" or "?") .. "/" .. (Number(use) or "?") .. (Number(use) == spell and "+" or "?")
+            .. "/" .. Learned(spell) .. (skills[skill] and "*" or "")
+            .. "/" .. (books[skill] and books[skill][id] and "+" or "?")
+    end
+    parts[#parts + 1] = "errors=" .. errors
+    local history = self.global.recipeProbes
+    if type(history) ~= "table" then history = {} end
+    if #history >= 6 then table.remove(history, 1) end
+    history[#history + 1] = table.concat(parts, " ")
+    self.global.recipeProbes = history
+    self:Print(L.msg_recipe_probe:format(totalKnown, totalChecked, totalUnreadable))
+end
+
 -- Runs every check and stores the report. Returns the report. quiet: no
 -- lines in the chat (the bug report runs it for its own text).
 function ns:RunSelfTest(quiet)

@@ -12,6 +12,9 @@ local ADDON_NAME, ns = ...
 local UI = {}
 ns.UI = UI
 
+-- The live sidebar and both previews share the same symbols.
+UI.areaIcons = { chronicle = "flag", campfire = "people", readiness = "fire", exchange = "chest", aliases = "tag" }
+
 local MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 -- Icons of the game, for the pictures of the chronicle: one per kind of
 -- event, used where an event brings no icon of its own (an item's, a
@@ -57,6 +60,7 @@ UI.media = {
     switch = MEDIA .. "switch.tga",
     circle = MEDIA .. "circle.tga",
     ring = MEDIA .. "ring.tga",
+    arrow = MEDIA .. "arrow.tga",
     chevron = MEDIA .. "chevron.tga",
     close = MEDIA .. "close.tga",
     check = MEDIA .. "check.tga",
@@ -90,6 +94,7 @@ UI.media = {
     -- Icons of the entries in the settings tabs (feature.icon and others).
     share = MEDIA .. "share.tga",
     bell = MEDIA .. "bell.tga",
+    discord = MEDIA .. "discord.tga",
     chat = MEDIA .. "chat.tga",
     shield = MEDIA .. "shield.tga",
     tooltip = MEDIA .. "tooltip.tga",
@@ -127,9 +132,9 @@ UI.formGap = UI.space.panel
 -- Sizes in UI units. Layout and measurement use the same role, including
 -- when a widget reuses a label for another kind of content.
 UI.fontSize = {
-    wordmark = 22, pageTitle = 20, pageDescription = 12,
+    wordmark = 22, tagline = 10, pageTitle = 20, pageDescription = 12,
     navigation = 13, secondaryNavigation = 12, tab = 12, fitMinimum = 11,
-    splash = 24, detailTitle = 16, section = 12,
+    splash = 24, releaseTitle = 28, detailTitle = 16, section = 12,
     featuredTitle = 13, cardTitle = 12, player = 12,
     body = 12, control = 12, metadata = 12, caption = 11,
     badge = 10, initial = 9, symbol = 15,
@@ -247,6 +252,7 @@ local washes = {
     text = hex("e5e2dc"),
     textDim = hex("ccc9c5"),
     textMuted = hex("afafb5"),
+    discord = hex("5865f2"), -- Discord Blurple
     knob = hex("ffffff"),
     gameArt = { 1, 1, 1, 1 }, -- a picture of the game in its own colours
     pressed = { 0, 0, 0, 0.16 },
@@ -382,6 +388,7 @@ local function Compose(accent)
     colors.accentGlow = alpha(base, 0.25) -- halo around what is switched on
     colors.accentHaze = alpha(base, 0.20) -- the glow behind the logo
     colors.navFade = alpha(base, 0.14)
+    colors.previewEdge = mix(colors.cardBorder, base, 0.16)
     colors.navEdge = mix(colors.navBorder, base, 0.26)
     colors.accentFade = alpha(base, 0.14) -- selected row in the rail ...
     colors.accentFadeEnd = alpha(base, 0.04) -- ... fading out to the right
@@ -444,6 +451,8 @@ local function Compose(accent)
     -- Rows sit directly on the window. Only standalone posts rise above it.
     colors.infoPanel = mix(colors.window, BLACK, 0.22)
     colors.board = mix(colors.window, colors.card, 0.55)
+    colors.panoramaTop = alpha(colors.board, 0)
+    colors.panoramaBottom = alpha(colors.window, 0.89)
     colors.boardBorder = mix(colors.board, colors.cardBorder, 0.60)
     colors.rowSelected = alpha(colors.accent, 0.11)
     colors.cardHover = alpha(colors.accent, 0.045)

@@ -33,6 +33,7 @@ function ChatService.CanDraftWhisper()
 end
 
 function ChatService.Whisper(name, draft)
+    if ns.demoMode then return false end
     if ChatService.CanWhisper() and ChatService.IsPlainText(name) then
         if ChatService.CanDraftWhisper() and ChatService.IsPlainText(draft) then
             ChatFrameUtil.SendTellWithMessage(name, draft)

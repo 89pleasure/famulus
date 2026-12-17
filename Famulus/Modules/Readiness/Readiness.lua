@@ -9,11 +9,9 @@
 -- hello later. Nothing is passed on through others, and nothing is kept of
 -- anyone else: a friend's readiness lasts until they end it or go offline.
 --
--- It has no deadline: it runs until the player ends it, or until they were
--- logged out for longer than AWAY (players forget to end it; a /reload or
--- another character keeps it).
+-- Only the original character resumes a plan after a brief switch.
 --
---   readiness.Own() -> { kinds = { "dungeon", ... }, dungeon, zone, updatedAt } or nil
+--   readiness.Own() -> { kinds = { "dungeon", ... }, dungeon, roles, zone, updatedAt } or nil
 --   readiness.Set(kinds, dungeon, zone) / readiness.End()
 --   readiness.Of(name) -> a friend's readiness, or nil
 --   readiness.Interest(name) -> whether it went out; readiness.Interested(name)
@@ -34,14 +32,26 @@ local readiness = ns:NewFeature({
     category = "readiness",
     icon = "fire", -- its entry in the settings (UI.media)
     preview = "readiness", -- its picture there (UI/Previews/Campfire.lua)
-    default = false,
+    default = true,
     requires = { "C_ChatInfo.SendAddonMessage" },
 })
 
 readiness.KINDS = { "dungeon", "quest", "level", "craft", "pvp", "chat" }
 readiness.ICONS = { dungeon = "shield", quest = "flag", level = "star", craft = "hammer", pvp = "swords", chat = "chat" }
+readiness.ROLES = { "t", "h", "d" } -- tank, healer, damage
+
+function readiness.ToggleRole(roles, id)
+    local result = ""
+    for _, role in ipairs(readiness.ROLES) do
+        local selected = roles and roles:find(role, 1, true) ~= nil or false
+        if selected ~= (role == id) then result = result .. role end
+    end
+    return result ~= "" and result or nil
+end
+
 readiness.MAX = 3 -- kinds at once
-readiness.AWAY = 60 * 60 -- seconds logged out after which the player's readiness ends
+readiness.AWAY = 60 * 60
+readiness.SWITCH_GRACE = 10 * 60
 
 local CARD_SPAN = 60 -- seconds: one card per friend at most in this
 local KNOWN = {}
@@ -50,7 +60,7 @@ for _, kind in ipairs(readiness.KINDS) do
 end
 
 local others = {} -- key -> { name, kinds, dungeon, updatedAt }
-local interested = {} -- key -> true: the player said they would come along
+local interested = {} -- key -> plan at the time the player expressed interest
 local fans = {} -- key -> { name, at }: who would come along with the player
 local shownAt = {} -- key -> GetTime() of their last card
 
@@ -66,7 +76,7 @@ local function Changed()
 end
 
 local function Saved()
-    local saved = type(FamulusDB) == "table" and FamulusDB.readiness or nil
+    local saved = type(ns.global) == "table" and ns.global.readiness or nil
     if type(saved) ~= "table" or type(saved.kinds) ~= "table" or #saved.kinds == 0 then
         return nil
     end
@@ -79,17 +89,36 @@ function readiness.Own()
     return saved and not saved.leftAt and saved or nil
 end
 
--- Back after a logout: logged out for longer than AWAY, the readiness ended;
--- sooner (a /reload, another character), it runs on.
+local function Character()
+    if ns.demoMode then return "Player-0-FAMDEMO00" end
+    local guid = UnitGUID and UnitGUID("player")
+    return not ns.IsSecret(guid) and guid or nil
+end
+
+-- Keep the original logout timestamp across character changes and reloads.
+-- A parked plan is invisible, so expiry needs no background timer.
 local function Back()
     local saved = Saved()
-    if saved and saved.leftAt then
-        if time() - saved.leftAt > readiness.AWAY then
-            FamulusDB.readiness = nil
-        else
-            saved.leftAt = nil
-        end
+    if not saved then return end
+    saved.roles = ns.SharingCodecService.ReadinessRoles(saved.roles)
+    local owner = saved.owner and saved.owner == Character()
+    if not owner then saved.switched = true end
+    local limit = saved.switched and readiness.SWITCH_GRACE or readiness.AWAY
+    if not saved.owner or (not owner and not saved.leftAt)
+        or (saved.leftAt and time() - saved.leftAt > limit) then
+        ns.global.readiness = nil
+    elseif owner and readiness.enabled then
+        saved.leftAt, saved.switched = nil, nil
     end
+end
+
+-- A character with Readiness switched off still counts as a switch.
+ns:On("LOGIN", function()
+    if not readiness.enabled then Back() end
+end)
+
+local function SharesQuests(plan)
+    return plan and plan.owner and (plan.zone or plan.dungeon)
 end
 
 -- Use one clock across players. If it is unavailable, the plan still works
@@ -118,25 +147,21 @@ function readiness.QuestIndex()
     return index
 end
 
-local function Character()
-    local guid = UnitGUID and UnitGUID("player")
-    return not ns.IsSecret(guid) and guid or nil
-end
-
 -- The message of the player's readiness; ended without one.
 local function Message(own)
     local stamp = own and readiness.ValidUpdate(own.updatedAt, readiness.ServerNow())
     local outdoor, instance
-    if own and own.questOwner and own.questOwner == Character() then
+    if SharesQuests(own) and own.owner == Character() then
         local groups = readiness.QuestIndex().groups
         outdoor = own.zone and groups[Quests.ZoneName(own.zone)]
         instance = own.dungeon and readiness.DungeonQuests(own.dungeon)
     end
     return ns.SharingCodecService.EncodeReadiness(own and own.kinds, own and own.dungeon, stamp,
-        own and own.zone, outdoor, instance)
+        own and own.zone, outdoor, instance, own and own.roles)
 end
 
 local function TellAll(onlyChanges)
+    if ns.demoMode then return end
     local sharing = Sharing()
     if sharing then
         local message = Message(readiness.Own())
@@ -149,8 +174,8 @@ end
 
 -- kinds: up to MAX of KINDS; dungeon: a map ID of FellowService.dungeons or
 -- nil (any).
-function readiness.Set(kinds, dungeon, zone)
-    if not readiness.enabled or type(FamulusDB) ~= "table" then
+function readiness.Set(kinds, dungeon, zone, roles)
+    if not readiness.enabled or type(ns.global) ~= "table" then
         return false
     end
     local list = {}
@@ -170,11 +195,12 @@ function readiness.Set(kinds, dungeon, zone)
     dungeon = hasDungeon and tonumber(dungeon) or nil
     zone = hasQuest and tonumber(zone) or nil
     index = nil
-    FamulusDB.readiness = {
+    ns.global.readiness = {
         kinds = list,
         dungeon = dungeon,
+        roles = hasDungeon and ns.SharingCodecService.ReadinessRoles(roles) or nil,
         zone = zone,
-        questOwner = (zone or dungeon) and Character() or nil,
+        owner = Character(),
         updatedAt = readiness.ServerNow(),
     }
     TellAll()
@@ -183,8 +209,8 @@ function readiness.Set(kinds, dungeon, zone)
 end
 
 function readiness.End()
-    if type(FamulusDB) == "table" and FamulusDB.readiness then
-        FamulusDB.readiness = nil
+    if readiness.Own() then
+        ns.global.readiness = nil
         TellAll()
     end
     fans = {}
@@ -217,7 +243,7 @@ function readiness.CountOthers()
 end
 
 function readiness.Interested(name)
-    return name ~= nil and interested[Key(name)] == true
+    return name ~= nil and interested[Key(name)] ~= nil
 end
 
 -- Tells a friend the player would come along, once per readiness of theirs.
@@ -228,10 +254,14 @@ function readiness.Interest(name)
     if not (r and sharing) or interested[key] then
         return false
     end
-    if not r.demo and not sharing.Tell(name, ns.SharingCodecService.EncodeInterest()) then
+    -- An interest message carries no plan ID. Only send it if the original
+    -- choice survived the wait, including any chat lockdown.
+    if not r.demo and not sharing.Tell(name, ns.SharingCodecService.EncodeInterest(), function()
+        return interested[key] == r
+    end) then
         return false
     end
-    interested[key] = true
+    interested[key] = r
     Changed()
     return true
 end
@@ -339,11 +369,6 @@ end
 -- forgets them; nothing is sent. Only while readiness runs.
 ---------------------------------------------------------------------------
 
-local DEMO = {
-    { "dungeon" },
-    { "quest", "level" },
-    { "pvp" },
-}
 local DEMO_FAN = 4 -- the sample person who would come along
 
 function readiness.ClearDemo()
@@ -368,6 +393,10 @@ end
 -- Prefer a published destination with readable titles. Otherwise show
 -- the largest overlap, so the expanded list can be tried with one client.
 local function DemoDestination(kind)
+    if ns.demoMode then
+        local samples = ns.FellowService.DEMO_QUESTS
+        return kind == "quest" and samples.zone or samples.dungeon
+    end
     local index, own = readiness.QuestIndex(), readiness.Own()
     local samples = ns.FellowService.DEMO_QUESTS
     local best, ids, count = nil, nil, 0
@@ -399,13 +428,21 @@ function readiness.Demo()
     local now = time()
     local server = readiness.ServerNow()
     local count = 0
-    for index, kinds in ipairs(DEMO) do
-        local person = ns.FellowService.SamplePerson(index)
+    local firstDungeon
+    for index, sample in ipairs(ns.FellowService.DEMO_PLANS) do
+        local kinds = sample.kinds
+        local person = ns.FellowService.SamplePerson(sample.person)
         if person and not others[Key(person.name)] then
-            local plan = { name = person.name, class = person.class, level = person.level, kinds = kinds,
+            local plan = { name = person.name, class = person.class, level = person.level, kinds = kinds, roles = sample.roles,
                 demo = true, updatedAt = server and server - (index - 1) * 3600 - 600 }
-            if kinds[1] == "dungeon" then
+            if sample.dungeon then
+                -- Keep three distinct destinations even if Mira picked one of
+                -- the two fixed maps. Never reuse Stockade quests elsewhere.
+                plan.dungeon = sample.dungeon == firstDungeon and ns.FellowService.DEMO_QUESTS.dungeon or sample.dungeon
+                plan.instance = readiness.DungeonQuests(plan.dungeon) or {}
+            elseif kinds[1] == "dungeon" then
                 plan.dungeon, plan.instance = DemoDestination("dungeon")
+                firstDungeon = plan.dungeon
             elseif kinds[1] == "quest" then
                 plan.zone, plan.outdoor = DemoDestination("quest")
             end
@@ -427,7 +464,8 @@ end
 ---------------------------------------------------------------------------
 
 local function Same(a, b)
-    return a and b and table.concat(a.kinds, ",") == table.concat(b.kinds, ",") and a.dungeon == b.dungeon and a.zone == b.zone
+    return a and b and table.concat(a.kinds, ",") == table.concat(b.kinds, ",") and a.dungeon == b.dungeon
+        and a.zone == b.zone and a.roles == b.roles
 end
 
 -- A friend's readiness (nil: ended). A new one brings a card, once per
@@ -513,10 +551,6 @@ function readiness:OnEnable()
     end
     self:RegisterEvent("PLAYER_LOGOUT")
     Back()
-    local own = readiness.Own()
-    if own and (not own.questOwner or own.questOwner ~= Character()) then
-        own.questOwner, own.zone = nil, nil
-    end
     self:RegisterEvent("QUEST_LOG_UPDATE")
     Changed()
 end
@@ -525,14 +559,14 @@ end
 -- send only when the selected IDs changed, preserving the plan's age.
 function readiness:QUEST_LOG_UPDATE()
     local own = readiness.Own()
-    if pending or not (index or (own and own.questOwner)) then
+    if pending or not (index or SharesQuests(own)) then
         return
     end
     pending = true
     self:After(0.5, function()
         pending, index = nil, nil
         local plan = readiness.Own()
-        if plan and plan.questOwner then
+        if SharesQuests(plan) then
             TellAll(true)
         end
         Changed()
@@ -542,20 +576,21 @@ end
 -- The saved data is written after this event: the readiness keeps when the
 -- player left, so that the next login knows how long they were away.
 function readiness:PLAYER_LOGOUT()
-    local saved = Saved()
+    local saved = readiness.Own()
     if saved then
         saved.leftAt = time()
     end
 end
 
 -- Switched off, the player's readiness ends for their friends too.
-function readiness:OnDisable()
+function readiness:OnDisable(restarting)
     ns.ReadinessLevelService.Clear()
     index, pending, lastMessage = nil, nil, nil
-    if type(FamulusDB) == "table" and FamulusDB.readiness then
-        FamulusDB.readiness = nil
-        TellAll()
+    others, interested, shownAt = {}, {}, {}
+    if restarting then
+        fans = {}
+        Changed()
+    else
+        readiness.End()
     end
-    others, interested, fans, shownAt = {}, {}, {}, {}
-    Changed()
 end

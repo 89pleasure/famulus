@@ -533,9 +533,21 @@ without "Where your people are".
 
 ## Exchange (`exchange`, working name, 2026-12-15)
 
-- Turn on “Share requests and offers” under Exchange › Settings. The player can browse without posting. The
+- Exchange starts on. Manage sharing under Exchange › Settings. The player can browse without posting. The
   three-column notice board groups items by character. Searching a localized item
   name narrows the active filter and highlights matching items on the board.
+  Board items use 18-unit icons and plain names. Game tooltips retain quality
+  colours. A two-unit accent line and a left arrow mark offers matching a
+  saved request. A green line and a right arrow mark requests matching a
+  saved offer. Search adds a magnifier and gives other results a neutral line.
+  The legend mirrors these indicators. A single inset hairline separates the
+  two sections only on mixed cards. Class labels use muted metadata text
+  below the class-coloured name.
+  A fixed 38-unit legend with a full-width divider below the scroll area explains the marks on hover.
+  It appears only with cards and includes the magnifier only during a search.
+  Its measurements are reused until the width, font, language or search state changes.
+  Stock alone adds the bag count and qualifies
+  for “I can help” without implying an offer.
   The same pass counts each character once per matching filter and builds
   only the selected cards. The search and filter reset independently. If
   another filter would reveal results, the empty state offers to reset the
@@ -550,7 +562,11 @@ without "Where your people are".
   Offline requests suggest mailing the items. For an offer,
   the hint suggests asking by mail. Famulus never sends mail.
 - A backpack on the right of a guildmate's request shows the character's total
-  (e.g. `12x`). Hover for separate bag and bank counts, including zero.
+  (e.g. `12x`). All visible badges share the width of the widest localized
+  total in the current font, measured once per distinct total per layout.
+  Icons align on the left and counts on the right. Both use muted text colour
+  until hover, when they take the accent. Hover shows separate bag and bank
+  counts, including zero.
   With an empty query the board also supplies the sidebar total. A filtered
   search never replaces that total. The exchange reuses unchanged member
   records between roster updates and keeps demo names for the current locale.
@@ -607,8 +623,24 @@ without "Where your people are".
   Adding an item to the other side moves it. Save publishes both sides, including
   empty lists. Cancel discards the draft. No quantities, prices or automatic expiry.
 - `ExchangeService.Suggestions` uses approximate skill bands in `Data/Materials.lua`.
-  Clicking a suggestion adds it to the draft requests. No recipe or bag scan.
-  Only saved item IDs travel. See [sharing](sharing.md#guild-exchange) for the protocol.
+  Clicking a suggestion adds it to the draft requests. Independently, learned
+  professions with supported recipe subclasses offer whole categories. The
+  optional `recipes` field stores selected skill lines outside the two item lists.
+  Recipe and material suggestions share one group per profession and selected
+  requests wrap together. Labels follow the addon locale. Only confirmed
+  knowledge excludes a category match. Exact item requests always take priority.
+  For me consults the current character's spell book once per candidate per
+  render. I can help, the sidebar, outgoing arrows and bag badges consult
+  the requester's fresh mask. Inventory counts are shared by item and filtered
+  per requester, including separate bag and bank totals. A category stays
+  visible on the unfiltered board even if nothing currently matches.
+  The tooltip merges exact and category matches before sorting and limiting names.
+  Only a stock lookup for a category enumerates bags and accessible character
+  bank tabs. It counts each observed item ID once and retains these IDs in
+  memory to recheck totals after the bank closes. Unseen bank items can be
+  missing. Inventory events invalidate totals. Hovering never scans bags.
+  The editor explains that requesting a profession also shares confirmed
+  recipes for that profession while the request is active. See [sharing](sharing.md#guild-exchange) for the protocol.
 - Checked against the mock. In Forever verify the guild name and roster, shift-click,
   bag drops, loading uncached items, long labels and tooltip positioning. Test joining, editing,
   removing and disabling with two guildmates, including a reconnect.
@@ -619,8 +651,8 @@ Since 2026-12-01 players can share what they want to do and let others know they
 come along. The owner saw plans in game on 2026-12-14. The new layout below has been
 checked against the mock only.
 
-- **Structure:** feature `readiness` (`Modules/Readiness/Readiness.lua`, category `readiness`, off by
-  default because it sends), no options. Sharing carries it (`1~B`, `1~I`, see "Messages" in
+- **Structure:** feature `readiness` (`Modules/Readiness/Readiness.lua`, category `readiness`, on by
+  default since 1.0.0), no options. Sharing carries it (`1~B`, `1~I`, see "Messages" in
   docs/sharing.md): without "Share events" the Readiness page says so. The dungeons the
   window suggests are `FellowService.dungeons` (`Modules/Campfire/Data/Dungeons.lua`: map ID,
   English name and fallback levels, including the nine Forever additions).
@@ -639,15 +671,27 @@ checked against the mock only.
   The editor shows the recommended level range below each known dungeon name.
   Dungeon and zone choices share a muted, left-aligned line four units below the
   title. Both append a positive quest count to the level range with a middle dot.
-  The generic choice has neither. No deadline
-  (until 2026-12-03 now, this evening or until the end of the day): it runs until the player
-  ends it, or until they were logged out for more than an hour (`readiness.AWAY`: players forget
-  to end it, and a relog or another character must not end it). Saved account-wide,
-  `FamulusDB.readiness = { kinds, dungeon, zone, questOwner, updatedAt, leftAt }`. `PLAYER_LOGOUT` writes `leftAt`, and
-  `OnEnable` at the next login drops the readiness or clears the mark. Until then `Own()` is
-  nil. After a crash the client writes nothing, so the file keeps the state of the last logout
-  or `/reload`. No end while the player stays online. Switching the
-  feature off ends it for friends too.
+  The generic choice has neither. One account-wide slot holds the plan:
+  FamulusDB.readiness = { kinds, dungeon, roles, zone, owner, updatedAt, leftAt, switched }.
+  PLAYER_LOGOUT records the owner's departure. A reload or same-character login
+  within an hour resumes the plan. Logging in on another character parks it,
+  even when Readiness is disabled on that character. Only the owner can resume
+  it, within ten minutes of the original logout, inclusive. Subsequent switches
+  and reloads do not extend the window. A new plan replaces the parked plan.
+  Expiry is checked at login or enable without a timer. Disabling an active
+  plan ends it. Migration 10 retains older plans with a known quest owner only.
+- **Dungeon roles:** The optional three chips allow any combination, on any
+  class. Changing destinations retains the selection. Removing the dungeon
+  activity clears it. The editor, filters and cards use Famulus's shield,
+  first-aid cross and crossed swords. The saved plan and compact previews
+  show icons with a localized tooltip. Board cards put icons and names below
+  the panorama or generic activity, wrapping whole roles as needed. Measurements
+  are reused until the role combination, locale, font or width changes.
+  The dungeon filter (also a dungeon-only board) shows role counts if anyone
+  supplied roles. Selected roles match by union, with each person shown once.
+  Open roles are visible without a role filter. Unavailable selections clear
+  automatically. Demo roles are damage for Mira, tank and damage for Tomas,
+  healer and damage for Ena.
 - **Who sees it:** everyone whose Famulus answered this session, when it is set or ended, and
   whoever says hello later (`FRIEND_HELLO` from `handlers.H`), also that none runs: an end lost in the queue (a `/reload` during a boss fight) would else stay with them until the player goes offline. Nothing is passed on through
   others and nothing of anyone else is saved: a friend's readiness lives in memory until it ends,
@@ -657,18 +701,17 @@ checked against the mock only.
   quests, with counts. It also shows open quest counts on the suggested dungeons.
   Saving a specific destination after the disclosure opts the current character into
   sharing its open quest IDs for that destination. A combined plan can share both lists.
-  The local GUID in `questOwner` binds this to the character. Switching characters removes
-  the zone and both permissions but keeps the dungeon plan. Older plans share no IDs
-  until saved again. No quest list is stored in SavedVariables.
+  The owner's local GUID binds the destination and permissions to that character.
+  No quest list is stored in SavedVariables.
   - `ReadinessQuestService` groups open, readable quests by client heading. The zone
     selector matches those headings to zone maps under `ns.WorldZones()`. Dungeons use
     the instance name, English fallback or an observed client heading in `Data/Dungeons.lua`.
     Different names can leave a destination unmatched. A quest filed under a zone
     stays there even if it takes the player inside an instance.
-  - Each activity on a friend's card shows up to three matching titles from the
-    reader's own open quests, with a button to expand or collapse longer lists.
-    The semibold heading and total use the current accent. The borderless toggle
-    uses dim text and a down or up chevron, with the accent only on hover.
+  - Each activity with shared quests starts with a collapsed count and chevron.
+    Clicking shows all shared quests. Rows are allocated on first expansion.
+    The open state follows the character, activity and destination across
+    refreshes, filtering and reordering. The toggle uses the accent on hover.
     A readable positive `C_QuestLog.GetInfo` level prefixes each title as `[25]`.
     Only the prefix takes the player's quest difficulty colour, following
     [Forever's quest map](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_UIPanels_Game/Mainline/QuestMapFrame.lua)
@@ -682,7 +725,7 @@ checked against the mock only.
     A divider separates objectives from
     fixed rewards and item choices. Reward calls follow
     [QuestUtils](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_FrameXMLUtil/Mainline/QuestUtils.lua).
-    Fictional titles have no tooltip. No levels, objectives or rewards travel.
+    Fictional titles have a demo hint. No levels, objectives or rewards travel.
     Checked against the mock only. Verify tooltip content and colours in game.
     No own plan is required. Two questing plans match as activities if their zone IDs
     agree, including two open choices. Quest list updates leave interest and plan age alone.
@@ -702,19 +745,22 @@ checked against the mock only.
   per person and plan. A changed plan allows another reply. Replies appear on the player's
   own plan with separate whisper and invite actions, and in the live feed. Ending the plan
   clears the replies.
-- **Sample data (2026-12-02, the owner's request):** `/fam readiness demo` makes three of the
-  samples' people (`FellowService.SamplePerson`) up for something (a dungeon, questing and
-  levelling, PvP) and a fourth one who would come along with the player's;
+- **Sample data (2026-12-02, the owner's request):** `/fam readiness demo` shows five plans from
+  `FellowService.DEMO_PLANS` and one interested player. Filter by Dungeon to compare
+  three panoramas. Tomas and Ena normally show Uldaman and the Deadmines, using
+  only matching open quests. If Mira already has one of those destinations,
+  the matching sample switches to the Stockade to keep three distinct images.
   `/fam readiness demo clear` removes only them (`readiness.Demo`, `ClearDemo`). Held in memory
   like any friend's readiness, so `/reload` forgets them; no card, nothing sent; the hand on a
   sample friend only lights up. Needs readiness and sharing on (else the chat line says how).
-  Their cards show the sample level before the class. Only live data supplies
-  a level difference or current zone.
+  Their cards compare the sample level to the current player. Only live data
+  supplies a current zone.
   The first two plans simulate shared dungeon and zone quests (2026-12-14, mock only).
   Each uses the character's open IDs for the published destination when available,
   otherwise the destination with the most readable titles. Without usable quests
   for that activity, four fictional titles from `Data/Samples.lua` appear for The
-  Stockade or Duskwood. These titles never enter the real quest index. Run the
+  Stockade or Duskwood. Their tooltips identify them as examples without
+  querying the client or inventing progress. These titles never enter the real quest index. Run the
   command again to refresh the sample destinations after changing the plan or log.
 - **Live feed:** a switch of its own among the kinds (`readiness`, flame, on). A friend's new
   readiness: their name, "Up for The Deadmines, Questing" and the hand plus the whisper
@@ -748,13 +794,30 @@ checked against the mock only.
     narrow the list, the whole filter row disappears. An empty or universal selection resets
     to Everyone. The grid has three equal columns, even when a filter leaves fewer plans.
     Pooled cards fit their contents with a minimum height of 180 UI units.
+    A named dungeon gets a 72-unit panorama above its quests. A long localized
+    title adds height below the fade. The first 20 units are clear, then a
+    24-unit fade leads into the dark backing behind the shield and title. The board uses the client's loading screen
+    FileDataIDs in `Data/Dungeons.lua` (cross-checked with OneForAll's
+    `Data/DungeonLoadscreens.lua`). The crop accounts for both 4:3 and 16:9
+    source art. No external files or addon dependency are needed. Generic plans
+    and maps without an image keep the compact layout. A texture rejected by
+    the client is skipped until reload and triggers a deferred layout refresh.
+    The scroll viewport finds the first visible banner per column by binary
+    search and unbinds pictures that leave the view. No polling or ticker.
+    Mock coverage includes all 28 mappings, long names, scroll reuse and failure.
+    Artwork availability, cropping and contrast still need in-game verification.
     In sorted order, each plan goes in the shortest column (leftmost on ties),
     with a 12-unit gap. Expanding quests recalculates the positions and scroll
     offsets without stretching neighbouring cards. The list comes from sharing.
-    Nearby can add class, level, difference and current zone.
+    Nearby can add class, level, difference and current zone. Without Nearby,
+    visible dungeon plans can still use levels from one local roster snapshot
+    per render. No level is transmitted. Unknown levels have no comparison.
+    A shared activity sets the board panel's chosen accent border in addition
+    to the link icon. Reusing the card for a non-match restores its normal edge.
     Cards and replies use the character name followed by the alias in parentheses. Cards
     dim the alias, show the class in its colour and put the signed difference in a small pill.
-    The lightly tinted header centres the crest and text block vertically, including when
+    The difference uses an 8% background tint. Eight units separate the name
+    and alias from the detail line. The lightly tinted header centres the crest and text block vertically, including when
     the alias or zone wraps or only a name is available. The dividers below the header
     and the "Open to" row match the full-width footer line.
     Cards sharing the published plan's specific dungeon come first, followed by those
@@ -769,8 +832,14 @@ checked against the mock only.
     to the originating tab, preserving any filter, unfinished plan and scroll position. If the
     card moved, its new position determines the offset.
   - Under "Open to", each activity uses its filter icon at 14 units with an 8-unit gap.
-    Shared quest headings and titles align with the activity text. Cards use the
-    same level recommendations as the editor below each named destination.
+    The quest toggle spans the card's inner width. Its arrow aligns with the role
+    icons and the quest titles start under its label. Cards use the
+    same level recommendations as the editor, in a smaller parenthesized
+    suffix next to each dungeon or quest area. The measured suffix and the
+    shared marker reserve space before name wrapping. The panorama title
+    and shield sit three units lower, still on the dark portion. A hairline
+    with eight units on either side separates activities after their quests,
+    including an expanded list. Single activities have no extra rule.
     Missing, secret or invalid ranges stay hidden. Matches with the published plan
     come first on a lightly tinted row. Hovering the linked rings on the right shows
     the activity and explains that both players selected it. Long names wrap beside the rings.

@@ -22,6 +22,7 @@ end
 function Quests.Scan()
     local log = C_QuestLog
     local result = { groups = {}, quests = {} }
+    if ns.demoMode then return result end
     if not (log and log.GetNumQuestLogEntries and log.GetInfo and log.IsComplete) then
         return result
     end

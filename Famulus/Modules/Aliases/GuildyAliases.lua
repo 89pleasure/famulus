@@ -41,7 +41,7 @@ local function Format(name)
 end
 
 local function Refresh()
-    if guildyAliases.enabled then
+    if not ns.demoMode and guildyAliases.enabled then
         GuildyAPI.Refresh()
     end
 end

@@ -37,9 +37,22 @@ local function Has(list, value)
     return false
 end
 
-local function LevelRange(low, high)
+local function RoleChoices(readiness, selected, counts)
+    local choices = {}
+    for i, id in ipairs(readiness.ROLES) do
+        choices[i] = { id = id, label = L["ui_ready_role_" .. id], role = id,
+            on = selected and selected:find(id, 1, true) ~= nil, count = counts and (counts[id] or 0) }
+    end
+    return choices
+end
+
+local function LevelRange(compact, low, high)
     if ns.IsSecret(low) or ns.IsSecret(high) or type(low) ~= "number" or type(high) ~= "number"
         or low < 1 or high < low then return end
+    if compact then
+        if low == high then return L.ui_ready_inline_level:format(low) end
+        return L.ui_ready_inline_range:format(low, high)
+    end
     if low == high then return L.ui_ready_level:format(low) end
     return L.ui_near_range:format(low, high)
 end
@@ -56,7 +69,7 @@ function O.PlanChanged()
     local draft = O.readinessDraft
     if not draft then return false end
     local initial = draft.initial
-    if draft.zone ~= initial.zone or draft.dungeon ~= initial.dungeon or #draft.kinds ~= #initial.kinds then
+    if draft.roles ~= initial.roles or draft.zone ~= initial.zone or draft.dungeon ~= initial.dungeon or #draft.kinds ~= #initial.kinds then
         return true
     end
     for i, kind in ipairs(draft.kinds) do
@@ -83,6 +96,7 @@ local function OwnPlan()
             initial = from or { kinds = {} },
             kinds = from and { unpack(from.kinds) } or {},
             dungeon = from and from.dungeon,
+            roles = from and from.roles,
             zone = from and from.zone,
         }
         O.Render()
@@ -93,6 +107,7 @@ local function OwnPlan()
                 mode = "view",
                 title = L.ui_ready_title,
                 text = readiness.Text(own),
+                roles = own.roles,
                 labels = labels,
                 onEdit = Edit,
                 onStop = function()
@@ -113,14 +128,14 @@ local function OwnPlan()
     local dungeons
     if Has(draft.kinds, "dungeon") then
         dungeons = { { id = 0, label = L.ui_ready_any, icon = "shield", on = not draft.dungeon } }
-        local level = UnitLevel and UnitLevel("player")
+        local level = ns.PlayerLevel()
         local list = readiness.Suggested(level)
         if draft.dungeon and not Has(list, draft.dungeon) then
             list[#list + 1] = draft.dungeon
         end
         for _, map in ipairs(list) do
             local quests = readiness.DungeonQuests(map)
-            local range = LevelRange(readiness.DungeonRange(map))
+            local range = LevelRange(false, readiness.DungeonRange(map))
             dungeons[#dungeons + 1] = {
                 id = map, label = readiness.DungeonName(map) or tostring(map), icon = "shield", on = draft.dungeon == map,
                 detail = DestinationDetail(range, quests and #quests),
@@ -132,7 +147,7 @@ local function OwnPlan()
         zones = { { id = 0, label = L.ui_ready_any_zone, icon = "flag", on = not draft.zone } }
         local found
         for _, zone in ipairs(Quests.Zones(readiness.QuestIndex())) do
-            local range = LevelRange(ns.ReadinessLevelService.Zone(zone.id, zone.name))
+            local range = LevelRange(false, ns.ReadinessLevelService.Zone(zone.id, zone.name))
             zones[#zones + 1] = { id = zone.id, label = zone.name, detail = DestinationDetail(range, zone.count),
                 icon = "flag", on = draft.zone == zone.id }
             found = found or draft.zone == zone.id
@@ -154,6 +169,11 @@ local function OwnPlan()
         end,
         kinds = kinds,
         dungeons = dungeons,
+        roles = dungeons and RoleChoices(readiness, draft.roles),
+        onRole = function(id)
+            draft.roles = readiness.ToggleRole(draft.roles, id)
+            O.Render()
+        end,
         summary = summary,
         canSave = #draft.kinds > 0,
         labels = labels,
@@ -173,7 +193,7 @@ local function OwnPlan()
             end
             draft.kinds = list
             if not Has(list, "quest") then draft.zone = nil end
-            if not Has(list, "dungeon") then draft.dungeon = nil end
+            if not Has(list, "dungeon") then draft.dungeon, draft.roles = nil, nil end
             O.Render()
         end,
         onDungeon = function(map)
@@ -181,7 +201,7 @@ local function OwnPlan()
             O.Render()
         end,
         onSave = function()
-            if not readiness.Set(draft.kinds, draft.dungeon, draft.zone) then
+            if not readiness.Set(draft.kinds, draft.dungeon, draft.zone, draft.roles) then
                 UI.Feedback("error", "ui_feedback_save_failed")
                 return
             end
@@ -250,16 +270,41 @@ local function Replies(readiness, online)
     return people
 end
 
+local screens
+local function DungeonScreen(map)
+    if not screens then
+        screens = {}
+        for _, dungeon in ipairs(ns.FellowService.dungeons) do
+            if dungeon.screen then screens[dungeon.map] = dungeon end
+        end
+    end
+    return screens[map]
+end
+
+-- Keep disclosure state independent of recycled card slots and sorting.
+local expanded = {}
+local function ToggleQuests(name, kind, destination)
+    local choices = expanded[name] or {}
+    if choices[kind] == destination then
+        choices[kind] = nil
+    else
+        choices[kind] = destination
+    end
+    expanded[name] = next(choices) and choices or nil
+    O.Render()
+end
+
 -- A generic dungeon choice is not a commitment to a specific destination.
 local function Activities(readiness, plan, own)
     local activities, shared, priority = {}, 0, 0
+    local choices = expanded[plan.name]
     for _, kind in ipairs(plan.kinds) do
         local text = readiness.Activity(kind, plan.dungeon, plan.zone)
         local range
         if kind == "dungeon" and plan.dungeon then
-            range = LevelRange(readiness.DungeonRange(plan.dungeon))
+            range = LevelRange(true, readiness.DungeonRange(plan.dungeon))
         elseif kind == "quest" and plan.zone then
-            range = LevelRange(ns.ReadinessLevelService.Zone(plan.zone, Quests.ZoneName(plan.zone)))
+            range = LevelRange(true, ns.ReadinessLevelService.Zone(plan.zone, Quests.ZoneName(plan.zone)))
         end
         local ids = kind == "quest" and plan.outdoor or kind == "dungeon" and plan.instance
         local quests = ids and Quests.Shared(readiness.QuestIndex(), ids)
@@ -268,7 +313,7 @@ local function Activities(readiness, plan, own)
             local titles = (samples[ns:GetLocaleCode()] or samples.enUS)[kind]
             quests = {}
             for i, title in ipairs(titles) do
-                quests[i] = { title = title, level = samples.levels[kind][i] }
+                quests[i] = { title = title, level = samples.levels[kind][i], demo = true }
             end
         end
         local match = own and Has(own.kinds, kind) and (kind ~= "dungeon" or own.dungeon == plan.dungeon)
@@ -283,9 +328,13 @@ local function Activities(readiness, plan, own)
                 priority = 1
             end
         end
+        local destination = (kind == "dungeon" and plan.dungeon or kind == "quest" and plan.zone) or "any"
         table.insert(activities, match and shared or #activities + 1, {
             kind = kind, icon = readiness.ICONS[kind], shared = match,
             label = text, quests = quests, range = range,
+            destination = destination, expanded = choices and choices[kind] == destination,
+            roles = kind == "dungeon" and plan.roles or nil,
+            dungeon = kind == "dungeon" and plan.dungeon and DungeonScreen(plan.dungeon) or nil,
         })
     end
     return activities, priority
@@ -307,7 +356,7 @@ local function PlanOrder(a, b)
     return a.full < b.full
 end
 
-local function ReadyPerson(readiness, name, plan, person, data, own)
+local function ReadyPerson(readiness, name, plan, person, data, own, levelSource)
     local plain = ns.SocialService.Plain(name)
     if plan.demo or (person and person.out) then
         person = nil
@@ -315,11 +364,12 @@ local function ReadyPerson(readiness, name, plan, person, data, own)
     local tier, progress, seconds, guid, fellow = ns.NearbyService.Bond(person or { name = plain }, data and data.now or time())
     local class = person and person.class or plan.class or (fellow and fellow.class)
     local parts = {}
-    local apart, diff = O.LevelApart(person, data)
-    local playerLevel = plan.demo and plan.level or (person and person.level)
+    local source = plan.demo and plan or person or levelSource
+    local apart, diff = O.LevelApart(source, data)
+    local playerLevel = source and source.level
     local level = playerLevel and L.c_p_level:format(playerLevel)
     local gap
-    if person and level and data and data.level then
+    if level and data and data.level then
         local tone, note
         if apart <= 3 then
             tone, note = "levelClose", L.ui_ready_close
@@ -390,6 +440,24 @@ function O.ShowInterest(name)
     end
 end
 
+-- Reuse Nearby when available. Only read lists it skipped, at most once
+-- per render, without requesting a roster refresh or enabling any actions.
+local function DungeonLevels(data)
+    local levels = {}
+    if not data.people then
+        for _, member in ipairs(ns.NearbyService.People(true)) do
+            if not member.out and member.level then levels[member.key] = member end
+        end
+    elseif not ns.features.nearbyFriends:Get("guild") then
+        ns.SocialService.EachGuildMember(function(full, active, mobile, _, _, level)
+            if full and active and not mobile and level then
+                levels[ns.SocialService.Key(full)] = { level = level }
+            end
+        end)
+    end
+    return levels
+end
+
 local function ReadinessModel()
     local model = OwnPlan()
     if model.mode == "note" then
@@ -406,16 +474,39 @@ local function ReadinessModel()
     end
 
     local all, counts, total = ReadyPlans(readiness), {}, 0
+    for name in pairs(expanded) do
+        if not all[name] then expanded[name] = nil end
+    end
     for _, plan in pairs(all) do
         total = total + 1
         for _, kind in ipairs(plan.kinds) do
             counts[kind] = (counts[kind] or 0) + 1
+        end
+        if plan.roles then
+            for i = 1, #plan.roles do
+                local id = plan.roles:sub(i, i)
+                counts[id] = (counts[id] or 0) + 1
+            end
         end
     end
     -- Count all plans, even when a filter is active. Only offer choices
     -- that can narrow the list, and always leave a way back to Everyone.
     if not counts[O.readyFilter] or counts[O.readyFilter] == total then
         O.readyFilter = nil
+    end
+    -- A dungeon-only board has no activity chip to click.
+    local roles
+    if counts.dungeon and (O.readyFilter == "dungeon" or (not O.readyFilter and counts.dungeon == total))
+        and (counts.t or counts.h or counts.d) then
+        -- Drop unavailable choices when people leave, never strand an empty board.
+        for _, role in ipairs(readiness.ROLES) do
+            if O.readyRoles and not counts[role] and O.readyRoles:find(role, 1, true) then
+                O.readyRoles = readiness.ToggleRole(O.readyRoles, role)
+            end
+        end
+        roles = RoleChoices(readiness, O.readyRoles, counts)
+    else
+        O.readyRoles = nil
     end
     if total == 0 then
         return model
@@ -432,10 +523,23 @@ local function ReadinessModel()
             }
         end
     end
+    local rolePattern = O.readyRoles and ("[" .. O.readyRoles .. "]")
+    local levels
+    if not data then
+        local _, level = ns.NearbyService.Here()
+        data = { level = level }
+    end
     local rows, now, nextHour = {}, readiness.ServerNow()
     for name, plan in pairs(all) do
-        if not O.readyFilter or Has(plan.kinds, O.readyFilter) then
-            local row = ReadyPerson(readiness, name, plan, online[ns.SocialService.Key(name)], data, own)
+        if (not O.readyFilter or Has(plan.kinds, O.readyFilter))
+            and (not rolePattern or (plan.roles and plan.roles:find(rolePattern))) then
+            local key = ns.SocialService.Key(name)
+            local fallback
+            if not plan.demo and not online[key] and Has(plan.kinds, "dungeon") then
+                levels = levels or DungeonLevels(data)
+                fallback = levels[key]
+            end
+            local row = ReadyPerson(readiness, name, plan, online[key], data, own, fallback)
             rows[#rows + 1] = row
             local stamp = readiness.ValidUpdate(plan.updatedAt, now)
             if stamp then
@@ -450,13 +554,17 @@ local function ReadinessModel()
     WatchAges(readiness, now, nextHour)
     table.sort(rows, PlanOrder)
     model.grid = {
-        filters = filters, rows = rows,
-        onHide = function() readiness:StopTicker() end,
-        onFilter = function(kind)
-            O.readyFilter = kind
+        filters = filters, rows = rows, roles = roles,
+        onRole = function(id)
+            O.readyRoles = readiness.ToggleRole(O.readyRoles, id)
             O.Render()
         end,
-        onToggleQuests = O.Render,
+        onHide = function() readiness:StopTicker() end,
+        onFilter = function(kind)
+            O.readyFilter, O.readyRoles = kind, nil
+            O.Render()
+        end,
+        onToggleQuests = ToggleQuests,
         onStory = O.ShowStoryOf,
         onInterest = O.ShowInterest,
         onWhisper = function(row)

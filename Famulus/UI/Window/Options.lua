@@ -23,7 +23,6 @@ local O = UI.Options
 local WIDTH, HEIGHT, SIDEBAR, PAD, CONTENT_W = O.WIDTH, O.HEIGHT, O.SIDEBAR, O.PAD, O.CONTENT_W
 local HEAD, TABS, HEADER = O.HEAD, O.TABS, O.HEADER
 local CLOSE, CLOSE_X = 28, 24 -- clear of the corner bracket
-local ART_X = 218 -- distance from the right edge to the centre of the engraving
 local BOOK_W, RAIL_GAP, RAIL_W = O.BOOK_W, O.RAIL_GAP, O.RAIL_W
 local BLOCK_GAP, BLOCK_TITLE = O.BLOCK_GAP, O.BLOCK_TITLE
 local pages, pageOrder, selectedTabs = O.pages, O.pageOrder, O.selectedTabs
@@ -87,14 +86,8 @@ local function BuildPages()
         tabs = SettingsTabs(),
     })
 
-    local about = {
-        InfoItem("version", function()
-            return ns.version
-        end),
-        InfoItem("commands", function()
-            return L.about_commands_value
-        end),
-        -- The news page once more (UI/Window/NewsPage.lua), as the news card's button opens it.
+    -- Keep the shortcut searchable without making the overlay a navigation destination.
+    local news = {
         {
             kind = "action",
             id = "news",
@@ -114,6 +107,24 @@ local function BuildPages()
                 ns:ShowNews()
             end,
         },
+    }
+    AddPage({
+        id = "news",
+        icon = "sparkle",
+        bottom = true,
+        dot = ns.NewsService.Unread,
+        title = news[1].label,
+        open = news[1].click,
+        tabs = { { id = "news", blocks = function() return { { items = news } } end } },
+    })
+
+    local about = {
+        InfoItem("version", function()
+            return ns.version
+        end),
+        InfoItem("commands", function()
+            return L.about_commands_value
+        end),
         -- The welcome page once more, to switch the main features on later.
         {
             kind = "action",
@@ -159,7 +170,6 @@ local function BuildPages()
         id = "about",
         icon = "info",
         bottom = true,
-        dot = ns.NewsService.Unread, -- until the news page has been seen; its button is here
         title = function()
             return L.cat_about
         end,
@@ -375,6 +385,10 @@ end
 
 -- Refreshes switches and counters without touching the layout.
 function RefreshState(animate)
+    if newsShown and newsPage then
+        newsPage:RefreshAction()
+        return
+    end
     for i = 1, #rows do
         if rows[i]:IsShown() then
             RowRefresh(rows[i], animate)
@@ -408,14 +422,28 @@ local function ShowWelcome()
     welcomePage:Show()
 end
 
--- The news page lies over the window as the welcome page does; its button
--- leaves the window on the page it showed.
+-- Dismissal returns to the previous view. Following a story uses the same
+-- navigation as the sidebar, with disabled features routed to their switch.
 local function ShowNewsPage()
     if not newsPage then
         newsPage = UI.NewsPage.Build(window, {
             width = WIDTH,
             height = HEIGHT,
         }, {
+            open = function(target, filter)
+                newsShown = false
+                PlayEmbers()
+                if target == "chronicle" then
+                    O.OpenSetting(target, "sharing")
+                elseif target == "appearance" or target == "general" then
+                    selectedTabs.general = target
+                    SelectPage("general")
+                elseif ns.features[target] and not ns.features[target].enabled then
+                    O.OpenSetting(target, target)
+                else
+                    SelectPage(target, filter)
+                end
+            end,
             done = function()
                 newsShown = false
                 PlayEmbers()
@@ -455,10 +483,13 @@ local function CloseStory()
 end
 
 -- A synchronous navigation also consumes any queued repaint.
-local pendingRefresh, refreshScheduled
+local pendingRefresh, refreshScheduled, RequestRefresh
 function Render()
     pendingRefresh = nil
     wipe(window.drawn)
+    if (newsShown or welcoming) and window.exchange and window.exchange.legend then
+        window.exchange.legend:Hide()
+    end
     if newsShown or welcoming or O.searchText ~= "" or O.currentPage ~= "chronicle"
         or CurrentTab().id ~= "friends" or not ns:IsCategoryEnabled("chronicle") then
         O.LeaveFriends()
@@ -525,7 +556,7 @@ function Render()
     end
 
     -- A story keeps the person's card on the left; the book scrolls beside it.
-    local left, contentWidth, top = SIDEBAR + PAD, CONTENT_W, Bare(page) and HEAD + 12 or HEADER
+    local left, contentWidth, top = SIDEBAR + PAD, CONTENT_W, searching and HEAD + 12 or HEADER
     if storyPerson then
         left, contentWidth = left + O.FELLOW_ASIDE, contentWidth - O.FELLOW_ASIDE
     end
@@ -534,7 +565,7 @@ function Render()
 
     -- Reset where the tab has settings, at the right end of the tabs.
     window.resetButton:SetShown(not searching and not off and not storyPerson and HasSettings(tab))
-    window.area:FitArt(Bare(page), window.resetButton:IsShown())
+    window.area:FitArt(searching, window.resetButton:IsShown())
     UpdateResetButton()
 
     -- A tab with a rail leaves it the right part of the content.
@@ -543,7 +574,7 @@ function Render()
     local nearby = not searching and not off and tab.nearby and tab.nearby() or nil
     local aside = railCards and RAIL_GAP + RAIL_W or 0
     local width = railCards and BOOK_W or contentWidth
-    window.scroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -(PAD + aside), 18)
+    local bottom = 18
 
     local content = window.scroll.content
     local y, rowCount = 0, 0
@@ -578,9 +609,12 @@ function Render()
         y = y + window.exchange:Layout(width, O.openHelp)
         O.openHelp = nil
         window.exchange:Show()
+        bottom = window.exchange:Footer(window, left, width)
     elseif window.exchange then
         window.exchange:Hide()
+        if window.exchange.legend then window.exchange.legend:Hide() end
     end
+    window.scroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -(PAD + aside), bottom)
     -- The player's own plan above the list of other plans.
     local readiness = not searching and not off and tab.readiness and tab.readiness() or nil
     if readiness then
@@ -593,13 +627,15 @@ function Render()
         window.readiness:Hide()
     end
     if readiness and readiness.grid then
-        window.readyGrid = window.readyGrid or UI.ReadinessGrid(content)
+        window.readyGrid = window.readyGrid or UI.ReadinessGrid(content, RequestRefresh)
         local grid = window.readyGrid
         grid:ClearAllPoints()
         grid:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
         y = y + grid:SetModel(readiness.grid, width, y)
         grid:Show()
+        window.scroll.viewport = grid
     elseif window.readyGrid then
+        window.scroll.viewport = nil
         window.readyGrid:Hide()
     end
     for blockIndex, block in ipairs(blocks) do
@@ -735,11 +771,13 @@ function Render()
     RenderSplit(page, tab, split)
 
     window.search.placeholder:SetText(L.ui_search)
+    O.LayoutBrand()
     RefreshNav()
     RefreshTabs()
 end
 
 function SelectPage(id, action)
+    if pages[id].open then return pages[id].open() end
     O.ResetViews()
     O.chronicleKind = action == "new" and "new" or nil
     O.openHelp = action == "help"
@@ -865,10 +903,11 @@ function PlayEmbers(wanted)
         window.area.sparks:SetShown(playing and not welcoming and not newsShown)
     end
     if welcomePage then
-        welcomePage.embers:SetPlaying(playing and welcoming and not newsShown)
+        welcomePage:SetPlaying(playing and welcoming and not newsShown)
     end
     if newsPage then
         newsPage.embers:SetPlaying(playing and newsShown)
+        newsPage.sparks:SetPlaying(playing and newsShown)
     end
 end
 
@@ -877,31 +916,13 @@ local function SavePosition()
     ns.global.window = { point = point, relativePoint = relativePoint, x = x, y = y }
 end
 
--- Cell order in tools/make_media.py. Crop the 170-pixel cells to 160
--- so filtering cannot bleed between pages.
-local HEADER_ART = {
-    chronicle = 0, campfire = 1, readiness = 2, exchange = 3,
-    aliases = 4, general = 5, about = 6, search = 7,
-}
-
 local function HeaderBackground(area)
     local wash = window:CreateTexture(nil, "BACKGROUND", nil, 4)
     wash:SetPoint("TOPLEFT", SIDEBAR, -4)
     wash:SetPoint("TOPRIGHT", -4, -4)
     UI.Shade(wash, "VERTICAL", "headerLight", "headerFade")
 
-    local glow = window:CreateTexture(nil, "BACKGROUND", nil, 5)
-    glow:SetTexture(UI.media.shadow)
-    glow:SetTexCoord(0, 1, 0.18, 1)
-    glow:SetWidth(2 * (ART_X - 4))
-    glow:SetPoint("TOPRIGHT", -4, -4)
-    UI.Tint(glow, "headerGlow")
-
-    local art = area:CreateTexture(nil, "BACKGROUND")
-    art:SetPoint("TOP", window, "TOPRIGHT", -ART_X, -4)
-    art:SetTexture(UI.media.headers)
-    UI.Tint(art, "headerArt")
-    area.art = art
+    local art, glow = O.HeaderEngraving(area, window)
 
     -- Still pinpoints flanking the seal. Keep its centre, the close button
     -- and the row of tabs clear even with the compact introduction.
@@ -932,8 +953,8 @@ local function HeaderBackground(area)
     Spark(127, 21, 9, 0.34)
     Spark(142, -9, 6, 0.2)
 
-    function area:FitArt(bare, reset)
-        local height = bare and HEAD or O.TAB_TOP + TABS
+    function area:FitArt(searching, reset)
+        local height = searching and HEAD or O.ART_SIZE + 8
         local size = height - 8
         if self.artHeight ~= height then
             self.artHeight = height
@@ -942,7 +963,7 @@ local function HeaderBackground(area)
             art:SetSize(size, size)
         end
         -- Long introductions and the Reset control take precedence over the art.
-        local crowded = reset or UI.TextWidth(self.desc) + SIDEBAR + PAD + 60 > WIDTH - ART_X - size / 2
+        local crowded = reset or UI.TextWidth(self.desc) + SIDEBAR + PAD + 60 > WIDTH - O.ART_X - size / 2
         UI.SetLevel(art, crowded and 0.35 or 1)
         sparks:SetAlpha(crowded and 0.35 or 1)
     end
@@ -970,6 +991,7 @@ local function DirtyAreas()
 end
 
 local function RequestClose()
+    if window.linkDialog and window.linkDialog:IsShown() then window.linkDialog:Hide() return end
     if window.prompt and window.prompt:IsShown() then
         window.prompt:Hide()
         return
@@ -987,6 +1009,11 @@ local function Restore()
 end
 
 local function HandleEscape()
+    if window.linkDialog and window.linkDialog:IsShown() then
+        window.linkDialog:Hide()
+        Restore()
+        return true
+    end
     local prompt = window.prompt
     if prompt and prompt:IsShown() then
         Restore()
@@ -1055,15 +1082,8 @@ local function BuildHead()
     area.desc:SetPoint("TOPLEFT", area.name, "BOTTOMLEFT", 0, -4)
     area.desc:SetWidth(area:GetWidth() - 60)
     function area:Set(name, desc, icon, symbol, pageId)
-        local cell = HEADER_ART[pageId]
-        if self.artCell ~= cell then
-            self.artCell = cell
-            self.art:SetShown(cell ~= nil)
-            if cell then
-                local x, y = 6 + cell % 3 * 170, 6 + math.floor(cell / 3) * 170
-                self.art:SetTexCoord(x / 512, (x + 160) / 512, y / 512, (y + 160) / 512)
-            end
-        end
+        self:SetHeight(pageId == "about" and O.ART_SIZE or HEAD)
+        O.SetEngraving(self, pageId)
         self.icon:SetShown(icon ~= nil)
         self.symbol:SetShown(icon == nil)
         if icon then
@@ -1176,6 +1196,8 @@ local function Build()
         window:SetAlpha(1)
         if window:IsShown() then return end
         if not closing and UIParent:IsVisible() and HandleEscape() then return end
+        -- Release the visible-plan clock even when the parent hides first.
+        if window.readyGrid then window.readyGrid:Hide() end
         O.readinessDraft = nil
         if window.exchange then window.exchange:CancelEdit(true) end
         if O.aliasEditor then O.aliasEditor:Clear() end
@@ -1184,6 +1206,7 @@ local function Build()
         window.tabs.page = nil
         O.LeaveFriends()
         UI.CloseMenu()
+        if window.linkDialog then window.linkDialog:Hide() end
         -- The news page was asked for once; the next opening shows the window.
         newsShown = false
         if newsPage then
@@ -1285,7 +1308,7 @@ local function FlushRefresh()
     end
 end
 
-local function RequestRefresh(mode)
+function RequestRefresh(mode)
     if not window or not window:IsVisible() then return end
     if not refreshScheduled then
         refreshScheduled = true
@@ -1336,7 +1359,7 @@ ns:On("FEATURE_STATE", function()
 end)
 ns:On("THEME_CHANGED", function()
     if window and window.prompt and window.prompt:IsShown() then window.prompt:Relabel() end
-    RequestRefresh(O.searchQuery and "layout" or "state")
+    RequestRefresh((newsShown or O.searchQuery) and "layout" or "state")
 end)
 -- Data changed (an entry, an alias, a fellow; the guild roster came,
 -- so tidying up can count again). Only what shows it is laid out anew: an
@@ -1380,9 +1403,7 @@ ns:On("PROFILE_CHANGED", function()
     RequestRefresh("layout")
 end)
 
--- New on the account: the window opens by itself, once, on the welcome
--- page. A new player waited for something to happen and never typed /fam,
--- so sharing stayed off. A moment after login, not under the loading screen.
+-- On a new account, open Setup once after the loading screen.
 ns:On("LOGIN", function(first)
     if not first then
         return

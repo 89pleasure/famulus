@@ -6,12 +6,21 @@ the index there says which file it is in.
 
 ## Guild exchange
 
-The optional Exchange works independently of Chronicle sharing. It uses
+Exchange is on by default and works independently of Chronicle sharing. It uses
 the `FamulusTrade` prefix on GUILD only. `1H~wanted~offered` announces a character
 and requests current posts. Players with posts reply with `1D~wanted~offered`.
 Each side holds up to ten distinct comma-separated item IDs so a complete snapshot
-fits in one message. No ID can occur on both sides. A snapshot replaces the sender's
-post. `1D~~` withdraws it. A short random delay combines greetings and pending edits.
+fits in one message. No ID can occur on both sides. `1D~~` clears only item lists.
+A separate `1R~164,197` snapshot replaces the requested recipe categories.
+It accepts up to eight supported skill lines in strictly increasing order.
+`1R~` clears them. The two parts can arrive in either order. Older clients
+ignore the extra message. Characters that have shared categories repeat an
+empty snapshot on login after removal so offline peers can catch up.
+No inventory or ranks travel. The initial greeting waits for a nonempty guild
+roster so knowledge replies can be checked against membership. A short random
+delay combines greetings and pending edits. Identical replies are spaced at
+least six seconds apart with a trailing reply for later arrivals. An edit
+supersedes a waiting reply. Changing guilds cancels the previous queue.
 Chat lockdown and throttling delay the send. Disabling attempts a final withdrawal.
 
 `FamulusCharDB.exchange` holds the guild name, own lists and the last posts seen
@@ -19,7 +28,52 @@ from guildmates. A different guild name starts a fresh store. Only roster matche
 are shown. No relaying or server history. Players who missed an edit or withdrawal
 may see stale posts until the author next connects with Exchange enabled.
 
+### Requested recipe knowledge (7.6.2)
+
+After a successful category announcement, send one
+`1K~skill~revision~fingerprint~bits` per requested skill on the same guild
+prefix. Older clients ignore this message. Sort the teaching IDs numerically.
+Starting at 1, fold the item and then the spell into the fingerprint with
+`hash = (hash * 31 + id) % 2147483647`. Each URL-safe Base64 character
+encodes six consecutive items, least significant bit first, with zero padding.
+Only a positive player spell book result sets a bit. Zero means unknown.
+The largest current set (356 items) takes 60 payload characters.
+
+The sender persists a per-character, per-guild revision counter, starting at
+server seconds times 1000. Receiving requires an existing roster member and
+a matching active category. Each complete mask replaces only that profession
+in the member's saved post. A newer incompatible dictionary clears the old
+positive evidence for that skill. Ignore unknown message formats, incorrect
+lengths or padding, out-of-order revisions and future dates beyond one minute. Evidence expires after 24 hours, checked on lookup. A packet
+arriving before its category is ignored until the next announcement. Removing
+a category discards its mask. Keep only the last received revision in
+`recipeHistory` for withdrawn or incompatible masks to prevent replay on
+relisting. The next valid mask replaces that floor. Roster refreshes prune
+expired revisions and former members. Guild changes reset the store.
+
+Only active requests have a local spell book cache. Rank changes alone do
+not invalidate it. Learning or dropping a profession refreshes the affected
+set. When available, NEW_RECIPE_LEARNED checks the specific player spell.
+Uncertain reads and generic spell book changes use coalesced snapshots. Unchanged masks are skipped except for
+announcements and greeting replies. Send at most one skill per 0.4 seconds
+and retry throttled sends after five seconds. No idle ticker or hover scans.
+
 ## Chronicle sharing
+
+The 1.0.0 review added checks for contacts changing while a message waits.
+The guild roster fallback requires the same known guild name. A guild change
+clears provisional contacts and retires any pending guild greeting. Friends
+remain eligible independently. A queued whisper checks the ignore list at
+dispatch. Readiness interest expires when the plan changes, ends or the
+feature stops. The later dungeon role extension is documented below.
+The ignore check on whispers cannot exclude recipients from a guild broadcast.
+
+Since 1.0.0, Chronicle sharing, Readiness and Exchange default to on for new
+and existing profiles. Migration 9 drops redundant enabled flags and preserves
+explicit false values, other options and paused categories. Earlier versions
+did not store values equal to the old default. A previous opt-out may therefore
+be indistinguishable from an untouched setting. The first login marks a new
+account before starting features so Sharing records the newcomer once.
 
 **`sharing` (the owner's decision, 2026-11-19):** Targeting and proximity are no good; the
 chronicle should not depend on where the friends are. That is why Famulus talks to Famulus
@@ -144,12 +198,19 @@ guild channel), only known fields; `|` and control characters are removed.
   timestamps leave the plan intact without an age. A timestamp change alone preserves interest
   and does not trigger a new live feed card. Ending a plan still sends `1~B~~`. No deadline
   has been sent since 2026-12-03.
-  - Optional last field (2026-12-14, mock only) `~zone:outdoorIDs:instanceIDs`. The zone
+  - Optional quest field (2026-12-14, mock only) `~zone:outdoorIDs:instanceIDs`. The zone
     is a UI map ID. The two comma-separated lists contain only open quest IDs for
     explicitly chosen destinations. No titles, objectives, character GUID or completed
     quests travel. Recipients receive all these IDs and display the intersection locally.
     Empty fields are allowed. A missing timestamp keeps its empty slot. Old clients
     ignore this field. Encoding stops at whole IDs within 255 bytes.
+  - Dungeon roles append one optional field after the quest field. The canonical
+    order is `t` (tank), `h` (healer), `d` (damage). For example,
+    `1~B~dungeon~~~~td` advertises tank and damage for any dungeon without
+    a timestamp or quests. An empty selection preserves the original message.
+    Missing or malformed roles and roles without the dungeon activity are ignored.
+    Older receivers stop before the new field. The encoder reserves space for the
+    suffix within the same 255 bytes. A role change invalidates previous interest.
   - Readiness batches `QUEST_LOG_UPDATE` for half a second and compares the encoded
     plan before broadcasting. A newer plan or end replaces any pending plan for
     the same recipient, including during lockdown. No relay or quest history.

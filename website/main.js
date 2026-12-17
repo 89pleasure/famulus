@@ -1,5 +1,5 @@
 // What moves and answers on the page: language, navigation, and the demos
-// (chronicle, campfire, live feed, aliases). The demos rebuild
+// (exchange, readiness, chronicle with live feed, campfire, aliases). The demos rebuild
 // what the addon shows, with made-up people; nothing is sent anywhere.
 (() => {
   'use strict';
@@ -119,6 +119,7 @@
     return text.replace(/%[sd]/g, () => values[index++]);
   }
 
+  const pageLinks = $$('a[href^="legal.html"]');
   function setLanguage(next, remember) {
     lang = I18N[next] ? next : 'en';
     root.lang = lang;
@@ -134,6 +135,7 @@
     toggle.setAttribute('aria-label', `${t('nav_lang')}: ${$(`#langs-menu [data-lang="${lang}"]`).lastElementChild.textContent}`);
     toggle.title = toggle.getAttribute('aria-label');
     if (remember) store.set('famulus-lang', lang);
+    for (const link of pageLinks) link.search = '?lang=' + lang;
     for (const render of renderers) render();
   }
 
@@ -225,7 +227,11 @@
   const ME = 'Tamsin Ashgrove'; // the player's own character
   const GARRICK = 'Garrick Stonehand'; // a guild member you never grouped with
 
+  const TANK = 'Grimtusk';
+  const ALT = 'Balduk';
   const PEOPLE = {
+    [TANK]: { level: 40, cls: 'warrior', colour: '#c69b6d' },
+    [ALT]: { level: 12, cls: 'hunter', colour: '#aad372' },
     [LYSA]: { level: 39, cls: 'priest', colour: '#ffffff' },
     [ENA]: { level: 37, cls: 'druid', colour: '#ff7c0a' },
     [MIRA]: { level: 40, cls: 'mage', colour: '#3fc7eb' },
@@ -236,344 +242,125 @@
     [GARRICK]: { level: 22, cls: 'warrior', colour: '#c69b6d' },
   };
 
-  // An alias belongs to a character (name) or to a Battle.net account (tag),
-  // which then covers all of that friend's characters.
-  const aliases = [
-    { name: MIRA, alias: 'Lena' },
-    { name: BORIN, alias: 'Jonas' },
-    { tag: 'Nachtfalke#2817', alias: 'Papa', chars: [KAELRIC, THESSA] },
+  // A character alias takes priority over an account alias.
+  const characterNames = new Map([[MIRA, 'Lena'], [BORIN, 'Jonas']]);
+  const accounts = [
+    { chars: [TANK, ALT], alias: 'Tom' },
+    { chars: [KAELRIC, THESSA], alias: 'Papa' },
   ];
-
-  // As in the addon: lower case, spaces and hyphens alike.
-  const keyOf = name => name.trim().toLowerCase().replace(/[\s-]+/g, '-');
+  const accountOf = name => accounts.find(account => account.chars.includes(name));
   const initial = name => ([...name.trim()][0] || '?').toUpperCase();
-
-  // The character's own alias wins over the one of its account.
-  function aliasOf(name) {
-    const key = keyOf(name);
-    const own = aliases.find(entry => entry.name && keyOf(entry.name) === key);
-    if (own) return own.alias;
-    const account = aliases.find(entry => entry.chars && entry.chars.some(char => keyOf(char) === key));
-    return account ? account.alias : null;
-  }
+  const aliasOf = name => characterNames.get(name) || accountOf(name)?.alias;
   const nameOf = name => aliasOf(name) || name;
 
-  // -------------------------------------------------------------------------
-  // 01 Aliases: the window on the left works, the game on the right follows.
-  // -------------------------------------------------------------------------
-
-  const demo = $('#alias-demo');
+  // Preview edits in chat and the tooltip only. Save applies them to the other demos.
   const form = $('#alias-form');
   const nameField = $('#alias-name');
   const aliasField = $('#alias-alias');
-  // master: the area's main switch, first in Settings › Aliases as in the
-  // addon. entry: the feature chosen in Settings.
-  const state = { master: true, chat: true, tooltip: true, menu: true, account: true, guildy: true, style: 'alias', tab: 'names', entry: 'master', editing: null, tip: MIRA };
+  const accountField = $('#alias-account');
+  const saved = $('#alias-saved');
+  const draft = () => aliasField.value.replace(/\|/g, '').trim();
+  let tipWho = TANK;
+  for (const who of Object.keys(PEOPLE)) nameField.append(make('option', '', who));
 
-  // The aliases' entries in Settings, as in the addon: the main switch, then
-  // the features (Guildy's as if Guildy were loaded).
-  const ALIAS_FEATURES = [
-    { key: 'master', icon: 'tag', name: 'w_aliases', desc: 'w_aliases_d' },
-    { key: 'chat', icon: 'chat', name: 'f_chat', desc: 'f_chat_d', options: 1 },
-    { key: 'tooltip', icon: 'tooltip', name: 'f_tooltip', desc: 'f_tooltip_d' },
-    { key: 'menu', icon: 'menu', name: 'f_menu', desc: 'f_menu_d' },
-    { key: 'account', icon: 'link', name: 'f_account', desc: 'f_account_d' },
-    { key: 'guildy', icon: 'shield', name: 'f_guildy', desc: 'f_guildy_d' },
-  ];
-
-  const CHAT = [
-    { channel: 'guild', who: MIRA, text: 'chat_1' },
-    { channel: 'party', who: BORIN, text: 'chat_2' },
-    { channel: 'guild', who: KAELRIC, text: 'chat_3' },
-    { channel: 'whisper', who: THESSA, text: 'chat_4' },
-    { channel: 'guild', who: YORICK, text: 'chat_5' },
-    { channel: 'party', who: MIRA, text: 'chat_6' },
-  ];
-  const lastShown = []; // what each line showed last, to mark what changed
-
-  function chatName(name) {
-    const alias = state.master && state.chat ? aliasOf(name) : null;
-    if (!alias) return name;
-    return state.style === 'both' ? `${alias} (${name})` : alias;
+  function previewName(who) {
+    const selected = nameField.value;
+    const account = accountOf(selected);
+    if (accountField.checked && account?.chars.includes(who)) {
+      return (who !== selected && characterNames.get(who)) || draft() || who;
+    }
+    if (who === selected) return draft() || account?.alias || who;
+    return nameOf(who);
   }
 
-  function renderChat(mark) {
-    const box = $('#chat');
-    box.textContent = '';
-    CHAT.forEach((line, index) => {
-      const row = make('p', `chat__line chat__line--${line.channel}`);
-      const shown = chatName(line.who);
-      const name = make('button', 'chat__name', shown);
-      name.type = 'button';
-      name.setAttribute('aria-describedby', 'tip'); // the tooltip it brings up
-      if (mark && lastShown[index] != null && lastShown[index] !== shown) name.classList.add('is-changed');
-      lastShown[index] = shown;
-      const point = () => {
-        state.tip = line.who;
-        renderTip();
-      };
-      name.addEventListener('pointerenter', point);
-      name.addEventListener('focus', point);
-      name.addEventListener('click', point); // a tap, where there is no hover
-      if (line.channel === 'whisper') row.append('[', name, `] ${t('chat_whispers', t(line.text))}`);
-      else row.append(`[${t(`chat_${line.channel}`)}] [`, name, `]: ${t(line.text)}`);
-      box.append(row);
-    });
-  }
-
-  // The game's tooltip of a player, with the line Famulus adds.
   function renderTip() {
+    const person = PEOPLE[tipWho];
     const tip = $('#tip');
-    const person = PEOPLE[state.tip];
-    tip.textContent = '';
-    const name = make('strong', '', state.tip);
+    const name = make('strong', '', tipWho);
     name.style.color = person.colour;
-    tip.append(name, make('span', '', t('tip_level', person.level, t(`cls_${person.cls}`))));
-    const alias = state.master && state.tooltip ? aliasOf(state.tip) : null;
-    if (alias) {
+    tip.replaceChildren(name, make('span', '', t('tip_level', person.level, t('cls_' + person.cls))));
+    const alias = previewName(tipWho);
+    if (alias !== tipWho) {
       const line = make('span', 'tip__alias');
       line.append(make('span', '', t('tt_alias')), make('b', '', alias));
       tip.append(line);
     }
   }
 
-  function renderAliases() {
-    const list = $('#alias-list');
-    list.textContent = '';
-    // The sidebar card counts them, as in the addon; switched off it says so.
-    $('#alias-count').textContent = state.master ? String(aliases.length) : t('off');
-    if (!aliases.length) {
-      const empty = make('li', 'aliaslist__empty');
-      empty.append(make('strong', '', t('w_list_empty')), make('span', '', t('w_list_empty_d')));
-      list.append(empty);
-      return;
+  function updatePreview() {
+    saved.textContent = '';
+    for (const button of $$('.chat__name', $('#chat'))) {
+      button.textContent = previewName(button.dataset.who);
     }
-    for (const entry of aliases) {
-      const item = make('li', `aliasrow${entry === state.editing ? ' is-editing' : ''}`);
-      const open = make('button', 'aliasrow__open');
-      open.type = 'button';
-      const text = make('span', 'aliasrow__text');
-      const detail = entry.tag
-        ? `${t('w_account', entry.tag)}  ·  ${entry.chars.length ? entry.chars.join(', ') : t('w_account_none')}`
-        : entry.name;
-      text.append(make('strong', '', entry.alias), make('span', '', detail));
-      open.append(make('span', 'avatar', initial(entry.alias)), text);
-      open.addEventListener('click', () => {
-        state.editing = entry;
-        nameField.value = entry.tag || entry.name;
-        aliasField.value = entry.alias;
-        renderAliases();
-        aliasField.focus({ preventScroll: true });
-        aliasField.select();
-      });
-      const remove = make('button', 'aliasrow__remove');
-      remove.type = 'button';
-      remove.setAttribute('aria-label', t('w_remove', entry.tag || entry.name));
-      remove.append(icon('close', 12));
-      remove.addEventListener('click', () => {
-        const at = aliases.indexOf(entry);
-        aliases.splice(at, 1);
-        if (state.editing === entry) {
-          state.editing = null;
-          form.reset();
-        }
-        refresh(true);
-        // The focus goes on to the row that took its place, not to the page's top.
-        const rows = $$('.aliasrow__remove', $('#alias-list'));
-        (rows[Math.min(at, rows.length - 1)] || nameField).focus({ preventScroll: true });
-      });
-      item.append(open, remove);
-      list.append(item);
-    }
-  }
-
-  // Reset works on Settings › Aliases only, like in the addon: the features
-  // there. The first click asks; a second one within four seconds
-  // resets.
-  const DEFAULTS = { master: true, chat: true, tooltip: true, menu: true, account: true, guildy: true, style: 'alias' };
-  const resetButton = $('#alias-reset');
-  let asking = 0;
-  const atDefaults = () => Object.entries(DEFAULTS).every(([key, value]) => state[key] === value);
-
-  function stopAsking() {
-    clearTimeout(asking);
-    asking = 0;
-  }
-
-  function renderReset() {
-    const idle = atDefaults();
-    if (idle) stopAsking();
-    resetButton.hidden = state.tab !== 'display';
-    resetButton.disabled = idle;
-    resetButton.classList.toggle('is-asking', asking !== 0);
-    resetButton.textContent = t(asking ? 'w_reset_confirm' : 'w_reset');
-  }
-
-  resetButton.addEventListener('click', () => {
-    if (atDefaults()) return;
-    if (!asking) {
-      asking = setTimeout(() => {
-        asking = 0;
-        renderReset();
-      }, 4000);
-      renderReset();
-      return;
-    }
-    stopAsking();
-    Object.assign(state, DEFAULTS);
-    refresh(true);
-  });
-
-  function switchButton(key, label) {
-    const button = make('button', 'switch');
-    button.type = 'button';
-    button.setAttribute('role', 'switch');
-    button.setAttribute('aria-checked', String(state[key]));
-    button.setAttribute('aria-label', label);
-    button.dataset.switch = key;
-    const track = make('span', 'switch__track');
-    track.append(make('span', 'switch__knob'));
-    button.append(track);
-    return button;
-  }
-
-  // Settings: an entry per feature (its icon, name, state and options, and
-  // its switch), and the chosen one in full: its area, name and switch,
-  // whether it is on and its default, its description and its options.
-  function renderSettings() {
-    // Drawn anew on every change; the focus stays on what had it.
-    const had = document.activeElement;
-    const keep = had && demo.contains(had) && (had.dataset.switch || had.dataset.entry || had.id)
-      ? { switch: had.dataset.switch, entry: had.dataset.entry, id: had.id, inDetail: !!had.closest('#alias-detail') }
-      : null;
-
-    const list = $('#alias-entries');
-    list.textContent = '';
-    for (const feature of ALIAS_FEATURES) {
-      const on = state[feature.key];
-      const chosen = state.entry === feature.key;
-      const row = make('div', `fentry${chosen ? ' is-chosen' : ''}${on ? ' is-on' : ''}`);
-      const pick = make('button', 'fentry__pick');
-      pick.type = 'button';
-      pick.dataset.entry = feature.key;
-      pick.setAttribute('aria-pressed', String(chosen));
-      const mark = make('span', 'fentry__icon');
-      mark.append(icon(feature.icon, 16));
-      const text = make('span', 'fentry__text');
-      const said = t(on ? 'on' : 'off');
-      text.append(make('strong', '', t(feature.name)), make('span', '', feature.options ? t('w_entry_option', said, feature.options) : said));
-      pick.append(mark, text);
-      row.append(pick, switchButton(feature.key, t(feature.name)));
-      list.append(row);
-    }
-
-    const feature = ALIAS_FEATURES.find(each => each.key === state.entry);
-    const on = state[feature.key];
-    const detail = $('#alias-detail');
-    detail.textContent = '';
-    const head = make('div', 'fdetail__head');
-    head.append(make('h4', '', t(feature.name)), switchButton(feature.key, t(feature.name)));
-    const pills = make('div', 'fdetail__pills');
-    pills.append(make('span', `pill${on ? ' is-on' : ''}`, t(on ? 'on' : 'off')), make('span', 'pill', t('w_default_on')));
-    detail.append(make('p', 'fdetail__area', t('w_aliases')), head, pills, make('p', 'fdetail__desc', t(feature.desc)));
-    if (feature.key === 'chat') {
-      const option = make('div', `fopt${on ? '' : ' is-off'}`);
-      const words = make('label', 'fopt__text');
-      words.htmlFor = 'alias-style';
-      words.append(make('strong', '', t('o_style')), make('span', '', t('o_style_d')));
-      const select = make('select');
-      select.id = 'alias-style';
-      select.disabled = !on;
-      for (const value of ['alias', 'both']) {
-        const choice = make('option', '', t(`o_style_${value}`));
-        choice.value = value;
-        choice.selected = state.style === value;
-        select.append(choice);
-      }
-      option.append(words, select);
-      detail.append(make('p', 'fdetail__options', t('w_options')), option);
-    }
-
-    if (keep) {
-      const scope = keep.inDetail ? detail : list;
-      const again = keep.id ? $(`#${keep.id}`, demo)
-        : keep.switch ? $(`[data-switch="${keep.switch}"]`, scope)
-          : $(`[data-entry="${keep.entry}"]`, list);
-      if (again) again.focus({ preventScroll: true });
-    }
-  }
-
-  function renderWindow() {
-    // The sidebar's Aliases card opens the list, its Settings entry Settings › Aliases.
-    for (const page of $$('[data-tab]', demo)) {
-      if (page.dataset.tab === state.tab) page.setAttribute('aria-current', 'page');
-      else page.removeAttribute('aria-current');
-    }
-    for (const pane of $$('[data-pane]', demo)) pane.hidden = pane.dataset.pane !== state.tab;
-    for (const name of $$('[data-page]', demo)) name.hidden = name.dataset.page !== state.tab; // in the head
-    renderSettings();
-    renderReset();
-  }
-
-  function refresh(mark) {
-    renderAliases();
-    renderWindow();
-    renderChat(mark);
+    tipWho = nameField.value;
     renderTip();
-    renderBook(); // friends appear under their alias there too
-    renderCampfire(); // and at the campfire
   }
 
-  // The switches and entries are drawn anew, so the window listens for them.
-  demo.addEventListener('click', event => {
-    const toggle = event.target.closest('[data-switch]');
-    const entry = event.target.closest('[data-entry]');
-    if (toggle) {
-      state[toggle.dataset.switch] = !state[toggle.dataset.switch];
-      refresh(true);
-    } else if (entry) {
-      state.entry = entry.dataset.entry;
-      renderSettings();
+  function renderChat() {
+    const who = nameField.value;
+    const account = accountOf(who);
+    const alt = account?.chars.find(char => char !== who);
+    const box = $('#chat');
+    box.replaceChildren();
+    function line(channel, player, text) {
+      const row = make('p', 'chat__line chat__line--' + channel);
+      const name = make('button', 'chat__name', previewName(player));
+      name.type = 'button';
+      name.dataset.who = player;
+      name.setAttribute('aria-describedby', 'tip');
+      const point = () => {
+        if (tipWho === player) return;
+        tipWho = player;
+        renderTip();
+      };
+      for (const event of ['pointerenter', 'focus', 'click']) name.addEventListener(event, point);
+      if (channel === 'whisper') row.append('[', name, '] ' + t('chat_whispers', t(text)));
+      else row.append('[' + t('chat_' + channel) + '] [', name, ']: ' + t(text));
+      box.append(row);
     }
-  });
-  for (const tab of $$('[data-tab]', demo)) {
-    tab.addEventListener('click', () => {
-      state.tab = tab.dataset.tab;
-      stopAsking();
-      renderWindow();
-    });
+    line('guild', who === MIRA ? BORIN : MIRA, 'chat_1');
+    line('party', who, who === TANK ? 'chat_2' : 'chat_5');
+    if (alt) line('whisper', alt, 'chat_4');
+    else line('guild', KAELRIC, 'chat_3');
+    renderTip();
   }
-  demo.addEventListener('change', event => {
-    if (event.target.id !== 'alias-style') return;
-    state.style = event.target.value;
-    renderReset();
-    renderChat(true);
-  });
 
+  function selectCharacter(who) {
+    nameField.value = tipWho = who;
+    aliasField.value = aliasOf(who) || '';
+    const account = accountOf(who);
+    accountField.checked = Boolean(account && !characterNames.has(who));
+    accountField.parentElement.hidden = !account;
+    $('#alias-pair').textContent = account ? account.chars.join(' · ') : '';
+    saved.textContent = '';
+    renderChat();
+  }
+
+  nameField.addEventListener('change', () => selectCharacter(nameField.value));
+  aliasField.addEventListener('input', updatePreview);
+  accountField.addEventListener('change', updatePreview);
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const name = nameField.value.trim().replace(/\s+/g, ' ');
-    const alias = aliasField.value.replace(/\|/g, '').trim(); // plain text only, as in the addon
-    if (!name || !alias) {
-      (name ? aliasField : nameField).focus({ preventScroll: true });
-      return;
-    }
-    const isTag = name.includes('#'); // a character name never contains "#"
-    const known = aliases.find(entry => (isTag
-      ? entry.tag && entry.tag.toLowerCase() === name.toLowerCase()
-      : entry.name && keyOf(entry.name) === keyOf(name)));
-    if (known) {
-      known.alias = alias;
-    } else if (isTag) {
-      aliases.unshift({ tag: name, alias, chars: [] });
-    } else {
-      const spelled = Object.keys(PEOPLE).find(person => keyOf(person) === keyOf(name));
-      aliases.unshift({ name: spelled || name, alias });
-    }
-    state.editing = null;
-    form.reset();
-    refresh(true);
+    const who = nameField.value;
+    const alias = draft();
+    if (accountField.checked) {
+      accountOf(who).alias = alias;
+      characterNames.delete(who);
+    } else if (alias) characterNames.set(who, alias);
+    else characterNames.delete(who);
+    selectCharacter(who);
+    if (who !== TANK && who !== ALT) refreshFriends();
+    if (feature[0] === 'aliases' || feature[0] === 'campfire') selectPreview(feature);
+    saved.textContent = t('al_saved');
   });
+  selectCharacter(TANK);
+
+  function refreshFriends() {
+    renderBook();
+    renderCampfire();
+    renderReadiness();
+    renderExchange();
+  }
 
   // The section's title names a friend by example: the character's name in
   // its class colour, the alias in the accent behind it. Both fade out, the
@@ -610,13 +397,15 @@
     return { line, name, word };
   }
 
-  // The title stays on one line wherever its longest example fits the page's
-  // content (on a desktop it does, past the 780 px of the head); on a phone
-  // it wraps. Decided for all examples at once, so it does not change from
-  // one to the next.
+  // Reserve the engraving's column and pick one wrapping mode for every
+  // example so the heading stays the same height as the names rotate.
   function fitTitle() {
+    if (motion.matches) {
+      titleEl.classList.add('is-wrapping');
+      return;
+    }
     titleEl.classList.remove('is-wrapping');
-    const room = titleEl.closest('.wrap').clientWidth;
+    const room = titleEl.clientWidth;
     const widest = Math.max(...$$('.aka__ghost', titleEl).map(ghost => ghost.getBoundingClientRect().width));
     titleEl.classList.toggle('is-wrapping', widest > room);
   }
@@ -636,10 +425,12 @@
     const said = make('span', 'sr-only', t('al_title', first.name, first.alias));
     const stage = make('span', 'aka__stage');
     stage.setAttribute('aria-hidden', 'true');
-    for (const example of TITLE_EXAMPLES) {
-      const ghost = titleLine(example).line;
-      ghost.className = 'aka__ghost';
-      stage.append(ghost);
+    if (!motion.matches) {
+      for (const example of TITLE_EXAMPLES) {
+        const ghost = titleLine(example).line;
+        ghost.className = 'aka__ghost';
+        stage.append(ghost);
+      }
     }
     title.live = titleLine(TITLE_EXAMPLES[title.at]);
     title.live.line.className = 'aka__live';
@@ -754,7 +545,8 @@
       ago: 0,
       events: [
         { time: '21:42', kind: 'item', who: MIRA, zone: 'Feralas' },
-        { time: '21:10', kind: 'boss', who: BORIN, zone: 'Uldaman', mine: true },
+        { time: '21:25', kind: 'skill', number: 150, who: MIRA, zone: 'Tanaris' },
+        { time: '21:10', kind: 'boss', who: BORIN, zone: 'Uldaman', first: true },
         { time: '20:36', kind: 'item', zone: 'Tanaris' },
         { time: '20:05', kind: 'ability', level: 40, big: true },
         { time: '19:48', kind: 'level', number: 40, zone: 'Tanaris', from: [MIRA, BORIN, KAELRIC] },
@@ -766,7 +558,7 @@
       day: 'c_yesterday',
       ago: 1,
       events: [
-        { time: '23:15', kind: 'ability', who: MIRA, level: 40 },
+        { time: '23:15', kind: 'ability', who: MIRA, zoneKey: 'fd_elwynn', level: 40, big: true },
         { time: '22:58', kind: 'level', who: BORIN, number: 31, zone: 'Feralas' },
         { time: '22:31', kind: 'level', who: BORIN, number: 30, zone: 'Feralas' },
         { time: '22:20', kind: 'skill', number: 75, zone: 'Uldaman' },
@@ -898,10 +690,12 @@
       if (!lit) event.mine = true;
       paint();
     });
+    for (const each of run) visibleReactions.set(each, { paint, button });
     paint();
     return button;
   }
 
+  const visibleReactions = new Map();
   let bookTab = 'all';
   let bookWho = null; // a friend picked in the rail: the book shows only them
 
@@ -954,9 +748,15 @@
 
   function renderBook() {
     const book = $('#book');
+    visibleReactions.clear();
     book.textContent = '';
     // One person's events (My journey, one friend) read top to bottom: one column, as in the addon.
     book.classList.toggle('is-single', Boolean(bookWho) || bookTab === 'mine');
+    if (bookTab === 'groups') {
+      renderFilter();
+      renderGroups(book);
+      return;
+    }
     for (const chapter of CHAPTERS) {
       const events = chapter.events.filter(wanted);
       if (!events.length) continue;
@@ -1278,6 +1078,70 @@
     },
   ];
 
+  // A shared start time in the sample log identifies one party. Count its
+  // bosses once, even when two companions recorded the same fight.
+  const openRuns = new Map();
+  function renderGroups(book) {
+    const runs = new Map();
+    const together = new Map();
+    for (const { who, days } of FELLOWS) {
+      for (const day of days) {
+        if (day.ago >= 7) continue;
+        const id = [day.ago, day.zone, day.from].join('/');
+        if (!runs.has(id)) runs.set(id, { ...day, id, members: [] });
+        const run = runs.get(id);
+        run.minutes = Math.max(run.minutes, day.minutes);
+        run.members.push(who);
+        together.set(who, (together.get(who) || 0) + day.minutes);
+      }
+    }
+    let minutes = 0, bosses = 0;
+    for (const run of [...runs.values()].sort((a, b) => a.ago - b.ago || b.from.localeCompare(a.from))) {
+      const count = run.kills?.length || run.more || 0;
+      minutes += run.minutes;
+      bosses += count;
+      const card = make('article', 'rcard group-run');
+      const end = clock(minutesOf(run.from) + run.minutes);
+      const head = make('header', 'rcard__head');
+      head.append(make('h3', '', run.zone), make('span', '', when(run.ago) + ' · ' + t('cf_span', run.from, end)));
+      const party = make('ul', 'group-party');
+      for (const who of [ME, ...run.members]) {
+        const member = make('li', '', labelOf(who));
+        member.prepend(icon('people'));
+        party.append(member);
+      }
+      card.append(head, party);
+      const summary = joined(make('span'), [duration(run.minutes), count && bossesText(count)]);
+      if (run.kills) {
+        const log = make('details', 'group-log');
+        const toggle = make('summary');
+        toggle.append(summary);
+        log.open = openRuns.get(run.id) ?? (run.ago === 1);
+        log.addEventListener('toggle', () => { openRuns.set(run.id, log.open); });
+        const list = make('ol');
+        for (const [boss, time] of run.kills) {
+          const row = make('li');
+          row.append(make('time', '', time), make('span', '', t('c_boss', boss)));
+          list.append(row);
+        }
+        log.append(toggle, list);
+        card.append(log);
+      } else card.append(summary);
+      book.append(card);
+    }
+    const week = railCard(t('c_week'));
+    week.classList.add('group-week');
+    week.append(statGrid([[t('ch_group_groups'), runs.size], [t('ch_group_people'), together.size],
+      [t('ch_group_time'), duration(minutes)], [t('cf_stat_bosses'), bosses]]));
+    const people = railCard(t('cf_col_time'));
+    for (const [who, time] of [...together].sort((a, b) => b[1] - a[1])) {
+      const row = make('p', 'group-time');
+      row.append(make('span', '', nameOf(who)), make('span', '', duration(time)));
+      people.append(row);
+    }
+    $('#rail').replaceChildren(week, people);
+  }
+
   let fellowSort = 'last'; // the list's order: 'last' or 'time'
   let fellowOpen = null; // whose story is open
 
@@ -1337,7 +1201,8 @@
     button.setAttribute('aria-label', button.title);
     button.append(icon('chat', big ? 20 : 16));
     button.addEventListener('click', () => {
-      $('#cf-said').textContent = t('cf_whisper_said', who);
+      const status = button.closest('#readiness') ? '#ready-said' : button.closest('#exchange') ? '#exchange-said' : '#cf-said';
+      $(status).textContent = t('cf_whisper_said', who);
     });
     return button;
   }
@@ -1360,7 +1225,8 @@
       joined(make('span', 'ftile__sub'), [shown.levelClass()]),
       badge(shown.tier),
       make('span', 'ftile__stats', shown.statsText),
-      make('span', 'ftile__foot', shown.lastText),
+      make('span', 'ftile__last', shown.lastText),
+      make('span', 'ftile__foot', t('cf_story')),
     );
     button.addEventListener('click', () => openStory(shown.who));
     return withWhisper(button, shown.who, 'ftile-box');
@@ -1529,12 +1395,18 @@
     const shown = fellowOf(fellow);
     const back = make('button', 'campfire__back');
     back.type = 'button';
-    const backLabel = { fellows: 'cf_back', readiness: 'cf_ready_back', nearby: 'cf_tab_nearby' }[campfireView];
+    const readiness = host.id === 'readiness-demo';
+    const backLabel = { fellows: 'cf_back', readiness: 'cf_ready_back', nearby: 'cf_tab_nearby' }[readiness ? 'readiness' : campfireView];
     back.append(icon('chevron', 14), make('span', '', t(backLabel)));
     back.addEventListener('click', () => {
-      fellowOpen = null;
-      renderCampfire();
-      const again = $$('#campfire-demo [data-who]').find(button => button.dataset.who === who);
+      if (readiness) {
+        readyOpen = null;
+        renderReadiness();
+      } else {
+        fellowOpen = null;
+        renderCampfire();
+      }
+      const again = $$('[data-who]', host).find(button => button.dataset.who === who);
       if (again) again.focus({ preventScroll: true });
     });
 
@@ -1626,49 +1498,141 @@
     }
   }
 
-  // A published dungeon plan and a mix of friends' activities. The filter
-  // survives opening a story, and interest can be shown once per person.
+  // Invented plans and quests. No character data leaves the page.
+  const dungeons = { uldaman: '41–51', stockade: '24–32' };
+  const roleIcons = { t: 'shield', h: 'help', d: 'swords' };
   const plans = [
-    [LYSA, ['dungeon'], 1], [MIRA, ['dungeon', 'quests', 'company'], 0],
-    [YORICK, ['quests'], 2], [GARRICK, ['company']],
+    { who: LYSA, kinds: ['dungeon'], hours: 1, dungeon: 'uldaman', roles: ['h', 'd'], quests: [1, 2] },
+    { who: MIRA, kinds: ['dungeon', 'quests', 'company'], hours: 0, dungeon: 'uldaman', roles: ['d'], quests: [1, 2, 3] },
+    { who: YORICK, kinds: ['quests'], hours: 2 },
+    { who: GARRICK, kinds: ['dungeon', 'company'], dungeon: 'stockade', roles: ['t', 'd'], quests: [1, 2] },
   ];
+  const ownRoles = new Set(['t']);
+  let destination = 'uldaman';
   const interests = new Set();
-  let readyFilter = 'all';
+  let readyFilter = 'dungeon';
+  let readyRole = '';
+
+  const dungeonName = id => t('cf_ready_' + id) + ' (' + dungeons[id] + ')';
+  function panorama(id) {
+    const frame = make('div', 'ready-panorama');
+    const art = make('img');
+    art.alt = '';
+    art.loading = 'lazy';
+    art.src = 'assets/' + id + '.svg';
+    frame.append(art, make('strong', '', dungeonName(id)));
+    return frame;
+  }
+  function roleList(selected) {
+    const row = make('span', 'ready-roles');
+    for (const role of selected) {
+      const name = make('span', '', t('rd_role_' + role));
+      name.prepend(icon(roleIcons[role]));
+      row.append(name);
+    }
+    return row;
+  }
 
   function readinessView(host) {
+    const editor = make('div', 'ready-editor');
     const own = make('div', 'ready-plan');
-    own.append(icon('fire', 20), make('strong', '', t('cf_ready_own')), make('span', '', t('cf_ready_uldaman')));
     const filters = make('div', 'ready-filters');
     const list = make('div', 'ready-cards');
+    const roles = make('div', 'ready-filters');
+    const cards = [];
+    function group(label) {
+      const box = make('div', 'ready-choices');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', label);
+      box.append(make('strong', '', label));
+      return box;
+    }
+    function choice(box, value, title, symbol, selected, onClick) {
+      const button = make('button', 'chip chip--ghost', title);
+      button.type = 'button';
+      button.value = value;
+      button.setAttribute('aria-pressed', String(selected));
+      button.prepend(icon(symbol));
+      button.addEventListener('click', () => onClick(button));
+      box.append(button);
+    }
+    const destinations = group(t('cf_ready_dungeon'));
+    const myRoles = group(t('rd_my_roles'));
+    const controls = make('div', 'ready-controls');
+    controls.append(make('h3', '', t('cf_ready_own')), destinations, myRoles);
+    own.setAttribute('aria-live', 'polite');
+    own.append(panorama(destination), roleList(ownRoles));
+    editor.append(controls, own);
+    for (const id of Object.keys(dungeons)) {
+      choice(destinations, id, t('cf_ready_' + id), 'flag', id === destination, button => {
+        if (destination === id) return;
+        destination = id;
+        for (const other of $$('button', destinations)) other.setAttribute('aria-pressed', String(other === button));
+        own.firstChild.replaceWith(panorama(id));
+        readyFilter = 'dungeon';
+        readyRole = '';
+        showPlans();
+      });
+    }
+    for (const role of Object.keys(roleIcons)) {
+      const label = t('rd_role_' + role);
+      choice(myRoles, role, label, roleIcons[role], ownRoles.has(role), button => {
+        if (ownRoles.has(role)) ownRoles.delete(role);
+        else ownRoles.add(role);
+        button.setAttribute('aria-pressed', String(ownRoles.has(role)));
+        own.lastChild.replaceWith(roleList(ownRoles));
+      });
+      choice(roles, role, label, roleIcons[role], readyRole === role, () => {
+        readyRole = readyRole === role ? '' : role;
+        applyFilters();
+      });
+    }
+    roles.setAttribute('role', 'group');
+    roles.setAttribute('aria-label', t('rd_filter'));
+    roles.prepend(make('strong', '', t('rd_filter')));
+    function applyFilters() {
+      roles.hidden = readyFilter !== 'dungeon';
+      for (const button of $$('button', roles)) button.setAttribute('aria-pressed', String(button.value === readyRole));
+      for (const button of filters.children) button.setAttribute('aria-pressed', String(button.value === readyFilter));
+      for (const { card, plan } of cards) {
+        card.hidden = (readyFilter !== 'all' && !plan.kinds.includes(readyFilter))
+          || (readyRole !== '' && !plan.roles?.includes(readyRole));
+      }
+    }
+    function showPlans() {
+      // Keep keyboard order in sync with the cards, even when the destination changes.
+      const priority = plan => plan.dungeon === destination ? 0 : plan.dungeon ? 1 : 2;
+      cards.sort(({ plan: a }, { plan: b }) => priority(a) - priority(b)
+        || distance(a.who) - distance(b.who) || (a.hours ?? Infinity) - (b.hours ?? Infinity));
+      for (const { card, plan, common, link } of cards) {
+        if (plan.dungeon) {
+          const shared = plan.dungeon === destination;
+          common.hidden = link.hidden = !shared;
+          card.classList.toggle('ready-match', shared);
+        }
+        list.append(card);
+      }
+      applyFilters();
+    }
     const symbols = { all: 'people', dungeon: 'shield', quests: 'flag', company: 'chat' };
     for (const kind of Object.keys(symbols)) {
-      const count = plans.filter(([, kinds]) => kind === 'all' || kinds.includes(kind)).length;
+      const count = plans.filter(({ kinds }) => kind === 'all' || kinds.includes(kind)).length;
       if (kind !== 'all' && (!count || count === plans.length)) continue;
-      const button = make('button', 'chip chip--ghost', t('cf_ready_' + kind) + ' · ' + count);
-      button.prepend(icon(symbols[kind], 15));
-      button.type = 'button';
-      button.setAttribute('aria-pressed', String(kind === readyFilter));
-      button.addEventListener('click', () => {
+      choice(filters, kind, t('cf_ready_' + kind) + ' · ' + count, symbols[kind], kind === readyFilter, () => {
         readyFilter = kind;
-        for (const other of filters.children) other.setAttribute('aria-pressed', String(other === button));
-        for (const card of list.children) card.hidden = kind !== 'all' && !card.dataset.kinds.split(' ').includes(kind);
+        readyRole = '';
+        applyFilters();
       });
-      filters.append(button);
     }
     const distance = who => Math.abs(PEOPLE[who].level - HERE.level);
-    // All dungeon plans in this demo name the player's destination, Uldaman.
-    const ordered = [...plans].sort(([a, kindsA, hoursA = Infinity], [b, kindsB, hoursB = Infinity]) =>
-      Number(kindsB.includes('dungeon')) - Number(kindsA.includes('dungeon')) ||
-      distance(a) - distance(b) || hoursA - hoursB || a.localeCompare(b));
-    for (const [who, kinds, hours] of ordered) {
+    for (const plan of plans) {
+      const { who, kinds, hours, dungeon } = plan;
       const { colour, level, cls } = PEOPLE[who];
       const alias = aliasOf(who);
       const heading = make('strong', '', who);
       if (alias && alias !== who) heading.append(make('span', 'ready-alias', ' (' + alias + ')'));
       const name = heading.textContent;
       const card = make('article', 'ready-card');
-      card.dataset.kinds = kinds.join(' ');
-      card.hidden = readyFilter !== 'all' && !kinds.includes(readyFilter);
       const head = make('div', 'ready-head');
       const details = make('div');
       const open = make('div', 'ready-open');
@@ -1696,35 +1660,47 @@
         portrait.setAttribute('aria-label', portrait.title);
       }
       head.append(portrait, details);
+      card.append(head, open);
+      const entry = { card, plan };
+      cards.push(entry);
+      if (dungeon) {
+        const image = panorama(dungeon);
+        const link = make('span', 'ready-link');
+        link.title = t('cf_ready_shared');
+        link.setAttribute('role', 'img');
+        link.setAttribute('aria-label', link.title);
+        link.append(icon('link', 20));
+        image.append(link);
+        const common = make('details', 'ready-common');
+        common.append(make('summary', '', t('rd_common') + ' · ' + plan.quests.length));
+        const quests = make('ul');
+        for (const id of plan.quests) quests.append(make('li', '', t('rd_' + dungeon + '_' + id)));
+        common.append(quests);
+        card.append(image, roleList(plan.roles), common);
+        Object.assign(entry, { common, link });
+      }
       const activities = make('ul', 'ready-activities');
       for (const kind of kinds) {
-        const shared = kind === 'dungeon';
-        const item = make('li', shared ? 'ready-match' : '');
-        const label = shared ? t('cf_ready_uldaman') : t('cf_ready_' + kind);
-        item.append(icon(symbols[kind], 18), make('span', '', label));
-        if (shared) {
-          const link = make('span', 'ready-link');
-          link.title = label + ' — ' + t('cf_ready_shared');
-          link.setAttribute('role', 'img');
-          link.setAttribute('aria-label', t('cf_ready_shared'));
-          link.append(icon('link', 22));
-          item.append(link);
-          activities.prepend(item);
-        } else activities.append(item);
+        if (kind === 'dungeon') continue;
+        const item = make('li', '', t('cf_ready_' + kind));
+        item.prepend(icon(symbols[kind], 16));
+        activities.append(item);
       }
-      card.append(head, open, activities);
+      if (activities.childElementCount) card.append(activities);
       const actions = make('div', 'ready-actions');
       const interest = make('button', 'chip chip--ghost', t('cf_ready_interest'));
       interest.prepend(icon(interests.has(who) ? 'check' : 'wave'));
       interest.type = 'button';
       interest.setAttribute('aria-label', t('cf_ready_interest_for', name));
       interest.setAttribute('aria-pressed', String(interests.has(who)));
+      interest.disabled = interests.has(who);
       interest.addEventListener('click', () => {
         if (interests.has(who)) return;
         interests.add(who);
+        interest.disabled = true;
         interest.firstChild.replaceWith(icon('check'));
         interest.setAttribute('aria-pressed', 'true');
-        $('#cf-said').textContent = t('cf_ready_interest_said', name);
+        $('#ready-said').textContent = t('cf_ready_interest_said', name);
       });
       actions.append(interest, whisperButton(who));
       if (fellow) {
@@ -1734,18 +1710,408 @@
         storyButton.title = t('cf_story');
         storyButton.setAttribute('aria-label', t('cf_story_with', name));
         storyButton.append(icon('people'));
-        storyButton.addEventListener('click', () => openStory(who));
+        storyButton.addEventListener('click', () => openStory(who, true));
         actions.append(storyButton);
       }
       card.append(actions);
-      list.append(card);
     }
-    host.append(own);
-    if (filters.children.length > 1) host.append(filters);
-    host.append(list);
+    showPlans();
+    host.append(editor, filters, roles, list);
   }
 
-  let campfireView = 'nearby';
+  // Everything on the example board is local to this page.
+  const posts = [
+    { who: MIRA, wanted: ['wool', 'silk', 'plans'], offered: ['leather'] },
+    { who: BORIN, wanted: ['wool', 'iron'], offered: ['silk'] },
+    { who: LYSA, wanted: ['leather'], offered: ['iron', 'wool', 'vest'] },
+  ];
+  const stock = { wool: [5, 12], iron: [0, 4] };
+  const board = $('#exchange-board');
+  const query = $('#exchange-query');
+  const allPosts = $('#exchange-all');
+  const helpPosts = $('#exchange-help');
+  const minePosts = $('#exchange-mine');
+  const knownPlan = $('#exchange-known');
+  const filters = [allPosts, minePosts, helpPosts];
+  const choices = { wanted: new Set(['plans']), offered: new Set(['wool']) };
+  const online = who => ONLINE.some(player => player.who === who);
+  const fold = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  let activeFilter = allPosts;
+
+  // A specific request still counts after the recipe is learned.
+  const need = key => choices.wanted.has(key)
+    || (key === 'vest' && choices.wanted.has('plans') && !knownPlan.checked);
+  const canHelp = post => post.wanted.some(key => stock[key] || choices.offered.has(key));
+  const forMe = post => post.offered.some(need);
+
+  // The Exchange preview shares choices and inventory with the demo.
+  const preview = $('.showcase');
+  function previewLabel(symbol, text, style = '') {
+    const label = make('span', style, text);
+    if (symbol) label.prepend(icon(symbol, 15));
+    return label;
+  }
+
+  function previewItem(key, kind) {
+    const item = make('span', 'showcase__item', t('ex_' + key));
+    const tile = make('span', 'material material--' + key);
+    tile.append(icon({ wool: 'cloth', silk: 'cloth', leather: 'shield', iron: 'peaks',
+      plans: 'hammer', vest: 'hammer' }[key]));
+    item.prepend(tile);
+    if (!kind) return item;
+    const give = kind === 'wanted' && choices.offered.has(key);
+    if (give || (kind === 'offered' && need(key))) {
+      item.append(make('b', give ? 'give' : 'need', give ? '→' : '←'));
+    }
+    if (kind === 'wanted' && stock[key]) {
+      const [bags, bank] = stock[key];
+      item.append(previewLabel('bag', (bags + bank) + 'x', 'showcase__count'));
+    }
+    return item;
+  }
+
+  function previewCard(post) {
+    const { cls } = PEOPLE[post.who];
+    const card = make('div', 'showcase__card');
+    const head = make('div', 'showcase__person');
+    const name = make('span', 'cls--' + cls, post.who);
+    name.append(make('small', '', t('cls_' + cls)));
+    head.append(icon({ mage: 'sparkle', warrior: 'swords', priest: 'star' }[cls], 34), name);
+    card.append(head);
+    for (const kind of ['wanted', 'offered']) {
+      card.append(make('small', '', t('ex_' + kind)));
+      for (const key of post[kind]) card.append(previewItem(key, kind));
+    }
+    card.append(online(post.who) ? previewLabel('chat', t('preview_whisper'), 'showcase__action')
+      : make('small', 'showcase__action', t('ex_mail')));
+    return card;
+  }
+
+  function renderPreviewPosts() {
+    if (feature[0] !== 'exchange') return;
+    const own = $('.showcase__own', preview);
+    const title = make('div', '', t('ex_board_demo'));
+    title.append(make('span', '', t('preview_edit')));
+    own.replaceChildren(title);
+    for (const [kind, label] of [['wanted', 'ex_board_seek'], ['offered', 'ex_board_give']]) {
+      const line = make('div');
+      line.append(make('small', '', t(label)));
+      for (const key of choices[kind]) line.append(previewItem(key));
+      if (!choices[kind].size) line.append('—');
+      own.append(line);
+    }
+    const filters = $('.showcase__filters', preview);
+    filters.replaceChildren(
+      previewLabel('people', t('ex_all') + ' · ' + posts.length),
+      previewLabel('chest', t('ex_board_mine') + ' · ' + posts.filter(forMe).length),
+      previewLabel('bag', t('ex_help') + ' · ' + posts.filter(canHelp).length),
+      previewLabel('search', t('ex_search')),
+    );
+    $('.showcase__cards', preview).replaceChildren(...posts.map(previewCard));
+  }
+
+  // One manual feature selector. The panel links to the full demo and has
+  // no nested controls. Keep the buttons in place when switching panels.
+  const previewBody = $('.showcase__body', preview);
+  const previewNav = $('.showcase__nav', preview);
+  const features = [
+    ['chronicle', 'book', 'nav_chronicle', 'ch_tab_theirs', previewChronicle],
+    ['exchange', 'chest', 'nav_exchange', 'preview_overview', previewExchange],
+    ['readiness', 'fire', 'cf_tab_readiness', 'cf_ready_dungeon', previewPlans],
+    ['campfire', 'people', 'nav_campfire', 'cf_tab_fellows', previewFellows],
+    ['aliases', 'tag', 'nav_aliases', 'al_character', previewAliases],
+  ];
+  let feature = features[0];
+
+  function previewExchange() {
+    for (const part of ['own', 'filters', 'cards', 'legend']) {
+      previewBody.append(make('div', 'showcase__' + part));
+    }
+    $('.showcase__legend', preview).append(
+      previewLabel(null, '← ' + t('ex_board_legend_want'), 'need'),
+      previewLabel(null, '→ ' + t('ex_board_legend_offer'), 'give'),
+      previewLabel('bag', t('ex_board_legend_stock')),
+    );
+    renderPreviewPosts();
+  }
+
+  function previewPerson(who) {
+    const { colour, cls, level } = PEOPLE[who];
+    const row = make('div', 'sample-person');
+    const text = make('div', 'cls--' + cls, who);
+    const line = make('small');
+    line.append(...levelClass(level, cls));
+    text.append(line);
+    row.append(crest({ progress: 0, name: who, colour }, 'small'), text);
+    return row;
+  }
+
+  function previewChronicle() {
+    const timeline = make('div', 'sample-timeline');
+    const friends = make('div', 'sample-friends');
+    friends.append(make('strong', '', t('ch_tab_theirs')));
+    for (const who of [MIRA, BORIN, LYSA]) friends.append(previewPerson(who));
+    const toast = make('div', 'sample-toast');
+    toast.setAttribute('aria-hidden', 'true');
+    const message = make('div', '', t('fd_title'));
+    message.prepend(previewLabel('bell', t('fd_eyebrow')));
+    toast.append(picture(FEED.ability), message);
+    for (const event of [FEED.ability, FEED.item, FEED.skill, FEED.boss, FEED.level]) {
+      const row = make('div', 'sample-event');
+      const text = make('div');
+      text.append(make('span', 'cls--' + PEOPLE[event.who].cls, event.who),
+        make('strong', '', tell(event).title), make('small', '', feedLine(event)));
+      row.append(picture(event), text, make('small', '', event === FEED.level ? capital(when(1)) : event.time));
+      timeline.append(row);
+    }
+    previewBody.append(timeline, friends, toast);
+  }
+
+  function previewPlans() {
+    for (const plan of plans.filter(plan => plan.dungeon)) {
+      const card = make('div', 'sample-plan');
+      card.append(previewPerson(plan.who), panorama(plan.dungeon), roleList(plan.roles),
+        make('small', '', t('rd_common')));
+      for (const quest of plan.quests) {
+        card.append(previewLabel('check', t('rd_' + plan.dungeon + '_' + quest)));
+      }
+      previewBody.append(card);
+    }
+  }
+
+  function previewFellows() {
+    for (const fellow of FELLOWS.slice(0, 3)) {
+      const person = fellowOf(fellow);
+      const card = make('div', 'sample-fellow');
+      card.append(crest(person, 'big'), make('strong', '', person.name),
+        make('small', '', person.realName || t('cls_' + PEOPLE[person.who].cls)), badge(person.tier),
+        make('div', '', person.statsText), make('small', '', person.firstText));
+      previewBody.append(card);
+    }
+  }
+
+  function previewAliases() {
+    for (const who of [TANK, ALT, MIRA, BORIN]) {
+      const line = make('div', 'sample-alias');
+      line.append(previewPerson(who), icon('arrow'), make('strong', '', nameOf(who)));
+      if (accountOf(who)?.alias && !characterNames.has(who)) line.append(make('small', '', 'Battle.net'));
+      previewBody.append(line);
+    }
+  }
+
+  function selectPreview(next) {
+    feature = next;
+    const [id, symbol, key, tab, render] = feature;
+    preview.dataset.feature = id;
+    const link = $('.showcase__main', preview);
+    link.href = '#' + id;
+    link.setAttribute('aria-label', t('preview_try', t(key)));
+    const header = $('.showcase__header', preview);
+    const seal = $('.showcase__seal', header);
+    $('use:last-child', seal).setAttribute('href', '#seal-' + id);
+    const title = make('div');
+    title.append(make('strong', '', t(key)), make('small', '', t(id === 'exchange' ? 'preview_desc' : 'preview_' + id)));
+    header.replaceChildren(seal, icon(symbol, 38), title, icon('arrow'));
+    $('.showcase__tabs', preview).replaceChildren(make('span', '', t(tab)), icon('gear', 15), make('span', '', t('preview_settings')));
+    for (const button of $$('button', previewNav)) {
+      const active = button.value === id;
+      button.classList.toggle('current', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    previewBody.replaceChildren();
+    render();
+  }
+
+  function renderPreview() {
+    previewNav.setAttribute('role', 'group');
+    previewNav.setAttribute('aria-label', t('preview_features'));
+    previewNav.replaceChildren(previewLabel('search', t('preview_search')));
+    for (const entry of features) {
+      const [id, symbol, key] = entry;
+      const button = make('button', '', t(key));
+      button.type = 'button';
+      button.value = id;
+      button.prepend(icon(symbol, 16));
+      button.addEventListener('click', () => {
+        if (feature !== entry) selectPreview(entry);
+      });
+      previewNav.append(button);
+    }
+    for (const [symbol, key] of [['info', 'about'], ['bell', 'news'], ['gear', 'settings']]) {
+      previewNav.append(previewLabel(symbol, t('preview_' + key)));
+    }
+    selectPreview(feature);
+  }
+
+  // Start the one-shot notification when the timeline comes into view.
+  const previewObserver = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.intersectionRatio >= 0.35)) return;
+    preview.classList.add('in-view');
+    previewObserver.disconnect();
+  }, { threshold: 0.35 });
+  previewObserver.observe(preview);
+
+  // Keep the controls and open inventory details in place while editing.
+  for (const [kind, items] of Object.entries({
+    wanted: ['silk', 'iron'], offered: ['wool', 'leather'], recipes: ['plans', 'vest'],
+  })) {
+    for (const key of items) {
+      const button = make('button', 'chip chip--ghost');
+      button.type = 'button';
+      button.value = key;
+      const label = make('span');
+      label.dataset.i18n = 'ex_' + key;
+      button.append(icon('check', 14), label);
+      const selected = kind === 'recipes' ? choices.wanted : choices[kind];
+      button.setAttribute('aria-pressed', String(selected.has(key)));
+      button.addEventListener('click', () => {
+        if (selected.has(key)) selected.delete(key);
+        else selected.add(key);
+        button.setAttribute('aria-pressed', String(selected.has(key)));
+        updateMatches();
+        renderPreviewPosts();
+      });
+      $('#exchange-' + kind).append(button);
+    }
+  }
+
+  function updateMatches() {
+    let mine = 0, help = 0;
+    for (const [index, post] of posts.entries()) {
+      const card = board.children[index];
+      if (card.classList.toggle('for-me', forMe(post))) mine++;
+      if (card.classList.toggle('can-help', canHelp(post))) help++;
+      for (const item of $$('.exchange__item', card)) {
+        const { key, kind } = item.dataset;
+        const want = kind === 'offered' && need(key);
+        const give = kind === 'wanted' && choices.offered.has(key);
+        item.classList.toggle('is-wanted', want);
+        item.classList.toggle('is-offered', give);
+        const marker = $('.exchange__arrow', item);
+        marker.textContent = want ? '←' : give ? '→' : '';
+        marker.hidden = !want && !give;
+        marker.setAttribute('aria-label', t(want ? 'ex_board_legend_want' : 'ex_board_legend_offer'));
+      }
+    }
+    minePosts.replaceChildren(icon('chest'), t('ex_board_mine') + ' · ' + mine);
+    helpPosts.replaceChildren(icon('bag'), t('ex_help') + ' · ' + help);
+    filterPosts();
+  }
+
+  function filterPosts() {
+    $('#exchange-said').textContent = t('ex_hint');
+    const term = fold(query.value.trim());
+    let visible = 0;
+    for (const card of board.children) {
+      let found = !term;
+      for (const label of $$('.exchange__item', card)) {
+        const match = !!term && label.dataset.search.includes(term);
+        found ||= match;
+        label.classList.toggle('is-match', match);
+      }
+      card.hidden = !found || (activeFilter === helpPosts && !card.classList.contains('can-help'))
+        || (activeFilter === minePosts && !card.classList.contains('for-me'));
+      if (!card.hidden) visible++;
+    }
+    const empty = $('#exchange-empty');
+    empty.hidden = visible > 0;
+    empty.textContent = visible ? '' : term ? t('ex_empty', query.value.trim()) : t('ex_board_no_mine');
+    for (const button of filters) button.setAttribute('aria-pressed', String(button === activeFilter));
+  }
+
+  function boardItem(kind, key) {
+    const item = make('span', 'exchange__item');
+    const label = t('ex_' + key);
+    Object.assign(item.dataset, { kind, key, search: fold(label) });
+    const arrow = make('b', 'exchange__arrow');
+    arrow.setAttribute('role', 'img');
+    item.append(arrow, make('span', '', label), icon('search', 14));
+    return item;
+  }
+
+  function stockDetails(key) {
+    const [bags, bank] = stock[key];
+    const details = make('details', 'exchange__stock');
+    const summary = make('summary');
+    const item = boardItem('wanted', key);
+    const total = make('span', 'exchange__total', (bags + bank) + 'x');
+    total.prepend(icon('bag'));
+    total.append(icon('chevron', 12));
+    summary.append(item, total);
+    const list = make('ul');
+    const wanted = posts.filter(post => post.wanted.includes(key));
+    wanted.sort((a, b) => Number(online(b.who)) - Number(online(a.who)));
+    for (const { who } of wanted) {
+      const alias = aliasOf(who);
+      list.append(make('li', online(who) ? 'is-online' : '', alias && alias !== who ? who + ' (' + alias + ')' : who));
+    }
+    details.append(summary, joined(make('p'), [t('ex_bags', bags), t('ex_bank', bank)]),
+      make('strong', '', t('ex_by')), list);
+    return details;
+  }
+
+  function renderExchange() {
+    board.replaceChildren();
+    allPosts.replaceChildren(icon('people'), t('ex_all') + ' · ' + posts.length);
+    for (const post of posts) {
+      const { who } = post;
+      const { colour, cls, level } = PEOPLE[who];
+      const card = make('article', 'ready-card');
+      const head = make('div', 'ready-head');
+      const info = make('div');
+      const heading = make('strong', '', who);
+      const alias = aliasOf(who);
+      if (alias && alias !== who) heading.append(make('span', 'ready-alias', ' (' + alias + ')'));
+      const subtitle = make('p');
+      subtitle.append(...levelClass(level, cls));
+      info.append(heading, subtitle);
+      head.append(crest({ progress: 0, name: who, colour }, 'small'), info);
+      card.append(head);
+      for (const kind of ['wanted', 'offered']) {
+        const group = make('div', 'exchange__group');
+        group.append(make('h3', '', t('ex_' + kind)));
+        for (const key of post[kind]) {
+          group.append(kind === 'wanted' && stock[key] ? stockDetails(key)
+            : boardItem(kind, key));
+        }
+        card.append(group);
+      }
+      const actions = make('div', 'ready-actions');
+      if (online(who)) {
+        const button = whisperButton(who);
+        button.append(t('cf_whisper_to', nameOf(who)));
+        actions.append(button);
+      } else actions.append(t('ex_mail'));
+      card.append(actions);
+      board.append(card);
+    }
+    updateMatches();
+  }
+
+  knownPlan.addEventListener('change', () => {
+    updateMatches();
+    renderPreviewPosts();
+  });
+  for (const button of filters) {
+    button.addEventListener('click', () => {
+      activeFilter = button;
+      filterPosts();
+    });
+  }
+  query.addEventListener('input', filterPosts);
+
+  let readyOpen = null;
+
+  function renderReadiness() {
+    const host = $('#readiness-demo');
+    host.replaceChildren();
+    if (readyOpen) story(host, readyOpen);
+    else readinessView(host);
+    $('#ready-said').textContent = readyOpen ? '' : t('cf_ready_hint');
+    spaceDots();
+  }
+
+  let campfireView = 'fellows';
 
   function renderCampfire() {
     const host = $('#campfire-demo');
@@ -1753,15 +2119,13 @@
     host.classList.toggle('is-story', fellowOpen != null);
     if (fellowOpen) story(host, fellowOpen);
     else if (campfireView === 'nearby') nearbyView(host);
-    else if (campfireView === 'readiness') readinessView(host);
     else fellowsView(host);
-    $('#cf-said').textContent = t({ nearby: 'cf_near_hint', readiness: 'cf_ready_hint', fellows: 'cf_hint' }[campfireView]);
+    $('#cf-said').textContent = fellowOpen ? '' : t({ nearby: 'cf_near_hint', fellows: 'cf_hint' }[campfireView]);
     spaceDots();
   }
 
   for (const tab of $$('#campfire-tabs button')) {
     tab.addEventListener('click', () => {
-      if (campfireView !== tab.dataset.view) readyFilter = 'all';
       campfireView = tab.dataset.view;
       fellowOpen = null; // another tab closes a story, as in the addon
       for (const other of $$('#campfire-tabs button')) chooseTab(other, other === tab);
@@ -1771,37 +2135,39 @@
   }
   tablist($('#campfire-tabs'));
 
-  function openStory(who) {
-    fellowOpen = who;
-    renderCampfire();
-    $('#campfire-demo .campfire__back').focus({ preventScroll: true });
-    // The story starts where the tab did, also on a phone.
-    const top = $('#campfire-demo').getBoundingClientRect().top;
+  function openStory(who, readiness = false) {
+    const host = $(readiness ? '#readiness-demo' : '#campfire-demo');
+    if (readiness) {
+      readyOpen = who;
+      renderReadiness();
+    } else {
+      fellowOpen = who;
+      renderCampfire();
+    }
+    $('.campfire__back', host).focus({ preventScroll: true });
+    const top = host.getBoundingClientRect().top;
     if (top < 0) scrollBy({ top: top - 90, behavior: motion.matches ? 'auto' : 'smooth' });
   }
 
-  // "Set alias": the window further down, with the name filled in (ns:EditAlias).
+  // Keep the link from a fellow's story to the compact editor.
   function editAlias(who) {
-    state.tab = 'names';
-    state.editing = aliases.find(entry => entry.name && keyOf(entry.name) === keyOf(who)) || null;
-    nameField.value = who;
-    aliasField.value = aliasOf(who) || '';
-    renderWindow();
-    renderAliases();
-    demo.scrollIntoView({ behavior: motion.matches ? 'auto' : 'smooth', block: 'center' });
+    selectCharacter(who);
+    form.scrollIntoView({ behavior: motion.matches ? 'auto' : 'smooth', block: 'center' });
     aliasField.focus({ preventScroll: true });
     aliasField.select();
   }
 
   // "In the chronicle": their own events, on the chronicle's Friends tab.
-  function showChronicleOf(who) {
+  function showChronicleOf(who, event) {
     bookTab = 'theirs';
     bookWho = who;
     focusWho = who;
     for (const tab of $$('#book-tabs button')) chooseTab(tab, tab.dataset.book === 'theirs');
     $('#book').setAttribute('aria-labelledby', 'book-tab-theirs');
     renderBook();
-    $('.journal').scrollIntoView({ behavior: motion.matches ? 'auto' : 'smooth', block: 'start' });
+    const target = visibleReactions.get(event)?.button;
+    if (target) target.focus({ preventScroll: true });
+    (target || $('.journal')).scrollIntoView({ behavior: motion.matches ? 'auto' : 'smooth', block: target ? 'center' : 'start' });
   }
 
   // -------------------------------------------------------------------------
@@ -1814,13 +2180,16 @@
   // Things that happen now, so they fit what the book and the rail say:
   // Mira was 40 already yesterday, Borin is 31. Yorick learns to ride in
   // Elwynn, as the section's title says; the zone has a name per language.
+  // Reuse the actual book entries for stories that appear in both demos.
+  const sharedEntries = CHAPTERS.flatMap(chapter => chapter.events).filter(event => event.who);
+  const sharedEntry = (who, kind) => sharedEntries.find(event => event.who === who && event.kind === kind);
   const FEED = {
-    level: { kind: 'level', number: 39, who: KAELRIC, zone: 'Desolace' },
-    boss: { kind: 'boss', who: BORIN, zone: 'Uldaman', first: true }, // the addon's feed shows only first kills by default
-    death: { kind: 'death', who: BORIN, zone: 'Feralas', level: 31 },
-    ability: { kind: 'ability', who: YORICK, zoneKey: 'fd_elwynn', level: 40, big: true },
-    skill: { kind: 'skill', number: 150, who: MIRA, zone: 'Tanaris' },
-    item: { kind: 'item', who: KAELRIC, zone: 'Desolace' },
+    level: sharedEntry(BORIN, 'level'),
+    boss: sharedEntry(BORIN, 'boss'), // the addon's feed shows only first kills by default
+    death: sharedEntry(BORIN, 'death'),
+    ability: sharedEntry(MIRA, 'ability'),
+    skill: sharedEntry(MIRA, 'skill'),
+    item: sharedEntry(MIRA, 'item'),
     // As /fam feed test: Mira offers help after your death and arrives in
     // your zone, Borin is up for a group.
     helped: { kind: 'helped', who: MIRA },
@@ -1932,7 +2301,15 @@
       button.append(icon(name, 18));
       button.addEventListener('click', () => {
         if (card.given) return; // the feed only gives
+        feedReturn.hidden = true;
         if (said) feedHint.textContent = said;
+        else {
+          event.mine = true;
+          visibleReactions.get(event)?.paint();
+          feedHint.textContent = t('fd_reacted', labelOf(event.who));
+          feedReturn.hidden = false;
+          feedReturn.onclick = () => showChronicleOf(event.who, event);
+        }
         if (!gives) return;
         button.classList.add('is-lit');
         clearTimeout(card.timer);
@@ -1977,10 +2354,18 @@
     let first = 0;
     let onScreen = false;
     const next = () => showCard(host, FEED[order[index++ % order.length]], seconds);
-    const still = () => {
-      host.textContent = '';
-      showCard(host, FEED[order[1]], Infinity);
-      showCard(host, FEED[order[0]], Infinity);
+    // A language or motion change replaces the entire queue, including pending timers.
+    const reset = () => {
+      clearTimeout(host.pump);
+      host.pump = host.last = 0;
+      host.waiting = [];
+      for (const card of host.children) clearTimeout(card.timer);
+      host.replaceChildren();
+      if (motion.matches) {
+        enter(host, FEED[order[1]], Infinity);
+        enter(host, FEED[order[0]], Infinity);
+        host.last = 0;
+      }
     };
     const sync = () => {
       const run = onScreen && !document.hidden && !motion.matches;
@@ -1994,8 +2379,10 @@
       }
     };
     const start = () => {
-      if (motion.matches) still();
-      else host.textContent = ''; // the next card comes in the new language
+      clearTimeout(first);
+      clearInterval(timer);
+      timer = index = 0;
+      reset();
       sync();
     };
     new IntersectionObserver(entries => {
@@ -2004,19 +2391,23 @@
     }, { threshold: 0.3 }).observe(anchor);
     document.addEventListener('visibilitychange', sync);
     motion.addEventListener('change', start);
-    if (motion.matches) still();
+    if (motion.matches) reset();
     return start;
   }
 
-  // What a chip set off, for screen readers: the cards themselves are a
-  // picture of the game and stay out of their way.
+  // Announce manually triggered events without reading the whole rotating feed.
   const feedCards = $('#feed-toasts');
   const feedSaid = $('#feed-said');
   const feedHint = $('#feed-hint');
+  const feedReturn = $('#feed-return');
+  renderers.push(() => { feedReturn.hidden = true; });
   for (const chip of $$('[data-feed]')) {
     chip.addEventListener('click', () => {
+      feedReturn.hidden = true;
+      feedHint.textContent = t('fd_hint');
       const event = FEED[chip.dataset.feed];
-      showCard(feedCards, event, 7);
+      if (motion.matches) enter(feedCards, event, Infinity);
+      else showCard(feedCards, event, 7);
       feedSaid.textContent = [event.who && labelOf(event.who), tell(event).title, feedLine(event)].filter(Boolean).join(', ');
     });
   }
@@ -2082,105 +2473,97 @@
   };
 
   // -------------------------------------------------------------------------
-  // 05 Screenshots: one screenshot at a time. It moves on by itself every
-  // EVERY ms, but not with reduced motion, not while paused, not while the
-  // mouse or the focus is on the slider, not while it is off screen or the
-  // tab is in the background. Arrows, dots, the arrow keys and a swipe move it.
-  // -------------------------------------------------------------------------
+  // Enhance the five direct image links. Only the selected picture has an
+  // image element on the page. Its large version also works without scripts.
+  const galleryTabs = $('.gallery__tabs');
+  const shotLinks = $$('a', galleryTabs);
+  const shotPanel = $('#shot-panel');
+  const openShot = $('.gallery__open');
+  const shotImage = $('img', shotPanel);
+  const shotCaption = $('figcaption > span', shotPanel);
+  const viewer = $('.viewer');
+  const canvas = $('.viewer__canvas', viewer);
+  const largeShot = $('img', canvas);
+  const sizeButton = $('.viewer__size', viewer);
+  let currentShot = shotLinks[0];
 
-  const slider = $('#shots-slider');
-  const track = $('#shots-track');
-  const slides = $$('.slide', track);
-  const dots = $('#shots-dots');
-  const pauseButton = $('#shots-pause');
-  const EVERY = 6000;
-  let shown = 0;
-  let paused = false; // by the button
-  let held = false; // by the mouse or the focus
-  let seen = false; // on screen
-  let turn = 0;
-
-  function drawSlides() {
-    track.style.transform = `translateX(${-100 * shown}%)`;
-    slides.forEach((slide, index) => {
-      slide.setAttribute('aria-label', t('sh_goto', index + 1, slides.length));
-      slide.setAttribute('aria-hidden', String(index !== shown));
-      slide.inert = index !== shown;
-    });
-    dots.textContent = '';
-    slides.forEach((_, index) => {
-      const dot = make('button', `slider__dot${index === shown ? ' is-shown' : ''}`);
-      dot.type = 'button';
-      dot.setAttribute('aria-label', t('sh_goto', index + 1, slides.length));
-      dot.setAttribute('aria-current', String(index === shown));
-      dot.append(make('i'));
-      dot.addEventListener('click', () => show(index, true));
-      dots.append(dot);
-    });
-    const running = !paused && !motion.matches;
-    slider.classList.toggle('is-running', running && !held && seen && !document.hidden);
-    pauseButton.setAttribute('aria-pressed', String(paused));
-    pauseButton.hidden = motion.matches;
+  function describeShot() {
+    const key = 'sh_' + currentShot.id.slice('shot-'.length);
+    shotImage.alt = t(key + '_alt');
+    shotCaption.textContent = t(key);
   }
 
-  function schedule() {
-    clearTimeout(turn);
-    const run = !paused && !held && seen && !document.hidden && !motion.matches;
-    slider.classList.toggle('is-running', run);
-    if (run) turn = setTimeout(() => show(shown + 1, false), EVERY);
+  galleryTabs.setAttribute('role', 'tablist');
+  shotPanel.setAttribute('role', 'tabpanel');
+  shotPanel.setAttribute('aria-labelledby', currentShot.id);
+  for (const link of shotLinks) {
+    link.setAttribute('role', 'tab');
+    link.setAttribute('aria-controls', shotPanel.id);
+    chooseTab(link, link === currentShot);
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (link === currentShot) return;
+      chooseTab(currentShot, false);
+      currentShot = link;
+      chooseTab(link, true);
+      shotPanel.setAttribute('aria-labelledby', link.id);
+      const large = link.getAttribute('href');
+      const base = large.slice(0, -'full.webp'.length);
+      openShot.href = large;
+      shotImage.srcset = base + '560.webp 560w, ' + base + '1118.webp 1118w, ' + large + ' 1770w';
+      shotImage.src = base + '1118.webp';
+      describeShot();
+    });
   }
+  galleryTabs.addEventListener('keydown', event => {
+    if (event.key !== ' ') return;
+    event.preventDefault();
+    event.target.click();
+  });
+  tablist(galleryTabs);
+  renderers.push(describeShot);
 
-  // by: true when the reader chose it, so the new slide is read out.
-  function show(index, by) {
-    shown = (index + slides.length) % slides.length;
-    track.setAttribute('aria-live', by ? 'polite' : 'off');
-    drawSlides();
-    // The dot's fill starts over with the slide.
-    const dot = $('.slider__dot.is-shown', dots);
-    if (dot) {
-      dot.classList.remove('is-shown');
-      void dot.offsetWidth;
-      dot.classList.add('is-shown');
+  // The dialog takes the viewport. Keep a direct link as a fallback and
+  // let the browser handle focus containment, focus return and Escape.
+  if (typeof viewer.showModal === 'function') {
+    openShot.setAttribute('aria-haspopup', 'dialog');
+    openShot.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      $('#viewer-title').textContent = currentShot.textContent.trim();
+      $('p', viewer).textContent = shotCaption.textContent;
+      largeShot.alt = shotImage.alt;
+      largeShot.src = openShot.href;
+      viewer.showModal();
+      sizeObserver.observe(canvas);
+    });
+    function setZoom(zoom) {
+      canvas.classList.toggle('is-zoomed', zoom);
+      sizeButton.setAttribute('aria-pressed', String(zoom));
+      canvas.scrollTo(0, 0);
     }
-    schedule();
+    // Only offer zoom when fitting the image actually reduces it.
+    function updateSizeControl() {
+      if (!viewer.open || !largeShot.naturalWidth) return;
+      const fits = largeShot.naturalWidth <= canvas.clientWidth && largeShot.naturalHeight <= canvas.clientHeight;
+      if (fits) setZoom(false);
+      sizeButton.hidden = fits;
+    }
+    const sizeObserver = new ResizeObserver(updateSizeControl);
+    largeShot.addEventListener('load', updateSizeControl);
+    const toggleZoom = () => {
+      if (!sizeButton.hidden) setZoom(!canvas.classList.contains('is-zoomed'));
+    };
+    sizeButton.addEventListener('click', toggleZoom);
+    largeShot.addEventListener('click', toggleZoom);
+    $('.viewer__close', viewer).addEventListener('click', () => viewer.close());
+    viewer.addEventListener('close', () => {
+      sizeObserver.disconnect();
+      setZoom(false);
+      largeShot.removeAttribute('src');
+    });
   }
-
-  $('#shots-prev').addEventListener('click', () => show(shown - 1, true));
-  $('#shots-next').addEventListener('click', () => show(shown + 1, true));
-  pauseButton.addEventListener('click', () => {
-    paused = !paused;
-    drawSlides();
-    schedule();
-  });
-  slider.addEventListener('keydown', event => {
-    if (event.key === 'ArrowLeft') show(shown - 1, true);
-    else if (event.key === 'ArrowRight') show(shown + 1, true);
-  });
-  slider.addEventListener('pointerenter', () => { held = true; schedule(); });
-  slider.addEventListener('pointerleave', () => { held = slider.contains(document.activeElement); schedule(); });
-  slider.addEventListener('focusin', () => { held = true; schedule(); });
-  slider.addEventListener('focusout', event => {
-    held = slider.contains(event.relatedTarget) || slider.matches(':hover');
-    schedule();
-  });
-  // A swipe: far enough sideways, and more sideways than down.
-  let from = null;
-  track.addEventListener('pointerdown', event => { from = { x: event.clientX, y: event.clientY }; });
-  track.addEventListener('pointerup', event => {
-    if (!from) return;
-    const dx = event.clientX - from.x;
-    const dy = event.clientY - from.y;
-    from = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(shown + (dx < 0 ? 1 : -1), true);
-  });
-  new IntersectionObserver(entries => {
-    seen = entries[entries.length - 1].isIntersecting;
-    schedule();
-  }, { threshold: 0.4 }).observe(slider);
-  document.addEventListener('visibilitychange', schedule);
-  motion.addEventListener('change', () => { drawSlides(); schedule(); });
-  renderers.push(drawSlides);
-  drawSlides();
 
   // -------------------------------------------------------------------------
   // The landscapes. Ridges from far to near; see scene.js for the fields.
@@ -2358,8 +2741,16 @@
   let world = isWorld(root.dataset.world) ? root.dataset.world : chosenWorld || byChance();
   drawHero(world);
   Scene.stars($('.scene__stars', heroScene), 170, 5);
-  Scene.build($('#scene-alias'), glimpse(100));
-  Scene.build($('#scene-feed'), FEED_SCENE);
+  // Build each decorative landscape once, shortly before it scrolls into view.
+  const landscapes = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      landscapes.unobserve(target);
+      Scene.build(target, target.id === 'scene-feed' ? FEED_SCENE : glimpse(100));
+    }
+  }, { rootMargin: '600px 0px' });
+  landscapes.observe($('#scene-alias'));
+  landscapes.observe($('#scene-feed'));
   const footScene = $('#scene-foot');
   const footLayers = Scene.build(footScene, FOOT);
 
@@ -2407,10 +2798,11 @@
   // Start.
   // -------------------------------------------------------------------------
 
-  renderers.push(() => refresh(false));
+  renderers.push(renderChat, refreshFriends, renderPreview, () => { saved.textContent = ''; });
 
-  // The hero in index.html already chose the language for the first image.
-  setLanguage(root.lang, false);
+  const supported = code => Object.keys(I18N).find(key => key === code?.toLowerCase());
+  setLanguage(supported(new URLSearchParams(location.search).get('lang'))
+    || supported(store.get('famulus-lang')) || 'en', false);
 
   kindle();
   const depth = Scene.parallax(hero);
@@ -2428,34 +2820,6 @@
     toggle.setAttribute('aria-label', `${t('world_pick')}: ${t(`world_${world}`)}`);
     toggle.title = toggle.getAttribute('aria-label');
   }
-  // The window below the header in the world's colour scheme (--shot, as the
-  // script behind the picture in index.html picks it at first): the new
-  // picture is loaded and decoded before it takes the old one's place.
-  function shotName() {
-    const scheme = getComputedStyle(root).getPropertyValue('--shot').trim() || 'lemon';
-    return lang === 'de' ? 'de-' + scheme : scheme;
-  }
-  function showShot() {
-    const img = $('#shot-window');
-    const shot = shotName();
-    const srcset = `assets/shots/window-${shot}-1180.webp 1180w, assets/shots/window-${shot}-1593.webp 1593w`;
-    const modern = $('#looks-modern'); // the section Looks shows the same window
-    modern.srcset = srcset;
-    modern.src = `assets/shots/window-${shot}-1180.webp`;
-    if (img.getAttribute('srcset') === srcset) return;
-    const next = new Image();
-    next.sizes = img.sizes;
-    next.srcset = srcset;
-    next.src = `assets/shots/window-${shot}-1180.webp`;
-    next.decode().catch(() => {}).then(() => {
-      if (shotName() !== shot) return; // the language or world changed while decoding
-      img.srcset = srcset;
-      img.src = next.src;
-    });
-  }
-  showShot();
-  renderers.push(showShot);
-
   function switchWorld(next) {
     if (next === world) return;
     world = next;
@@ -2464,7 +2828,6 @@
       drawHero(world);
       kindle();
       depth.refresh();
-      showShot();
       heroScene.classList.remove('is-fading');
     };
     clearTimeout(fading);
@@ -2487,7 +2850,6 @@
   if (document.fonts) document.fonts.ready.then(spaceDots);
 
   renderers.push(
-    play($('#hero-toasts'), $('.hero__feed'), ['level', 'boss', 'ability', 'item', 'death', 'skill'], 4400, 9.5),
     play(feedCards, feedView, ['ability', 'boss', 'nearby', 'level', 'helped', 'item', 'skill', 'death', 'offer'], 5200, 8),
   );
 })();
