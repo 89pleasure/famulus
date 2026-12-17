@@ -2,6 +2,7 @@
 local _, ns = ...
 local UI, L, Service = ns.UI, ns.L, ns.ExchangeService
 local exchange = ns.features.exchange
+local Search = ns.ItemSearchService
 local GAP, PAD = UI.space.action, UI.space.card
 
 local function Refresh()
@@ -41,14 +42,14 @@ local function ItemButton(parent, compact)
     if compact then
         button.ground.opts.dangerLabel, button.ground.opts.restInk = button.mark, "textMuted"
     end
-    function button:Fill(item, mark, action)
+    function button:Fill(item, mark, action, highlighted)
         self.id, self.skill = item.id, item.skill
         self.loading = item.pending and not item.failed
         self.action = not self.loading and action or nil
         if compact then
             self.disabled = not self.action
             self.ground.opts.danger = mark == "×"
-            self.ground:Set(nil)
+            self.ground:Set(highlighted and "chosen" or nil)
             UI.Ink(self.mark, self.ground.opts.danger and (self.ground.opts.hovered and "danger" or "textMuted") or "accent")
             if self.disabled then self:ResetFeedback() end
         end
@@ -343,11 +344,11 @@ function UI.Exchange(parent)
     end
 
     local function Compact(parent) return ItemButton(parent, true) end
-    local function Items(ids, resolve, left, top, width, mark, action)
+    local function Items(ids, resolve, left, top, width, mark, action, highlights)
         local x, y, height = 0, top, 0
         for i, id in ipairs(ids) do
             local item, chip = resolve(id), Take("compact", Compact)
-            chip:Fill(item, mark, action and function() action(id, i) end)
+            chip:Fill(item, mark, action and function() action(id, i) end, highlights and highlights[id])
             chip.label:SetWidth(0)
             local padding = UI.iconSize.item + UI.iconGap + GAP * 2 + (mark and UI.fontSize.symbol or 0)
             local w = math.min(width, chip.loading and STRIP_WIDTH + 12 or math.ceil(UI.TextWidth(chip.label)) + padding)
@@ -381,9 +382,11 @@ function UI.Exchange(parent)
     local draft, owner, focusOnOpen
     local inputs = {}
     local function Edit(post, quiet)
+        Search.Stop()
         focusOnOpen = post ~= nil
         draft = nil
         for _, box in ipairs(inputs) do
+            box.duplicateID, box.notice = nil, nil
             box:SetError(nil)
             box.edit:SetText("")
             box.edit:ClearFocus()
@@ -429,7 +432,7 @@ function UI.Exchange(parent)
         for _, box in ipairs(inputs) do
             local text = box.edit:GetText()
             if ns.ChatService.IsPlainText(text) and strtrim(text) ~= "" then
-                box:SetError(box.problem or "ui_exchange_select")
+                if not box.notice then box:SetError(box.problem or "ui_exchange_select") end
                 box.edit:SetFocus()
                 Refresh()
                 return
@@ -455,11 +458,15 @@ function UI.Exchange(parent)
     local function Add(side, id)
         if not draft then return end
         local list, box = draft[side], inputs[side]
+        box.duplicateID = nil
         box:SetError(nil)
         if not id then
             box:SetError("ui_exchange_invalid")
         elseif Service.Contains(list, id) then
-            box:SetError("ui_exchange_duplicate")
+            box.duplicateID = id
+            box.edit:SetFocus()
+            Refresh()
+            return false
         elseif #list >= exchange.LIMIT then
             box:SetError("ui_exchange_full")
         else
@@ -500,7 +507,18 @@ function UI.Exchange(parent)
             local text = box.edit:GetText()
             if not draft or ns.IsSecret(text) then return end
             if strtrim(text) ~= "" then
-                Add(side, Service.ItemID(text) or box.exact or DraftItemID(text))
+                text = strtrim(text)
+                local id = Service.ItemID(text) or box.exact or DraftItemID(text)
+                if not id then
+                    local ids, exact, loading, duplicate = Search.Find(owner, text, side, draft[side])
+                    if not exact and (loading or duplicate or #ids > 0) then
+                        box.submitted = true
+                        Refresh()
+                        return
+                    end
+                    id = exact
+                end
+                Add(side, id)
             elseif exchange.HasPost(draft) then
                 -- Empty posts remove an entry. Leave that to the explicit button.
                 Save()
@@ -508,7 +526,9 @@ function UI.Exchange(parent)
         end
         box.edit:HookScript("OnTextChanged", function()
             box:SetError(nil)
-            box.exact = nil
+            box.exact, box.submitted = nil, nil
+            box.duplicateID, box.notice = nil, nil
+            if not ns.ChatService.IsPlainText(box.edit:GetText()) then Search.Clear(side) end
             if draft then Refresh() end
         end)
         box.edit:HookScript("OnEscapePressed", function() box.edit:SetText("") end)
@@ -532,6 +552,7 @@ function UI.Exchange(parent)
         end
     end)
     view:SetScript("OnHide", function()
+        Search.Stop()
         focusOnOpen = false
         status:Hide()
         for _, kind in ipairs({ "compact", "item" }) do
@@ -552,31 +573,70 @@ function UI.Exchange(parent)
         end
     end)
 
+    local function InfoIcon()
+        return UI.Icon(words, "info", UI.iconSize.inline, "warning")
+    end
+    local function InfoText()
+        return UI.Text(words, UI.fontSize.body, "warning")
+    end
+    local function DuplicateNotice(key, x, y, width)
+        local size = UI.iconSize.inline
+        local inset = size + UI.iconGap
+        local label = Take("duplicateText", InfoText)
+        Place(label, view, x + inset, y, width - inset)
+        label:SetText(L[key])
+        local height = math.max(size, label:GetStringHeight())
+        Place(Take("duplicateIcon", InfoIcon), view, x, y + (height - size) / 2, size)
+        return y + height
+    end
+
     local function Field(data, side, resolve, x, y, width)
         local box = inputs[side]
         local text = box.edit:GetText()
-        if not ns.ChatService.IsPlainText(text) then text = "" end
+        text = ns.ChatService.IsPlainText(text) and strtrim(text) or ""
         box.placeholder:SetText(L.ui_exchange_input)
         Place(box, ownPanel, x, y, width)
-        y = y + box:GetHeight() + box:SetError(box.problem)
-        if text ~= "" then
-            local ids = {}
-            local exact = Service.ItemID(text)
-            box.exact = nil
+        local ids, loading, matches = {}
+        box.notice, box.exact = nil, nil
+        local exact = text ~= "" and Service.ItemID(text)
+        if text == "" or exact then
+            Search.Clear(side)
             if exact then
-                ids[1] = exact
-            else
-                local queryText = ns.Lower(text)
-                for _, item in ipairs(Service.Find(data, text, resolve)) do
-                    if item.sort == queryText then box.exact = item.id end
-                    if #ids < 5 then ids[#ids + 1] = item.id end
+                box.exact = exact
+                if Service.Contains(draft[side], exact) then
+                    matches = { [exact] = true }
+                else
+                    ids[1] = exact
                 end
             end
-            if #ids > 0 then
-                y = Items(ids, resolve, x, y + 6, width, "+", function(id) Add(side, id) end)
-            end
+        else
+            ids, box.exact, loading, matches = Search.Find(data, text, side, draft[side])
         end
-        return y
+        -- A duplicate can also come from a drop or a shift-click without typing.
+        if box.duplicateID and not Service.Contains(draft[side], box.duplicateID) then box.duplicateID = nil end
+        if box.duplicateID then
+            box.notice = "ui_exchange_duplicate"
+        elseif matches and #ids == 0 and (not loading or box.exact) then
+            local first = next(matches)
+            box.notice = next(matches, first) and "ui_exchange_duplicates" or "ui_exchange_duplicate"
+        end
+        if box.notice then
+            box.submitted = nil
+            box:SetError(nil)
+            return DuplicateNotice(box.notice, x, y + box:GetHeight() + GAP, width), false, matches
+        end
+        if box.submitted and (#ids > 0 or not loading) then
+            box.submitted = nil
+            if not box.exact then box:SetError(#ids > 0 and "ui_exchange_select" or "ui_exchange_invalid") end
+        end
+        if #ids > 0 and box.problem == "ui_exchange_invalid" then box:SetError(nil) end
+        y = y + box:GetHeight() + box:SetError(box.problem)
+        if #ids > 0 then
+            y = Items(ids, resolve, x, y + 6, width, "+", function(id) Add(side, id) end)
+        elseif text ~= "" and not box.problem then
+            y = y + GAP + Label(loading and L.ui_state_searching or L.ui_exchange_invalid, x, y + GAP, width)
+        end
+        return y, #ids > 0, matches
     end
 
     local function Own(data, width, resolve)
@@ -604,8 +664,9 @@ function UI.Exchange(parent)
         for side, list in ipairs(post) do
             local x, y = (side - 1) * (column + UI.formGap), top
             y = y + Label(side == 1 and L.ui_exchange_seek or L.ui_exchange_give, x, y, column) + GAP
+            local hasResults, highlights
             if draft then
-                y = Field(data, side, resolve, x, y, column)
+                y, hasResults, highlights = Field(data, side, resolve, x, y, column)
             end
             local selected = list
             if side == 1 and post.recipes and #post.recipes > 0 then
@@ -613,6 +674,11 @@ function UI.Exchange(parent)
                 for _, skill in ipairs(post.recipes) do selected[#selected + 1] = -skill end
             end
             if #selected > 0 then
+                if hasResults then
+                    local line = Take("resultDivider", UI.Line)
+                    Place(line, view, x, y + GAP, column)
+                    y = y + GAP + line:GetHeight()
+                end
                 if draft then y = y + GAP end
                 y = Items(selected, resolve, x, y, column, draft and "×", draft and function(id, index)
                     if id < 0 then
@@ -622,7 +688,7 @@ function UI.Exchange(parent)
                         inputs[side]:SetError(nil)
                     end
                     Refresh()
-                end)
+                end, highlights)
             elseif not draft then
                 y = y + Label("—", x, y, column)
             end
@@ -835,6 +901,7 @@ function UI.Exchange(parent)
             status:Show()
         end
         if not data then
+            Search.Stop()
             local joined = exchange.enabled and IsInGuild()
             if not exchange.enabled then
                 Notice("gear", L.f_exchange, L.ui_exchange_off, L.ui_off_enable, Settings)

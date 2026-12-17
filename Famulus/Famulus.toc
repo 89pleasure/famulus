@@ -80,6 +80,8 @@ Modules\Exchange\RecipeSyncService.lua
 Modules\Exchange\ExchangeService.lua
 Modules\Exchange\Data\Materials.lua
 Modules\Exchange\Data\Recipes.lua
+Modules\Exchange\ItemSearchService.lua
+Modules\Exchange\Data\Reagents.lua
 Modules\Exchange\Exchange.lua
 
 UI\Theme.lua

@@ -113,30 +113,6 @@ local function ByName(a, b)
     return a.sort < b.sort or (a.sort == b.sort and a.id < b.id)
 end
 
--- Only search local IDs while the player is typing. Do not enumerate the game catalog.
-function Service.Find(data, text, resolve)
-    local query, seen, matches = ns.Lower(text), {}, {}
-    if query == "" then return matches end
-    local function Include(id)
-        if seen[id] then return end
-        seen[id] = true
-        local item = resolve(id)
-        if not item.pending and item.sort:find(query, 1, true) then matches[#matches + 1] = item end
-    end
-    for _, bands in pairs(Service.materials) do
-        for _, row in ipairs(bands) do
-            for i = 2, #row do Include(row[i]) end
-        end
-    end
-    for _, post in pairs(data.posts) do
-        for _, side in ipairs(post) do
-            for _, id in ipairs(side) do Include(id) end
-        end
-    end
-    table.sort(matches, ByName)
-    return matches
-end
-
 local function ValidIcon(icon)
     return not ns.IsSecret(icon) and type(icon) == "number" and icon > 0 and icon ~= 134400
 end
@@ -190,9 +166,9 @@ local function Record(post, skill, now)
 end
 
 -- Discover IDs on demand. Retain observed IDs and invalidate totals on inventory changes.
-local observed, totals = {}
+local observed, totals, scanned = {}, nil, false
 function Service.InventoryChanged(reset)
-    totals = nil
+    totals, scanned = nil, false
     if reset then observed, classified, unresolved, expiry = {}, {}, {}, nil end
 end
 
@@ -201,24 +177,31 @@ local function Scan(bag)
     if ns.IsSecret(slots) or type(slots) ~= "number" then return end
     for slot = 1, slots do
         local id = C_Container.GetContainerItemID(bag, slot)
-        if not ns.IsSecret(id) and type(id) == "number" then
-            observed[id] = Service.RecipeSkill(id)
+        if not ns.IsSecret(id) and type(id) == "number" and id > 0 then
+            observed[id] = true
         end
     end
+end
+
+function Service.InventoryIDs()
+    if ns.demoMode then return ns.FellowService.DEMO_STOCK end
+    if not scanned and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID then
+        scanned = true
+        local index = Enum and Enum.BagIndex
+        for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or (index and index.ReagentBag) or 5 do Scan(bag) end
+        if index and index.CharacterBankTab_1 and index.CharacterBankTab_9 then
+            for bag = index.CharacterBankTab_1, index.CharacterBankTab_9 do Scan(bag) end
+        end
+    end
+    return observed
 end
 
 local function RecipeCounts(skill, record)
     if not totals then
         totals = {}
-        local index = Enum and Enum.BagIndex
-        if C_Item.GetItemCount and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID then
-            for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or (index and index.ReagentBag) or 5 do Scan(bag) end
-            if index and index.CharacterBankTab_1 and index.CharacterBankTab_9 then
-                for bag = index.CharacterBankTab_1, index.CharacterBankTab_9 do Scan(bag) end
-            end
-        end
-        for id, profession in pairs(observed) do
-            local stock = ItemCounts(id)
+        for id in pairs(Service.InventoryIDs()) do
+            local profession = Service.RecipeSkill(id)
+            local stock = profession and ItemCounts(id)
             if stock then
                 local sum = totals[profession] or { bags = 0, bank = 0, total = 0, items = {} }
                 sum.items[id] = stock

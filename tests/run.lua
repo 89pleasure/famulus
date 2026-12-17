@@ -6949,11 +6949,125 @@ do
         check(button("Bronze Bar").action ~= nil, "a later successful load restores the material")
         mock.Advance(8.1)
         check(not loading(2840) and feature.waiting[2840].failed, "a missing load event cannot leave the strip running")
+        do
+            local search, field = ns.ItemSearchService, view.inputs[1]
+            local slots, item, index = C_Container.GetContainerNumSlots, C_Container.GetContainerItemID, Enum.BagIndex
+            local scans, bankOpen = 0, true
+            Enum.BagIndex = { CharacterBankTab_1 = 6, CharacterBankTab_9 = 14, AccountBankTab_1 = 15 }
+            C_Container.GetContainerNumSlots = function(bag)
+                scans = scans + 1
+                assert(bag < 15)
+                return (bag == 0 or (bankOpen and bag == 14)) and 2 or 0
+            end
+            C_Container.GetContainerItemID = function(bag, slot)
+                if slot == 2 then return mock.SECRET end
+                return bag == 0 and 900001 or 900002
+            end
+            mock.state.itemNames[900001], mock.state.itemNames[900002] = "Étoffe privée", "Bankstück"
+            mock.state.itemNames[2771], mock.state.itemIcons[2771] = "Zinnerz", 134579
+            search.Stop(true)
+            mock.Fire("BANKFRAME_OPENED")
+            bankOpen = false
+            mock.Fire("BAG_UPDATE_DELAYED")
+            field.edit:SetText("ZiNn")
+            mock.Advance(0.1)
+            check(button("Zinnerz").id == 2771 and not service.InventoryIDs()[2771],
+                "partial localized ore search needs no stock, mining skill or guild post")
+            field.edit:SetText(" ZINNERZ ")
+            field.onEnter()
+            mock.Advance(0.1)
+            check(button("Zinnerz").mark:GetText() == "×" and field.edit:GetText() == "",
+                "Enter accepts a local exact match before the next render")
+            mock.state.itemNames[3576], mock.state.itemIcons[3576] = "Zinnbarren", 133219
+            field.edit:SetText("Zinn")
+            mock.Advance(0.1)
+            local divider
+            for _, region in ipairs(view.regions or {}) do
+                if region:IsShown() and region:GetWidth() == field:GetWidth() then divider = region end
+            end
+            local tin = button("Zinnbarren")
+            check(tin.mark:GetText() == "+" and button("Zinnerz").mark:GetText() == "×"
+                and divider and divider.mockPoint[5] < tin.mockPoint[5]
+                and divider.mockPoint[5] > button("Zinnerz").mockPoint[5],
+                "a column rule separates results from selected items")
+            check(button("Zinnerz").ground.state == "chosen" and not tin.ground.state and not field.notice,
+                "mixed results highlight only the matching selection and keep the add chip neutral")
+            click(tin)
+            field.edit:SetText("Zinn")
+            mock.Advance(20)
+            check(field.notice == "ui_exchange_duplicates" and not field.problem and field.ground.state ~= "error"
+                and button("Zinnerz").ground.state == "chosen" and button("Zinnbarren").ground.state == "chosen",
+                "two selected matches share a plural notice and have accent borders without a field error")
+            field.edit:SetText("2771")
+            mock.Advance(0.1)
+            check(field.notice == "ui_exchange_duplicate" and button("Zinnerz").ground.state == "chosen"
+                and not button("Zinnbarren").ground.state, "exact ID highlights just one selected item")
+            check(divider and not divider:IsShown() and button("Zinnerz").mark:GetText() == "×",
+                "an already selected item ID shows no add chip or divider")
+            field.edit:SetText("")
+            mock.Advance(0.1)
+            check(not field.notice and not button("Zinnerz").ground.state and not button("Zinnbarren").ground.state,
+                "clearing the query retires the notice and resets both pooled chips")
+            click(button("Zinnbarren"))
+            mock.state.itemNames[3576], mock.state.itemIcons[3576] = nil, nil
+            click(button("Zinnerz"))
+            local before = scans
+            local bag = search.Find(data, "étoffe", 1)
+            local bank = search.Find(data, "STÜCK", 2)
+            check(bag[1] == 900001 and bank[1] == 900002 and before == scans,
+                "search includes personal bags and previously seen bank tabs without scanning per field")
+            local count = mock.count("C_Item.RequestLoadItemDataByID")
+            mock.Advance(0.17)
+            local sent = mock.count("C_Item.RequestLoadItemDataByID") - count
+            check(sent > 0 and sent <= 12, "two fields share one bounded batch of cold requests")
+            mock.state.itemNames[2770] = "Kupfererz"
+            mock.Fire("ITEM_DATA_LOAD_RESULT", 2770, true)
+            check(search.Find(data, "kupfer", 1)[1] == 2770, "a late item name is available to the active search")
+            search.Clear(1)
+            search.Clear(2)
+            mock.Advance(0.3)
+            check(mock.count("C_Item.RequestLoadItemDataByID") == count + sent, "clearing both fields stops indexing")
+            service.InventoryChanged()
+            local demoHits = search.Find({ demo = true, posts = {} }, "bankstück", 1)
+            check(#demoHits == 0 and scans == before, "demo search never scans or suggests personal inventory")
+            view:Hide()
+            mock.Advance(0.3)
+            check(mock.count("C_Item.RequestLoadItemDataByID") == count + sent, "hiding the board cancels pending search work")
+            view:Show()
+            C_Container.GetContainerNumSlots, C_Container.GetContainerItemID, Enum.BagIndex = slots, item, index
+            service.InventoryChanged(true)
+            search.Stop(true)
+            local read, reads = C_Item.GetItemNameByID, 0
+            local sample = next(ns.RecipeService.spells[164])
+            C_Item.GetItemNameByID = function(id)
+                reads = reads + 1
+                if id == sample then return "Plans: Test Pattern" end
+                return "Material " .. id
+            end
+            field.edit:SetText("test pattern")
+            mock.Advance(1.6)
+            local firstReads = reads
+            local results, _, busy = search.Find(data, "test pattern", 1)
+            check(not busy and results[1] == sample and reads >= 1495, "search indexes the teaching items across professions")
+            check(#search.Find(data, "material", 2) == 5 and reads == firstReads,
+                "cached names serve both fields and only five results reach the UI")
+            local first = search.Find(data, "material", 1)
+            local remaining = search.Find(data, "material", 1, { first[1], first[2] })
+            check(#remaining == 5 and remaining[1] == first[3] and not service.Contains(remaining, first[1])
+                and not service.Contains(remaining, first[2]) and search.Find(data, "material", 2)[1] == first[1],
+                "selected items free up result slots and remain available on the opposite side")
+            field.edit:SetText("")
+            C_Item.GetItemNameByID = read
+            search.Stop(true)
+            mock.state.itemNames[2770], mock.state.itemNames[2771], mock.state.itemIcons[2771] = nil, nil, nil
+            mock.state.itemNames[900001], mock.state.itemNames[900002] = nil, nil
+        end
         click(button("Wool Cloth"))
         view.inputs[1].edit:SetText("Wool Cloth")
         view.inputs[1].onEnter()
         mock.Advance(0.1)
-        check(view.inputs[1].problem == "ui_exchange_duplicate" and view.inputs[1].edit:GetText() == "Wool Cloth",
+        check(view.inputs[1].notice == "ui_exchange_duplicate" and not view.inputs[1].problem
+            and view.inputs[1].ground.state ~= "error" and view.inputs[1].edit:GetText() == "Wool Cloth",
             "duplicates stay in the field and explain the conflict")
         click(button("Save"))
         check(view.inputs[1]:IsVisible() and #data.own[1] == 0, "an invalid field cannot publish a partial draft")
@@ -6961,6 +7075,8 @@ do
         view.inputs[2].edit:SetText("unknown")
         view.inputs[2].onEnter()
         mock.Advance(0.1)
+        check(not view.inputs[2].problem and view.inputs[2].submitted, "Enter waits for pending item names before reporting a miss")
+        mock.Advance(20)
         check(view.inputs[2].problem == "ui_exchange_invalid" and not view.inputs[1].problem, "error stays on the offer side")
         check(view.inputs[2].ground.state == "error" and view.inputs[2].errorText:GetText() == ns.L.ui_exchange_invalid,
             "the invalid offer has its own error border and message")

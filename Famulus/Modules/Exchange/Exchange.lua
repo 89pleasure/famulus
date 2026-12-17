@@ -348,6 +348,7 @@ end
 -- Keep the request marked until a subsequent read actually resolves it.
 local function ItemLoaded(_, event, id, success)
     if ns.IsSecret(id) or ns.IsSecret(success) then return end
+    ns.ItemSearchService.Loaded(id, success)
     local resolved = success and Service.RecipeLoaded(id)
     local request = exchange.waiting[id]
     if request and request[event] ~= success then
@@ -418,6 +419,7 @@ end
 exchange.OnDemoEnable = WatchItems
 
 function exchange:OnDemoDisable()
+    ns.ItemSearchService.Stop(true)
     watchScheduled = nil
     wipe(exchange.waiting)
 end
@@ -447,7 +449,11 @@ function exchange:OnEnable()
     WatchItems(self)
     if C_Item.GetItemCount then
         self:RegisterEvent("BAG_UPDATE_DELAYED", InventoryChanged)
-        self:RegisterEvent("BANKFRAME_OPENED", InventoryChanged)
+        self:RegisterEvent("BANKFRAME_OPENED", function()
+            Service.InventoryChanged()
+            Service.InventoryIDs()
+            Changed()
+        end)
         self:RegisterEvent("PLAYERBANKSLOTS_CHANGED", InventoryChanged)
     end
     if HandleModifiedItemClick and IsModifiedClick then
@@ -462,6 +468,7 @@ function exchange:OnEnable()
 end
 
 function exchange:OnDisable(restarting)
+    ns.ItemSearchService.Stop(true)
     Sync.Stop()
     Service.InventoryChanged(true)
     refreshingRecipes = nil

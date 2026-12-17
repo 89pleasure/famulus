@@ -613,8 +613,24 @@ without "Where your people are".
   `/fam exchange demo clear`, disabling Exchange or reloading restores the live view.
   Normal guild sync continues separately while the demo is visible.
 - Click Change. Drop a bag item into either field, focus the field and shift-click,
-  or type part of a name and click a suggested item. Partial matches come from guild
-  posts and the local materials table. Enter accepts an exact known name or item link.
+  or type part of a name and click a suggested item. Enter accepts an exact
+  known name, item ID or item link.
+  Since 1.0.1, both fields share ItemSearchService. It searches guild posts,
+  observed bag and personal bank items, the profession suggestions, the
+  rank-independent reagent list and all teaching items in RecipeService.spells.
+  Names use the game client language, even when the addon language differs.
+  Bank IDs are observed on bank opening or a shared inventory scan and stay
+  in memory for the session. The account bank is excluded. Demo searches use
+  sample stock. No inventory or search index is saved or sent.
+  The first query starts a bounded name lookup after a short delay. Batches
+  process up to 96 IDs with at most 12 explicit cold requests per pass.
+  Exact names rank before prefixes and other substrings. Only the best five
+  matches need icons. Items already in the current draft column are excluded
+  before ranking. A thin rule separates results from the current selection
+  when both are visible. Matching selections use the skin's chosen state.
+  When all matches are selected, an inline gold info notice distinguishes
+  one item from multiple items without setting an input error. Clearing both
+  fields or hiding the editor stops work.
   With empty fields, Enter can save a nonempty post. Removing a post
   requires clicking Save. Tab cycles through requests, offers and the item
   search. Chips and unconfirmed text survive navigation and search. A

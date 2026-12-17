@@ -4,6 +4,15 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+## 1.0.1 Exchange item search
+
+The mock covers unowned Tin Ore, partial and exact names, accented input,
+bag and personal bank discovery, demo isolation, deferred recipe indexing,
+bounded requests, cancellation and missing names. In Forever, check a cold
+search for an unowned reagent and a recipe, then reopen the editor and
+compare responsiveness. Verify a personal bank item after closing the bank.
+Use client-language item names even when testing a different addon language.
+
 ## 1.0.0 final QA (2026-12-17)
 
 - `tests/clients.lua` runs independent German and French mock clients with
