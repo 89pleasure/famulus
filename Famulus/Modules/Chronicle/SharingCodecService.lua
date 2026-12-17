@@ -20,7 +20,7 @@
 --                         tells two entries of one second apart
 --   1~G                   up for a group (who is nearby)
 --   1~B~<kinds>~<dungeon>[~<updatedAt>[~<zone>:<questIDs>:<dungeonQuestIDs>]]  the sender's readiness
---                         (Modules/Campfire/Readiness.lua): kinds
+--                         (Modules/Readiness/Readiness.lua): kinds
 --                         "dungeon,quest", a dungeon's map ID or empty; no
 --                         kinds: ended
 --   1~I                   interest: the sender would come along
@@ -177,8 +177,14 @@ end
 
 local READY_KINDS = 3
 
--- The optional trailing server time is ignored by older receivers.
-function Codec.EncodeReadiness(kinds, dungeon, updatedAt, zone, outdoor, instance)
+-- Canonical order keeps repeated selections and plan comparisons stable.
+function Codec.ReadinessRoles(roles)
+    if type(roles) == "string" and #roles > 0 and #roles <= 3 and roles:match("^t?h?d?$") then
+        return roles
+    end
+end
+
+function Codec.EncodeReadiness(kinds, dungeon, updatedAt, zone, outdoor, instance, roles)
     if not kinds or #kinds == 0 then
         return table.concat({ VERSION, "B", "", "" }, "~")
     end
@@ -187,21 +193,21 @@ function Codec.EncodeReadiness(kinds, dungeon, updatedAt, zone, outdoor, instanc
         fields[5] = string.format("%d", updatedAt)
     end
     local base = table.concat(fields, "~")
-    if not zone and not instance then
-        return base
-    end
-    -- One optional field. Older readers stop at updatedAt. Only append
-    -- whole IDs, even if a future client allows a much larger quest log.
-    local text = base .. (updatedAt and "~" or "~~") .. (zone or "")
+    local suffix = Codec.ReadinessRoles(roles) and ("~" .. roles) or ""
+    if not zone and not instance and suffix == "" then return base end
+    -- Preserve the timestamp and quest field positions for old clients.
+    local text = base .. (updatedAt and "~" or "~~")
+    if not zone and not instance then return text .. suffix end
+    text = text .. (zone or "")
     for _, ids in ipairs({ outdoor or {}, instance or {} }) do
         text = text .. ":"
         for i, id in ipairs(ids) do
             local item = (i == 1 and "" or ",") .. id
-            if #text + #item > 254 then break end
+            if #text + #item > 254 - #suffix then break end
             text = text .. item
         end
     end
-    return text
+    return text .. suffix
 end
 
 local function QuestIDs(value)
@@ -219,7 +225,7 @@ end
 -- Untrusted: only plain words of letters, three at most. A kind this
 -- version does not know is kept here; the feature leaves it out.
 -- Returns nil for a readiness that ended.
-function Codec.DecodeReadiness(kinds, dungeon, updatedAt, quests)
+function Codec.DecodeReadiness(kinds, dungeon, updatedAt, quests, roles)
     local list = {}
     for kind in string.gmatch(kinds or "", "[^,]+") do
         if #list < READY_KINDS and #kind <= 12 and string.match(kind, "^%l+$") then
@@ -230,6 +236,9 @@ function Codec.DecodeReadiness(kinds, dungeon, updatedAt, quests)
         return nil
     end
     local plan = { kinds = list, dungeon = Codec.Int(dungeon), updatedAt = Codec.Int(updatedAt) }
+    for _, kind in ipairs(list) do
+        if kind == "dungeon" then plan.roles = Codec.ReadinessRoles(roles) end
+    end
     local zone, outdoor, instance = string.match(quests or "", "^(%d*):([%d,]*):([%d,]*)$")
     if zone then
         local id = Codec.Int(zone)

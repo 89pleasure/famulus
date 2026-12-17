@@ -42,7 +42,7 @@ for name in
     string.gmatch(
         [[
     SetPoint ClearAllPoints SetAllPoints SetFrameStrata SetFrameLevel SetToplevel
-    SetClampedToScreen SetMovable RegisterForDrag RegisterForClicks
+    EnableMouseMotion SetClampedToScreen SetMovable RegisterForDrag RegisterForClicks
     StartMoving StopMovingOrSizing SetColorTexture SetTexture SetTexCoord
     SetVertexColor SetShadowOffset SetShadowColor SetTextColor
     SetJustifyV SetWordWrap SetSpacing SetAutoFocus SetMaxLetters
@@ -156,13 +156,16 @@ Widget.GetUnboundedStringWidth = Widget.GetStringWidth
 -- The size lives in fields of the mock's own. In the client, SetWidth sets no
 -- field "width" on the frame; a mock that did would hide code reading
 -- frame.width without ever setting it (UI/Book/Layout.lua did, 2026-11-24).
+function Widget:SetMaxLines(lines)
+    self.mockMaxLines = lines
+end
 function Widget:GetStringHeight()
     local width = self.mockWidth or 0
     local lines = 1
     if width > 0 then
         lines = math.max(1, math.ceil(self:GetStringWidth() / width))
     end
-    return lines * 14
+    return math.min(lines, self.mockMaxLines or lines) * 14
 end
 function Widget:SetWidth(width)
     self.mockWidth = width
@@ -175,6 +178,12 @@ function Widget:SetSize(width, height)
     if self.scripts.OnSizeChanged then
         self.scripts.OnSizeChanged(self, width, height)
     end
+end
+function Widget:SetPropagateKeyboardInput(value)
+    self.mockPropagate = value
+end
+function Widget:IsTruncated()
+    return self.mockTruncated or false
 end
 function Widget:GetWidth()
     return self.mockWidth or 100
@@ -243,7 +252,11 @@ end
 function Widget:GetNormalizedCursorPosition()
     return 0.25, 0.75
 end
+function Widget:HasFocus()
+    return mock.focus == self
+end
 function Widget:SetFocus()
+    if mock.focus and mock.focus ~= self then mock.focus:ClearFocus() end
     mock.focus = self
     if self.scripts.OnEditFocusGained then
         self.scripts.OnEditFocusGained(self)
@@ -259,6 +272,7 @@ end
 function Widget:ClearFocus()
     if mock.focus == self then
         mock.focus = nil
+        if self.scripts.OnEditFocusLost then self.scripts.OnEditFocusLost(self) end
     end
 end
 function Widget:GetUnit()
@@ -288,7 +302,10 @@ function Widget:GetEditBox()
     return self.editBoxWidget
 end
 
+-- Include textures, font strings and animation objects, not just frames.
+mock.widgetCount = 0
 local function NewWidget(widgetType, parent)
+    mock.widgetCount = mock.widgetCount + 1
     local widget = {
         widgetType = widgetType,
         parent = parent,
@@ -395,12 +412,17 @@ C_Timer = {}
 function C_Timer.After(seconds, fn)
     timers[#timers + 1] = { at = mock.now + seconds, fn = fn }
 end
-function C_Timer.NewTicker(seconds, fn)
-    local ticker = { interval = seconds, fn = fn, at = mock.now + seconds }
+function C_Timer.NewTimer(seconds, fn)
+    local ticker = { fn = fn, at = mock.now + seconds }
     function ticker:Cancel()
         self.cancelled = true
     end
     timers[#timers + 1] = ticker
+    return ticker
+end
+function C_Timer.NewTicker(seconds, fn)
+    local ticker = C_Timer.NewTimer(seconds, fn)
+    ticker.interval = seconds
     return ticker
 end
 
@@ -485,6 +507,19 @@ function geterrorhandler()
         return message
     end
 end
+function GetCursorInfo()
+    return mock.state.cursorKind, mock.state.cursorID
+end
+function ClearCursor()
+    mock.state.cursorKind, mock.state.cursorID = nil, nil
+end
+function HandleModifiedItemClick() end
+function IsShiftKeyDown()
+    return mock.state.shift == true
+end
+function IsModifiedClick(action)
+    return action == "CHATLINK" and mock.state.shift
+end
 function hooksecurefunc(name, hook)
     local original = _G[name]
     assert(type(original) == "function", "hooksecurefunc: no global function " .. tostring(name))
@@ -521,6 +556,7 @@ SlashCmdList = {}
 UISpecialFrames = {}
 
 UIParent = CreateFrame("Frame", "UIParent")
+UIParent:SetSize(1920, 1080)
 Minimap = CreateFrame("Frame", "Minimap")
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip")
 ItemRefTooltip = CreateFrame("GameTooltip", "ItemRefTooltip")
@@ -566,13 +602,18 @@ GuildyAPI = {
 }
 
 Enum = {
-    TooltipDataType = { Unit = 2 },
+    TooltipDataType = { Item = 0, Unit = 2 },
     SendAddonMessageResult = { Success = 0, AddonMessageThrottle = 3, ChannelThrottle = 8, AddOnMessageLockdown = 11, TargetOffline = 12 },
 }
 C_Item = {
     -- mock.state.owned = { [itemID] = <count> }; mock.state.itemNames = { [itemID] = "<name>" }
-    GetItemCount = function(itemID)
-        return mock.state.owned and mock.state.owned[itemID] or 0
+    GetItemCount = function(itemID, includeBank, _, includeReagentBank, includeAccountBank)
+        local n = mock.state.owned and mock.state.owned[itemID] or 0
+        if issecretvalue(n) then return n end
+        if includeBank and mock.state.bank then n = n + (mock.state.bank[itemID] or 0) end
+        if includeReagentBank and mock.state.reagentBank then n = n + (mock.state.reagentBank[itemID] or 0) end
+        if includeAccountBank and mock.state.accountBank then n = n + (mock.state.accountBank[itemID] or 0) end
+        return n
     end,
     -- mock.state.itemIcons = { [itemID] = <file ID> }
     GetItemIconByID = function(itemID)
@@ -581,7 +622,15 @@ C_Item = {
     GetItemNameByID = function(itemID)
         return mock.state.itemNames and mock.state.itemNames[itemID] or nil
     end,
-    GetItemInfo = function() end,
+    GetItemInfo = function(id)
+        if mock.state.itemNames then return mock.state.itemNames[id] end
+    end,
+    GetItemInfoInstant = function(id)
+        return id, nil, nil, nil, mock.state.itemIcons and mock.state.itemIcons[id]
+    end,
+    RequestLoadItemDataByID = function(id)
+        record("C_Item.RequestLoadItemDataByID", id)
+    end,
 }
 
 -- Secret values. mock.SECRET stands for a value the client hides from addons
@@ -836,6 +885,9 @@ end
 function IsInGuild()
     return mock.state.guild ~= nil
 end
+function GetGuildInfo()
+    if IsInGuild() then return mock.state.guildName or "Ironfist" end
+end
 function GetNumGuildMembers()
     return #(mock.state.guild or {})
 end
@@ -866,6 +918,14 @@ function UnitIsInMyGuild(unit)
 end
 
 -- Tooltips
+C_Container = {
+    GetContainerItemID = function(bag, slot)
+        if bag == 0 and slot == 1 then return mock.state.bagItem end
+    end,
+}
+function GameTooltip:GetProcessingTooltipInfo()
+    return mock.state.tooltipInfo
+end
 TooltipDataProcessor = {
     postCalls = {},
     AddTooltipPostCall = function(dataType, fn)
@@ -1032,7 +1092,7 @@ end
 function UnitGUID(unit)
     local member = GroupMember(unit)
     if unit == "player" or (member and member.player) then
-        return "Player-1-SELF"
+        return mock.state.playerGUID or "Player-1-SELF"
     end
     local info = mock.state.units and mock.state.units[unit]
     return member and member.guid or info and info.guid or nil
@@ -1239,7 +1299,7 @@ ChatFrameUtil = {
 }
 
 function GetCursorPosition()
-    return 600, 500
+    return 600, mock.state.cursorY or 500
 end
 
 PixelUtil = {

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+  <defs>
+    <radialGradient id="light" cx="68%" cy="60%" r="60%">
+      <stop stop-color="#c2e9ec"/><stop offset=".4" stop-color="#477297"/><stop offset="1" stop-color="#182135"/>
+    </radialGradient>
+    <radialGradient id="fire">
+      <stop stop-color="#ffb947" stop-opacity=".85"/><stop offset="1" stop-color="#f27328" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="brick" width="68" height="32" patternUnits="userSpaceOnUse">
+      <path fill="#25364b" d="M0 0h68v32H0z"/><path stroke="#121e31" fill="none" stroke-width="2" d="M0 0h68M0 16h68M16 0v16m34 0v16"/>
+    </pattern>
+    <g id="torch">
+      <circle r="49" fill="url(#fire)"/>
+      <path fill="#140f1d" d="M-9 2H9L4 13H2v18h-4V13h-2z"/>
+      <path fill="#ffb246" d="M-6 3Q-11-4 0-23Q-1-12 5-9L7-14Q11-4 6 3Z"/>
+      <path fill="#fff5bb" d="M-3 3Q-5-3 0-10L4 3Z"/>
+    </g>
+  </defs>
+  <path fill="url(#light)" d="M0 0h640v160H0z"/>
+  <path stroke="#1b2b40" stroke-width="6" d="M390 34v90m18-100v100m18-110v110m18-110v110m18-100v100m18-90v90M370 55h130m-130 46h130"/>
+  <path fill="url(#brick)" d="M0 0h640v130H490V78a55 55 0 0 0-110 0v52H0z"/>
+  <path fill="none" stroke="#11192a" stroke-width="18" d="M371 131V78a64 64 0 0 1 128 0v53"/>
+  <path fill="none" stroke="#48607a" stroke-width="5" d="M378 127V78a57 57 0 0 1 114 0v49"/>
+  <path fill="#11192a" d="M350 70h38v10h-38zm132 0h38v10h-38zM0 0h284v135H0zm567 0h73v135h-73z"/>
+  <path fill="#1e2b40" d="M0 130h640v30H0z"/>
+  <path fill="#55809d" opacity=".7" d="M376 130h116l29 30H335zm-46 6-70 24h-16l73-24zm210-1 90 25h-23l-73-25z"/>
+  <path stroke="#0f182a" stroke-width="3" d="M230 135h410m-410 9h410m-410 13h410m-206-30v33"/>
+  <use href="#torch" x="331" y="71"/><use href="#torch" x="539" y="71"/>
+  <path fill="#080e1a" d="M0 0h215v10h26v111h19v21h65l-45 18H0zm640 0h-47v17h12v105h-17v17h-9v21h61z"/>
+</svg>

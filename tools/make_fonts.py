@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Builds the fonts Famulus ships (Famulus/Media/Fonts/*.ttf) from Commissioner.
+"""Builds the fonts Famulus ships (Famulus/Media/Fonts/*.ttf) from Inter or Open Sans.
 
-Commissioner (https://github.com/kosbarts/Commissioner, SIL Open Font License
-1.1) is cut down to the scripts the addon can show: Latin, Greek and Cyrillic
-plus punctuation. That keeps each file small; the window loads them only when
-it is first opened. Headings use the game's own font, which is not ours to ship.
+Both families (SIL Open Font License 1.1) are cut down to the
+scripts the addon can show: Latin, Greek and Cyrillic plus punctuation. That
+keeps each file small; the window loads them only when it is first opened.
 
-Needs fontTools (pip install fonttools) and a folder with the static TTFs
-Commissioner-Regular.ttf, -Medium.ttf and -SemiBold.ttf and the licence OFL.txt
-(Google Fonts' download of Commissioner has them). Run:
+Needs fontTools (pip install fonttools) and the static TTFs of an Inter
+release (Inter-<version>.zip, folder extras/ttf). Run:
 
-    python3 tools/make_fonts.py path/to/that/folder
+    python3 tools/make_fonts.py path/to/Inter/extras/ttf
+
+For Open Sans, download OpenSans[wdth,wght].ttf and OFL.txt from
+https://github.com/google/fonts/tree/main/ofl/opensans and run:
+
+    python3 tools/make_fonts.py path/to/opensans/OpenSans[wdth,wght].ttf
 """
 
 import os
@@ -21,7 +24,6 @@ from fontTools import subset
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Famulus", "Media", "Fonts")
 
-FAMILY = "Commissioner"
 WEIGHTS = ["Regular", "Medium", "SemiBold"]
 
 UNICODES = [
@@ -42,26 +44,40 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     source = sys.argv[1]
+    variable = os.path.isfile(source)
+    if variable:
+        from fontTools.varLib.instancer import instantiateVariableFont
+        family = "OpenSans"
+        license_file = os.path.join(os.path.dirname(source), "OFL.txt")
+        license_name = "OpenSans-OFL.txt"
+    else:
+        family = "Inter"
+        license_file = os.path.join(source, "..", "..", "LICENSE.txt")
+        license_name = "LICENSE.txt"
+    if not os.path.isfile(license_file):
+        sys.exit("Missing font license: " + license_file)
     os.makedirs(OUT, exist_ok=True)
     codepoints = [c for start, end in UNICODES for c in range(start, end + 1)]
-    for weight in WEIGHTS:
+    for weight, number in zip(WEIGHTS, (400, 500, 600)):
         options = subset.Options()
         options.layout_features = ["kern"]
         options.name_IDs = ["*"]
         options.notdef_outline = True
         options.hinting = False
-        font = subset.load_font(os.path.join(source, "%s-%s.ttf" % (FAMILY, weight)), options)
+        if variable:
+            font = subset.load_font(source, options)
+            instantiateVariableFont(font, {"wdth": 100, "wght": number}, inplace=True, updateFontNames=True)
+        else:
+            font = subset.load_font(os.path.join(source, "Inter-%s.ttf" % weight), options)
         subsetter = subset.Subsetter(options)
         subsetter.populate(unicodes=codepoints)
         subsetter.subset(font)
-        target = os.path.join(OUT, "%s-%s.ttf" % (FAMILY, weight))
+        target = os.path.join(OUT, "%s-%s.ttf" % (family, weight))
         subset.save_font(font, target, options)
         print("wrote", os.path.relpath(target), os.path.getsize(target) // 1024, "KB")
 
-    license_file = os.path.join(source, "OFL.txt")
-    if os.path.exists(license_file):
-        shutil.copyfile(license_file, os.path.join(OUT, "LICENSE.txt"))
-        print("copied OFL.txt as LICENSE.txt")
+    shutil.copyfile(license_file, os.path.join(OUT, license_name))
+    print("copied", license_name)
 
 
 if __name__ == "__main__":

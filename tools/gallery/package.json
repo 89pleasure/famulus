@@ -1,0 +1,7 @@
+{
+  "name": "famulus-gallery",
+  "private": true,
+  "engines": { "node": ">=22.12.0" },
+  "scripts": { "test": "node --test gallery.test.js" },
+  "dependencies": { "sharp": "0.35.5" }
+}

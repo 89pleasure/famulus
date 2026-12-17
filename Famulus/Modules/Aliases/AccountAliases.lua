@@ -67,7 +67,7 @@ function accountAliases:OnDisable()
 end
 
 ns:On("ALIASES_CHANGED", function()
-    if accountAliases.enabled then
+    if not ns.demoMode and accountAliases.enabled then
         Watch(accountAliases)
     end
 end)

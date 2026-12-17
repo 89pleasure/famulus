@@ -2,11 +2,12 @@ Famulus
 Copyright (c) 2026 89pleasure (github.com/89pleasure). All rights reserved.
 
 The contents of this addon, excluding third-party resources, are copyrighted to its author with all
-rights reserved. Third-party resources keep their own licenses: the Inter fonts in
-Famulus/Media/Fonts are licensed under the SIL Open Font License 1.1 (see the LICENSE.txt next to
-them); the reaction icons Famulus/Media/sad.tga, cheer.tga, strong.tga and clap.tga are rendered from
+rights reserved. Third-party resources keep their own licenses: the Open Sans and Inter fonts in
+Famulus/Media/Fonts are licensed under the SIL Open Font License 1.1 (see OpenSans-OFL.txt and LICENSE.txt
+in that folder); the reaction icons Famulus/Media/sad.tga, cheer.tga, strong.tga and clap.tga are rendered from
 Phosphor Icons (Copyright (c) 2023 Phosphor Icons), licensed under the MIT License (see
-Famulus/Media/Phosphor-LICENSE.txt).
+Famulus/Media/Phosphor-LICENSE.txt). Recipe ID pairs from What's Training? 12.0.0 by Sveng
+are distributed under the MIT License reproduced in Famulus/Core/Data/RecipeSpells.lua.
 
 The author grants you the following rights:
 

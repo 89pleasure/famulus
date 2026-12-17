@@ -30,18 +30,18 @@
 local _, ns = ...
 local UI = ns.UI
 
-local HEAD_GAP = 8 -- between whose and when, above the card, and the card below them
-local TIME_GAP = 8 -- between the name and the time at the head's right
-local TEXT_GAP = 12 -- between the picture and the text, whatever its size
+local HEAD_GAP = UI.space.action -- between whose and when, above the card, and the card below them
+local TIME_GAP = UI.space.action -- between the name and the time at the head's right
+local TEXT_GAP = UI.space.card -- between the picture and the text, whatever its size
 local KICKER_GAP = 2 -- between the quiet line above a title and the title
 local REACT, REACT_ICON = 26, 16 -- the reaction's button at the card's right, and its icon
-local REACT_GAP = 10 -- between the text and the reaction
+local REACT_GAP = UI.space.action -- between the text and the reaction
 
 -- How much an event weighs: its picture and headline. The book makes a
 -- heavier card wider; a heavy one is also a milestone (story.big, the book's accent).
 local WEIGHTS = {
-    medium = { picture = 36, title = 13, font = "medium", number = 18 },
-    high = { picture = 56, title = 15, font = "semibold", number = 26 },
+    medium = { picture = 36, title = UI.fontSize.cardTitle, number = UI.fontSize.eventNumber },
+    high = { picture = 56, title = UI.fontSize.featuredTitle, number = UI.fontSize.milestoneNumber },
 }
 
 -- The same small mark as in the sidebar, beside the timestamp on either kind of event.
@@ -61,16 +61,18 @@ local function Build(part)
     UI.BookPicture(part)
     -- Above the card, outside it: whose event it is, and as quiet at the
     -- right, when: as wide as its text, the name ends before it.
-    part.chipText = UI.Text(part, 11, "textMuted")
+    part.chipText = UI.Text(part, UI.fontSize.caption, "textMuted")
     part.chipText:SetWordWrap(false)
-    part.time = UI.Text(part, 11, "textMuted")
+    part.time = UI.Text(part, UI.fontSize.caption, "textMuted")
     part.time:SetWordWrap(false)
     part.time:SetPoint("TOPRIGHT", part, "TOPRIGHT", 0, 0)
-    part.kicker = UI.Text(part, 11, "textMuted")
+    part.kicker = UI.Text(part, UI.fontSize.caption, "textMuted")
     part.kicker:SetWordWrap(false)
-    part.title = UI.Text(part, 13, "text", "medium")
+    part:EnableMouseMotion(true)
+    UI.OverflowTip(part, part.chipText, part.kicker)
+    part.title = UI.Text(part, UI.fontSize.cardTitle, "text", "medium")
     part.title:SetSpacing(1)
-    part.detail = UI.Text(part, 12, "textMuted")
+    part.detail = UI.Text(part, UI.fontSize.metadata, "textMuted")
     part.detail:SetSpacing(2)
     part.detail:SetPoint("TOPLEFT", part.title, "BOTTOMLEFT", 0, -4)
     -- The reaction at the card's right: the same button as on the live
@@ -91,9 +93,8 @@ local function Build(part)
         end
         self:Paint()
         if reaction.tooltip then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            reaction.tooltip(GameTooltip)
-            GameTooltip:Show()
+            local title, note = reaction.tooltip()
+            UI.ShowTip(self, note, title)
         end
     end)
     react:SetScript("OnLeave", function(self)
@@ -158,6 +159,7 @@ function UI.ChronicleCard(part, story, width)
     -- the middle, and the text keeps clear of it.
     local reaction, reactionWidth = story.reaction, 0
     local react = part.react
+    if react.over and react.reaction ~= reaction then UI.HideTip(react) end
     react.reaction = reaction
     react:SetShown(reaction ~= nil)
     if reaction then
@@ -181,7 +183,7 @@ function UI.ChronicleCard(part, story, width)
     local kicker = story.kicker and math.floor(part.kicker:GetStringHeight() + KICKER_GAP + 0.5) or 0
     part.title:SetWidth(lineWidth)
     part.title:SetText(story.title or "")
-    UI.SetFont(part.title, weight.title, weight.font)
+    UI.SetFont(part.title, weight.title, "medium")
     UI.Ink(part.title, look.title or "text")
     local textHeight = kicker + part.title:GetStringHeight()
     part.detail:SetShown(detail ~= nil)
@@ -194,18 +196,40 @@ function UI.ChronicleCard(part, story, width)
     -- The head above, then in the card picture and text side by side, as
     -- high as the taller, both in the middle. The room inside the edge is the book's.
     local body = top + pad
-    local bodyHeight = math.max(size, textHeight)
+    -- Long stories can use the reaction column for text. Stack the button
+    -- below the illustration only when both already fit the measured height.
+    local stack = size + UI.space.action + REACT
+    local stacked = reaction and textHeight > stack
+    local mediaWidth = size
+    if stacked then
+        mediaWidth = math.max(size, react:GetWidth())
+        local wider = textWidth - (mediaWidth - size)
+        part.kicker:SetWidth(wider)
+        part.title:SetWidth(wider)
+        textHeight = kicker + part.title:GetStringHeight()
+        if detail then
+            part.detail:SetWidth(wider)
+            textHeight = textHeight + 4 + part.detail:GetStringHeight()
+        end
+    end
+    local mediaHeight = stacked and stack or size
+    local bodyHeight = math.max(mediaHeight, textHeight)
     local height = math.floor(body + bodyHeight + pad + 0.5)
-    local left = pad + size + TEXT_GAP
+    local left = pad + mediaWidth + TEXT_GAP
     local textTop = body + math.floor((bodyHeight - textHeight) / 2 + 0.5)
     part.picture:ClearAllPoints()
-    part.picture:SetPoint("TOPLEFT", part, "TOPLEFT", pad, -(body + math.floor((bodyHeight - size) / 2 + 0.5)))
+    part.picture:SetPoint("TOPLEFT", part, "TOPLEFT", pad + (mediaWidth - size) / 2,
+        -(body + math.floor((bodyHeight - mediaHeight) / 2 + 0.5)))
     part.kicker:ClearAllPoints()
     part.kicker:SetPoint("TOPLEFT", part, "TOPLEFT", left, -textTop)
     part.title:ClearAllPoints()
     part.title:SetPoint("TOPLEFT", part, "TOPLEFT", left, -(textTop + kicker))
     react:ClearAllPoints()
-    react:SetPoint("RIGHT", part, "TOPRIGHT", -pad, -(body + bodyHeight / 2))
+    if stacked then
+        react:SetPoint("TOP", part.picture, "BOTTOM", 0, -UI.space.action)
+    else
+        react:SetPoint("RIGHT", part, "TOPRIGHT", -pad, -(body + bodyHeight / 2))
+    end
     return height, nil, top
 end
 
@@ -214,20 +238,22 @@ end
 -- (story.whose) and, faint at the right, when; below that, on a ground of the
 -- card's colour without border, the card's picture made small and what
 -- happened, a line each for a bundle (story.lines). Returns its height.
-local LINE_ICON, LINE_SPACE, LINE_ROW = 28, 8, 4
+local LINE_ICON, LINE_SPACE, LINE_ROW = 28, UI.space.action, UI.space.text
 local LINE_PAD_X, LINE_PAD_Y = 10, 7 -- the room inside the ground's edge
 function UI.ChronicleLine(part, story, width)
     if not part.lineWho then
         UI.BookPicture(part)
-        part.lineWho = UI.Text(part, 11, "textMuted") -- as quiet as the time
+        part.lineWho = UI.Text(part, UI.fontSize.caption, "textMuted") -- as quiet as the time
         part.lineWho:SetWordWrap(false)
         part.lineWho:SetPoint("TOPLEFT", part, "TOPLEFT", 0, 0)
-        part.lineWhen = UI.Text(part, 11, "textMuted")
+        part.lineWhen = UI.Text(part, UI.fontSize.caption, "textMuted")
         part.lineWhen:SetWordWrap(false)
         part.lineWhen:SetPoint("TOPRIGHT", part, "TOPRIGHT", 0, 0)
         part.lineRows = {}
+        part:EnableMouseMotion(true)
+        UI.OverflowTip(part, part.lineWho)
     end
-    UI.SetBookPicture(part, story, LINE_ICON, 14)
+    UI.SetBookPicture(part, story, LINE_ICON, UI.fontSize.lineNumber)
     -- The head: the name runs up to the time and is cut off there.
     part.lineWhen:SetText(story.when or "")
     local mark = MarkNew(part, part.lineWhen, story.unread)
@@ -245,8 +271,8 @@ function UI.ChronicleLine(part, story, width)
     for index, words in ipairs(said) do
         local row = part.lineRows[index]
         if not row then
-            row = UI.Text(part, 12, "textDim")
-            row:SetWordWrap(false)
+            row = UI.Text(part, UI.fontSize.body, "textDim")
+            row:SetWordWrap(true)
             part.lineRows[index] = row
         end
         row:SetWidth(math.max(1, width - left - LINE_PAD_X))

@@ -17,6 +17,7 @@ local GENERAL_ICONS = {
     minimapButton = "compass",
     charProfile = "person",
     skin = "tooltip",
+    font = "tag",
     accent = "drop",
     embers = "sparkle",
     windowScale = "resize",
@@ -31,6 +32,7 @@ local GENERAL_PREVIEWS = {
     minimapButton = "minimap",
     charProfile = "profile",
     skin = "skin",
+    font = "font",
     accent = "accent",
     embers = "embers",
     windowScale = "scale",
@@ -42,6 +44,15 @@ local GENERAL_PREVIEWS = {
 ---------------------------------------------------------------------------
 
 local function FeatureItem(feature)
+    -- A paused feature only needs a persistent note if the player chose it.
+    -- Hovering a disabled switch always explains the prerequisite.
+    local function Reason(hover)
+        if not feature:IsAvailable() then return L.ui_unavailable end
+        if feature.failed then return L.ui_failed end
+        if not ns:IsCategoryEnabled(feature.category) and (hover or ns:GetOption(feature.id, "enabled")) then
+            return L.ui_paused_category:format(L["area_" .. feature.category])
+        end
+    end
     local function unusable()
         return feature.failed or not feature:IsAvailable()
     end
@@ -63,13 +74,10 @@ local function FeatureItem(feature)
             return L["f_" .. feature.id .. "_desc"]
         end,
         note = function()
-            if not feature:IsAvailable() then
-                return L.ui_unavailable
-            elseif feature.failed then
-                return L.ui_failed
-            elseif not ns:IsCategoryEnabled(feature.category) and ns:GetOption(feature.id, "enabled") then
-                return L.ui_paused_category:format(L["area_" .. feature.category])
-            end
+            return Reason(false)
+        end,
+        reason = function()
+            return Reason(true)
         end,
         disabled = function()
             return unusable() or not ns:IsCategoryEnabled(feature.category)
@@ -108,6 +116,9 @@ local function OptionItem(feature, option)
         end,
         disabled = function()
             return not feature.enabled
+        end,
+        reason = function()
+            return L.ui_tip_enable:format(L["f_" .. feature.id])
         end,
         get = function()
             return ns:GetOption(feature.id, option.key)
@@ -150,6 +161,7 @@ local function GeneralItem(key, kind, values)
     return {
         kind = kind,
         id = "general." .. key,
+        summaryKey = kind ~= "toggle" and ("g_" .. key .. "_short") or nil,
         section = "general",
         icon = GENERAL_ICONS[key] or "gear",
         preview = GENERAL_PREVIEWS[key],
@@ -227,7 +239,7 @@ end
 -- Pages and tabs
 ---------------------------------------------------------------------------
 
--- A main feature's tab in the settings: its master switch, then its
+-- A main feature's settings tab: its master switch, then its
 -- features, each followed by its options. Shown as entries with the chosen
 -- one in full (split). No `category`: switched off, the tab still shows the
 -- switch that turns it on again.
@@ -242,10 +254,10 @@ local function CategoryTab(category)
     end
     local blocks = { { items = shown } }
     return {
-        id = category,
+        id = "settings",
         split = true,
         label = function()
-            return L["area_" .. category]
+            return L.cat_general
         end,
         settings = items,
         blocks = function()
@@ -276,8 +288,8 @@ local function SimpleTab(id, items)
     }
 end
 
--- General first, then the main features' tabs in the sidebar's order.
-local function SettingsTabs(areaTabs)
+-- Only addon-wide settings live on the global page.
+local function SettingsTabs()
     local profileItem = GeneralItem("charProfile", "toggle")
     profileItem.section, profileItem.key = nil, nil -- not part of a profile; reset leaves it alone
     profileItem.get = function()
@@ -308,6 +320,16 @@ local function SettingsTabs(areaTabs)
     local function ownColours()
         return UI.skins[UI.skin].scheme ~= nil
     end
+    local fontItem = GeneralItem("font", "select", function()
+        local list = {}
+        for i, id in ipairs({ "openSans", "inter" }) do
+            list[i] = { value = id, text = UI.fontFamilies[id].label }
+        end
+        return list
+    end)
+    fontItem.hidden = function()
+        return UI.useClientFont or UI.skins[UI.skin].gameFont
+    end
     local accentItem = GeneralItem("accent", "swatch", function()
         return UI.accents
     end)
@@ -317,6 +339,7 @@ local function SettingsTabs(areaTabs)
     local appearance = SimpleTab("appearance", {
         skinItem,
         accentItem,
+        fontItem,
         embersItem,
         GeneralItem("windowScale", "select", function()
             local list = {}
@@ -329,9 +352,9 @@ local function SettingsTabs(areaTabs)
 
     -- How Famulus writes: its language, the clock and the order of a date.
     local languageItem = GeneralItem("language", "select", function()
-        local list = { { value = "auto", text = L.lang_auto } }
+        local list = { { value = "auto", text = L.lang_auto, icon = "globe" } }
         for _, code in ipairs(ns:GetLocaleCodes()) do
-            list[#list + 1] = { value = code, text = ns.locales[code].lang_name or code }
+            list[#list + 1] = { value = code, text = ns.locales[code].lang_name or code, separator = #list == 1 }
         end
         return list
     end)
@@ -355,20 +378,14 @@ local function SettingsTabs(areaTabs)
         end),
         GeneralItem("dateFormat", "select", function()
             local year, month, day = string.match(date("%Y-%m-%d"), "^(%d+)-(%d+)-(%d+)$")
-            local list = { { value = "auto", text = L.g_dateFormat_auto } }
+            local list = { { value = "auto", text = L.g_dateFormat_auto, icon = "clock" } }
             for _, pattern in ipairs(ns.DATE_FORMATS) do
                 list[#list + 1] = { value = pattern, text = ns.FormatDate(year, month, day, pattern) }
             end
             return list
         end),
     })
-    local tabs = { general }
-    for _, tab in ipairs(areaTabs) do
-        tabs[#tabs + 1] = tab
-    end
-    tabs[#tabs + 1] = appearance
-    tabs[#tabs + 1] = language
-    return tabs
+    return { general, appearance, language }
 end
 
 O.GeneralItem, O.InfoItem, O.CategoryTab, O.SettingsTabs = GeneralItem, InfoItem, CategoryTab, SettingsTabs

@@ -32,6 +32,7 @@
     if (missing.length) console.warn(`[famulus] ${code} lacks: ${missing.join(', ')}`);
   }
 
+  const pageLinks = $$('a[href^="index.html"]');
   function setLanguage(next, remember) {
     const lang = I18N[next] ? next : 'en';
     const t = key => (I18N[lang][key] != null ? I18N[lang][key] : I18N.en[key]);
@@ -49,6 +50,7 @@
     toggle.setAttribute('aria-label', `${t('nav_lang')}: ${document.querySelector(`#langs-menu [data-lang="${lang}"]`).lastElementChild.textContent}`);
     toggle.title = toggle.getAttribute('aria-label');
     if (remember) store.set('famulus-lang', lang);
+    for (const link of pageLinks) link.search = '?lang=' + lang;
   }
 
   // A button with the language's code opens the choice (pick.js).

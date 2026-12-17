@@ -734,17 +734,17 @@ end
 -- that is news: the milestone was known with a lower mark. The first look
 -- only takes note, so what was passed before the chronicle is no news.
 function ChronicleService.PassMilestone(id, mark)
-    if type(FamulusCharDB) ~= "table" or type(id) ~= "string" or type(mark) ~= "number" then
+    if type(ns.character) ~= "table" or type(id) ~= "string" or type(mark) ~= "number" then
         return false
     end
-    if type(FamulusCharDB.milestones) ~= "table" then
-        FamulusCharDB.milestones = {}
+    if type(ns.character.milestones) ~= "table" then
+        ns.character.milestones = {}
     end
-    local before = FamulusCharDB.milestones[id]
+    local before = ns.character.milestones[id]
     if before ~= nil and mark <= before then
         return false
     end
-    FamulusCharDB.milestones[id] = mark
+    ns.character.milestones[id] = mark
     return before ~= nil
 end
 
@@ -921,21 +921,21 @@ end
 -- The places this character has seen, by name and by key (ns.PlaceKey); the
 -- first call takes the places of its entries in the chronicle as seen.
 local function Zones()
-    if type(FamulusCharDB.zones) ~= "table" then
-        FamulusCharDB.zones = PlacesBefore()
+    if type(ns.character.zones) ~= "table" then
+        ns.character.zones = PlacesBefore()
     end
-    return FamulusCharDB.zones
+    return ns.character.zones
 end
 
 -- True if this character has seen a zone of this name.
 function ChronicleService.ZoneSeen(zone)
-    return IsPlainText(zone) and type(FamulusCharDB) == "table" and Zones()[zone] == true
+    return IsPlainText(zone) and type(ns.character) == "table" and Zones()[zone] == true
 end
 
 -- Marks a zone as seen by this character by its name and its key (ns.ZoneKey,
 -- the same in every language); true if neither was known.
 function ChronicleService.SeeZone(zone, key)
-    if not IsPlainText(zone) or type(FamulusCharDB) ~= "table" then
+    if not IsPlainText(zone) or type(ns.character) ~= "table" then
         return false
     end
     local zones = Zones()
@@ -947,52 +947,17 @@ function ChronicleService.SeeZone(zone, key)
     return not known
 end
 
--- The professions of the character that is playing, as the client lists
--- them: { name = <or nil>, icon = <file ID or nil>, rank, max = <or nil>,
--- skill = <skill line> }. OwnJourney looks for milestones in them; the
--- window shows them.
-local function Indices(...)
-    local list = {}
-    for i = 1, select("#", ...) do
-        local index = select(i, ...)
-        if index then
-            list[#list + 1] = index
-        end
-    end
-    return list
-end
-
-function ChronicleService.Professions()
-    local list = {}
-    if not (GetProfessions and GetProfessionInfo) then
-        return list
-    end
-    for _, index in ipairs(Indices(GetProfessions())) do
-        local name, icon, rank, max, _, _, skillLine = GetProfessionInfo(index)
-        if not ns.IsSecret(rank) and type(rank) == "number" and type(skillLine) == "number" then
-            list[#list + 1] = {
-                name = IsPlainText(name) and name or nil,
-                icon = not ns.IsSecret(icon) and type(icon) == "number" and icon or nil,
-                rank = rank,
-                max = not ns.IsSecret(max) and type(max) == "number" and max > 0 and max or nil,
-                skill = skillLine,
-            }
-        end
-    end
-    return list
-end
-
 -- Remembers the rank of one of this character's professions; returns the
 -- rank known before, or nil if the profession is new here.
 function ChronicleService.SeeSkill(skillLine, rank)
-    if type(FamulusCharDB) ~= "table" or type(skillLine) ~= "number" or type(rank) ~= "number" then
+    if type(ns.character) ~= "table" or type(skillLine) ~= "number" or type(rank) ~= "number" then
         return nil
     end
-    if type(FamulusCharDB.skills) ~= "table" then
-        FamulusCharDB.skills = {}
+    if type(ns.character.skills) ~= "table" then
+        ns.character.skills = {}
     end
-    local before = FamulusCharDB.skills[skillLine]
-    FamulusCharDB.skills[skillLine] = rank
+    local before = ns.character.skills[skillLine]
+    ns.character.skills[skillLine] = rank
     return before
 end
 
@@ -1000,10 +965,10 @@ end
 -- first time. The first call takes the character's bosses in the chronicle
 -- as known, so that a kill from before this version is no first.
 function ChronicleService.SeeBoss(id)
-    if type(FamulusCharDB) ~= "table" or ns.IsSecret(id) or type(id) ~= "number" then
+    if type(ns.character) ~= "table" or ns.IsSecret(id) or type(id) ~= "number" then
         return false
     end
-    local seen = FamulusCharDB.bosses
+    local seen = ns.character.bosses
     if type(seen) ~= "table" then
         seen = {}
         for _, entry in ipairs(ChronicleService.Entries()) do
@@ -1011,7 +976,7 @@ function ChronicleService.SeeBoss(id)
                 seen[entry.id] = true
             end
         end
-        FamulusCharDB.bosses = seen
+        ns.character.bosses = seen
     end
     if seen[id] then
         return false
@@ -1023,20 +988,20 @@ end
 -- Marks an ability as learned by this character; true if it was new.
 -- HasAbility asks without marking.
 function ChronicleService.HasAbility(id)
-    return type(FamulusCharDB) == "table" and type(FamulusCharDB.abilities) == "table" and FamulusCharDB.abilities[id] == true
+    return type(ns.character) == "table" and type(ns.character.abilities) == "table" and ns.character.abilities[id] == true
 end
 
 function ChronicleService.SeeAbility(id)
-    if type(FamulusCharDB) ~= "table" or type(id) ~= "string" then
+    if type(ns.character) ~= "table" or type(id) ~= "string" then
         return false
     end
-    if type(FamulusCharDB.abilities) ~= "table" then
-        FamulusCharDB.abilities = {}
+    if type(ns.character.abilities) ~= "table" then
+        ns.character.abilities = {}
     end
-    if FamulusCharDB.abilities[id] then
+    if ns.character.abilities[id] then
         return false
     end
-    FamulusCharDB.abilities[id] = true
+    ns.character.abilities[id] = true
     return true
 end
 
@@ -1089,20 +1054,20 @@ end
 -- Marks an item as owned once by this character; true if it was new.
 -- HasItem asks without marking.
 function ChronicleService.HasItem(itemID)
-    return type(FamulusCharDB) == "table" and type(FamulusCharDB.items) == "table" and FamulusCharDB.items[itemID] == true
+    return type(ns.character) == "table" and type(ns.character.items) == "table" and ns.character.items[itemID] == true
 end
 
 function ChronicleService.SeeItem(itemID)
-    if type(FamulusCharDB) ~= "table" or type(itemID) ~= "number" then
+    if type(ns.character) ~= "table" or type(itemID) ~= "number" then
         return false
     end
-    if type(FamulusCharDB.items) ~= "table" then
-        FamulusCharDB.items = {}
+    if type(ns.character.items) ~= "table" then
+        ns.character.items = {}
     end
-    if FamulusCharDB.items[itemID] then
+    if ns.character.items[itemID] then
         return false
     end
-    FamulusCharDB.items[itemID] = true
+    ns.character.items[itemID] = true
     return true
 end
 
@@ -1335,6 +1300,10 @@ ns:On("DATABASE_READY", function()
 end)
 
 ns:On("LOGIN", function()
+    if ns.demoMode then
+        character, characterClass = "Rowan Oakheart", "PALADIN"
+        return
+    end
     character = ns.SocialService.FullName(UnitName("player")) or character
     local _, classFile = UnitClass("player")
     characterClass = ClassFile(classFile)

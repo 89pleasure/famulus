@@ -28,10 +28,11 @@ SCENES.chat = {
     Fill = function(scene)
         local feature = ns.features.chatAliases
         local mira, borin, lysa = Shared.Samples().SamplePeople()
-        local aliased = feature.enabled
+        local setup = scene:GetParent().setup
+        local aliased = setup or feature.enabled
         local name = aliased and ns.AliasService.Format(L.ui_preview_alias, borin, feature:Get("style")) or borin
         scene.box:Set({
-            Shared.Said(L.ui_preview_chat_guild, mira, L.ui_preview_chat_1, "chatGuild"),
+            Shared.Said(L.ui_preview_chat_guild, setup and borin or mira, setup and L.ui_preview_chat_2 or L.ui_preview_chat_1, "chatGuild"),
             Shared.Said(L.ui_preview_chat_guild, name, L.ui_preview_chat_2, "chatGuild", aliased),
             Shared.Said(L.ui_preview_chat_party, lysa, L.ui_preview_chat_3, "chatParty"),
             Shared.Said(L.ui_preview_chat_online, name, nil, "chatSystem", aliased),
@@ -110,7 +111,7 @@ SCENES.menu = {
         if aliased then
             texts[#texts + 1] = L.menu_alias_set
         end
-        texts[#texts + 1] = L.ui_preview_menu_cancel
+        texts[#texts + 1] = L.ui_action_cancel
         local y, wide = 32, TextWidth(menu.title)
         for index, entry in ipairs(menu.entries) do
             local text = texts[index]
@@ -163,7 +164,7 @@ SCENES.bnet = {
             chip.text:SetJustifyV("MIDDLE")
             card.chips[index] = chip
         end
-        card.note = UI.Text(card, 11, "accent", "medium")
+        card.note = UI.Text(card, UI.fontSize.caption, "accent", "medium")
         card.note:SetPoint("BOTTOMLEFT", 14, 12)
         scene.card = card
     end,

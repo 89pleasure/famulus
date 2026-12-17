@@ -207,14 +207,11 @@ local function CardReaction(event, run)
             onClick = function()
                 Give(given == nil)
             end,
-            tooltip = function(tip)
-                tip:SetText(given and L.c_react_given or L.c_react)
-                if given and untold then
-                    tip:AddLine(L.c_react_waiting:format(name), 1, 1, 1, true)
-                end
-                if choices and #choices > 1 then
-                    tip:AddLine(L.c_react_more, 0.7, 0.7, 0.7, true)
-                end
+            tooltip = function()
+                local lines = {}
+                if given and untold then lines[1] = L.c_react_waiting:format(name) end
+                if choices and #choices > 1 then lines[#lines + 1] = L.c_react_more end
+                return given and L.c_react_given or L.c_react, #lines > 0 and table.concat(lines, "\n") or nil
             end,
             choices = choices,
             current = given,
@@ -241,16 +238,17 @@ local function CardReaction(event, run)
         second = groups[2] and groups[2].reaction or nil,
         lit = true,
         count = count,
-        tooltip = function(tip)
-            tip:SetText(L.c_reactions_from)
+        tooltip = function()
+            local lines = {}
             for _, group in ipairs(groups) do
                 local names = {}
                 for index, who in ipairs(group.names) do
                     names[index] = Chronicle.Label({ who = who })
                 end
                 local icon = "|T" .. (UI.media[group.reaction] or UI.media.cheer) .. ":14:14|t "
-                tip:AddLine(icon .. table.concat(names, ", "), 1, 1, 1, true)
+                lines[#lines + 1] = icon .. table.concat(names, ", ")
             end
+            return L.c_reactions_from, table.concat(lines, "\n")
         end,
     }
 end

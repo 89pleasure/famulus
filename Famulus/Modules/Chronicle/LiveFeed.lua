@@ -20,7 +20,7 @@ local _, ns = ...
 -- "reaction": a friend reacted to one of the player's events (Sharing.lua).
 -- "joined": someone is new on Famulus (Sharing.lua).
 -- "readiness": a friend's new readiness, and an interest in the player's
--- (Modules/Campfire/Readiness.lua).
+-- (Modules/Readiness/Readiness.lua).
 local KINDS = { "level", "death", "boss", "pvpRank", "instance", "achievement", "ability", "mount", "item", "profession", "skill", "milestone", "joined", "readiness", "zone", "reaction" }
 local OFF_BY_DEFAULT = { zone = true }
 -- The window shows the kinds as a group of chips ("kinds"), each with the
@@ -329,7 +329,7 @@ local function Answers(who)
     if ns.ChatService.CanWhisper() then
         actions[#actions + 1] = {
             icon = "chat",
-            tip = "ui_near_whisper",
+            tip = "ui_action_whisper",
             given = function()
                 return false
             end,
@@ -421,7 +421,7 @@ local function OnGroupOffer(who)
     end)
 end
 
--- A friend's new readiness (Modules/Campfire/Readiness.lua): who in its head,
+-- A friend's new readiness (Modules/Readiness/Readiness.lua): who in its head,
 -- "Up for The Deadmines", and the actions: say the player
 -- would come along (once; the card then goes, as after a reaction), or a
 -- whisper. interest: what the click does, nil for none (a sample's lights up).
@@ -448,7 +448,7 @@ function feed.ReadinessStory(who, r, interest)
     if ns.ChatService.CanWhisper() then
         story.actions[2] = {
             icon = "chat",
-            tip = "ui_near_whisper",
+            tip = "ui_action_whisper",
             given = function()
                 return false
             end,
@@ -513,7 +513,7 @@ function feed.Test()
     local L, Chronicle = ns.L, ns.ChronicleService
     local IsPlainText = ns.ChatService.IsPlainText
     local seconds = feed.SECONDS[feed:Get("duration")] or feed.SECONDS.normal
-    local level = UnitLevel and tonumber(UnitLevel("player")) or 1
+    local level = ns.PlayerLevel() or 1
     local who = Chronicle.Character() or (UnitName and UnitName("player"))
     Feed.Show({
         kind = "level",
@@ -546,7 +546,7 @@ function feed.Test()
             return offered
         end, give = function()
             offered = true
-        end }, ns.ChatService.CanWhisper() and { icon = "chat", tip = "ui_near_whisper", given = function()
+        end }, ns.ChatService.CanWhisper() and { icon = "chat", tip = "ui_action_whisper", given = function()
             return false
         end, give = function()
             ns.ChatService.Whisper(mira)

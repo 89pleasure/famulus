@@ -106,7 +106,7 @@ local function TellOnce()
     if db and not db.groupChatTold then
         db.groupChatTold = true
         -- Print, not Notify: it says once what was posted in the player's name, even with feedback off.
-        ns:Print(ns.L.msg_group_chat_told:format(ns.L.f_groupChat, ns.L.cat_general .. " » " .. ns.L.area_chronicle))
+        ns:Print(ns.L.msg_group_chat_told:format(ns.L.f_groupChat, ns.L.area_chronicle .. " » " .. ns.L.cat_general))
     end
 end
 
@@ -130,7 +130,20 @@ local function Pump()
     elseif lastSent and now - lastSent < GAP then
         wait = GAP - (now - lastSent)
     end
-    if not wait then
+    if wait then
+        -- Snapshot only delayed lines. Never replace the original audience
+        -- on a retry, even if a different party is already active.
+        if not queue[1].channel then
+            queue[1].channel, queue[1].party = channel, ns.GroupService.PartyKey()
+        end
+    else
+        if queue[1].channel then
+            local party = ns.GroupService.PartyKey()
+            while queue[1] and (not party or queue[1].party ~= party or queue[1].channel ~= channel) do
+                table.remove(queue, 1)
+            end
+            if not queue[1] then return end
+        end
         C_ChatInfo.SendChatMessage(table.remove(queue, 1).text, channel)
         lastSent = now
         TellOnce()
@@ -148,13 +161,18 @@ local function OnChronicleChanged(entry)
         return
     end
     -- Caught up on or replayed: no news any more.
-    if time() - (tonumber(entry.t) or 0) > ns.ChronicleService.FRESH or not Channel() then
+    if time() - (tonumber(entry.t) or 0) > ns.ChronicleService.FRESH then
         return
     end
+    local channel = Channel()
+    if not channel then return end
     local text = Line(entry)
     if text then
-        queue[#queue + 1] = { text = text, at = GetTime() }
-        if not pumping then
+        local line = { text = text, at = GetTime() }
+        queue[#queue + 1] = line
+        if pumping then
+            line.channel, line.party = channel, ns.GroupService.PartyKey()
+        else
             Pump()
         end
     end

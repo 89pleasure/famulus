@@ -9,9 +9,18 @@ Custom names for other players, modelled on the addon CustomNames
 2026-11-16, not yet confirmed by the owner:
 
 - **Category of its own, `aliases`,** with a master switch, as an area of its own in the sidebar (since
-  2026-11-18, see "The window"). Tab "Names": input row (character name, alias,
+  2026-11-18, see "The window"). Tab "Aliases": input row (character name, alias,
   "Save") and one row per alias (a click loads it into the input row, the cross removes
-  it); the features on Settings › Aliases (since 2026-11-29; before, a tab "Settings" here). The search finds aliases and character names.
+  it); the features on Aliases › Settings. The search finds aliases and character names.
+  Saving with empty fields marks them, focuses the first missing value and expands
+  the row for inline messages. Editing clears the message for that field.
+  The editor preserves input for malformed BattleTags, aliases that become
+  empty after cleaning and unchanged entries. Only explicit removal deletes
+  an alias. Multiple characters can still share a nickname.
+  Selecting a row loads and selects the existing nickname. Enter in the
+  character field advances to the nickname. Enter there saves. The small
+  cancel button clears the draft. Opening another character while edits
+  are pending asks before replacing them. Checked against the mock.
 - **Data, not a setting:** `FamulusDB.aliases = { [key] = { name, alias } }`, account-wide,
   outside the profiles; "Reset" and switching profiles leave the list alone. Access only
   via `ns.AliasService` (`Modules/Aliases/AliasService.lua`); changes announce themselves with the
@@ -56,7 +65,8 @@ Custom names for other players, modelled on the addon CustomNames
 - **`tooltipAliases`:** a line of its own via `TooltipDataProcessor` (type `Unit`), only for
   players; the game's name line is not overwritten.
 - **`aliasMenu`:** `Menu.ModifyMenu` on the player menus (`aliasMenu.TAGS`), appends "Set/Change/
-  Remove alias". "Set" opens the window on the page with the name filled in
+  Remove alias". Only the removal labels use the danger colour. Blizzard
+  owns the surrounding player menu. "Set" opens the window on the page with the name filled in
   (`ns:EditAlias`); no dialog of its own and no entry in `StaticPopupDialogs`. In the Forever client
   `contextData` carries `name` and `surname`, no `server`.
 - **All alias features are on by default:** they do not act on the player's behalf and do nothing
@@ -69,6 +79,9 @@ Custom names for other players, modelled on the addon CustomNames
   loads the addon first. Only via its official extension points, replace nothing. Further ones are
   not settled yet. An automatic mechanism for all addons is not possible without
   `AddMessageEventFilter` (changes the link target) or overwritten methods (taint).
+- **Undo (2026-12-16)**. Removing a list entry offers Undo for ten seconds.
+  `AliasService.Restore` restores offline character links from the removed
+  account entry. Newer aliases and character owners take precedence.
 - **`guildyAliases` (2026-11-18, confirmed in game):** Guildy
   (`github.com/svengabr/Guildy`) builds its chat itself, the sender filter does not reach it, and
   it had no extension point. Hence a PR to Guildy (branch `name-formatter-api` in the fork

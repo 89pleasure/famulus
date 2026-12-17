@@ -116,6 +116,9 @@ UI.schemes.bronze = {
     tones = { "ffd100", "ffe680", "2a1f00" },
     fixed = {
         title = GOLD,
+        text = { 0.949, 0.946, 0.941, 1 },
+        textDim = { 0.750, 0.742, 0.730, 1 },
+        textMuted = { 0.609, 0.597, 0.581, 1 },
         primaryInk = GOLD, -- on the red panel button, as the game writes it
         grain = { 1, 1, 1, 0 },
         grainEnd = { 1, 1, 1, 0 },
@@ -123,6 +126,9 @@ UI.schemes.bronze = {
         sheen = { 1, 1, 1, 0 },
         sheenSoft = { 1, 1, 1, 0 },
         ember = { 1, 1, 1, 0 },
+        headerLight = { 0, 0, 0, 0 },
+        headerGlow = { 0, 0, 0, 0 },
+        headerArt = { 0, 0, 0, 0 },
         accentGlow = { 1, 0.82, 0, 0 },
         accentHaze = { 1, 0.82, 0, 0 },
     },
@@ -170,6 +176,9 @@ UI.skins.bronze = {
             TintEdges(look.frame, state == "chosen" and "accent" or look.edge)
         end,
     },
+
+    -- Keep lists and board posts free of the native tooltip frame.
+    panel = UI.skins.modern.panel,
 
     -- InsetFrameTemplate: the inner frame round a sunken ground.
     inset = {
@@ -250,8 +259,24 @@ UI.skins.bronze = {
             check:SetAllPoints(box)
             return { parts = { box, check }, check = check }
         end,
-        Set = function(look, state)
-            look.check:SetShown(state == "on")
+        Set = function(look, state, animate)
+            local on = state == "on"
+            local check = look.check
+            if animate and look.on ~= nil and on ~= look.on then
+                local from = check:IsShown() and check:GetAlpha() or 0
+                local to = on and 1 or 0
+                check:SetAlpha(from)
+                check:Show()
+                UI.Tween(check, 0.12, function(progress)
+                    check:SetAlpha(from + (to - from) * progress)
+                    if progress == 1 and not on then check:Hide() end
+                end)
+            else
+                UI.CancelTween(check)
+                check:SetAlpha(1)
+                check:SetShown(on)
+            end
+            look.on = on
         end,
     },
 
@@ -272,6 +297,11 @@ UI.skins.bronze = {
             middle:SetPoint("TOP", top, "BOTTOM")
             middle:SetPoint("BOTTOM", bottom, "TOP")
             return { parts = { top, middle, bottom } }
+        end,
+        Set = function(look, state)
+            for _, part in ipairs(look.parts) do
+                UI.Tint(part, state == "active" and "accent" or "gameArt")
+            end
         end,
     },
 }

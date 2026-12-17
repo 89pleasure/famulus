@@ -2,8 +2,7 @@
 -- does not open it pays nothing for it.
 --
 -- Layout: sidebar (logo, search, one entry per main feature, then the
--- addon's own pages) | tabs with Reset and close at their right, then cards
--- of rows.
+-- addon's own pages) | introduction, tabs, then cards of rows.
 --
 -- A page has tabs; a tab has blocks; a block is one card of rows. Every row
 -- is described by an "item" (label, help text, getter, setter). Main
@@ -22,8 +21,8 @@ local UI = ns.UI
 local O = UI.Options
 
 local WIDTH, HEIGHT, SIDEBAR, PAD, CONTENT_W = O.WIDTH, O.HEIGHT, O.SIDEBAR, O.PAD, O.CONTENT_W
-local TABS, HEADER = O.TABS, O.HEADER
-local CLOSE, CLOSE_X = 28, 12 -- the close button right of the tabs: its size, its room to the window's edge
+local HEAD, TABS, HEADER = O.HEAD, O.TABS, O.HEADER
+local CLOSE, CLOSE_X = 28, 24 -- clear of the corner bracket
 local BOOK_W, RAIL_GAP, RAIL_W = O.BOOK_W, O.RAIL_GAP, O.RAIL_W
 local BLOCK_GAP, BLOCK_TITLE = O.BLOCK_GAP, O.BLOCK_TITLE
 local pages, pageOrder, selectedTabs = O.pages, O.pageOrder, O.selectedTabs
@@ -41,7 +40,6 @@ local renderedKey -- page, tab or search the rows were last laid out for
 -- rail ask for the same book or the same data; emptied when a drawing begins,
 -- see Render.)
 local railKey -- page and tab the chronicle's rail was last filled for
-local resetArmed, resetToken = false, 0
 -- The welcome page (UI/Window/Welcome.lua): whether it is shown, and the page once built.
 -- holdWelcome: the window opens for something asked for (an alias), not for it.
 local welcoming, holdWelcome, welcomePage = false, false, nil
@@ -58,18 +56,19 @@ local function BuildPages()
     -- What an area's card in the sidebar counts.
     local counts = {
         chronicle = ns.ChronicleService.UnreadCount,
-        campfire = O.ReadinessCount,
+        readiness = O.ReadinessCount,
+        exchange = ns.ExchangeService.HelpCount,
         aliases = ns.AliasService.Count,
     }
-    local areaTabs = {}
     for _, area in ipairs(ns.areas) do
         local views, settings = layouts[area.id]()
-        areaTabs[#areaTabs + 1] = settings
+        views[#views + 1] = settings
         AddPage({
             id = area.id,
             area = area,
             icon = AREA_ICONS[area.id] or "sparkle",
             count = counts[area.id],
+            shortcut = area.id == "chronicle" or area.id == "readiness" or area.id == "exchange",
             title = function()
                 return L["area_" .. area.id]
             end,
@@ -84,17 +83,11 @@ local function BuildPages()
         title = function()
             return L.cat_general
         end,
-        tabs = SettingsTabs(areaTabs),
+        tabs = SettingsTabs(),
     })
 
-    local about = {
-        InfoItem("version", function()
-            return ns.version
-        end),
-        InfoItem("commands", function()
-            return L.about_commands_value
-        end),
-        -- The news page once more (UI/Window/NewsPage.lua), as the news card's button opens it.
+    -- Keep the shortcut searchable without making the overlay a navigation destination.
+    local news = {
         {
             kind = "action",
             id = "news",
@@ -107,12 +100,6 @@ local function BuildPages()
             button = function()
                 return L.about_news_button
             end,
-            confirm = function()
-                return L.about_news_button
-            end,
-            armed = function()
-                return false
-            end,
             usable = function()
                 return true
             end,
@@ -120,6 +107,24 @@ local function BuildPages()
                 ns:ShowNews()
             end,
         },
+    }
+    AddPage({
+        id = "news",
+        icon = "sparkle",
+        bottom = true,
+        dot = ns.NewsService.Unread,
+        title = news[1].label,
+        open = news[1].click,
+        tabs = { { id = "news", blocks = function() return { { items = news } } end } },
+    })
+
+    local about = {
+        InfoItem("version", function()
+            return ns.version
+        end),
+        InfoItem("commands", function()
+            return L.about_commands_value
+        end),
         -- The welcome page once more, to switch the main features on later.
         {
             kind = "action",
@@ -132,12 +137,6 @@ local function BuildPages()
             end,
             button = function()
                 return L.about_welcome_button
-            end,
-            confirm = function()
-                return L.about_welcome_button
-            end,
-            armed = function()
-                return false
             end,
             usable = function()
                 return true
@@ -159,12 +158,6 @@ local function BuildPages()
             button = function()
                 return L.about_report_button
             end,
-            confirm = function()
-                return L.about_report_button
-            end,
-            armed = function()
-                return false
-            end,
             usable = function()
                 return true
             end,
@@ -177,7 +170,6 @@ local function BuildPages()
         id = "about",
         icon = "info",
         bottom = true,
-        dot = ns.NewsService.Unread, -- until the news page has been seen; its button is here
         title = function()
             return L.cat_about
         end,
@@ -196,7 +188,6 @@ end
 -- Search covers every tab of every page; hits are grouped by where they
 -- live, one card per tab.
 local function SearchBlocks(query)
-    query = ns.Lower(query)
     local blocks, total = {}, 0
     for _, id in ipairs(pageOrder) do
         local page = pages[id]
@@ -205,8 +196,9 @@ local function SearchBlocks(query)
             -- A switched-off feature is left out; its switch in the settings is not.
             if not tab.category or ns:IsCategoryEnabled(tab.category) then
                 local where = pageTitle
-                if #page.tabs > 1 then
-                    where = pageTitle .. "  ·  " .. tab.label()
+                local tabTitle = #page.tabs > 1 and tab.label()
+                if tabTitle and tabTitle ~= pageTitle then
+                    where = pageTitle .. "  ·  " .. tabTitle
                 end
                 local context = ns.Lower(where)
                 local hits, people, more = {}, 0, 0
@@ -247,12 +239,11 @@ local function SearchBlocks(query)
 end
 
 -- The chosen page's tabs at the top of the content, left to right, with
--- Reset at the right end. In a fellow's story the way back stands
+-- Settings anchored on the right and Reset beside it. In a fellow's story the way back stands
 -- there instead; while searching there are none. A page with a single tab
--- (Aliases, About) shows none, nor the line below them: its content moves
--- up, to just below the close button.
+-- (About) starts its content just below the introduction.
 local function Bare(page)
-    return O.searchText == "" and #page.tabs == 1
+    return O.searchText ~= "" or #page.tabs == 1
 end
 
 local function RefreshTabs()
@@ -268,28 +259,79 @@ local function RefreshTabs()
     end
     local shown = not searching and not story and #page.tabs > 1
     local current = CurrentTab(page).id
-    local left = 0
-    for index, tab in ipairs(shown and page.tabs or {}) do
+    local gearSpace = UI.iconSize.inline + UI.iconGap
+    local switching = shown and bar.page == page and bar.current ~= current and bar:IsVisible()
+    local gear
+    local tabs = shown and page.tabs or {}
+    for index, tab in ipairs(tabs) do
         local button = bar.buttons[index] or bar.NewTab(index)
         button.id = tab.id
+        local settings = tab.id == "settings"
+        if settings then gear = button end
+        button.gear:SetShown(settings)
+        button.label:SetPoint("LEFT", button.caption, "LEFT", settings and gearSpace or 0, 0)
         button.label:SetText(tab.label and tab.label() or page.title())
         local count = tab.count and tab.count() or 0
         button.count:SetShown(count > 0)
         button.count:SetText(count > 0 and tostring(count) or "")
-        local alpha = tab.category ~= nil and not ns:IsCategoryEnabled(tab.category) and 0.5 or 1
+        local alpha = tab.category ~= nil and not ns:IsCategoryEnabled(tab.category) and UI.disabledAlpha or 1
         button.label:SetAlpha(alpha)
         button.count:SetAlpha(alpha)
         button.selected = tab.id == current
-        button.bar:Set(button.selected and "chosen" or nil)
         button:Paint(false)
-        local width = button.label:GetStringWidth() + 24 + (count > 0 and button.count:GetStringWidth() + 6 or 0)
+        button.countWidth = count > 0 and UI.TextWidth(button.count) + UI.space.action or 0
+    end
+    window.resetButton:ClearAllPoints()
+    if gear then
+        window.resetButton:SetPoint("RIGHT", gear, "LEFT", -8, 0)
+    else
+        window.resetButton:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
+    end
+    local room = math.huge
+    if shown and window.resetButton:IsShown() then
+        room = CONTENT_W + 24 - window.resetButton:GetWidth() - 8
+    end
+    -- Keep normal text wherever possible. A skin's game font can be wider.
+    local padding, left = 24, 0
+    for size = UI.fontSize.tab, UI.fontSize.fitMinimum, -1 do
+        if not shown then break end
+        local textWidth = 0
+        for index = 1, #tabs do
+            local button = bar.buttons[index]
+            if button.labelSize ~= size then
+                UI.SetFont(button.label, size)
+                button.labelSize = size
+            end
+            button.textWidth = math.ceil(UI.TextWidth(button.label) + button.countWidth + (button == gear and gearSpace or 0))
+            textWidth = textWidth + button.textWidth
+        end
+        padding = math.min(24, math.floor((room - textWidth - (#tabs - 1) * 4) / #tabs))
+        if padding >= 12 then break end
+    end
+    for index = 1, #tabs do
+        local button = bar.buttons[index]
+        local width = button.textWidth + padding
         button:SetWidth(width)
+        button.caption:SetWidth(button.textWidth)
         button:ClearAllPoints()
-        button:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", left, 0)
-        left = left + width + 4
+        local x = button == gear and CONTENT_W + 24 - width or left
+        if button == gear then
+            button:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+        else
+            button:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", left, 0)
+            left = left + width + 4
+        end
+        if button.selected then
+            local opts = button.bar.opts
+            opts.x, opts.width = x, width
+            bar.motion = bar.motion or {}
+            opts.motion = bar.motion
+        end
+        button.bar:Set(button.selected and "chosen" or nil, switching and button.selected)
         button:Show()
     end
-    for index = (shown and #page.tabs or 0) + 1, #bar.buttons do
+    bar.page, bar.current = shown and page or nil, current
+    for index = #tabs + 1, #bar.buttons do
         bar.buttons[index]:Hide()
     end
 end
@@ -323,24 +365,18 @@ local function UpdateResetButton()
     local button = window.resetButton
     local tab = CurrentTab()
     local usable = O.searchText == "" and TabDiffersFromDefaults(tab)
-    if not usable then
-        resetArmed = false
-    end
-    button:SetDisabled(not usable)
-    button:SetLabel(resetArmed and L.ui_reset_confirm or L.ui_reset_page)
-    button:SetTone(resetArmed and "danger" or nil)
-end
-
-local function DisarmReset()
-    if resetArmed then
-        resetArmed = false
-        UpdateResetButton()
-    end
+    button:SetDisabled(not usable, O.searchText ~= "" and L.ui_state_clear or L.ui_tip_defaults)
+    button:SetLabel(L.ui_reset_page)
 end
 
 local function ApplyScale()
     if window then
-        window:SetScale((tonumber(ns:GetOption("general", "windowScale")) or 100) / 100)
+        UI.FitWindow(window)
+        local pixel = UI.Pixel(window)
+        if window.rulePixel ~= pixel then
+            window.rulePixel = pixel
+            UI.RefreshRules()
+        end
         if window.grain then
             window.grain:Fit() -- one texel per screen pixel at the new size
         end
@@ -349,6 +385,10 @@ end
 
 -- Refreshes switches and counters without touching the layout.
 function RefreshState(animate)
+    if newsShown and newsPage then
+        newsPage:RefreshAction()
+        return
+    end
     for i = 1, #rows do
         if rows[i]:IsShown() then
             RowRefresh(rows[i], animate)
@@ -382,14 +422,28 @@ local function ShowWelcome()
     welcomePage:Show()
 end
 
--- The news page lies over the window as the welcome page does; its button
--- leaves the window on the page it showed.
+-- Dismissal returns to the previous view. Following a story uses the same
+-- navigation as the sidebar, with disabled features routed to their switch.
 local function ShowNewsPage()
     if not newsPage then
         newsPage = UI.NewsPage.Build(window, {
             width = WIDTH,
             height = HEIGHT,
         }, {
+            open = function(target, filter)
+                newsShown = false
+                PlayEmbers()
+                if target == "chronicle" then
+                    O.OpenSetting(target, "sharing")
+                elseif target == "appearance" or target == "general" then
+                    selectedTabs.general = target
+                    SelectPage("general")
+                elseif ns.features[target] and not ns.features[target].enabled then
+                    O.OpenSetting(target, target)
+                else
+                    SelectPage(target, filter)
+                end
+            end,
             done = function()
                 newsShown = false
                 PlayEmbers()
@@ -408,8 +462,6 @@ end
 
 function OpenWelcome()
     welcoming = true
-    DisarmReset()
-    O.tidyArmed = false
     PlayEmbers()
     Render()
 end
@@ -419,7 +471,8 @@ local function CloseStory()
     local origin = O.storyReturn
     O.fellowStory, O.storyReturn = nil, nil
     if origin then
-        selectedTabs.campfire = origin.tab
+        O.currentPage = origin.page
+        selectedTabs.campfire = origin.campfireTab
     end
     Render()
     if origin then
@@ -429,8 +482,14 @@ local function CloseStory()
     end
 end
 
+-- A synchronous navigation also consumes any queued repaint.
+local pendingRefresh, refreshScheduled, RequestRefresh
 function Render()
-    window.drawn = {}
+    pendingRefresh = nil
+    wipe(window.drawn)
+    if (newsShown or welcoming) and window.exchange and window.exchange.legend then
+        window.exchange.legend:Hide()
+    end
     if newsShown or welcoming or O.searchText ~= "" or O.currentPage ~= "chronicle"
         or CurrentTab().id ~= "friends" or not ns:IsCategoryEnabled("chronicle") then
         O.LeaveFriends()
@@ -452,7 +511,7 @@ function Render()
         welcomePage:Hide()
     end
     local searching = O.searchText ~= ""
-    window.area:SetShown(searching)
+    window.area:Show()
     local page = pages[O.currentPage]
     local tab = CurrentTab(page)
     local blocks, key
@@ -461,21 +520,18 @@ function Render()
 
     if searching then
         local total
-        blocks, total = SearchBlocks(O.searchText)
+        blocks, total = SearchBlocks(O.searchQuery)
         window.area:Set(L.ui_search_title, total > 0 and ns.Plural("ui_search_results", total):format(total)
-            or L.ui_search_none:format(O.searchText))
+            or L.ui_search_none:format(O.searchText), nil, "search", "search")
         key = "search:" .. O.searchText
     else
+        local title = page.id == "about" and L.ui_about_title or page.title()
+        window.area:Set(title, L["area_" .. page.id .. "_desc"], UI.gameIcons["area_" .. page.id], page.icon, page.id)
         blocks = off and {} or tab.blocks()
         key = page.id .. ":" .. tab.id .. ":" .. (O.chronicleWho or "") .. ":" .. (O.chronicleKind or "") .. ":" .. (O.fellowStory or "")
             .. ":" .. (tab.journey and (O.JourneyCharacter() or "*") or "")
     end
     -- The notice names the main feature the tab belongs to: the chronicle's tab "Groups" is the campfire's.
-    window.offNotice:SetShown(off)
-    window.offNotice.category = tab.category
-    window.offNotice.text:SetText(L.ui_off_notice:format(tab.category and L["cat_" .. tab.category] or page.title()))
-    window.offNotice.button:SetLabel(L.ui_off_enable)
-
     -- A settings tab lists its entries and shows the chosen one instead of
     -- cards of rows; the search shows rows as everywhere.
     local split = not searching and not off and tab.split == true
@@ -500,7 +556,7 @@ function Render()
     end
 
     -- A story keeps the person's card on the left; the book scrolls beside it.
-    local left, contentWidth, top = SIDEBAR + PAD, CONTENT_W, Bare(page) and TABS or HEADER
+    local left, contentWidth, top = SIDEBAR + PAD, CONTENT_W, searching and HEAD + 12 or HEADER
     if storyPerson then
         left, contentWidth = left + O.FELLOW_ASIDE, contentWidth - O.FELLOW_ASIDE
     end
@@ -509,6 +565,7 @@ function Render()
 
     -- Reset where the tab has settings, at the right end of the tabs.
     window.resetButton:SetShown(not searching and not off and not storyPerson and HasSettings(tab))
+    window.area:FitArt(searching, window.resetButton:IsShown())
     UpdateResetButton()
 
     -- A tab with a rail leaves it the right part of the content.
@@ -517,35 +574,68 @@ function Render()
     local nearby = not searching and not off and tab.nearby and tab.nearby() or nil
     local aside = railCards and RAIL_GAP + RAIL_W or 0
     local width = railCards and BOOK_W or contentWidth
-    window.scroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -(PAD + aside), 18)
+    local bottom = 18
 
     local content = window.scroll.content
     local y, rowCount = 0, 0
+    local notice = window.offNotice
+    if off then
+        notice.category = tab.category
+        local name = L["cat_" .. tab.category]
+        local heading = tab.category == "aliases" and L.ui_off_aliases or L.ui_off_notice:format(name)
+        local h = UI.SetStatus(notice, width, "gear", heading,
+            L["ui_off_" .. tab.category .. "_desc"], L.ui_off_enable, notice.open)
+        local offset = math.max(0, math.floor((HEIGHT - top - 18) / 3 - h / 2))
+        notice:SetPoint("TOPLEFT", 0, -offset)
+        y = offset + h
+        notice:Show()
+    elseif searching and #blocks == 0 then
+        notice:SetPoint("TOPLEFT", 0, 0)
+        y = UI.SetStatus(notice, width, "search", L.ui_state_no_hits, L.ui_state_try_search, L.ui_state_clear, notice.clear)
+        notice:Show()
+    else
+        notice:Hide()
+    end
     -- Above the chronicle's book: whom or which character it is narrowed to.
     if railCards then
         y = O.ChronicleBars(content, tab)
     else
         O.ChronicleBars(nil)
     end
-    -- The player's readiness, above the campfire's people.
+    if not searching and not off and tab.id == "exchange" then
+        window.exchange = window.exchange or UI.Exchange(content)
+        window.exchange:ClearAllPoints()
+        window.exchange:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        y = y + window.exchange:Layout(width, O.openHelp)
+        O.openHelp = nil
+        window.exchange:Show()
+        bottom = window.exchange:Footer(window, left, width)
+    elseif window.exchange then
+        window.exchange:Hide()
+        if window.exchange.legend then window.exchange.legend:Hide() end
+    end
+    window.scroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -(PAD + aside), bottom)
+    -- The player's own plan above the list of other plans.
     local readiness = not searching and not off and tab.readiness and tab.readiness() or nil
     if readiness then
         window.readiness = window.readiness or UI.ReadinessCard(content)
         window.readiness:ClearAllPoints()
         window.readiness:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-        y = y + window.readiness:SetModel(readiness, width) + BLOCK_GAP
+        y = y + window.readiness:SetModel(readiness, width) + UI.formGap
         window.readiness:Show()
     elseif window.readiness then
         window.readiness:Hide()
     end
     if readiness and readiness.grid then
-        window.readyGrid = window.readyGrid or UI.ReadinessGrid(content)
+        window.readyGrid = window.readyGrid or UI.ReadinessGrid(content, RequestRefresh)
         local grid = window.readyGrid
         grid:ClearAllPoints()
         grid:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
         y = y + grid:SetModel(readiness.grid, width, y)
         grid:Show()
+        window.scroll.viewport = grid
     elseif window.readyGrid then
+        window.scroll.viewport = nil
         window.readyGrid:Hide()
     end
     for blockIndex, block in ipairs(blocks) do
@@ -554,10 +644,26 @@ function Render()
             card = CreateCard(content)
             cards[blockIndex] = card
         end
+        local separated = searching and blockIndex > 1
+        if separated and not card.searchDivider then
+            local line = UI.Line(card, "accent")
+            line:SetAlpha(0.15)
+            local above = BLOCK_TITLE + UI.space.panel / 2
+            line:SetPoint("TOPLEFT", card, "TOPLEFT", 0, above)
+            line:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, above)
+            card.searchDivider = line
+        end
+        if card.searchDivider then card.searchDivider:SetShown(separated) end
         if block.title then
             y = y + BLOCK_TITLE
         end
-        card.title:SetText(block.title or "")
+        local kind = block.items[1] and block.items[1].kind
+        local form = kind == "aliasEdit"
+        if form and not card.formDivider then card.formDivider = UI.FormDivider(card) end
+        if card.formDivider then card.formDivider:SetShown(form) end
+        local panel = kind == "info" and #block.items == 1 and not block.items[1].statusIcon
+        card.shape:Set(not panel and "none" or nil)
+        card.title:SetText(UI.Highlight(block.title or "", O.searchQuery))
         card.note:SetText(block.note or "")
         card:SetWidth(width)
         card:ClearAllPoints()
@@ -579,7 +685,7 @@ function Render()
         end
         card:SetHeight(math.max(1, offset))
         card:Show()
-        y = y + offset + BLOCK_GAP
+        y = y + offset + (form and UI.formGap or searching and UI.space.panel or BLOCK_GAP)
     end
     for index = rowCount + 1, #rows do
         rows[index]:Hide()
@@ -634,13 +740,20 @@ function Render()
     -- The rail scrolls by itself, if it is longer than the window.
     if railCards then
         if not window.rail then
+            local railLeft = SIDEBAR + PAD + BOOK_W + RAIL_GAP
+            -- Leave the main scrollbar's mouse target clear in the 28-unit gap.
+            local edge = UI.VLine(window, "mainDivider")
+            edge:SetPoint("TOPLEFT", window, "TOPLEFT", railLeft - 8, -O.TAB_TOP - TABS)
+            edge:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", railLeft - 8, UI.Pixel(window))
+            window.railDivider = edge
             window.railScroll = UI.Scroll(window)
-            window.railScroll:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD + BOOK_W + RAIL_GAP, -HEADER)
+            window.railScroll:SetPoint("TOPLEFT", window, "TOPLEFT", railLeft, -HEADER)
             window.railScroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -PAD, 18)
             window.railScroll.content:SetWidth(RAIL_W)
             window.rail = UI.Rail(window.railScroll.content, RAIL_W)
             window.rail:SetPoint("TOPLEFT")
         end
+        window.railDivider:Show()
         window.railScroll:Show()
         window.railScroll:SetContentHeight(window.rail:SetCards(railCards))
         local where = page.id .. ":" .. tab.id
@@ -651,41 +764,45 @@ function Render()
     elseif window.rail then
         railKey = nil
         window.railScroll:SetContentHeight(1) -- its thumb lies outside it
+        window.railDivider:Hide()
         window.railScroll:Hide()
     end
 
     RenderSplit(page, tab, split)
 
     window.search.placeholder:SetText(L.ui_search)
+    O.LayoutBrand()
     RefreshNav()
     RefreshTabs()
 end
 
-function SelectPage(id, kind)
-    DisarmReset()
+function SelectPage(id, action)
+    if pages[id].open then return pages[id].open() end
     O.ResetViews()
-    O.chronicleKind = kind
+    O.chronicleKind = action == "new" and "new" or nil
+    O.openHelp = action == "help"
+    O.settingsPage = action == "settings" and id or nil
     O.currentPage = id
-    if O.searchText ~= "" then
-        window.search.edit:SetText("") -- triggers Render through the search callback
+    local searching = O.searchText ~= ""
+    if window.search.edit:GetText() ~= "" then
+        window.search.edit:SetText("")
         window.search.edit:ClearFocus()
-    else
-        Render()
     end
+    if not searching then Render() end
 end
 
 -- The other files of the window call these once it is built.
 O.Render, O.SelectPage, O.RefreshState = Render, SelectPage, RefreshState
 
 local function SelectTab(id)
-    DisarmReset()
     O.ResetViews()
-    selectedTabs[O.currentPage] = id
+    -- Returning via the sidebar restores the last content tab.
+    O.settingsPage = id == "settings" and O.currentPage or nil
+    if not O.settingsPage then selectedTabs[O.currentPage] = id end
     Render()
 end
 
-local function ResetTab()
-    local tab = CurrentTab()
+local function ResetTab(tab)
     local sections, seen = {}, {}
     for _, item in ipairs(tab.settings) do
         if item.section and item.key then
@@ -698,22 +815,16 @@ local function ResetTab()
     ns:ResetSections(sections)
 end
 
--- The first click asks, the second one within a few seconds resets.
 local function ResetClicked()
-    if resetArmed then
-        resetArmed = false
-        UpdateResetButton()
-        ResetTab()
-        return
-    end
-    resetArmed = true
-    resetToken = resetToken + 1
-    local token = resetToken
-    UpdateResetButton()
-    C_Timer.After(4, function()
-        if token == resetToken then
-            DisarmReset()
-        end
+    local tab, page = CurrentTab(), pages[O.currentPage]
+    UI.Confirm("ui_reset_confirm", function()
+        local where = page.title()
+        if tab.label and tab.label() ~= where then where = where .. "  ·  " .. tab.label() end
+        return L.ui_reset_scope:format(where)
+    end, "ui_reset_page", function()
+        if tab ~= CurrentTab() then return end
+        ResetTab(tab)
+        UI.Feedback("success", "ui_feedback_reset")
     end)
 end
 
@@ -726,26 +837,33 @@ end
 local function CreateContentTabs()
     local pixel = UI.Pixel(window)
     local bar = CreateFrame("Frame", nil, window)
-    bar:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD - 12, -pixel)
-    bar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -(CLOSE_X + CLOSE + 8), -pixel) -- Reset left of close
+    bar:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD - 12, -O.TAB_TOP - pixel)
+    bar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -PAD + 12, -O.TAB_TOP - pixel)
     bar:SetHeight(TABS)
-    local line = UI.Line(window, "divider")
-    line:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR, -TABS)
-    line:SetPoint("TOPRIGHT", window, "TOPRIGHT", -pixel, -TABS)
+    local line = UI.Line(window, "mainDivider")
+    line:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR, -O.TAB_TOP - TABS)
+    line:SetPoint("TOPRIGHT", window, "TOPRIGHT", -pixel, -O.TAB_TOP - TABS)
 
     bar.buttons = {}
     function bar.NewTab(index)
         local button = CreateFrame("Button", nil, bar)
         button:SetHeight(TABS)
-        button.label = UI.Text(button, 13, "textDim", "medium")
+        button.caption = CreateFrame("Frame", nil, button)
+        button.caption:SetHeight(18)
+        button.gear = UI.Icon(button.caption, "gear", UI.iconSize.inline, "textDim")
+        button.gear:SetPoint("LEFT")
+        button.label = UI.Text(button.caption, UI.fontSize.tab, "textDim")
+        button.labelSize = UI.fontSize.tab
         button.label:SetJustifyV("MIDDLE")
-        button.bar = UI.Surface(button, "tab", { label = button.label }) -- the skin places the label on its art
+        button.bar = UI.Surface(button, "tab", { label = button.caption }) -- the skin places the label on its art
         -- A tab's number beside its name (tab.count), in the accent.
-        button.count = UI.Text(button, 12, "accent", "semibold")
-        button.count:SetPoint("LEFT", button.label, "RIGHT", 6, 0)
+        button.count = UI.Text(button.caption, UI.fontSize.metadata, "accent", "medium")
+        button.count:SetPoint("LEFT", button.label, "RIGHT", UI.space.action, 0)
         button.count:SetJustifyV("MIDDLE")
         function button:Paint(over)
-            UI.Ink(self.label, (over or self.selected) and "text" or "textDim")
+            local token = (over or self.selected) and "text" or "textDim"
+            UI.Ink(self.label, token)
+            if self.gear:IsShown() then UI.Tint(self.gear, self.selected and "accent" or token) end
         end
         button:SetScript("OnEnter", function(self)
             self:Paint(true)
@@ -776,16 +894,20 @@ end
 -- wanted: false to stop them regardless of the option.
 -- While the welcome or the news page lies over the window, only its own sparks move.
 function PlayEmbers(wanted)
-    local playing = wanted ~= false and window ~= nil and window:IsShown() and ns:GetOption("general", "embers") == true
+    local playing = wanted ~= false and window ~= nil and window:IsVisible() and ns:GetOption("general", "embers") == true
         and not UI.skins[UI.skin].still
     for _, set in ipairs(embers) do
         set:SetPlaying(playing and not welcoming and not newsShown)
     end
+    if window and window.area then
+        window.area.sparks:SetShown(playing and not welcoming and not newsShown)
+    end
     if welcomePage then
-        welcomePage.embers:SetPlaying(playing and welcoming and not newsShown)
+        welcomePage:SetPlaying(playing and welcoming and not newsShown)
     end
     if newsPage then
         newsPage.embers:SetPlaying(playing and newsShown)
+        newsPage.sparks:SetPlaying(playing and newsShown)
     end
 end
 
@@ -794,47 +916,205 @@ local function SavePosition()
     ns.global.window = { point = point, relativePoint = relativePoint, x = x, y = y }
 end
 
--- What stands in the tabs' row besides them: the search's title (no page
--- names itself; the sidebar shows which one is chosen) and the close button
--- at the far right.
+local function HeaderBackground(area)
+    local wash = window:CreateTexture(nil, "BACKGROUND", nil, 4)
+    wash:SetPoint("TOPLEFT", SIDEBAR, -4)
+    wash:SetPoint("TOPRIGHT", -4, -4)
+    UI.Shade(wash, "VERTICAL", "headerLight", "headerFade")
+
+    local art, glow = O.HeaderEngraving(area, window)
+
+    -- Still pinpoints flanking the seal. Keep its centre, the close button
+    -- and the row of tabs clear even with the compact introduction.
+    local sparks = CreateFrame("Frame", nil, window)
+    sparks:SetFrameLevel(area:GetFrameLevel()) -- BACKGROUND stays behind long descriptions
+    sparks:SetAllPoints(art)
+    sparks:EnableMouse(false)
+    sparks:Hide()
+    area.sparks = sparks
+    local function Spark(x, y, size, intensity)
+        local dot = sparks:CreateTexture(nil, "BACKGROUND")
+        dot:SetTexture(UI.media.ember)
+        dot:SetPoint("CENTER", sparks, "CENTER", x, y)
+        dot:SetSize(size, size)
+        UI.Tint(dot, "ember", intensity)
+    end
+    Spark(-171, 21, 6, 0.18)
+    Spark(-129, 4, 8, 0.26)
+    Spark(-112, 11, 5, 0.22)
+    Spark(-88, -15, 7, 0.34)
+    Spark(-73, 23, 10, 0.44)
+    Spark(-66, 17, 5, 0.25)
+    Spark(-55, -22, 6, 0.21)
+    Spark(56, 22, 7, 0.32)
+    Spark(68, -8, 9, 0.42)
+    Spark(77, -13, 5, 0.24)
+    Spark(98, 12, 6, 0.23)
+    Spark(127, 21, 9, 0.34)
+    Spark(142, -9, 6, 0.2)
+
+    function area:FitArt(searching, reset)
+        local height = searching and HEAD or O.ART_SIZE + 8
+        local size = height - 8
+        if self.artHeight ~= height then
+            self.artHeight = height
+            wash:SetHeight(height - 4)
+            glow:SetHeight(height - 4)
+            art:SetSize(size, size)
+        end
+        -- Long introductions and the Reset control take precedence over the art.
+        local crowded = reset or UI.TextWidth(self.desc) + SIDEBAR + PAD + 60 > WIDTH - O.ART_X - size / 2
+        UI.SetLevel(art, crowded and 0.35 or 1)
+        sparks:SetAlpha(crowded and 0.35 or 1)
+    end
+end
+
+-- The close button and toggle ask about all outstanding edits.
+local closing, restoring
+
+local function Ask(ids, action, close)
+    UI.Confirm(nil, nil, nil, action, ids, close)
+end
+
+local function Close()
+    closing = true
+    window:Hide()
+    closing = nil
+end
+
+local function DirtyAreas()
+    local ids = {}
+    if O.PlanChanged() then ids[#ids + 1] = "readiness" end
+    if window.exchange and window.exchange:Changed() then ids[#ids + 1] = "exchange" end
+    if O.aliasEditor and O.aliasEditor:Changed() then ids[#ids + 1] = "aliases" end
+    return ids
+end
+
+local function RequestClose()
+    if window.linkDialog and window.linkDialog:IsShown() then window.linkDialog:Hide() return end
+    if window.prompt and window.prompt:IsShown() then
+        window.prompt:Hide()
+        return
+    end
+    local ids = DirtyAreas()
+    if #ids > 0 then Ask(ids, Close, true) else Close() end
+end
+
+-- UISpecialFrames hides its target directly. Restore only when Escape has
+-- a nearer destination. Keep the current tab, scroll position and drafts.
+local function Restore()
+    restoring = true
+    window:Show()
+    restoring = nil
+end
+
+local function HandleEscape()
+    if window.linkDialog and window.linkDialog:IsShown() then
+        window.linkDialog:Hide()
+        Restore()
+        return true
+    end
+    local prompt = window.prompt
+    if prompt and prompt:IsShown() then
+        Restore()
+        prompt:Hide()
+        return true
+    end
+    if UI.menu and UI.menu:IsShown() then
+        Restore()
+        UI.CloseMenu()
+        return true
+    end
+    if window.search.edit:GetText() ~= "" then
+        Restore()
+        window.search.edit:SetText("")
+        return true
+    end
+    local function Cancel(id, changed, action)
+        Restore()
+        if changed then Ask({ id }, action, false) else action() end
+        return true
+    end
+    if not welcoming and not newsShown then
+        local tab = CurrentTab()
+        if tab.id == "exchange" and window.exchange and window.exchange:IsShown() then
+            local view = window.exchange
+            if view.search.edit:GetText() ~= "" then
+                Restore()
+                view.search.edit:SetText("")
+                return true
+            end
+            if view:IsEditing() then
+                return Cancel("exchange", view:Changed(), function() view:CancelEdit() end)
+            end
+        elseif tab.readiness and O.readinessDraft and window.readiness and window.readiness:IsShown() then
+            return Cancel("readiness", O.PlanChanged(), function()
+                O.readinessDraft = nil
+                Render()
+            end)
+        elseif tab.id == "names" and O.aliasEditor and O.aliasEditor:IsShown() and O.aliasEditor.cancel:IsShown() then
+            return Cancel("aliases", O.aliasEditor:Changed(), function()
+                O.aliasEditor:Clear()
+                Render()
+            end)
+        end
+    end
+    local ids = DirtyAreas()
+    if #ids == 0 then return false end
+    Restore()
+    Ask(ids, Close, true)
+    return true
+end
+
+-- Keep the page identity visible across content tabs and local settings.
 local function BuildHead()
     local area = CreateFrame("Frame", nil, window)
-    area:SetPoint("LEFT", window, "TOPLEFT", SIDEBAR + PAD, -TABS / 2)
-    area:SetSize(CONTENT_W - 60, 40)
-    area.name = UI.Text(area, 17, "text", "heading")
-    area.desc = UI.Text(area, 12, "textMuted")
-    area.desc:SetPoint("TOPLEFT", area.name, "BOTTOMLEFT", 0, -6)
-    area.desc:SetWidth(CONTENT_W - 60)
-    area.desc:SetWordWrap(false)
-    -- Only the search names itself, with a line below (how many hits).
-    function area:Set(name, desc)
+    area:SetPoint("TOPLEFT", window, "TOPLEFT", SIDEBAR + PAD, -4)
+    area:SetSize(CONTENT_W - 44, HEAD)
+    HeaderBackground(area)
+    area.tile, area.icon = O.AreaTile(area, 44)
+    area.tile:SetPoint("LEFT")
+    UI.Tint(area.icon, "gameArt")
+    area.symbol = UI.Icon(area.tile, "gear", 24, "accent")
+    area.symbol:SetPoint("CENTER")
+    area.name = UI.Text(area, UI.fontSize.pageTitle, "text", "heading")
+    area.desc = UI.Text(area, UI.fontSize.pageDescription, "textDim")
+    area.desc:SetPoint("TOPLEFT", area.name, "BOTTOMLEFT", 0, -4)
+    area.desc:SetWidth(area:GetWidth() - 60)
+    function area:Set(name, desc, icon, symbol, pageId)
+        self:SetHeight(pageId == "about" and O.ART_SIZE or HEAD)
+        O.SetEngraving(self, pageId)
+        self.icon:SetShown(icon ~= nil)
+        self.symbol:SetShown(icon == nil)
+        if icon then
+            self.icon:SetTexture(icon)
+        else
+            self.symbol:SetTexture(UI.media[symbol])
+        end
         self.name:SetText(name)
-        self.desc:SetText(desc or "")
-        self.name:ClearAllPoints()
-        self.name:SetPoint(desc and "TOPLEFT" or "LEFT")
+        self.desc:SetText(desc)
+        self.desc:SetWordWrap(symbol ~= "search")
+        local height = self.name:GetStringHeight() + 4 + self.desc:GetStringHeight()
+        self.name:SetPoint("TOPLEFT", self.tile, "LEFT", 60, math.floor(height / 2))
     end
     window.area = area
 
-    UI.CloseButton(window, function()
-        window:Hide()
-    end, CLOSE, -CLOSE_X, -(TABS - CLOSE) / 2, 110) -- over the welcome and news pages (+100)
+    window.close = UI.CloseButton(window, RequestClose, CLOSE, -CLOSE_X, -(TABS - CLOSE) / 2, 110) -- over the welcome and news pages (+100)
 end
 
 -- Shown instead of the content while the page's main feature is off; the
 -- button opens its tab in the settings, where the switch is.
 local function BuildNotice()
-    local notice = CreateFrame("Frame", nil, window)
-    notice:SetSize(CONTENT_W, 90)
-    notice:SetPoint("TOP", window, "TOPLEFT", SIDEBAR + PAD + CONTENT_W / 2, -HEADER - 60)
-    notice.text = UI.Text(notice, 14, "textDim", "medium")
-    notice.text:SetPoint("TOP")
-    notice.text:SetJustifyH("CENTER")
-    notice.button = UI.Button(notice, function()
-        selectedTabs.general = notice.category or pages[O.currentPage].area.categories[1]
-        SelectPage("general")
-    end, "primary")
-    notice.button:SetPoint("TOP", notice.text, "BOTTOM", 0, -18)
-    notice:Hide()
+    local notice = UI.Status(window.scroll.content)
+    notice:SetPoint("TOPLEFT")
+    notice.text = notice.label
+    function notice.open()
+        O.OpenSetting(notice.category)
+    end
+    function notice.clear()
+        window.search.edit:SetText("")
+        window.search.edit:ClearFocus()
+    end
     window.offNotice = notice
 end
 
@@ -844,6 +1124,7 @@ local function Build()
 
     window = CreateFrame("Frame", "FamulusOptionsFrame", UIParent)
     O.window = window
+    window.drawn = {}
     window:SetSize(WIDTH, HEIGHT)
     window:SetFrameStrata("HIGH")
     window:SetToplevel(true)
@@ -854,16 +1135,6 @@ local function Build()
     window:Hide()
     ApplyScale()
     UI.Surface(window, "window")
-
-    -- Light catching the top edge, across sidebar and content alike. Its
-    -- own frame, so that it lies above the sidebar's ground.
-    local pixel = UI.Pixel(window)
-    local gloss = CreateFrame("Frame", nil, window)
-    gloss:SetFrameLevel(window:GetFrameLevel() + 30)
-    gloss:SetPoint("TOPLEFT", pixel, -pixel)
-    gloss:SetPoint("TOPRIGHT", -pixel, -pixel)
-    gloss:SetHeight(pixel)
-    UI.Fill(gloss, "sheen")
 
     -- The content's ground: a little darker towards the bottom, and sparks
     -- that rise behind the cards.
@@ -878,6 +1149,7 @@ local function Build()
     veil:SetFrameLevel(window:GetFrameLevel() + 250)
     window.grain = UI.Grain(veil, 1, 1, 1, 1, WIDTH, HEIGHT, true)
     embers[#embers + 1] = UI.Embers(window, 12, SIDEBAR, WIDTH - SIDEBAR, HEIGHT, 23)
+    embers[#embers + 1] = UI.Embers(window, 10, WIDTH - 410, 340, O.TAB_TOP + TABS, 73)
 
     local saved = ns.global.window
     if saved and saved.point then
@@ -895,12 +1167,17 @@ local function Build()
     BuildSidebar()
     BuildHead()
     CreateContentTabs()
+    window.scroll = UI.Scroll(window)
     BuildNotice()
 
-    window.scroll = UI.Scroll(window)
+    UI.WatchViewport(window, ApplyScale)
 
     window:SetScript("OnShow", function(self)
-        self.grain:Fit() -- the game's UI scale may have changed while it was closed
+        if restoring then
+            PlayEmbers()
+            return
+        end
+        ApplyScale()
         -- Until the player has chosen, the window opens on the welcome page;
         -- closing it is no choice.
         welcoming = not holdWelcome and UI.Welcome.Wanted()
@@ -913,22 +1190,34 @@ local function Build()
         end)
     end)
     window:SetScript("OnHide", function()
+        -- A hidden parent (for example Alt+Z) pauses effects but keeps drafts.
+        PlayEmbers(false)
+        UI.CancelTween(window)
+        window:SetAlpha(1)
+        if window:IsShown() then return end
+        if not closing and UIParent:IsVisible() and HandleEscape() then return end
+        -- Release the visible-plan clock even when the parent hides first.
+        if window.readyGrid then window.readyGrid:Hide() end
+        O.readinessDraft = nil
+        if window.exchange then window.exchange:CancelEdit(true) end
+        if O.aliasEditor then O.aliasEditor:Clear() end
+        UI.ClearTip()
+        if window.feedback then window.feedback:Dismiss() end
+        window.tabs.page = nil
         O.LeaveFriends()
         UI.CloseMenu()
+        if window.linkDialog then window.linkDialog:Hide() end
         -- The news page was asked for once; the next opening shows the window.
         newsShown = false
         if newsPage then
             newsPage:Hide()
         end
-        PlayEmbers(false)
-        DisarmReset()
+        wipe(window.drawn)
         O.ResetViews()
         renderedKey, railKey = nil, nil
         O.listKey, O.detailKey = nil, nil
+        window.search:FlushSearch()
         window.search.edit:ClearFocus()
-        if O.aliasEditor then
-            O.aliasEditor:ClearFocus()
-        end
     end)
 end
 
@@ -936,7 +1225,7 @@ function ns:ToggleOptions()
     if not window then
         Build()
     end
-    window:SetShown(not window:IsShown())
+    if window:IsShown() then RequestClose() else window:Show() end
 end
 
 -- Opens the window with the news page over it (the news card's button,
@@ -982,8 +1271,20 @@ function ns:EditAlias(name)
         SelectPage("aliases")
     end
     window.scroll:ScrollToTop()
-    if O.aliasEditor then
-        O.aliasEditor:Load(name, ns.AliasService.GetOwn(name))
+    local editor = O.aliasEditor
+    if editor then
+        local function Load()
+            editor:Load(name, ns.AliasService.GetOwn(name))
+        end
+        if editor:Changed() then
+            if editor.name.edit:GetText() == name then
+                editor.alias.edit:SetFocus()
+            else
+                Ask({ "aliases" }, Load, false)
+            end
+        else
+            Load()
+        end
     end
 end
 
@@ -992,35 +1293,49 @@ end
 -- example "reset") are folded into a single refresh.
 ---------------------------------------------------------------------------
 
-local pendingRefresh -- nil, "state" or "layout"
-
 local function FlushRefresh()
     local mode = pendingRefresh
-    pendingRefresh = nil
-    if not window or not window:IsShown() then
+    pendingRefresh, refreshScheduled = nil, nil
+    if not mode or not window or not window:IsVisible() then
         return -- OnShow renders from scratch anyway
     end
     if mode == "layout" then
         Render()
-    else
+    elseif mode == "state" then
         RefreshState(true)
+    else
+        RefreshNav(mode)
     end
 end
 
-local function RequestRefresh(mode)
-    if not window or not window:IsShown() then
-        return
-    end
-    if not pendingRefresh then
+function RequestRefresh(mode)
+    if not window or not window:IsVisible() then return end
+    if not refreshScheduled then
+        refreshScheduled = true
         C_Timer.After(0, FlushRefresh)
     end
-    if mode == "layout" or not pendingRefresh then
+    if not pendingRefresh or mode == "layout" then
         pendingRefresh = mode
+    elseif pendingRefresh ~= "layout" and pendingRefresh ~= mode then
+        -- Different badges or a full state change share one refresh.
+        pendingRefresh = "state"
     end
 end
 
+local function RefreshText()
+    UI.ClearTip()
+    if window and window.feedback and window.feedback:IsShown() then window.feedback:Fit() end
+    if window and window.prompt and window.prompt:IsShown() then window.prompt:Relabel() end
+    RequestRefresh("layout")
+end
+ns:On("LOCALE_CHANGED", RefreshText)
+ns:On("FONTS_LOADED", RefreshText)
+
 ns:On("OPTION_CHANGED", function(section, key)
-    if section == "general" and key == "windowScale" then
+    if section == "general" and key == "font" then
+        RefreshText()
+        return
+    elseif section == "general" and key == "windowScale" then
         ApplyScale()
     elseif section == "general" and (key == "embers" or key == "skin") then
         PlayEmbers()
@@ -1032,7 +1347,7 @@ ns:On("OPTION_CHANGED", function(section, key)
     local feature = ns.features[section]
     if (key == "enabled" and feature and (welcoming or #feature.options > 0)) or section == "categories"
         or (section == "general" and (key == "chronicleNames" or key == "timeFormat" or key == "dateFormat"
-            or key == "skin")) -- another skin's fonts are wider or narrower
+            or key == "skin")) -- text widths can change
         or (section == "sharing" and key == "reactions") then
         RequestRefresh("layout")
     else
@@ -1043,10 +1358,8 @@ ns:On("FEATURE_STATE", function()
     RequestRefresh("state")
 end)
 ns:On("THEME_CHANGED", function()
-    RequestRefresh("state")
-end)
-ns:On("LOCALE_CHANGED", function()
-    RequestRefresh("layout")
+    if window and window.prompt and window.prompt:IsShown() then window.prompt:Relabel() end
+    RequestRefresh((newsShown or O.searchQuery) and "layout" or "state")
 end)
 -- Data changed (an entry, an alias, a fellow; the guild roster came,
 -- so tidying up can count again). Only what shows it is laid out anew: an
@@ -1054,21 +1367,35 @@ end)
 -- tabs only refresh their numbers and keep what is open on them.
 for _, message in ipairs({ "CHRONICLE_CHANGED", "ALIASES_CHANGED", "FELLOWS_CHANGED", "SOCIAL_CHANGED" }) do
     ns:On(message, function()
-        local page = pages[O.currentPage or ""] -- (no page before the window is built)
-        local shows = page and (page.area or CurrentTab(page).live)
+        if not window or not window:IsVisible() then return end
+        local page = pages[O.currentPage]
+        local tab = CurrentTab(page)
+        if O.searchText == "" and not O.fellowStory then
+            -- Only the chronicle badge changes on unrelated activity pages.
+            local independent = tab.id == "exchange" or tab.id == "names"
+            -- Nearby and Readiness also display bond progress from Fellows.
+            if message == "CHRONICLE_CHANGED" and (independent or tab.id == "nearby" or tab.id == "readiness") then
+                RequestRefresh("chronicle")
+                return
+            end
+            if message == "FELLOWS_CHANGED" and independent then return end
+        end
+        local shows = tab and (tab.live or (page.area and not tab.split))
         RequestRefresh((O.searchText ~= "" or shows) and "layout" or "state")
     end)
 end
 -- Who is where, or who is up for what, changed: only the tabs that show it
--- are drawn again (the campfire, the overview's strip), and the sidebar's
--- "Online now".
+-- are drawn again. Other pages only refresh the sidebar counts.
 ns:On("NEARBY_CHANGED", function()
-    local shown = window and window:IsShown() and O.searchText == "" and O.currentPage == "campfire" and CurrentTab().id
+    local shown = window and window:IsShown() and O.searchText == "" and CurrentTab().id
     if shown == "readiness" or shown == "nearby" or (shown == "fellows" and not O.fellowStory) then
         RequestRefresh("layout")
-    elseif window and window:IsShown() then
-        RequestRefresh("state")
+    elseif window and window:IsVisible() then
+        RequestRefresh("readiness")
     end
+end)
+ns:On("EXCHANGE_CHANGED", function()
+    RequestRefresh(window and window.exchange and window.exchange:IsVisible() and "layout" or "exchange")
 end)
 ns:On("PROFILE_CHANGED", function()
     ApplyScale()
@@ -1076,9 +1403,7 @@ ns:On("PROFILE_CHANGED", function()
     RequestRefresh("layout")
 end)
 
--- New on the account: the window opens by itself, once, on the welcome
--- page. A new player waited for something to happen and never typed /fam,
--- so sharing stayed off. A moment after login, not under the loading screen.
+-- On a new account, open Setup once after the loading screen.
 ns:On("LOGIN", function(first)
     if not first then
         return

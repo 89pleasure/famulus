@@ -8,26 +8,24 @@ local SCENES = Previews.scenes
 local Shared = Previews.Shared
 local TextWidth = UI.TextWidth
 
-local AREA_ICONS = { chronicle = "flag", campfire = "people", aliases = "tag" }
-local NAV_ROW = 36
-
 -- The master switches: the main features in the sidebar, as the window
 -- shows them; a switched-off one greyed out with "OFF".
 SCENES.areas = {
     Build = function(scene, width, height)
         Shared.Ground(scene)
         local panel = Shared.Panel(scene, "sidebar", "cardBorder")
-        panel:SetSize(250, #ns.categories * NAV_ROW + 16)
+        local rowHeight = math.min(36, math.floor((height - Shared.PAD - 56) / #ns.categories))
+        panel:SetSize(250, #ns.categories * rowHeight + 16)
         panel:SetPoint("TOP", 0, -Shared.PAD - 4)
         panel.rows = {}
         for index, category in ipairs(ns.categories) do
             local row = CreateFrame("Frame", nil, panel)
-            row:SetHeight(NAV_ROW)
-            row:SetPoint("TOPLEFT", 8, -(8 + (index - 1) * NAV_ROW))
-            row:SetPoint("TOPRIGHT", -8, -(8 + (index - 1) * NAV_ROW))
-            row.icon = UI.Icon(row, AREA_ICONS[category] or "sparkle", 16, "textMuted")
+            row:SetHeight(rowHeight)
+            row:SetPoint("TOPLEFT", 8, -(8 + (index - 1) * rowHeight))
+            row:SetPoint("TOPRIGHT", -8, -(8 + (index - 1) * rowHeight))
+            row.icon = UI.Icon(row, UI.areaIcons[category] or "sparkle", 16, "textMuted")
             row.icon:SetPoint("LEFT", 12, 0)
-            row.label = UI.Text(row, 13, "textDim", "medium")
+            row.label = UI.Text(row, UI.fontSize.body, "textDim", "medium")
             row.label:SetPoint("LEFT", 38, 0)
             row.label:SetJustifyV("MIDDLE")
             row.badge = UI.Pill(row)
@@ -44,8 +42,8 @@ SCENES.areas = {
         for _, row in ipairs(scene.panel.rows) do
             local on = ns:IsCategoryEnabled(row.category)
             row.label:SetText(L["area_" .. row.category])
-            row.label:SetAlpha(on and 1 or 0.45)
-            row.icon:SetAlpha(on and 1 or 0.45)
+            row.label:SetAlpha(on and 1 or UI.disabledAlpha)
+            row.icon:SetAlpha(on and 1 or UI.disabledAlpha)
             row.badge:Set(L.ui_category_off, false)
             row.badge:SetShown(not on)
         end
@@ -65,15 +63,15 @@ SCENES.lang = {
             local pill = Shared.Panel(scene, "card", "cardBorder")
             pill:SetHeight(PILL_H)
             pill.code = code
-            pill.label = Shared.Centered(pill, 11, "textMuted", "medium")
+            pill.label = Shared.Centered(pill, UI.fontSize.caption, "textMuted", "medium")
             pill.label:SetPoint("CENTER")
             scene.pills[index] = pill
         end
         local card = Shared.Panel(scene, "card", "accentLine")
         card:SetSize(300, 66)
-        card.small = UI.Text(card, 11, "accent", "medium")
+        card.small = UI.Text(card, UI.fontSize.caption, "accent", "medium")
         card.small:SetPoint("TOPLEFT", 14, -12)
-        card.tagline = UI.Text(card, 15, "text", "semibold")
+        card.tagline = UI.Text(card, UI.fontSize.featuredTitle, "text", "medium")
         card.tagline:SetPoint("TOPLEFT", card.small, "BOTTOMLEFT", 0, -8)
         card.tagline:SetWidth(272)
         card.tagline:SetWordWrap(false)
@@ -133,9 +131,9 @@ local function FormatCards(scene, width, count, height, top)
         local card = Shared.Panel(scene, "card", "cardBorder")
         card:SetSize(FORMAT_W, height)
         card:SetPoint("TOPLEFT", width / 2 - FORMAT_W - FORMAT_GAP / 2 + column * (FORMAT_W + FORMAT_GAP), -(top + row * (height + 10)))
-        card.small = UI.Text(card, 11, "textMuted", "medium")
+        card.small = UI.Text(card, UI.fontSize.caption, "textMuted", "medium")
         card.small:SetPoint("TOPLEFT", 14, -12)
-        card.example = UI.Text(card, 15, "text", "semibold")
+        card.example = UI.Text(card, UI.fontSize.featuredTitle, "text", "medium")
         card.example:SetPoint("TOPLEFT", card.small, "BOTTOMLEFT", 0, -7)
         card.example:SetWidth(FORMAT_W - 28)
         card.example:SetWordWrap(false)
@@ -277,9 +275,9 @@ SCENES.profile = {
             local box = Shared.Panel(scene, "card", "cardBorder")
             box:SetSize(220, 92)
             box:SetPoint("TOPLEFT", width / 2 - 230 + (index - 1) * 240, -46)
-            box.label = UI.Text(box, 11, "textMuted", "medium")
+            box.label = UI.Text(box, UI.fontSize.caption, "textMuted", "medium")
             box.label:SetPoint("TOPLEFT", 14, -12)
-            box.empty = UI.Text(box, 12, "textMuted")
+            box.empty = UI.Text(box, UI.fontSize.metadata, "textMuted")
             box.empty:SetPoint("TOPLEFT", 14, -40)
             box.pills = { UI.Pill(box), UI.Pill(box), UI.Pill(box) }
             scene.boxes[index] = box
@@ -287,8 +285,14 @@ SCENES.profile = {
     end,
 
     Fill = function(scene)
-        local own = ns:GetOption("general", "charProfile") == true
-        local me = UnitName and UnitName("player") or L.ui_preview_you
+        local own = ns:UsesCharacterProfile()
+        local me
+        if ns.demoMode then
+            me = ns.ChronicleService.Character()
+        elseif UnitName then
+            me = UnitName("player")
+        end
+        me = ns.ChatService.IsPlainText(me) and me:match("^%S+") or L.ui_preview_you
         local all, only = scene.boxes[1], scene.boxes[2]
         all.label:SetText(L.ui_preview_profile_all)
         only.label:SetText(L.ui_preview_profile_only:format(me))
@@ -394,7 +398,7 @@ SCENES.skin = {
             switch:SetSize(34, 20)
             switch:SetPoint("RIGHT", -12, 0)
             drawers.toggle.Set(drawers.toggle.Draw(switch, {}), "on")
-            window.name = UI.Text(scene, 12, "textMuted", "medium")
+            window.name = UI.Text(scene, UI.fontSize.metadata, "textMuted", "medium")
             window.name:SetPoint("TOP", window, "BOTTOM", 0, -12)
             window.id = id
             scene.looks[index] = window
@@ -429,6 +433,25 @@ SCENES.embers = {
     end,
 }
 
+SCENES.font = {
+    Build = function(scene, width)
+        Shared.Ground(scene)
+        scene.title = UI.Text(scene, UI.fontSize.pageTitle, "text", "semibold")
+        scene.title:SetPoint("CENTER", 0, 30)
+        scene.sample = UI.Text(scene, UI.fontSize.body, "text", "medium")
+        scene.sample:SetPoint("CENTER")
+        scene.sample:SetWidth(width - 28)
+        scene.sample:SetJustifyH("CENTER")
+        scene.numbers = UI.Text(scene, UI.fontSize.body, "textDim")
+        scene.numbers:SetPoint("CENTER", 0, -26)
+        scene.numbers:SetText("Aa Bb Cc  ·  0123456789")
+    end,
+    Fill = function(scene)
+        scene.title:SetText((UI.fontFamilies[ns:GetOption("general", "font")] or UI.fontFamilies.openSans).label)
+        scene.sample:SetText(L.area_chronicle .. "  ·  " .. L.area_campfire .. "  ·  " .. L.area_exchange)
+    end,
+}
+
 -- Window size: the window at a few sizes, the chosen one in the accent.
 local SIZES = { 80, 100, 120, 140 }
 
@@ -443,7 +466,7 @@ SCENES.scale = {
             frame.outline:SetAllPoints()
             frame.outlineOn = Shared.Outline(frame, "accent")
             frame.outlineOn:SetAllPoints()
-            frame.label = UI.Text(frame, 11, "textMuted", "medium")
+            frame.label = UI.Text(frame, UI.fontSize.caption, "textMuted", "medium")
             frame.label:SetPoint("BOTTOMRIGHT", -6, 5)
             scene.frames[index] = frame
         end

@@ -28,7 +28,7 @@ local _, ns = ...
 local L = ns.L
 local UI = ns.UI
 
-local GAP = 12 -- between tiles
+local GAP = UI.space.card -- between tiles
 local TILE_H = 222
 local TITLE_H = 30 -- a section title and the space below it
 local HEADS_H = 30 -- the list's column heads
@@ -38,11 +38,7 @@ local RANKS = { "I", "II", "III" }
 
 local function Card(parent)
     local frame = CreateFrame("Button", nil, parent)
-    frame.shape = UI.Card(frame, "card", "cardBorder")
-    local pixel = UI.Pixel(frame)
-    local sheen = UI.Line(frame, "sheenSoft")
-    sheen:SetPoint("TOPLEFT", 10, -pixel)
-    sheen:SetPoint("TOPRIGHT", -10, -pixel)
+    frame.shape = UI.Surface(frame, "panel", { board = true })
     return frame
 end
 
@@ -59,25 +55,25 @@ end
 local function CreateTile(overview)
     local tile = Card(overview)
     tile:SetHeight(TILE_H)
-    tile.numeral = UI.Text(tile, 18, "textMuted")
-    UI.SetDisplayFont(tile.numeral, 18)
+    tile.numeral = UI.Text(tile, UI.fontSize.numeral, "textMuted")
+    UI.SetDisplayFont(tile.numeral, UI.fontSize.numeral)
     tile.numeral:SetPoint("TOPLEFT", 16, -14)
     -- Opposite the rank: a whisper to them.
     tile.whisper = UI.IconButton(tile, "chat", function(self)
         overview.model.onWhisper(self:GetParent().guid)
-    end, 28)
+    end, UI.controlHeight)
     tile.whisper:SetPoint("TOPRIGHT", -10, -9)
     tile.crest = UI.Crest(tile, 68)
     tile.crest:SetPoint("TOP", 0, -18)
-    tile.name = Centered(tile, 17, "text")
-    UI.SetDisplayFont(tile.name, 17)
+    tile.name = Centered(tile, UI.fontSize.fellowName, "text")
+    UI.SetDisplayFont(tile.name, UI.fontSize.fellowName)
     tile.name:SetPoint("TOP", tile.crest, "BOTTOM", 0, -10)
     tile.name:SetWordWrap(false)
-    tile.sub = Centered(tile, 11, "textMuted")
+    tile.sub = Centered(tile, UI.fontSize.caption, "textMuted")
     tile.sub:SetPoint("TOP", tile.name, "BOTTOM", 0, -5)
     tile.badge = UI.TierBadge(tile)
     tile.badge:SetPoint("TOP", tile.sub, "BOTTOM", 0, -9)
-    tile.stats = Centered(tile, 12, "textDim", "medium")
+    tile.stats = Centered(tile, UI.fontSize.body, "textDim", "medium")
     tile.stats:SetPoint("TOP", tile.badge, "BOTTOM", 0, -10)
     -- The foot: in the group now, or when and where last.
     tile.footFrame = CreateFrame("Frame", nil, tile)
@@ -85,7 +81,7 @@ local function CreateTile(overview)
     tile.footFrame:SetPoint("BOTTOMRIGHT")
     tile.footFrame:SetHeight(30)
     tile.footGround = UI.Rect(tile.footFrame, "sunken", { inset = 1 })
-    tile.footText = Centered(tile.footFrame, 11, "textMuted", "medium")
+    tile.footText = Centered(tile.footFrame, UI.fontSize.caption, "textMuted", "medium")
     tile.footText:SetPoint("CENTER")
     tile.footText:SetJustifyV("MIDDLE")
     -- Under the mouse the tile lights up, like a clickable card in the book.
@@ -101,6 +97,7 @@ local function CreateTile(overview)
         self.hover:Hide()
         overview.model.onChoose(self.guid)
     end)
+    UI.OverflowTip(tile, tile.name)
     return tile
 end
 
@@ -119,7 +116,7 @@ local function FillTile(tile, person, rank)
     tile.footText:SetText(person.lastText)
     UI.Ink(tile.footText, person.together and "accent" or "textMuted")
     tile.whisper:SetShown(person.whisper and true or false)
-    tile.whisper.tip = L.ui_fellow_whisper
+    tile.whisper.tip = L.ui_action_whisper
     if not tile:IsMouseOver() then
         tile.hover:Hide()
     end
@@ -152,27 +149,24 @@ local function CreateRow(overview)
     row:SetHeight(ROW_H)
     row.hover = UI.Rect(row, "hover", { sublevel = 1 })
     row.hover:Hide()
-    row.line = UI.Line(row, "divider")
-    row.line:SetPoint("TOPLEFT", 12, 0)
-    row.line:SetPoint("TOPRIGHT", -12, 0)
+    row.line = UI.RowDivider(row)
     row.crest = UI.Crest(row, 38)
-    row.crest:SetPoint("LEFT", 14, 0)
-    row.name = UI.Text(row, 13, "text", "medium")
-    row.name:SetPoint("TOPLEFT", row.crest, "TOPRIGHT", 12, -2)
+    row.crest:SetPoint("LEFT", UI.space.card, 0)
+    row.name = UI.Text(row, UI.fontSize.player, "text", "medium")
     row.name:SetWordWrap(false)
-    row.sub = UI.Text(row, 11, "textMuted")
+    row.sub = UI.Text(row, UI.fontSize.caption, "textMuted")
     row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -4)
     row.sub:SetWordWrap(false)
     row.badge = UI.TierBadge(row)
-    row.time = UI.Text(row, 12, "textDim", "medium")
+    row.time = UI.Text(row, UI.fontSize.metadata, "textDim", "medium")
     row.time:SetJustifyV("MIDDLE")
-    row.last = UI.Text(row, 12, "textMuted")
+    row.last = UI.Text(row, UI.fontSize.metadata, "textMuted")
     row.last:SetJustifyV("MIDDLE")
     row.last:SetWordWrap(false)
     row.whisper = UI.IconButton(row, "chat", function(self)
         overview.model.onWhisper(self:GetParent().guid)
-    end, 28)
-    row.whisper:SetPoint("RIGHT", -10, 0)
+    end, UI.controlHeight)
+    row.whisper:SetPoint("RIGHT", -UI.space.card, 0)
     row:SetScript("OnEnter", function(self)
         self.hover:Fade(true)
     end)
@@ -182,6 +176,7 @@ local function CreateRow(overview)
     row:SetScript("OnClick", function(self)
         overview.model.onChoose(self.guid)
     end)
+    UI.OverflowTip(row, row.name, row.sub, row.last)
     return row
 end
 
@@ -205,12 +200,14 @@ local function FillRow(row, person, first)
     row.crest:SetProgress(person.progress)
     row.name:SetText(person.name)
     row.sub:SetText(person.realName and (person.realName .. "  ·  " .. person.levelClass) or person.levelClass)
+    local textHeight = row.name:GetStringHeight() + UI.space.text + row.sub:GetStringHeight()
+    row.name:SetPoint("TOPLEFT", row.crest, "RIGHT", UI.space.card, textHeight / 2)
     row.badge:SetTier(person.tier)
     row.time:SetText(person.timeText)
     row.last:SetText(person.lastShort)
     UI.Ink(row.last, person.together and "accent" or "textMuted")
     row.whisper:SetShown(person.whisper and true or false)
-    row.whisper.tip = L.ui_fellow_whisper
+    row.whisper.tip = L.ui_action_whisper
     row.line:SetShown(not first)
 end
 
@@ -268,21 +265,22 @@ local function CreatePersonCard(overview, parent, width)
     local inner = width - CARD_PAD * 2
     card.crest = UI.Crest(card, 88)
     card.crest:SetPoint("TOP", 0, -24)
-    card.name = Centered(card, 22, "text")
-    UI.SetDisplayFont(card.name, 22)
+    card.name = Centered(card, UI.fontSize.portraitName, "text")
+    UI.SetDisplayFont(card.name, UI.fontSize.portraitName)
     card.name:SetPoint("TOP", card.crest, "BOTTOM", 0, -12)
     card.name:SetWidth(inner)
     card.name:SetWordWrap(false)
-    card.sub = Centered(card, 12, "textMuted")
+    card.sub = Centered(card, UI.fontSize.metadata, "textMuted")
     card.sub:SetPoint("TOP", card.name, "BOTTOM", 0, -6)
     card.sub:SetWidth(inner)
     card.sub:SetWordWrap(false)
-    card.status = Centered(card, 12, "textMuted", "medium")
+    UI.OverflowTip(card, card.name, card.sub)
+    card.status = Centered(card, UI.fontSize.metadata, "textMuted", "medium")
     card.status:SetPoint("TOP", card.sub, "BOTTOM", 0, -6)
     -- The bond: where you stand, the next tier, and how much time is left.
     card.bond = UI.TierBar(card, inner)
     card.bond:SetPoint("TOP", card.status, "BOTTOM", 0, -SECTION_GAP)
-    card.remaining = Centered(card, 11, "textMuted")
+    card.remaining = Centered(card, UI.fontSize.caption, "textMuted")
     card.remaining:SetPoint("TOP", card.bond, "BOTTOM", 0, -8)
 
     -- Below it, the numbers in one sunken strip: the time takes half of it,
@@ -304,15 +302,15 @@ local function CreatePersonCard(overview, parent, width)
             line:SetPoint("TOPLEFT", 0, -8)
             line:SetPoint("BOTTOMLEFT", 0, 8)
         end
-        cell.label = Centered(cell, 11, "textMuted")
+        cell.label = Centered(cell, UI.fontSize.caption, "textMuted")
         cell.label:SetPoint("BOTTOM", 0, 10)
         if index == 1 then
-            cell.hours = UI.Text(cell, 20, "text", "semibold")
-            cell.hoursUnit = UI.Text(cell, 11, "textMuted")
-            cell.minutes = UI.Text(cell, 20, "text", "semibold")
-            cell.minutesUnit = UI.Text(cell, 11, "textMuted")
+            cell.hours = UI.Text(cell, UI.fontSize.statistic, "text", "medium")
+            cell.hoursUnit = UI.Text(cell, UI.fontSize.caption, "textMuted")
+            cell.minutes = UI.Text(cell, UI.fontSize.statistic, "text", "medium")
+            cell.minutesUnit = UI.Text(cell, UI.fontSize.caption, "textMuted")
         else
-            cell.value = Centered(cell, 20, "text", "semibold")
+            cell.value = Centered(cell, UI.fontSize.statistic, "text", "medium")
             cell.value:SetPoint("TOP", 0, -STRIP_TOP)
         end
         card.cells[index] = cell
@@ -320,12 +318,12 @@ local function CreatePersonCard(overview, parent, width)
     end
 
     -- When you met; when you were last together says the status below the name.
-    card.first = Centered(card, 12, "textDim")
+    card.first = Centered(card, UI.fontSize.body, "textDim")
     card.first:SetPoint("TOP", card.strip, "BOTTOM", 0, -SECTION_GAP)
     card.first:SetWidth(inner)
     card.first:SetSpacing(3)
     -- The player's level then, on a line of its own so the sentence above does not break.
-    card.firstLevel = Centered(card, 11, "textMuted")
+    card.firstLevel = Centered(card, UI.fontSize.caption, "textMuted")
     card.firstLevel:SetPoint("TOP", card.first, "BOTTOM", 0, -4)
 
     -- The buttons are icons in one row; the tooltip names them.
@@ -342,6 +340,7 @@ local function CreatePersonCard(overview, parent, width)
     card.forget = UI.Button(card, function()
         overview.actions.onForget(card.guid)
     end, "secondary", "trash")
+    card.forget:SetTone("danger")
     card.whisper:SetIconOnly(WHISPER_BUTTON, 18)
     for _, button in ipairs({ card.chronicle, card.alias, card.forget }) do
         button:SetIconOnly(ICON_BUTTON)
@@ -349,7 +348,7 @@ local function CreatePersonCard(overview, parent, width)
     return card
 end
 
-local BUTTON_GAP = 10
+local BUTTON_GAP = UI.space.action
 local BUTTON_MID = 36 -- the middle line of the card's buttons, above its foot
 
 -- The buttons that are shown, side by side on the middle line, from x on:
@@ -405,7 +404,7 @@ local function FillPersonCard(card, person)
     card.first:SetText(person.firstText or "")
     card.firstLevel:SetText(person.firstLevelText or "")
 
-    card.whisper:SetLabel(L.ui_fellow_whisper)
+    card.whisper:SetLabel(L.ui_action_whisper)
     card.alias:SetLabel(L.ui_fellow_alias)
     card.chronicle:SetLabel(L.ui_fellow_chronicle)
     card.forget:SetLabel(L.ui_fellow_forget)
@@ -423,27 +422,28 @@ function UI.FellowOverview(parent, cardParent, cardWidth)
     local overview = CreateFrame("Frame", nil, parent)
     overview.tiles, overview.rows = {}, {}
 
-    overview.closest = UI.Text(overview, 12, "textMuted", "medium")
+    overview.closest = UI.Text(overview, UI.fontSize.metadata, "listHeading", "medium")
     overview.closest:SetPoint("TOPLEFT", 2, -2)
 
-    overview.others = UI.Text(overview, 12, "textMuted", "medium")
+    overview.others = UI.Text(overview, UI.fontSize.metadata, "listHeading", "medium")
     overview.sort = CreateFrame("Button", nil, overview)
-    overview.sort:SetSize(210, 28)
+    overview.sort:SetSize(210, UI.controlHeight)
     overview.sortBox = UI.Dropdown(overview.sort)
+    overview.sortBox:TrackButton(overview.sort)
     overview.sortBox:SetAllPoints(overview.sort)
     overview.sort:SetScript("OnClick", function(self)
         local model = overview.model
-        UI.OpenMenu(self, model.sortValues, model.sort, model.onSort)
+        UI.OpenMenu(overview.sortBox, model.sortValues, model.sort, model.onSort)
     end)
 
-    overview.list = Card(overview)
+    overview.list = CreateFrame("Frame", nil, overview)
     overview.heads = {}
     for _, key in ipairs({ "name", "bond", "time", "last" }) do
-        local head = UI.Text(overview.list, 10, "textMuted", "semibold")
+        local head = UI.Text(overview.list, UI.fontSize.badge, "listHeading", "medium")
         head.key = key
         overview.heads[#overview.heads + 1] = head
     end
-    overview.more = UI.Text(overview.list, 12, "textMuted")
+    overview.more = UI.Text(overview.list, UI.fontSize.metadata, "textMuted")
 
     overview.card = CreatePersonCard(overview, cardParent, cardWidth)
     overview.card:Hide()
@@ -564,10 +564,9 @@ end
 ---------------------------------------------------------------------------
 
 local NEAR_ROW = 52
-local NEAR_TEXT_GAP = 4
-local NEAR_COLUMNS = { level = 0.45, place = 0.56, bond = 0.73 } -- share of the width
-local SECTION_SPACE = 22 -- between two sections
-local NEAR_FAINT = 0.6 -- a row of someone out of reach
+local NEAR_TEXT_GAP = UI.space.text
+local NEAR_LEVEL = 0.46 -- align the level across all rows
+local SECTION_SPACE = UI.space.section -- between two sections
 local NEAR_LOGO = 16 -- the logo before the whisper: who shares with Famulus
 local NEAR_LOGO_OFF = 0.35 -- the logo of someone who does not
 
@@ -578,28 +577,26 @@ local function CreateNearRow(list)
     row:SetHeight(NEAR_ROW)
     row.hover = UI.Rect(row, "hover", { sublevel = 1 })
     row.hover:Hide()
-    row.line = UI.Line(row, "divider")
-    row.line:SetPoint("TOPLEFT", 12, 0)
-    row.line:SetPoint("TOPRIGHT", -12, 0)
+    row.line = UI.RowDivider(row)
     row.crest = UI.Crest(row, 36)
-    row.crest:SetPoint("LEFT", 14, 0)
-    row.name = UI.Text(row, 13, "text", "medium")
+    row.crest:SetPoint("LEFT", UI.space.card, 0)
+    row.name = UI.Text(row, UI.fontSize.player, "text", "medium")
     row.name:SetWordWrap(false)
-    row.sub = UI.Text(row, 11, "textMuted")
+    row.sub = UI.Text(row, UI.fontSize.caption, "textMuted")
     row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -NEAR_TEXT_GAP)
-    row.sub:SetWordWrap(false)
-    row.level = UI.Text(row, 12, "textDim", "medium")
+    row.sub:SetMaxLines(2)
+    row.level = UI.Text(row, UI.fontSize.metadata, "textDim", "medium")
     row.level:SetJustifyV("MIDDLE")
-    row.diff = UI.Text(row, 11, "textMuted")
+    row.diff = UI.Text(row, UI.fontSize.caption, "textMuted")
     row.diff:SetPoint("LEFT", row.level, "RIGHT", 5, 0)
-    row.place = UI.Text(row, 12, "textMuted")
+    row.place = UI.Text(row, UI.fontSize.metadata, "textMuted")
     row.place:SetJustifyV("MIDDLE")
-    row.place:SetWordWrap(false)
+    row.place:SetMaxLines(2)
     row.badge = UI.TierBadge(row)
     row.whisper = UI.IconButton(row, "chat", function(self)
         list.model.onWhisper(self:GetParent().person)
-    end, 28)
-    row.whisper:SetPoint("RIGHT", -10, 0)
+    end, UI.controlHeight)
+    row.whisper:SetPoint("RIGHT", -UI.space.card, 0)
     -- A frame, not a texture: it explains itself under the mouse.
     row.famulus = CreateFrame("Frame", nil, row)
     row.famulus:SetSize(NEAR_LOGO, NEAR_LOGO)
@@ -618,17 +615,15 @@ local function CreateNearRow(list)
         if person and person.interest and not person.interest.lit then
             list.model.onInterest(person)
         end
-    end, 28)
-    row.interest:SetPoint("RIGHT", row.whisper, "LEFT", -6, 0)
+    end, UI.controlHeight)
+    row.interest:SetPoint("RIGHT", row.whisper, "LEFT", -UI.space.action, 0)
     row.interest:HookScript("OnLeave", function(self)
         if self.lit then
             UI.Tint(self.icon, "accent")
         end
     end)
     row:SetScript("OnEnter", function(self)
-        if self.person and self.person.guid then
-            self.hover:Fade(true)
-        end
+        self.hover:Fade(true)
     end)
     row:SetScript("OnLeave", function(self)
         self.hover:Fade(false)
@@ -639,16 +634,18 @@ local function CreateNearRow(list)
             list.model.onChoose(self.person)
         end
     end)
+    UI.OverflowTip(row, row.name, row.sub, row.place)
     return row
 end
 
 local function FillNearRow(row, person, first, width)
     row.person = person
     row:SetWidth(width)
-    row:SetAlpha(person.out and NEAR_FAINT or 1)
+    row:SetAlpha(person.out and UI.disabledAlpha or 1)
     row.crest:SetPerson(person.name, person.class)
     row.crest:SetProgress(person.progress or 0)
-    local textWidth = width * NEAR_COLUMNS.level - 72
+    local levelX = math.floor(width * NEAR_LEVEL)
+    local textWidth = levelX - row.crest:GetWidth() - 3 * UI.space.card
     row.name:SetWidth(textWidth)
     row.sub:SetWidth(textWidth)
     row.name:SetText(person.label or person.name)
@@ -677,20 +674,31 @@ local function FillNearRow(row, person, first, width)
     end
     row.level:SetText(person.level or "")
     row.level:ClearAllPoints()
-    row.level:SetPoint("LEFT", row, "LEFT", width * NEAR_COLUMNS.level, 0)
+    row.level:SetPoint("LEFT", row, "LEFT", levelX, 0)
     row.diff:SetText(person.diff or "")
     row.place:SetText(person.place or "")
     UI.Ink(row.place, person.here and "accent" or "textMuted")
-    row.place:SetWidth(width * (NEAR_COLUMNS.bond - NEAR_COLUMNS.place) - 10)
-    row.place:ClearAllPoints()
-    row.place:SetPoint("LEFT", row, "LEFT", width * NEAR_COLUMNS.place, 0)
+    -- Reserve only the controls that are visible. Localized badges size
+    -- themselves, so the zone can use all the remaining width.
+    local right = width - UI.space.card - row.whisper:GetWidth() - UI.space.action
+    if interest then
+        right = right - row.interest:GetWidth() - UI.space.action
+    elseif famulus then
+        right = right - NEAR_LOGO - UI.space.action
+    end
     row.badge:SetShown(person.tier ~= nil)
     if person.tier then
         row.badge:SetTier(person.tier)
         row.badge:ClearAllPoints()
-        row.badge:SetPoint("LEFT", row, "LEFT", width * NEAR_COLUMNS.bond, 0)
+        row.badge:SetPoint("RIGHT", row, "LEFT", right, 0)
+        right = right - row.badge:GetWidth() - UI.space.action
     end
-    row.whisper.tip = L.ui_near_whisper
+    local placeX = levelX + math.max(56, math.ceil(UI.TextWidth(row.level) + UI.TextWidth(row.diff)) + 15)
+    row.place:SetWidth(math.max(1, right - placeX))
+    row.place:ClearAllPoints()
+    row.place:SetPoint("LEFT", row, "LEFT", placeX, 0)
+    row:SetHeight(math.max(NEAR_ROW, textHeight + 10, row.place:GetStringHeight() + 10))
+    row.whisper.tip = L.ui_action_whisper
     row.line:SetShown(not first)
     if not row:IsMouseOver() then
         row.hover:Hide()
@@ -704,7 +712,7 @@ end
 -- whisper. The logo stands in the top corner.
 local NEAR_TILE_H = 246
 local NEAR_FOOT = 48
-local NEAR_BUTTON, NEAR_BUTTON_GAP = 30, 8
+local NEAR_BUTTON, NEAR_BUTTON_GAP = 30, UI.space.action
 local NEAR_TILES = 3 -- tiles in a line
 
 local function CreateNearTile(list)
@@ -742,15 +750,15 @@ local function CreateNearTile(list)
     tile.famulus:SetScript("OnLeave", UI.HideTip)
     tile.crest = UI.Crest(tile, 56)
     tile.crest:SetPoint("TOP", 0, -18)
-    tile.name = Centered(tile, 15, "text", "medium")
+    tile.name = Centered(tile, UI.fontSize.featuredTitle, "text", "medium")
     tile.name:SetPoint("TOP", tile.crest, "BOTTOM", 0, -10)
     tile.name:SetWordWrap(false)
-    tile.sub = Centered(tile, 11, "textMuted")
+    tile.sub = Centered(tile, UI.fontSize.caption, "textMuted")
     tile.sub:SetPoint("TOP", tile.name, "BOTTOM", 0, -5)
     tile.sub:SetWordWrap(false)
     tile.badge = UI.TierBadge(tile)
-    tile.level = Centered(tile, 12, "textDim", "medium")
-    tile.place = Centered(tile, 11, "textMuted", "medium")
+    tile.level = Centered(tile, UI.fontSize.metadata, "textDim", "medium")
+    tile.place = Centered(tile, UI.fontSize.caption, "textMuted", "medium")
     tile.place:SetPoint("TOP", tile.level, "BOTTOM", 0, -4)
     tile.place:SetWordWrap(false)
     tile.hover = UI.Rect(tile, "hover", { inset = 4, sublevel = 2 })
@@ -769,13 +777,14 @@ local function CreateNearTile(list)
             list.model.onChoose(self.person)
         end
     end)
+    UI.OverflowTip(tile, tile.name, tile.sub, tile.place)
     return tile
 end
 
 local function FillNearTile(tile, person, width)
     tile.person = person
     tile:SetWidth(width)
-    tile:SetAlpha(person.out and NEAR_FAINT or 1)
+    tile:SetAlpha(person.out and UI.disabledAlpha or 1)
     for _, text in ipairs({ tile.name, tile.sub, tile.level, tile.place }) do
         text:SetWidth(width - 24)
     end
@@ -813,7 +822,7 @@ local function FillNearTile(tile, person, width)
         tile.famulus.logo:SetDesaturated(famulus.off == true)
         tile.famulus.logo:SetAlpha(famulus.off and NEAR_LOGO_OFF or 1)
     end
-    tile.whisper.tip = L.ui_near_whisper
+    tile.whisper.tip = L.ui_action_whisper
     -- The shown buttons as one group in the foot's middle.
     local half = interest and (NEAR_BUTTON + NEAR_BUTTON_GAP) / 2 or 0
     tile.interest:ClearAllPoints()
@@ -836,9 +845,9 @@ function UI.NearbyList(parent)
             if list.model and list.model.onView and list.model.view ~= view then
                 list.model.onView(view)
             end
-        end, 26)
+        end, UI.controlHeight)
         button:SetFrameLevel(list:GetFrameLevel() + 3)
-        button:SetPoint("TOPRIGHT", list, "TOPRIGHT", -(2 - index) * 30, 0) -- not above: the scroll frame clips the top edge
+        button:SetPoint("TOPRIGHT", list, "TOPRIGHT", -(2 - index) * (UI.controlHeight + UI.space.action), 0) -- not above: the scroll frame clips the top edge
         button.view = view
         button:HookScript("OnLeave", function(self)
             if self.lit then
@@ -865,18 +874,23 @@ function UI.NearbyList(parent)
             local part = self.sections[index]
             if not part then
                 part = {}
-                part.title = UI.Text(self, 12, "textMuted", "medium")
-                part.card = Card(self)
+                part.title = UI.Text(self, UI.fontSize.cardTitle, "listHeading", "medium")
+                part.card = CreateFrame("Frame", nil, self)
                 part.card:SetFrameLevel(self:GetFrameLevel() + 1)
                 part.card:EnableMouse(false)
-                part.more = UI.Text(part.card, 12, "textMuted")
+                part.more = UI.Text(part.card, UI.fontSize.metadata, "textMuted")
                 self.sections[index] = part
             end
             part.title:SetText(section.note and (section.title .. "  ·  " .. section.note) or section.title)
             part.title:ClearAllPoints()
-            part.title:SetPoint("TOPLEFT", self, "TOPLEFT", 2, -y)
+            local views = index == 1 and model.onView
+            local reserved = views and 2 * (UI.controlHeight + UI.space.action) or 0
+            part.title:SetWidth(width - reserved)
+            local textHeight = part.title:GetStringHeight()
+            local band = views and math.max(textHeight, UI.controlHeight) or textHeight
+            part.title:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y - (band - textHeight) / 2)
             part.title:Show()
-            y = y + TITLE_H
+            y = y + band + UI.space.action
             if tiles then
                 -- Tiles stand on the content's ground, three in a line.
                 part.card:Hide()
@@ -914,7 +928,7 @@ function UI.NearbyList(parent)
                     row:ClearAllPoints()
                     row:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -(y + rowY))
                     row:Show()
-                    rowY = rowY + NEAR_ROW
+                    rowY = rowY + row:GetHeight()
                 end
                 part.more:SetShown(section.more ~= nil)
                 if section.more then
@@ -982,18 +996,20 @@ local function LayPeople(part, people, width)
             UI.Card(plate, "field", "fieldBorder")
             plate.disc = UI.Icon(plate, "circle", PERSON_ICON, "chip")
             plate.disc:SetPoint("LEFT", 3, 0)
-            plate.initial = UI.Text(plate, 9, "textDim", "semibold")
+            plate.initial = UI.Text(plate, UI.fontSize.initial, "textDim", "medium")
             plate.initial:SetPoint("CENTER", plate.disc, "CENTER")
             plate.initial:SetJustifyH("CENTER")
             plate.initial:SetJustifyV("MIDDLE")
             plate.class = UI.ClassIcon(plate, PERSON_ICON)
             plate.class:SetPoint("CENTER", plate.disc, "CENTER")
-            plate.name = UI.Text(plate, 11, "textDim", "medium")
+            plate.name = UI.Text(plate, UI.fontSize.caption, "textDim", "medium")
             plate.name:SetPoint("LEFT", plate.disc, "RIGHT", 5, 0)
             plate.name:SetWordWrap(false)
-            plate.note = UI.Text(plate, 11, "textMuted")
+            plate.note = UI.Text(plate, UI.fontSize.caption, "textMuted")
             plate.note:SetPoint("LEFT", plate.name, "RIGHT", 5, 0)
             plate.note:SetWordWrap(false)
+            plate:EnableMouseMotion(true)
+            UI.OverflowTip(plate, plate.name, plate.note)
             part.people[index] = plate
         end
         local classShown = UI.SetClass(plate.class, each.class)
@@ -1027,9 +1043,9 @@ end
 
 local function BuildCard(part)
     UI.BookPicture(part)
-    part.title = UI.Text(part, 13, "text", "medium")
+    part.title = UI.Text(part, UI.fontSize.cardTitle, "text", "medium")
     part.title:SetSpacing(1)
-    part.detail = UI.Text(part, 12, "textMuted")
+    part.detail = UI.Text(part, UI.fontSize.metadata, "textMuted")
     part.detail:SetSpacing(2)
     part.detail:SetPoint("TOPLEFT", part.title, "BOTTOMLEFT", 0, -4)
     part.people = {}
@@ -1045,9 +1061,11 @@ local function BuildCard(part)
     footLine:SetPoint("TOPRIGHT", -pixel, 0)
     part.footIcon = UI.Icon(foot, "people", 13, "accent")
     part.footIcon:SetPoint("LEFT", foot, "LEFT", 12, 0)
-    part.footText = UI.Text(foot, 11, "accent2", "medium")
+    part.footText = UI.Text(foot, UI.fontSize.caption, "accent2", "medium")
     part.footText:SetPoint("LEFT", part.footIcon, "RIGHT", 7, 0)
     part.footText:SetWordWrap(false)
+    foot:EnableMouseMotion(true)
+    UI.OverflowTip(foot, part.footText)
 end
 
 function UI.FellowCard(part, story, width)
@@ -1080,7 +1098,7 @@ function UI.FellowCard(part, story, width)
     -- them the people.
     part.title:SetWidth(textWidth)
     part.title:SetText(story.title or "")
-    UI.SetFont(part.title, big and 15 or 13, big and "semibold" or "medium")
+    UI.SetFont(part.title, big and UI.fontSize.featuredTitle or UI.fontSize.cardTitle, "medium")
     UI.Ink(part.title, look.title or "text")
     local textHeight = part.title:GetStringHeight()
     local detail = story.detail
@@ -1134,10 +1152,10 @@ local HEAD_LINE_GAP = 8
 function UI.GroupHead(part, chapter, width)
     if not part.again then
         part.people = {}
-        part.note = UI.Text(part, 12, "textDim")
+        part.note = UI.Text(part, UI.fontSize.body, "textDim")
         part.note:SetSpacing(2)
         part.note:SetJustifyH("CENTER")
-        part.again = UI.Text(part, 11, "accent2", "medium")
+        part.again = UI.Text(part, UI.fontSize.caption, "accent2", "medium")
         part.again:SetJustifyH("CENTER")
     end
     local y = 0

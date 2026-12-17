@@ -7,14 +7,13 @@ local Previews = UI.Previews
 local SCENES = Previews.scenes
 local Shared = Previews.Shared
 
--- A short list on a card: per row a class icon or a small picture, a name,
+-- A short list: per row a class icon or a small picture, a name,
 -- a plate and, at the right, a word; a row can be struck out.
 local LIST_W, LIST_ROW = 400, 34
 
 local function List(scene, count)
     local list = CreateFrame("Frame", nil, scene)
     list:SetWidth(LIST_W)
-    UI.Card(list, "card", "cardBorder")
     list.rows = {}
     for index = 1, count do
         local row = CreateFrame("Frame", nil, list)
@@ -30,13 +29,13 @@ local function List(scene, count)
         row.class:SetPoint("LEFT", 14, 0)
         row.glyph = UI.Icon(row, "flag", 16, "textMuted")
         row.glyph:SetPoint("LEFT", 16, 0)
-        row.name = UI.Text(row, 12, "text", "medium")
+        row.name = UI.Text(row, UI.fontSize.player, "text", "medium")
         row.name:SetPoint("LEFT", 44, 0)
         row.name:SetJustifyV("MIDDLE")
         row.name:SetWordWrap(false)
         row.pill = UI.Pill(row)
         row.pill:SetPoint("LEFT", row.name, "RIGHT", 10, 0)
-        row.note = UI.Text(row, 11, "textMuted")
+        row.note = UI.Text(row, UI.fontSize.caption, "textMuted")
         row.note:SetPoint("RIGHT", -14, 0)
         row.note:SetJustifyH("RIGHT")
         row.note:SetJustifyV("MIDDLE")
@@ -73,6 +72,21 @@ local function List(scene, count)
     end
     return list
 end
+
+SCENES.exchange = {
+    Build = function(scene)
+        Shared.Ground(scene)
+        scene.list = List(scene, 2)
+    end,
+    Fill = function(scene)
+        local a, b = ns.FellowService.SamplePerson(1), ns.FellowService.SamplePerson(2)
+        scene.list:Set({
+            { class = a.class, name = a.name, pill = L.ui_exchange_want, note = L.ui_exchange_wool },
+            { class = b.class, name = b.name, pill = L.ui_exchange_offer, note = L.ui_exchange_wool },
+        })
+        Shared.Fit(scene, scene.list, LIST_W, scene.list:GetHeight())
+    end,
+}
 
 -- Remember fellows: the closest fellows' tiles, as in the
 -- overview. Pointed at "raids": which groups count; at "friendsOnly":
@@ -187,9 +201,60 @@ SCENES.nearby = {
     end,
 }
 
--- Readiness: its two cards on the feed's place, made by the live feed
--- (LiveFeed.lua): a friend's readiness with the button to come along, and
--- someone who would come along with the player's.
+-- Setup and news share local plans. Interest on a sample never calls Sharing.
+SCENES.setupPlans = {
+    Build = function(scene)
+        Shared.Ground(scene)
+        scene.cards = {}
+        for i = 1, 2 do
+            local card = Shared.Panel(scene, "board", "boardBorder")
+            scene.cards[i] = card
+            card:SetSize(264, 242)
+            card:SetPoint("CENTER", i == 1 and -139 or 139, 0)
+            UI.CampfireHeader(card)
+            card.crest = UI.Crest(card, UI.iconSize.boardCrest)
+            card.crest:SetPoint("TOPLEFT", 12, -12)
+            UI.FitCampfireHeader(card, card.crest, 40)
+            local function Text(x, y, width, token, size)
+                local text = UI.Text(card, size or UI.fontSize.body, token, "medium")
+                text:SetPoint("TOPLEFT", x, -y)
+                text:SetWidth(width)
+                return text
+            end
+            card.name = Text(64, 15, 188, "text", UI.fontSize.featuredTitle)
+            card.activity = Text(64, 38, 188, "textDim")
+            card.common = Text(14, 80, 236, "accent")
+            card.first = Text(14, 109, 236, "text")
+            card.second = Text(14, 145, 236, "text")
+            card.action = UI.Chip(card, function(self)
+                self:Set(L.ui_ready_interest, self.on and "wave" or "check", not self.on)
+            end)
+            card.action:SetWidth(236)
+            card.action:SetPoint("BOTTOMLEFT", 14, 14)
+        end
+    end,
+    Fill = function(scene)
+        local samples = ns.FellowService.DEMO_QUESTS
+        local titles = samples[ns:GetLocaleCode()] or samples.enUS
+        for i, card in ipairs(scene.cards) do
+            local person = ns.FellowService.SamplePerson(i)
+            local kind = i == 2 and "dungeon" or "quest"
+            card.crest:SetPerson(person.name, person.class)
+            card.name:SetText(person.name)
+            UI.Ink(card.name, "class" .. person.class)
+            local inset = UI.ReadinessRoleStrip(card, kind == "dungeon" and "td" or nil)
+            if inset > 0 then card.roleStrip:SetPoint("TOPRIGHT", -12, -36) end
+            card.activity:SetWidth(188 - inset)
+            card.activity:SetText(L["ui_ready_kind_" .. kind])
+            card.common:SetText(L.ui_ready_common .. " (2)")
+            card.first:SetText(titles[kind][1])
+            card.second:SetText(titles[kind][2])
+            card.action:Set(L.ui_ready_interest, card.action.on and "check" or "wave", card.action.on)
+        end
+    end,
+}
+
+-- The two live feed cards for Readiness settings.
 SCENES.readiness = {
     Build = Shared.FeedCards,
 

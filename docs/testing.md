@@ -4,7 +4,182 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+## 1.0.0 final QA (2026-12-17)
+
+- `tests/clients.lua` runs independent German and French mock clients with
+  separate globals, clocks and saved data. It delivers their actual
+  `FamulusTrade` guild packets to each other. A tailoring request matches
+  stock, stops matching on learning the pattern, survives a recipient
+  reload, matches an explicit request again and disappears on withdrawal.
+  The owner deferred the two-player in-game test until after release.
+  Use two 1.0.0 clients for Exchange. A 0.8.0 peer can only check the
+  older shared functions. Neither live channel delivery nor live event
+  timing is simulated by the transport.
+- Demo checks include the profile preview, character identity, level and
+  zone, Battle.net event subscriptions, Guildy refreshes and closing the
+  window directly from Readiness. The mock does not propagate parent
+  hides to children. Closing the window explicitly hides the grid.
+- A local package simulation used a release TOC and omitted the five
+  developer notes. The extracted archive loaded all 101 Lua files in the
+  mock. For each offered language the test opened all five areas using
+  both fonts and five modern accents, once in demo mode and once with
+  retained sharing opt-outs from data version 8. After closing, no active
+  timers, visible update handlers or outgoing messages remained. The
+  GitHub packager and the live WoW client are separate checks.
+- A local LuaJIT run of the board model with 1,000 posts, two distinct
+  requests per post and 100 measured passes after 25 warm-ups took
+  0.58 ms median and 1.26 ms at the 95th percentile. This measures the
+  model with mock item APIs only. It excludes drawing and client frame time.
+
+## Isolated demo mode
+
+Use `/fam demo` to arm the next UI load for the current character. Repeat
+before reloading to cancel. Run `/reload`, then `/fam`. The chat confirms
+the mode. The next reload or logout discards the session. A pending request
+also works on the next login of that character if you log out instead.
+
+Only the one-shot flag lives in the saved character table. Both active
+stores are temporary. Language, accent, font and window scale start with
+the active profile's values. Switching languages refreshes localized samples.
+All five areas have sample content. Live tracking and sharing are paused,
+including real progress during the demo. In-game item and dungeon names
+still depend on client language. Other addons and the game UI are unaffected.
+
+The mock checks isolation across three loads in `tests/demo.lua`. In game,
+check all five areas, change an alias, edit an offer, switch languages,
+then reload and verify that the original profile returns. The older
+feature-specific sample commands still act on the currently active stores.
+
+## Final 1.0.0 exchange review (mock, 2026-12-17)
+
+Regression checks cover a delayed first roster, replay after removal and
+relisting, incompatible catalogs, expiry, an edit during a delayed reply,
+training changes and targeted recipe events. With 1,000 distinct records
+and 40 carried plans, a board pass reads server time once and validates 1,000
+records. A second matching query reuses all 40,000 per-item checks. Replacing
+one record recomputes 40 checks. Inventory changes invalidate the stock cache.
+Twenty rank changes alone cause no spell book reads. In a separate mock run
+20 greetings spaced 2.2 seconds apart produced 24 messages instead of 60
+for a single requested profession, including the trailing response. These
+are call counts, not frame timings. Verify the login sequence with two
+clients, including a new recipe learned with an active request.
+
+## Exchange board styling (7.6.4)
+
+The mock checks marker width, neutral item names, backpack hover and reset,
+mixed-card hairlines after filtering, theme changes and legend fit across
+fonts and locales. In the client compare the unfiltered demo and a search
+for Iron Bar. Check marker clarity in each scheme, a coloured quality tooltip,
+and the backpack when a row also has an arrow and magnifier.
+
+## Recipe synchronization (7.6.2)
+
+The mock checks requested professions only, event bursts, throttling, lockdown,
+empty updates, replay, expiry, malformed messages, all 356 Leatherworking
+positions and a guild change. In Forever use two guildmates outside demo mode.
+Save one category, learn a plan and withdraw the category. After each step
+reload the receiving client to inspect its character exchange post. Check the
+knowledge revision and mask, then removal. Repeat with different locales.
+For 7.6.3 compare two members requesting the same profession. If one
+knows a plan, check the bag tooltip, arrows, both filters, sidebar count,
+bag and bank breakdown. Add that same plan as an exact request to restore
+the match. The mock also covers expiration, uncatalogued plans, mixed
+chips on one row and per-member counts. Verify wrapping in the game with
+both fonts and translated labels.
+
+## Exchange recipe requests (7.5.2)
+
+Mock coverage includes category-only posts, mixed item and category snapshots,
+invalid packets, partial throttling, duplicate tooltip matches, secret metadata,
+stock totals and reuse across searches. In Forever verify a smith can select
+plans while Mining offers no recipe request. Save, reopen and remove the last
+category. Test item 2881 with a second guildmate, both filters, both directions
+of the arrows, bag and personal bank totals before and after a bank visit,
+and the same character requesting both the plan and the category. Check long
+labels with both fonts, each language and the available colour schemes.
+
+## Recipe feasibility probe (2026-12-17)
+
+Run `/fam test recipes` with the profession window closed, then again with
+the character's own profession open, unfiltered and fully populated. Repeat for
+another profession if available (especially Enchanting). A further run after
+the item cache warms can distinguish a cold miss. Use `/reload` once at the end.
+Read the last six lines under `FamulusDB.recipeProbes` with
+`tools/read_selftest.lua`. No developer mode, bag scan, unlearning or guild
+partner required. This command is separate from the automatic self-test.
+Only fixed probe IDs, client details, flags and counts are retained.
+
+Phase 7.6.1 adds a player spell book check. Run the command on the same
+character before and after opening Blacksmithing. Compare book164 and
+the markers for 5578 (Silvered Bronze Breastplate) and 251336 (Sterling
+Silver Leggings). For Cooking compare book185 and 17200 (Gingerbread
+Cookie). A known positive should end in /+ on both runs. If a known recipe
+fails this check, investigate before using this signal to hide requests.
+The 7.5.1 observations below predate these probes.
+
+**7.6.1 live check, Forever 71427, deDE, 2026-12-17.** Both runs reported
+6/289/0 for Blacksmithing and 2/107/0 for Cooking with zero probe errors.
+The player spell book confirmed 5578 and 17200 both times, even though
+the profession list changed from 18 to 508 entries. The original diagnostic
+sample checked 10424 (Silvered Bronze Leggings) instead of 251336. The
+catalog already mapped 251336 to 1252233. The corrected sample has not yet
+been checked in game. Equal counts do not prove identical item sets.
+
+- book<skill> records positive item count / mapped items checked / unreadable
+  calls, once per supported trained skill. The last field includes failures
+  and protected values. The chat summary adds up these counts. This check
+  uses the catalog for those professions, independently of the 64-row samples.
+
+- `frames`: trade, craft, professions. `api`: instant item info, item spell,
+  all recipe IDs, recipe info, trade recipe link, craft recipe link (+ present).
+- `trade` and `craft`: total rows / rows sampled / numeric recipe links /
+  links confirmed learned by the modern API. `modern`: total IDs / sampled /
+  explicitly learned / explicitly unlearned. Each source is capped at 64.
+- For each fixed sample: item ID = class / subclass (+ expected pair) /
+  item-use spell (+ matches candidate) / learned flag for the candidate
+  (+ true, - false, ? unavailable). A star indicates the character has
+  the corresponding skill line. The final field is the player spell book
+  result (+ confirmed, ? unknown). A question mark never proves missing knowledge.
+  `errors` counts failed protected calls. No raw links or exception text are saved.
+- The mock tests missing APIs, secret values, exceptions, different spell IDs,
+  bounded reads, history size and absence of frames, events or sends.
+- **Client observation, Forever 1.60.1.71427 (deDE/deDE, 2026-12-17).**
+  Two snapshots, profession frames closed and ProfessionsFrame shown, both
+  with zero call errors. All nine samples returned class 9 and the expected
+  subclass in both runs. GetItemSpell returned no usable ID in the first
+  run and the same 402265 for all nine in the second. It cannot identify
+  the taught spell for these items. No causal link to opening the frame
+  is established. GetAllRecipeIDs returned 508 IDs in both snapshots.
+  Of the first 64, GetRecipeInfo reported 10 learned and 54 unlearned.
+  The probe recorded no active profession ID, so this is not a per-skill
+  total or proof that a cold login has complete data. All nine candidate
+  spells reported false, including those outside the player's professions.
+  Both legacy recipe link functions were absent. Skill flags included
+  164 and 185 despite the player reporting Mining and Blacksmithing.
+  Mining has no probe row. Verify secondary skills and ranks before using
+  the flags to offer requests. No character names or item lists needed.
+
 ## Tests against the mock
+
+- **1.0.0 pre-release review (mock only).** Test a guild change with a delayed
+  roster, an ignored contact with queued whispers, interest in a plan that
+  ends before dispatch and disabling Readiness during that wait. Switching
+  profiles preserves a plan and avoids withdrawing a guild post when the
+  respective feature stays enabled. A disabled destination still ends the
+  plan and attempts to withdraw the post. Verify these transitions with two
+  clients in game, including one running 0.8.0 for the shared protocol.
+
+- **UI regression checks (2026-12-16)**. After visiting each sidebar page,
+  repeating the route and changing exchange filters across all five schemes
+  must allocate no new mock widgets (including textures, font strings and
+  animation groups). The demo checks both font families and all offered
+  locales. A burst of 25 bag events must produce one board layout and one
+  bank-inclusive query for Silk Cloth. A 1,000-member roster with one status
+  change must reuse 999 exchange records. A separate 1,000-post model with
+  two distinct requests checks inventory call counts without drawing 1,000
+  cards. These measure work counts, not client frame times or heap size.
+  In game, check rapid page changes, Alt+Z, loading strips, Escape with
+  unsaved changes and bank updates while the board is filtered.
 
 - `luajit tests/run.lua` loads the addon against a simulated client API (`tests/wowmock.lua`)
   and checks every feature, the window and the translations. Must be green before every commit.
@@ -154,7 +329,7 @@ the index there says which file it is in.
   in `docs/window.md`. In game: `/run FamulusDB.news.read = nil`, then `/fam news` and its button
   "View"; open: how the pictures look there, whether a row's click and "Got it" behave.
 - **Welcome page (2026-11-26, checked against the mock only, not yet in game):** see "Welcome
-  page" in `docs/window.md`. To see it again in game: "About" › "Show welcome page"; as a new
+  page" in `docs/window.md`. To see it again in game: "About" › "Start setup"; as a new
   player would, with `/run FamulusDB.welcome = nil` and the four main features off.
 - **New window (2026-11-18, checked against the mock only, not yet in game):** see "The
   window" below. The Inter fonts load (see "Font"). Open in game: whether rounded corners, shadows and hairlines look clean, switching

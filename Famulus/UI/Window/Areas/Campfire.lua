@@ -8,7 +8,6 @@ local O = UI.Options
 local Sessions = UI.BookSessions
 local CONTENT_W, layouts, selectedTabs, CategoryTab = O.CONTENT_W, O.layouts, O.selectedTabs, O.CategoryTab
 local fellowSort = "last" -- order of the fellows' list: "last" or "time"
-local tidyToken = 0
 
 ---------------------------------------------------------------------------
 -- Fellows: the players the player was in a group with. Two tabs
@@ -23,7 +22,7 @@ local FELLOW_BOOK_W = CONTENT_W - FELLOW_CARD_W - FELLOW_GAP
 local FELLOW_ACTIONS -- the card's buttons, see below
 
 local FELLOW_EMPTY_ITEM = {
-    kind = "info",
+    kind = "info", statusIcon = "fire", settings = "campfire", setting = "rememberFellows",
     label = function()
         return L.ui_fellow_empty
     end,
@@ -106,6 +105,21 @@ local function FellowDesc(guid, person)
     return table.concat(parts, "  ·  ")
 end
 
+local function Forget(guid)
+    local person = ns.FellowService.Person(guid)
+    if not person then return end
+    UI.Confirm("ui_forget_title", function()
+        return L.ui_forget_history:format(person.name)
+    end, "ui_fellow_forget", function()
+        if ns.FellowService.Person(guid) ~= person then return end
+        local name = ns.FellowService.Forget(guid)
+        if name then
+            ns:Notify(L.msg_fellow_forgotten:format(name))
+            UI.Feedback("success", "ui_feedback_forgotten")
+        end
+    end)
+end
+
 local function FellowItem(guid, person)
     return {
         kind = "fellow",
@@ -113,10 +127,7 @@ local function FellowItem(guid, person)
             ns:EditAlias(person.name)
         end,
         remove = function()
-            local name = ns.FellowService.Forget(guid)
-            if name then
-                ns:Notify(L.msg_fellow_forgotten:format(name))
-            end
+            Forget(guid)
         end,
         label = function()
             return ns.AliasService.Get(person.name) or person.name
@@ -344,14 +355,16 @@ local function ShowChronicleOf(who)
 end
 
 local function ShowStoryOf(guid)
-    local tab = O.currentPage == "campfire" and O.CurrentTab().id
+    local tab = O.CurrentTab().id
     if tab == "readiness" or tab == "nearby" then
         -- Keep the filter and any unfinished plan while reading the story.
         local grid = tab == "readiness" and O.window.readyGrid
         O.storyReturn = {
-            tab = tab, scroll = O.window.scroll:GetVerticalScroll(),
+            page = O.currentPage, tab = tab, scroll = O.window.scroll:GetVerticalScroll(),
+            campfireTab = selectedTabs.campfire,
             guid = guid, offset = grid and grid.offsets[guid],
         }
+        O.currentPage = "campfire"
     else
         O.SelectPage("campfire")
     end
@@ -382,12 +395,7 @@ FELLOW_ACTIONS = {
             ns.ChatService.Whisper(person.name)
         end
     end,
-    onForget = function(guid)
-        local name = ns.FellowService.Forget(guid)
-        if name then
-            ns:Notify(L.msg_fellow_forgotten:format(name))
-        end
-    end,
+    onForget = Forget,
 }
 
 -- The overview's model: the three with the most time together, everyone
@@ -468,28 +476,7 @@ end
 -- or no longer, goes in one go. The row names them; like reset, the button
 -- asks first.
 local TIDY_NAMES = 5 -- names the row lists; the others it counts
-local tidyShown -- the GUIDs the row counted when its button was armed
-
--- shown: the outsiders the row counts right now.
-local function TidyClicked(shown)
-    if not O.tidyArmed then
-        tidyShown = {}
-        for _, each in ipairs(shown) do
-            tidyShown[each.guid] = true
-        end
-        O.tidyArmed = true
-        tidyToken = tidyToken + 1
-        local token = tidyToken
-        C_Timer.After(4, function()
-            if token == tidyToken and O.tidyArmed then
-                O.tidyArmed = false
-                O.RefreshState(false)
-            end
-        end)
-        O.RefreshState(false)
-        return
-    end
-    O.tidyArmed = false
+local function Tidy(tidyShown)
     -- A fresh look: the list on screen may be a while old. If a list has
     -- gone missing since (Battle.net lost, say), nobody goes, and the row
     -- says what it waits for. Otherwise only who was counted when asking
@@ -497,12 +484,16 @@ local function TidyClicked(shown)
     -- count.
     local check, ready = ns.SocialService.Circle()
     if not ready then
+        UI.Feedback("warning", "ui_state_unavailable")
         O.Render()
         return
     end
-    local removed = ns.FellowService.RemoveOutsiders(check, tidyShown or {})
+    local removed = ns.FellowService.RemoveOutsiders(check, tidyShown)
     if removed > 0 then
         ns:Notify(ns.Plural("msg_fellow_tidied", removed):format(removed))
+        UI.Feedback("success", "msg_fellow_tidied", removed)
+    else
+        UI.Feedback("info", "ui_feedback_unchanged")
     end
     O.RefreshState(false)
 end
@@ -527,11 +518,17 @@ local function TidyItem()
         end
         return outsiders
     end
-    return {
+    local item
+    item = {
         kind = "action",
         id = "tidy",
         icon = "trash",
         preview = "tidy",
+        summaryKey = "ui_fellow_tidy_short",
+        waiting = function()
+            Look()
+            if not ready and waiting ~= "battlenet" then return waiting end
+        end,
         label = function()
             return L.ui_fellow_tidy
         end,
@@ -556,24 +553,23 @@ local function TidyItem()
         end,
         -- The search looks for the deed, not for the names it lists.
         find = function()
-            return L.ui_fellow_tidy .. " " .. L.ui_fellow_tidy_title .. " " .. L.ui_fellow_tidy_button
+            return L.ui_fellow_tidy .. " " .. L.ui_fellow_tidy_title .. " " .. L.ui_action_remove
         end,
         button = function()
-            return L.ui_fellow_tidy_button
-        end,
-        confirm = function()
-            return L.ui_fellow_tidy_confirm
-        end,
-        armed = function()
-            return O.tidyArmed
+            return L.ui_action_remove
         end,
         usable = function()
             return #Look() > 0
         end,
         click = function()
-            TidyClicked(Look())
+            local shown = {}
+            for _, each in ipairs(Look()) do shown[each.guid] = true end
+            UI.Confirm("ui_fellow_tidy_confirm", item.desc, "ui_action_remove", function()
+                Tidy(shown)
+            end)
         end,
     }
+    return item
 end
 
 function layouts.campfire()
@@ -590,12 +586,7 @@ function layouts.campfire()
         blocks[#blocks + 1] = { title = L.ui_fellow_tidy_title, items = { TidyItem() } }
         return blocks
     end
-    return {
-        -- Who is online first, then who is up for something, then who you played with.
-        O.NearbyTab(),
-        O.ReadinessTab(),
-        FellowsTab(),
-    }, record
+    return { O.NearbyTab(), FellowsTab() }, record
 end
 
 -- Draws a fellow's story (their card at the left of the content,

@@ -51,7 +51,7 @@ local SMALL_MOON = { x = 58, y = 32, r = 5 } -- x from the left edge
 -- moons, a large one lit from the top left in a wide glow and a small blue
 -- one.
 function Shared.World(scene, width, height)
-    local sky = UI.Rect(scene, "skyTop")
+    local sky = UI.Card(scene, "skyTop", "previewEdge").fill
     sky:SetGradient("VERTICAL", "skyTop", "skyLow")
 
     local random = Random(STAR_SEED)
@@ -92,7 +92,7 @@ end
 -- The window's own ground, for scenes of the window: a little darker
 -- towards the bottom, with its hairline.
 function Shared.Ground(scene)
-    local ground = UI.Card(scene, "window", "cardBorder")
+    local ground = UI.Card(scene, "window", "previewEdge")
     ground.fill:SetGradient("VERTICAL", "window", "sidebar")
 end
 
@@ -113,7 +113,7 @@ function Shared.Caption(scene)
     caption:SetHeight(22)
     caption:SetFrameLevel(scene:GetFrameLevel() + 6)
     caption.ground = UI.Rect(caption, "sceneCaption")
-    caption.text = UI.Text(caption, 11, "textDim", "medium")
+    caption.text = UI.Text(caption, UI.fontSize.caption, "textDim", "medium")
     caption.text:SetPoint("CENTER")
     caption.text:SetJustifyV("MIDDLE")
     caption.text:SetWordWrap(false)
@@ -283,13 +283,14 @@ end
 -- it rests, as one kept past its time does.
 function Shared.LayFeed(scene, stories, faint, caption, rest)
     local seconds = Shared.FeedSeconds()
-    local widest, y = 0, FEED_TOP
+    local widest, stack = 0, 0
     for index, card in ipairs(scene.cards) do
         local story = stories[index]
         card:SetShown(story ~= nil)
         if story then
             UI.Feed.Fill(card, story, index > 1)
             widest = math.max(widest, card:GetWidth())
+            stack = stack + card:GetHeight() + FEED_GAP
             local resting = rest and index > 1
             card:SetAlpha(faint and Shared.FAINT or 1)
             card.body:SetAlpha(resting and UI.Feed.REST or 1)
@@ -298,6 +299,11 @@ function Shared.LayFeed(scene, stories, faint, caption, rest)
         end
     end
     -- Left edges in line, as on screen; the stack in the middle.
+    local y = FEED_TOP
+    if scene:GetParent().news or scene:GetParent().setup then
+        y = math.max(Shared.PAD, math.floor((scene.height - stack + FEED_GAP) / 2))
+        caption = nil
+    end
     local left = math.floor((scene.width - widest) / 2)
     for index, card in ipairs(scene.cards) do
         if stories[index] then

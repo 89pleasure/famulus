@@ -20,9 +20,15 @@ local function ChronicleRecording()
     return features.ownJourney.enabled or features.friends.enabled or features.sharing.enabled
 end
 
+local function ClearBookFilters()
+    if O.CurrentTab().journey then O.journeyCharacter, O.journeyAll = nil, true end
+    O.chronicleKind, O.chronicleWho, O.chroniclePages = nil, nil, nil
+    O.Render()
+end
+
 -- An empty book says whether it waits for the first event or for a switch.
 local CHRONICLE_EMPTY_ITEM = {
-    kind = "info",
+    kind = "info", statusIcon = "flag", settings = "chronicle",
     label = function()
         return ChronicleRecording() and L.c_empty_on or L.c_empty
     end,
@@ -32,7 +38,7 @@ local CHRONICLE_EMPTY_ITEM = {
 }
 -- The book narrowed to a friend who has nothing in it yet.
 local CHRONICLE_EMPTY_WHO_ITEM = {
-    kind = "info",
+    kind = "info", statusIcon = "people", caption = "ui_state_reset", action = ClearBookFilters,
     label = function()
         return L.c_empty_who:format(ns.ChronicleService.Label({ who = O.chronicleWho }))
     end,
@@ -42,13 +48,19 @@ local CHRONICLE_EMPTY_WHO_ITEM = {
 }
 -- The book narrowed to a kind of event that is not in it.
 local CHRONICLE_EMPTY_KIND_ITEM = {
-    kind = "info",
+    kind = "info", statusIcon = "search", caption = "ui_state_reset", action = ClearBookFilters,
     label = function()
         return L.c_empty_kind
     end,
     desc = function()
         return L.c_empty_kind_desc
     end,
+}
+
+local EMPTY_CHARACTER = {
+    kind = "info", statusIcon = "search", caption = "ui_state_reset", action = ClearBookFilters,
+    label = function() return L.ui_state_no_hits end,
+    desc = function() return L.ui_state_character end,
 }
 
 -- The kinds of event the book can be narrowed to, in the dropdown's order;
@@ -77,10 +89,10 @@ end
 local function KindValues()
     local values = { { value = "all", text = L.c_kind_all } }
     if O.CurrentTab().id == "friends" and (O.chronicleKind == "new" or ns.ChronicleService.UnreadCount() > 0) then
-        values[#values + 1] = { value = "new", text = L.c_kind_new }
+        values[#values + 1] = { value = "new", text = L.c_kind_new, icon = "star" }
     end
     for _, group in ipairs(KIND_GROUPS) do
-        values[#values + 1] = { value = group.id, text = L["c_kind_" .. group.id] }
+        values[#values + 1] = { value = group.id, text = L["c_kind_" .. group.id], separator = group == KIND_GROUPS[1] }
     end
     return values
 end
@@ -127,8 +139,7 @@ local function ChronicleWeek(character, all)
     end
     local levels = { value = tostring(counts.level), label = L.o_liveFeed_level }
     if not all and character == playing then
-        local level = UnitLevel and UnitLevel("player")
-        level = not ns.IsSecret(level) and tonumber(level) or nil
+        local level = ns.PlayerLevel()
         levels = { value = level and tostring(level) or "?", plus = counts.level > 0 and ("+" .. counts.level) or nil, label = L.c_week_level }
     end
     return {
@@ -200,6 +211,7 @@ local function JourneyChoice(characters)
         text = chosen or L.c_all_characters,
         values = values,
         current = chosen,
+        reset = function() ShowCharacters(O.journeyCharacter, true) end,
         onSelect = function(name)
             ShowCharacters(name, false)
         end,
@@ -235,7 +247,7 @@ end
 -- The professions of the character that is playing, or nil.
 local function ChronicleCrafts()
     local bars = {}
-    for _, profession in ipairs(ns.ChronicleService.Professions()) do
+    for _, profession in ipairs(ns.ProfessionService.List()) do
         if profession.name then
             bars[#bars + 1] = { label = profession.name, value = profession.rank, max = profession.max }
         end
@@ -320,7 +332,9 @@ function layouts.chronicle()
                     return {}
                 end
                 local empty = O.chronicleKind and CHRONICLE_EMPTY_KIND_ITEM
-                    or O.chronicleWho and CHRONICLE_EMPTY_WHO_ITEM or CHRONICLE_EMPTY_ITEM
+                    or O.chronicleWho and CHRONICLE_EMPTY_WHO_ITEM
+                    or id == "mine" and not O.journeyAll and #DrawnCharacters() > 1 and EMPTY_CHARACTER
+                    or CHRONICLE_EMPTY_ITEM
                 return { { items = { empty } } }
             end,
             book = Book,
@@ -404,19 +418,19 @@ function O.ChronicleBars(content, tab)
         local bar = window.bookFilter
         if not bar then
             bar = CreateFrame("Frame", nil, content)
-            bar:SetSize(O.BOOK_W, 28)
-            bar.text = UI.Text(bar, 12, "textDim", "medium")
-            bar.text:SetPoint("LEFT", 2, 0)
+            bar:SetSize(O.BOOK_W, UI.controlHeight)
+            bar.text = UI.Text(bar, UI.fontSize.body, "textDim", "medium")
+            bar.text:SetPoint("LEFT", 0, 0)
             bar.text:SetJustifyV("MIDDLE")
             bar.clear = UI.Button(bar, function()
                 SelectFriend(O.chronicleWho)
             end, "secondary")
-            bar.clear:SetPoint("LEFT", bar.text, "RIGHT", 6, 0)
+            bar.clear:SetPoint("LEFT", bar.text, "RIGHT", UI.space.action, 0)
             -- What you did together is the fellows' to tell.
             bar.toStory = UI.Button(bar, function()
                 O.ShowStoryOf(bar.guid)
             end, "secondary")
-            bar.toStory:SetPoint("LEFT", bar.clear, "RIGHT", 4, 0)
+            bar.toStory:SetPoint("LEFT", bar.clear, "RIGHT", UI.space.action, 0)
             window.bookFilter = bar
         end
         bar.text:SetText(L.c_only_who:format(ns.ChronicleService.Label({ who = O.chronicleWho })))
@@ -427,7 +441,7 @@ function O.ChronicleBars(content, tab)
         bar:ClearAllPoints()
         bar:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
         bar:Show()
-        y = 40
+        y = UI.controlHeight + UI.space.card
     elseif window.bookFilter then
         window.bookFilter:Hide()
     end
@@ -437,7 +451,7 @@ function O.ChronicleBars(content, tab)
         local bar = window.journeyFilter
         if not bar then
             bar = CreateFrame("Frame", nil, content)
-            bar:SetSize(O.BOOK_W, 28)
+            bar:SetSize(O.BOOK_W, UI.controlHeight)
             bar.all = UI.Button(bar, function()
                 ShowCharacters(O.journeyCharacter, true)
             end, "secondary")
@@ -445,7 +459,7 @@ function O.ChronicleBars(content, tab)
             bar.only = UI.Button(bar, function()
                 ShowCharacters(O.journeyCharacter, false)
             end, "secondary")
-            bar.only:SetPoint("LEFT", bar.all, "RIGHT", 4, 0)
+            bar.only:SetPoint("LEFT", bar.all, "RIGHT", UI.space.action, 0)
             window.journeyFilter = bar
         end
         bar.only:SetLabel(L.c_only_character:format(O.journeyCharacter or characters[1]))
@@ -455,7 +469,7 @@ function O.ChronicleBars(content, tab)
         bar:ClearAllPoints()
         bar:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
         bar:Show()
-        y = 40
+        y = UI.controlHeight + UI.space.card
     elseif window.journeyFilter then
         window.journeyFilter:Hide()
     end
@@ -464,23 +478,36 @@ function O.ChronicleBars(content, tab)
         local box = window.kindFilter
         if not box then
             box = CreateFrame("Button", nil, content)
-            box:SetSize(180, 28)
+            box:SetSize(180, UI.controlHeight)
+            box.reset = UI.ResetFilter(box, function() ChooseKind("all") end)
+            box.reset:SetPoint("RIGHT", box, "LEFT", -UI.space.action, 0)
             box.dropdown = UI.Dropdown(box)
+            box.dropdown:TrackButton(box)
             box.dropdown:SetAllPoints(box)
             box.choose = ChooseKind
             box:SetScript("OnClick", function(self)
-                UI.OpenMenu(self, KindValues(), O.chronicleKind or "all", ChooseKind)
+                UI.OpenMenu(self.dropdown, KindValues(), O.chronicleKind or "all", ChooseKind)
             end)
             window.kindFilter = box
         end
         local group = O.chronicleKind
         box.dropdown.text:SetText(group and L["c_kind_" .. group] or L.c_kind_all)
         -- Narrowed, it stands in the accent, as the chosen character does.
-        UI.Ink(box.dropdown.text, group and "accent" or "text")
+        box.dropdown:SetFiltered(group)
+        box.reset:SetShown(group ~= nil)
         box:ClearAllPoints()
-        box:SetPoint("TOPRIGHT", content, "TOPLEFT", O.BOOK_W, 0)
+        local used = 0
+        if window.bookFilter and window.bookFilter:IsShown() then
+            local bar = window.bookFilter
+            used = UI.TextWidth(bar.text) + bar.clear:GetWidth() + 2 * UI.space.action
+                + (bar.guid and bar.toStory:GetWidth() + UI.space.action or 0)
+        elseif window.journeyFilter and window.journeyFilter:IsShown() then
+            used = window.journeyFilter.all:GetWidth() + window.journeyFilter.only:GetWidth() + 2 * UI.space.action
+        end
+        local top = used + box:GetWidth() + (group and UI.controlHeight + UI.space.action or 0) > O.BOOK_W and UI.controlHeight + UI.space.action or 0
+        box:SetPoint("TOPRIGHT", content, "TOPLEFT", O.BOOK_W, -top)
         box:Show()
-        y = 40
+        y = top + UI.controlHeight + UI.space.card
     elseif window.kindFilter then
         window.kindFilter:Hide()
     end

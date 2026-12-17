@@ -21,13 +21,14 @@ function UI.ReactionButton(parent, size, iconSize)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(size, size)
     button.size = size
-    button.ground = UI.Card(button, "control", "controlBorder")
+    button.ground = UI.Card(button, "control", "buttonBorder")
     button.hover = UI.Rect(button, "hover", { layer = "ARTWORK" })
     button.hover:Hide()
+    UI.ControlFeedback(button, button.hover)
     button.icon = button:CreateTexture(nil, "OVERLAY", nil, 2)
     button.icon:SetSize(iconSize, iconSize)
     button.iconSize = iconSize
-    button.count = UI.Text(button, 11, "textMuted", "semibold")
+    button.count = UI.Text(button, UI.fontSize.caption, "textMuted", "medium")
     button.count:SetWordWrap(false)
     button.count:Hide()
 
@@ -77,7 +78,7 @@ function UI.ReactionButton(parent, size, iconSize)
     function button:Paint()
         local ground = self.lit and "accentDeep" or "control"
         self.ground.fill:SetColor(ground)
-        self.ground.border:SetColor(self.lit and "accentLine" or "controlBorder")
+        self.ground.border:SetColor(self.over and "buttonHover" or self.lit and "accentLine" or "buttonBorder")
         self.icon:SetTexture(UI.media[self.reactionIcon] or UI.media.cheer)
         local ink = self.lit and "accent" or self.over and "text" or "textMuted"
         UI.Tint(self.icon, ink)
@@ -153,7 +154,8 @@ local function BuildPicker()
     bar.turn = 0
     bar.options = {}
     UI.Shadow(bar, 12, 3)
-    UI.Card(bar, "card", "cardBorder")
+    bar:SetClampedToScreen(true)
+    UI.Surface(bar, "card", { tooltip = true })
     bar.enter = bar:CreateAnimationGroup()
     local fade = bar.enter:CreateAnimation("Alpha")
     fade:SetFromAlpha(0)
@@ -162,6 +164,7 @@ local function BuildPicker()
     bar:SetScript("OnLeave", LeaveSoon)
     bar:SetScript("OnHide", function(self)
         self.turn = self.turn + 1
+        self:SetScript("OnKeyDown", nil)
         self.enter:Stop()
         local spec = self.spec
         self.spec, self.owner = nil, nil
@@ -216,6 +219,8 @@ local function Open(button)
         BuildPicker()
     end
     Picker.Close()
+    UI.CloseMenu()
+    UI.ClearTip()
     bar.spec, bar.owner, bar.picked = spec, button, false
     local size = math.floor(button:GetHeight() + 0.5)
     local iconSize = button.iconSize or math.floor(size * 0.6)
@@ -236,7 +241,13 @@ local function Open(button)
     bar:SetScale(button:GetEffectiveScale() / UIParent:GetEffectiveScale())
     bar:SetSize(PICK_PAD * 2 + count * size + (count - 1) * PICK_GAP, size + PICK_PAD * 2)
     bar:ClearAllPoints()
-    bar:SetPoint("RIGHT", button, "LEFT", -PICK_GAP, 0)
+    local x = button:GetCenter()
+    if not ns.IsSecret(x) and x and x - button:GetWidth() / 2 < bar:GetWidth() + PICK_GAP then
+        bar:SetPoint("LEFT", button, "RIGHT", PICK_GAP, 0)
+    else
+        bar:SetPoint("RIGHT", button, "LEFT", -PICK_GAP, 0)
+    end
+    UI.PopupKeys(bar)
     bar:Show()
     bar.enter:Play()
     if GameTooltip.IsOwned and GameTooltip:IsOwned(button) then

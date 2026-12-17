@@ -10,7 +10,7 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 
 ## Installation
 
-1. Get Famulus from CurseForge or Wago, or copy the `Famulus/` folder of this repository to
+1. Get Famulus from CurseForge, or copy the `Famulus/` folder of this repository to
    `World of Warcraft/_forever_/Interface/AddOns/`.
 2. Restart the game (a `/reload` may not pick up a new addon folder).
 3. `/fam` or `/famulus` opens the window, as do the minimap button and the addon menu at the minimap.
@@ -25,8 +25,10 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 - **Campfire:** remembers who you grouped with: when, where, how often, for how long, and
   which bosses you beat together. Your closest fellows and your bond with them, from Encounter to
   Inseparable. Optionally friends and guild only. Shows who of your friends and guild is in your
-  zone or at your level, with a card when you meet up in a zone. Readiness shares your plans with
-  guildmates and WoW friends through Famulus.
+  zone or at your level, with a card when you meet up in a zone.
+- **Readiness** shares your plans with guildmates and WoW friends through Famulus.
+- **Exchange** shows what guildmates need or can spare. Its sidebar badge opens the
+  list of people you can help with your offers or items in your bags and bank.
 - **Aliases:** names of your own for other players that only you see, in chat, in the tooltip and in
   the [Guildy](https://www.curseforge.com/wow/addons/guildy) addon, set from the right-click menu. One
   alias for a Battle.net friend covers all of their characters. Whispers, invites and links keep using the real name.
@@ -34,23 +36,26 @@ Questions, ideas or just a chat: join the [Discord server](https://discord.gg/Jb
 | Area | Feature | Default |
 |---|---|---|
 | Chronicle | Record my journey | **on** |
-| Chronicle | Share events | off |
+| Chronicle | Share events | **on** |
 | Chronicle | Show events on screen | **on** |
 | Chronicle | Follow my friends (level-ups on your WoW friends list) | off |
 | Chronicle | Party chat announcements (challenges, cleared dungeons) | **on** |
 | Campfire | Record my fellows | off |
 | Campfire | Nearby (friends and guild in your zone; the Nearby tab) | off |
-| Campfire | Readiness (tell guildmates and WoW friends what you are up for) | off |
+| Readiness | Share plans (tell guildmates and WoW friends what you are up for) | **on** |
+| Exchange | Share requests and offers with your guild | **on** |
 | Aliases | In chat, in the tooltip, in the context menu | **on** |
 | Aliases | Characters of Battle.net friends | **on** |
 | Aliases | In Guildy (only when Guildy is loaded) | **on** |
 
-Your own journey is recorded from the start and stays with you. Everything else that listens to game
-events or sends messages to other players starts switched off, except the party chat lines. Each
-area has a main switch, first on its tab under Settings.
+Sharing starts on, including for existing profiles without a saved off switch. Guildmates and
+mutual WoW friends using Famulus can receive earlier and new milestones, selected stats and saved
+plans. Exchange sends posted items to your guild. Bag and bank counts stay local. Each
+area has a master switch in its own Settings tab, marked with a gear on the right.
+The sidebar Settings page holds General, Appearance and Language & time.
 
 More commands: `/fam feed` moves the live cards (or use the game's Edit Mode; `reset` and `test`
-after it), `/fam chronicle demo`, `/fam fellows demo` and `/fam readiness demo` add sample data (`clear`
+after it), `/fam chronicle demo`, `/fam fellows demo`, `/fam readiness demo` and `/fam exchange demo` add sample data (`clear`
 after it removes it).
 
 ## Development
@@ -76,7 +81,7 @@ Famulus/          the addon; Famulus.toc lists every file
     Widgets/      shared controls, reaction picker and person crests
     Window/       options, welcome, news, bug report and side rail
   Media/          textures (tools/make_media.py), the feed's sound (tools/make_sound.js) and
-                  Commissioner (tools/make_fonts.py, SIL OFL 1.1)
+                  Open Sans and Inter (tools/make_fonts.py, SIL OFL 1.1)
 tests/            mocked client API and test run
 tools/            media and font generators, self-test reader, release check
 website/          static website, no build step: python3 -m http.server 4173 --directory website
@@ -101,7 +106,7 @@ in `AGENTS.md` (German).
 
 ## Releasing
 
-A tag builds the addon on GitHub and uploads it to CurseForge and Wago: `v1.2.3` as a release,
+A tag builds the addon on GitHub and uploads it to CurseForge: `v1.2.3` as a release,
 `v1.2.3-beta.1` as a beta, `v1.2.3-alpha.1` as an alpha. Other tags stop before the build; pushes
 and pull requests only run the tests. `CHANGELOG.md` needs a section `## 1.2.3` first.
 
@@ -114,5 +119,5 @@ git tag v1.2.3 && git push origin v1.2.3
 
 All rights reserved, see `LICENSE`. You may read the code, change the addon for your own use and
 fork the repository on GitHub to propose pull requests. Redistributing it, uploading it elsewhere,
-publishing it as your own project or using the name "Famulus" needs written permission. The Commissioner
-font is licensed under the SIL Open Font License 1.1.
+publishing it as your own project or using the name "Famulus" needs written permission. Open Sans
+and Inter are licensed under the SIL Open Font License 1.1.

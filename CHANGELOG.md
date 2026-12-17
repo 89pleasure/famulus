@@ -1,7 +1,80 @@
 # Changelog
 
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
-That section becomes the changelog of the file on CurseForge and Wago.
+That section becomes the changelog of the file on CurseForge.
+
+## 1.0.0
+
+Who needs the Wool Cloth in your bags? Open **Exchange**, the new guild
+notice board in Famulus 1.0. Find a guildmate who needs it, offer your
+spare materials or ask for blacksmithing plans you still need to learn.
+
+### Sharing is now on by default
+
+- This applies to new and existing profiles. Guildmates and mutual WoW friends
+  using Famulus can receive past and new milestones, selected character stats
+  and reactions. Review **Share events** under **Chronicle > Settings**.
+- Readiness shares saved plans with those players. Exchange shares saved
+  requests and offers with your guild. Each has its own Settings tab.
+- Stored off switches stay off. Previous versions omitted settings that
+  matched the old default, so an earlier choice to turn sharing off may
+  have no saved value. Check your settings after updating.
+
+### Guild exchange
+
+- Browse without posting, or list what you need and what you can offer.
+  No quantities required. Drag in items, paste links or pick suggestions
+  based on your professions and skill levels.
+- Request a whole category of recipes for a profession. While the request
+  is active, Famulus shares which recipes you know with your guild. Once
+  Famulus confirms you've learned a recipe, it skips it in bag tooltips.
+  An individual request always takes priority.
+- Search the board or filter for offers that match your requests. A left
+  arrow marks what you need and a right arrow marks what you offer.
+  Hover over the legend for details.
+- Click the Exchange count in the sidebar to see who you can help with
+  your offers or items in your bags and bank. Hover over the backpack for
+  separate counts. Only you can see your stock.
+- Hover over an item in your bags to see up to three guildmates looking
+  for it, with online players first and your aliases alongside their names.
+  Open Exchange for the full list. Saved posts remain visible offline,
+  so you can whisper someone online or send items by mail.
+
+### Readiness in the main menu
+
+- Pick one or more roles for a dungeon run and filter plans by tank,
+  healer or damage. Dungeon cards show a panorama and the level range.
+- Choosing a zone or dungeon shares your open quests there with guildmates
+  and mutual WoW friends using Famulus. The cards show quests you have in common.
+- Reloading the interface keeps your plan. Switching characters pauses it.
+  Return within 10 minutes to resume it. Older plans without a known
+  character end once on upgrade.
+
+### A redesigned window
+
+- Readiness and Exchange have their own sidebar entries, counts and switches.
+  If you had disabled Campfire, both sections start switched off.
+  The separate online list has been removed.
+- Find each section's settings under its gear tab. General settings,
+  the installed version and a Discord invite you can copy are at the bottom left.
+- Explore all five areas in **Setup**. See who receives your information
+  and adjust sharing as you go. Revisit Setup from **About** at any time.
+- Open **What's new** in the sidebar to try the sample item tooltips
+  and show interest in a dungeon run without sending a message.
+- Search highlights matching items on the board. You can undo an alias removal
+  and confirm before discarding edits or removing an Exchange post.
+
+- Open Sans is the new default font. Choose Inter under **Settings > Appearance**.
+  All five colour schemes have darker backgrounds and clearer secondary text.
+- The taller window and the bug report scale down to fit smaller screens.
+  Click or drag the scrollbar to navigate long lists.
+- Section headers, the sidebar, cards, lists and forms now share a consistent
+  layout. Buttons, switches, dialogs and search fields give clearer feedback.
+
+### Performance
+
+- The window reuses more controls and skips unnecessary redraws. Exchange
+  reuses unchanged guild records and avoids duplicate inventory checks.
 
 ## 0.8.0
 

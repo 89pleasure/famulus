@@ -1,14 +1,5 @@
--- The news page: what is new in this release, over the window on the splash
--- frame the welcome page shares (UI/Window/Splash.lua). It never opens by
--- itself; only the news card's button does (ns:ShowNews in
--- UI/Window/Options.lua, which also decides when it shows). At the left the
--- release, a heading, a lede and a row per piece of news (Core/NewsService.lua)
--- with its kind, title and a short line, to skim; a click chooses one
--- (pointing does not, so the right side does not flicker as the mouse
--- passes). At the right the chosen one in full: its picture with the whole
--- text below, or without a picture its title and text. One button at the
--- foot closes it. Built the first time it is shown.
-
+-- The update page opens on request. Only the selected example is built.
+-- Navigation uses the regular page actions and never changes sharing options.
 local _, ns = ...
 local L = ns.L
 local UI = ns.UI
@@ -17,16 +8,16 @@ local NewsPage = {}
 UI.NewsPage = NewsPage
 
 local Splash = UI.Splash
-local DETAIL_GAP = 18 -- between the picture and the text below it
+local DETAIL_GAP = UI.space.panel -- between the picture and the text below it
 
 -- Builds the page over `window`. size: { width, height } of the
--- window. actions: done() (the button at the foot). Returns the page;
--- page:Refresh() lays it out anew (language, look); page.embers are its
--- sparks, to play while it is shown.
+-- window. done() returns to the previous view. open(target, filter) follows
+-- an optional destination. Full refreshes handle language and font changes.
 function NewsPage.Build(window, size, actions)
     local page = Splash.Build(window, size)
     page.newsRows = true
     page.chosen = 1
+    local stageTop = Splash.Sky(page)
     local head = Splash.Head(page)
     page.eyebrow, page.title, page.lede = head.eyebrow, head.title, head.lede
 
@@ -35,71 +26,117 @@ function NewsPage.Build(window, size, actions)
         page.rows[index] = Splash.Row(page, function()
             if page.chosen ~= index then
                 page.chosen = index
-                page:Refresh()
+                page:SelectStory(true)
             end
-        end)
+        end, nil, ns.NewsService.ITEMS[index].kind == "highlight")
+        page.rows[index].mark:SetWidth(3)
     end
 
     -- The chosen news in full, below the picture or in its place.
     local stage = page.stage
-    local detail = CreateFrame("Frame", nil, page)
-    detail:SetSize(stage.width, 1)
-    detail.title = UI.Text(detail, 20, "text", "heading")
-    detail.title:SetPoint("TOPLEFT")
-    detail.title:SetWidth(stage.width)
-    detail.title:SetJustifyH("LEFT")
-    detail.text = UI.Text(detail, 14, "textDim")
-    detail.text:SetWidth(stage.width)
-    detail.text:SetJustifyH("LEFT")
-    detail.text:SetSpacing(4)
+    stage.news = true
+    local detail = Splash.Detail(page, stage.width)
     page.detail = detail
-
+    page.open = Splash.FootButton(page, function()
+        local item = page.model.items[page.chosen]
+        actions.open(item.target, item.filter)
+    end, "primary", 40)
+    page.open:SetPoint("BOTTOMRIGHT", -Splash.SIDE, (Splash.FOOT_H - Splash.FOOT_BUTTON) / 2)
+    page.thanks = UI.Text(page, UI.fontSize.body, "text", "medium")
+    page.thanks:SetPoint("BOTTOM", page, "BOTTOM", 0, Splash.FOOT_H / 2 + 2)
+    page.adventure = UI.Text(page, UI.fontSize.body, "textDim")
+    page.adventure:SetPoint("TOP", page, "BOTTOM", 0, Splash.FOOT_H / 2 - 2)
+    page.hint = UI.Text(detail, UI.fontSize.caption, "textDim")
+    page.hint:SetPoint("TOPRIGHT")
+    page.hint:SetWidth(stage.width / 2)
+    page.hint:SetJustifyH("RIGHT")
+    page.hint:SetJustifyV("MIDDLE")
     page.done = Splash.FootButton(page, function()
         actions.done()
-    end, "primary", 48)
-    page.done:SetPoint("BOTTOMRIGHT", -Splash.SIDE, (Splash.FOOT_H - Splash.FOOT_BUTTON) / 2)
+    end, "secondary", 40)
+    page.done:SetPoint("BOTTOMLEFT", Splash.SIDE, (Splash.FOOT_H - Splash.FOOT_BUTTON) / 2)
 
     function page:Refresh()
         local model = ns.NewsService.Model()
-        -- "NEW IN v0.6.0": the words in upper case, the version as the website names it.
+        self.model = model
+        -- Keep the version prefix lowercase in the uppercase eyebrow.
         self.eyebrow:SetText((string.gsub(ns.Upper(L.ui_news_title:format("\001")), "\001", "v" .. model.release)))
         self.title:SetText(L.ui_news_heading)
         self.lede:SetText(L.ui_news_lede)
-        local anchor, gap = self.lede, 22
+        local anchor, gap = self.lede, UI.space.section
+        local mixed = false
+        for i = 2, #model.items do
+            if model.items[i].kind ~= model.items[1].kind then mixed = true break end
+        end
         for index, row in ipairs(self.rows) do
             local item = model.items[index]
             Splash.FillRow(row, {
-                icon = item.icon, name = item.title, line = item.short, lit = true, pill = item.kind,
+                icon = item.icon, name = item.title, line = item.short, lit = item.highlight,
+                pill = mixed and item.kind or nil, pillLit = item.highlight,
             })
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
             anchor, gap = row, 4
         end
-        Splash.Choose(self.rows, self.chosen)
+        self.thanks:SetText(L.ui_news_thanks)
+        self.adventure:SetText(L.ui_news_adventure)
+        self.done:SetLabel(L.ui_news_done)
+        self:SelectStory()
+    end
 
-        local item = model.items[self.chosen]
-        self:PlaceStage(Splash.START_TOP)
+    local function Fade(progress)
+        stage:SetAlpha(0.65 + 0.35 * progress)
+    end
+
+    function page:SelectStory(animate)
+        Splash.Choose(self.rows, self.chosen)
+        local item = self.model.items[self.chosen]
+        self:PlaceStage(stageTop)
         local pictured = UI.Previews.Show(stage, item.preview)
         if pictured and item.focus then
             UI.Previews.Focus(stage, item.focus)
         end
         detail:ClearAllPoints()
         detail:SetPoint("TOPLEFT", stage, pictured and "BOTTOMLEFT" or "TOPLEFT", 0, pictured and -DETAIL_GAP or 0)
-        detail.title:SetShown(not pictured)
+        detail.icon:SetTexture(UI.media[item.icon])
+        detail.kind:SetText(ns.Upper(item.kind))
         detail.title:SetText(item.title)
-        detail.text:ClearAllPoints()
-        if pictured then
-            detail.text:SetPoint("TOPLEFT")
-        else
-            detail.text:SetPoint("TOPLEFT", detail.title, "BOTTOMLEFT", 0, -10)
-        end
         detail.text:SetText(item.text)
-        self.done:SetLabel(L.ui_news_done)
+        self:RefreshAction()
+        if animate and pictured and self:IsVisible() and not UI.skins[UI.skin].still then
+            Fade(0)
+            UI.Tween(stage, 0.16, Fade)
+        else
+            UI.CancelTween(stage)
+            Fade(1)
+        end
+    end
+
+    function page:RefreshAction()
+        local item = self.model.items[self.chosen]
+        self.open:SetShown(item.target ~= nil)
+        local feature = item.target and ns.features[item.target]
+        local off = feature and not feature.enabled
+        self.hint:SetShown(off or false)
+        if item.target then
+            self.open:SetLabel(off and L.ui_off_enable or L["ui_news_open_" .. (item.filter or item.target)])
+            if off then
+                self.hint:SetText(L.ui_off_notice:format(L["area_" .. item.target]))
+            end
+        end
     end
 
     -- It starts again at the first row when it closes.
     page:SetScript("OnHide", function()
+        UI.CancelTween(stage)
+        Fade(1)
         page.chosen = 1
+        local palette = stage.scenes.palette
+        if palette then palette.selected = nil end
+        local plans = stage.scenes.setupPlans
+        if plans then
+            for _, card in ipairs(plans.cards) do card.action:Set(L.ui_ready_interest, "wave", false) end
+        end
     end)
     return page
 end

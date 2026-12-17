@@ -1,5 +1,45 @@
 # Publishing on CurseForge
 
+## Project page for 1.0.0
+
+The public listing still referred to the beta, setup and opt-in sharing
+when checked on 2026-12-16. The release workflow uploads addon files and the
+changelog. It does not update the listing, summary, gallery or community link.
+
+Use this English summary:
+
+> Trade materials with guildmates, find a group and keep a chronicle of your adventures together in WoW Forever.
+
+Use the [English listing](curseforge/description.html) by default. The other
+sources are [German](curseforge/description.de.html), [French](curseforge/description.fr.html),
+[Spanish](curseforge/description.es.html) and [Italian](curseforge/description.it.html).
+The first large bold sentence in each fragment is also the short summary.
+Use one language per listing or locale field. Set the community link to
+[Discord](https://discord.gg/DXddEabwPY).
+
+The CurseForge banner now lists all five areas. Deploy the website to refresh
+the image at the existing URL. The feed image stays the same. The local
+`dist/gallery/Famulus-1.0.0-CurseForge.zip` contains one HTML fragment,
+summary and gallery caption file per language and five shared images.
+Its extracted copy is in `dist/gallery/Famulus-1.0.0/`.
+
+Prepare the [five screenshots](curseforge/gallery.md) with `node tools/gallery`.
+Use the reviewed batch for both the website and the CurseForge gallery.
+After applying the website images, build the listing archive with a fresh
+output filename. Replace `batch-XXXXXX` with the reviewed batch directory.
+
+```sh
+python3 tools/gallery/package_listing.py dist/gallery/batch-XXXXXX dist/gallery/Famulus-1.0.0-CurseForge.zip
+```
+
+Upload the numbered JPEGs from `images/` in order and use the titles and
+captions in the corresponding language's `gallery.txt`. The archive is for
+the project page only. The addon release workflow builds its own ZIP.
+The dashboard upload is independent of the website deployment. Check the listing
+after publication for the correct sidebar paths and default sharing notice.
+
+## Packaging and publishing
+
 Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
@@ -130,30 +170,6 @@ assistant's decision. First file: `v0.1.0-alpha.1` as alpha, uploaded on 2026-11
   server announces new versions through a repository webhook (Discord's `/github` endpoint,
   event "Releases" only), and a bare tag sends no release event. The webhook URL is a secret
   and lives only in GitHub's webhook settings. Not yet seen on a real tag.
-- **Wago (since 2026-11-29, the owner's request):** the same packager run uploads the same zip
-  to Wago Addons (`addons.wago.io`). It needs the project ID as `## X-Wago-ID` in the `.toc` (the
-  Wago app also reads it to recognise an installed Famulus) and the repository secret
-  `WAGO_API_TOKEN`. Wago lists WoW Forever as its own game type (`forever`, patch 1.60.1, read
-  from `addons.wago.io/api/data/game` on 2026-11-29); the packager maps `16???` to it and the tag's
-  type to Wago's stability (release → `stable`, beta, alpha). The job `check` only warns while
-  the `.toc` has no `X-Wago-ID`, so a release still reaches CurseForge; once the ID is there, a
-  missing token stops the run. `tools/release_check.sh` does not ask for the ID. Project created
-  by the owner (2026-11-29): Wago ID `96EXbWNg`, in the `.toc`; `addons.wago.io/addons/famulus`
-  and `…/addons/96EXbWNg` both open it, the website links the first (release box and footer).
-  Not yet seen on a real tag.
-  - **Project page** (set by hand in Wago's developer dashboard; the workflow uploads only files):
-    name "Famulus", the same summary as on CurseForge, logo `docs/curseforge/logo.png`, category
-    "Chat & Communication", links to the website, GitHub (source and issues), `LICENSE` and
-    Discord, the gallery of `docs/curseforge/gallery.md`. Until it is pasted the page shows the
-    README, which Wago took from GitHub. The description is `docs/wago/description.md`: the
-    CurseForge text as Markdown, because Wago renders Markdown (with some raw HTML such as
-    `<div align>`, as WeakAuras uses; read 2026-11-29). Inline colours are left out, since it is
-    not known whether Wago keeps them; the beta note asks for feedback on Discord and GitHub
-    instead of in comments. Its pictures are the CurseForge ones drawn on Wago's page colour
-    (`#212121`, column about 715 px) into `website/assets/wago/`
-    (`PAGE=#212121 node tools/make_curseforge_art.js website/assets/wago`), so they load from
-    famulus.camp once the website with them is published. Redraw them together with the
-    CurseForge set.
 - **Open:** an approval environment for the secrets (none set up).
 - Run on GitHub (2026-11-24): the test workflow, a trial run without upload and the upload
   of `v0.1.0-alpha.1` ("Uploading Famulus-v0.1.0-alpha.1-forever.zip (1.60.1 alpha) … Success!").

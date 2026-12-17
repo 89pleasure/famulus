@@ -1,5 +1,5 @@
 # Publishes the website (the folder website/, served as it is, no build step) on GitHub Pages
-# whenever a push to main changes it, and after every release uploaded to CurseForge and Wago, so
+# whenever a push to main changes it, and after every release uploaded to CurseForge, so
 # that the page names the new release. Commits that only touch the addon do not trigger it.
 #
 # Once per repository: Settings > Pages > Build and deployment > Source "GitHub Actions".

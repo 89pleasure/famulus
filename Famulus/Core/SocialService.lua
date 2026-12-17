@@ -34,7 +34,7 @@
 --   SocialService.EachFriend(visit)
 --       visit(info) for every entry of the friends list: the client's
 --       FriendInfo, whose fields still need checking.
---   SocialService.EachGuildMember(visit) -> keeping
+--   SocialService.EachGuildMember(visit, fresh) -> keeping, pending
 --       visit(name, online, mobile, guid, class, level, zone) for every
 --       member of the guild roster; nobody outside a guild. A secret or
 --       missing name, GUID, class, level or zone comes as nil, online and
@@ -43,6 +43,8 @@
 --       (C_GuildInfo.GuildRoster). If the client's roster is empty or names
 --       nobody while the player is in a guild, the last one that named
 --       anyone this session stands in for it, and keeping is true.
+--       After a guild change pass fresh to discard that fallback. Pending
+--       means the player is in a guild without a usable list yet.
 --   SocialService.EachBattleNetFriend(visit, index)
 --       visit(battleTag, games, accountName) for every Battle.net friend, or
 --       only the one at index. games: the client's game accounts they are
@@ -144,6 +146,7 @@ end
 ---------------------------------------------------------------------------
 
 function SocialService.EachFriend(visit)
+    if ns.demoMode then return ns.FellowService.DemoFriends(visit) end
     if not (C_FriendList and C_FriendList.GetFriendInfoByIndex) then
         return
     end
@@ -156,6 +159,7 @@ function SocialService.EachFriend(visit)
 end
 
 local function InGuild()
+    if ns.demoMode then return false end
     return IsInGuild and Yes(IsInGuild()) and GetGuildRosterInfo ~= nil
 end
 
@@ -168,10 +172,35 @@ local function NewRoster()
     return { n = 0, named = false, names = {}, online = {}, mobile = {}, guids = {}, classes = {}, levels = {}, zones = {} }
 end
 local kept, incoming = NewRoster(), NewRoster()
+local rosterGuild
 
-function SocialService.EachGuildMember(visit)
+-- PLAYER_GUILD_UPDATE may also concern another unit. A missing unit
+-- is treated as a general refresh.
+function SocialService.PlayerGuildUpdate(unit)
+    return not ns.IsSecret(unit) and (unit == nil or unit == "player")
+end
+
+function SocialService.GuildName()
+    if ns.demoMode then return end
+    local name = GetGuildInfo and GetGuildInfo("player")
+    if IsPlainText(name) then return name end
+end
+
+-- Release stale names, zones and GUIDs when a buffer is reused for a smaller guild.
+local function TrimRoster(roster, n)
+    for i = n + 1, roster.n do
+        roster.names[i], roster.online[i], roster.mobile[i] = nil, nil, nil
+        roster.guids[i], roster.classes[i], roster.levels[i], roster.zones[i] = nil, nil, nil, nil
+    end
+    roster.n = n
+end
+
+function SocialService.EachGuildMember(visit, fresh)
     if not InGuild() then
-        kept.n, kept.named = 0, false
+        rosterGuild = nil
+        TrimRoster(kept, 0)
+        TrimRoster(incoming, 0)
+        kept.named, incoming.named = false, false
         return false
     end
     local n, named = Number(GetNumGuildMembers), false
@@ -186,9 +215,12 @@ function SocialService.EachGuildMember(visit)
         incoming.guids[i], incoming.classes[i] = IsPlainText(guid) and guid or nil, ClassFile(class)
         incoming.levels[i], incoming.zones[i] = level, IsPlainText(zone) and zone or nil
     end
-    incoming.n, incoming.named = n, named
+    TrimRoster(incoming, n)
+    incoming.named = named
     -- An empty roster, or one that names nobody, keeps the last one that did.
-    local keeping = not named and kept.named
+    local guild = SocialService.GuildName()
+    local keeping = not fresh and guild ~= nil and guild == rosterGuild and not named and kept.named
+    rosterGuild = guild
     if not keeping then
         kept, incoming = incoming, kept
     end
@@ -197,10 +229,12 @@ function SocialService.EachGuildMember(visit)
         visit(roster.names[i], roster.online[i], roster.mobile[i], roster.guids[i], roster.classes[i], roster.levels[i],
             roster.zones[i])
     end
-    return keeping
+    -- A guild always includes the player. A first roster without names is incomplete.
+    return keeping, not roster.named
 end
 
 function SocialService.EachBattleNetFriend(visit, index)
+    if ns.demoMode then return end
     if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo) then
         return
     end
@@ -236,6 +270,7 @@ end
 ---------------------------------------------------------------------------
 
 function SocialService.BattleTag(guid)
+    if ns.demoMode then return end
     if not IsPlainText(guid) or not (C_BattleNet and C_BattleNet.GetAccountInfoByGUID) then
         return nil
     end
@@ -252,6 +287,7 @@ function SocialService.BattleTag(guid)
 end
 
 function SocialService.Unit(unit, guid)
+    if ns.demoMode then return false end
     if not IsPlainText(guid) then
         return false, nil
     end
@@ -274,6 +310,7 @@ function SocialService.Unit(unit, guid)
 end
 
 function SocialService.Ignored(name)
+    if ns.demoMode then return false end
     if not IsPlainText(name) or not (C_FriendList and C_FriendList.IsIgnored) then
         return false
     end
@@ -339,7 +376,9 @@ function SocialService.Circle()
     end
 
     local waiting
-    if C_FriendList and C_FriendList.GetFriendInfoByIndex then
+    if ns.demoMode then
+        SocialService.EachFriend(function(info) Note(info.guid, info.name) end)
+    elseif C_FriendList and C_FriendList.GetFriendInfoByIndex then
         if Number(C_FriendList.GetNumFriends) > 0 then
             waits.friends.seen = true
         elseif not waits.friends.seen then
@@ -353,17 +392,17 @@ function SocialService.Circle()
         end)
     end
 
-    local keeping = SocialService.EachGuildMember(function(name, _, _, guid)
+    local _, pending = SocialService.EachGuildMember(function(name, _, _, guid)
         Note(guid, name)
     end)
-    if InGuild() and Number(GetNumGuildMembers) < 1 and not keeping then
+    if pending then
         -- In a guild, yet nobody in it and no roster from before: it has not come yet.
         waiting = waiting or "guild"
         Wait(waits.guild)
     end
 
     -- Without Battle.net the client lists no Battle.net friends at all.
-    if BNConnected then
+    if not ns.demoMode and BNConnected then
         local connected = BNConnected()
         if not ns.IsSecret(connected) and not connected then
             waiting = waiting or "battlenet"

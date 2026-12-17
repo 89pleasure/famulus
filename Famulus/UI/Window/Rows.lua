@@ -26,7 +26,7 @@ local function RowRefresh(row, animate)
     local item = row.item
     local disabled = item.disabled ~= nil and item.disabled() or false
     row.disabled = disabled
-    local alpha = disabled and 0.45 or 1
+    local alpha = disabled and UI.disabledAlpha or 1
     row.label:SetAlpha(alpha)
     row.desc:SetAlpha(alpha)
     local kind = item.kind
@@ -38,23 +38,22 @@ local function RowRefresh(row, animate)
         row.dropdown:SetAlpha(alpha)
     elseif kind == "swatch" then
         row.swatches:SetValues(item.values(), item.get())
-    elseif kind == "info" then
+    elseif kind == "info" and not item.statusIcon then
         row.desc:SetText(item.desc())
     elseif kind == "action" then
-        local armed = item.armed()
-        row.action:SetLabel(armed and item.confirm() or item.button())
-        row.action:SetTone(armed and "danger" or nil)
-        row.action:SetDisabled(not item.usable())
+        row.action:SetLabel(item.button())
+        row.action:SetDisabled(not item.usable(), row.desc:GetText())
     end
 end
 
 local function EnsureControls(row, kind)
     if kind == "toggle" and not row.toggle then
         row.toggle = UI.Toggle(row)
-        row.toggle:SetPoint("RIGHT", -18, 0)
+        row.toggle:SetPoint("RIGHT", -UI.space.panel, 0)
     elseif kind == "select" and not row.dropdown then
-        row.dropdown = UI.Dropdown(row)
-        row.dropdown:SetPoint("RIGHT", -18, 0)
+        row.dropdown = UI.Dropdown(row, true)
+        row.dropdown:TrackButton(row)
+        row.dropdown:SetPoint("RIGHT", -UI.space.panel, 0)
     elseif kind == "swatch" and not row.swatches then
         row.swatches = UI.Swatches(row, function(value)
             row.item.set(value)
@@ -66,18 +65,18 @@ local function EnsureControls(row, kind)
         row.action = UI.Button(row, function()
             row.item.click()
         end)
-        row.action:SetPoint("RIGHT", -18, 0)
+        row.action:SetPoint("RIGHT", -UI.space.panel, 0)
     elseif PERSON_ROWS[kind] and not row.remove then
         row.remove = UI.IconButton(row, "close", function()
             row.item.remove()
-        end)
-        row.remove:SetPoint("RIGHT", -14, 0)
+        end, UI.controlHeight, false, "control", true)
+        row.remove:SetPoint("RIGHT", -UI.space.panel, 0)
         row.avatar = row:CreateTexture(nil, "ARTWORK")
         row.avatar:SetTexture(UI.media.circle)
         row.avatar:SetSize(30, 30)
-        row.avatar:SetPoint("LEFT", 16, 0)
+        row.avatar:SetPoint("LEFT", UI.space.panel, 0)
         UI.Tint(row.avatar, "accentSoft")
-        row.initial = UI.Text(row, 13, "accent", "semibold")
+        row.initial = UI.Text(row, UI.fontSize.body, "accent", "regular")
         row.initial:SetPoint("CENTER", row.avatar, "CENTER", 0, 0)
         row.initial:SetJustifyH("CENTER")
         row.initial:SetJustifyV("MIDDLE")
@@ -104,7 +103,7 @@ end
 
 local function ControlWidth(row, kind)
     if kind == "toggle" then
-        return 34
+        return row.toggle:GetWidth()
     elseif kind == "select" then
         return row.dropdown:GetWidth()
     elseif kind == "swatch" then
@@ -112,7 +111,7 @@ local function ControlWidth(row, kind)
     elseif kind == "action" then
         return row.actionWidth
     elseif PERSON_ROWS[kind] then
-        return 26
+        return row.remove:GetWidth()
     end
     return 0
 end
@@ -129,38 +128,64 @@ local function RowSetItem(row, item, index, width)
     elseif kind == "swatch" then
         RowRefresh(row, false) -- sizes the control before the text is laid out
     elseif kind == "action" then
-        -- Room for the longer of the button's two labels, so that asking
-        -- does not push it over the text.
-        row.action:SetLabel(item.confirm())
-        local wide = row.action:GetWidth()
         row.action:SetLabel(item.button())
-        row.actionWidth = math.max(wide, row.action:GetWidth())
+        row.actionWidth = row.action:GetWidth()
     end
 
-    local indent = PERSON_ROWS[kind] and 58 or 18
-    local padding = 15
+    if item.statusIcon then
+        row.inStatus = true
+        local caption, action = item.caption, item.action
+        if item.settings then
+            caption, action = "ui_off_enable", row.openSettings
+        end
+        row.hover:Hide()
+        row.divider:Hide()
+        RowRefresh(row, false)
+        UI.SetFont(row.label, UI.fontSize.featuredTitle, "medium")
+        UI.Ink(row.desc, "textDim")
+        row.height = UI.SetStatus(row, width, item.statusIcon, item.label(), item.desc(),
+            caption and ns.L[caption], action, item.loading)
+        return
+    elseif row.inStatus then
+        UI.ClearStatus(row)
+        row.label:SetJustifyH("LEFT")
+        UI.SetFont(row.label, UI.fontSize.body, "regular")
+        row.desc:Show()
+        row.desc:SetJustifyH("LEFT")
+        row.desc:ClearAllPoints()
+        row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -UI.space.text)
+        row.inStatus = nil
+    end
+
+    local indent = UI.space.panel + (PERSON_ROWS[kind] and row.avatar:GetWidth() + UI.space.card or 0)
+    local padding = UI.space.card
     local controlWidth = ControlWidth(row, kind)
-    local textWidth = width - indent - 18 - controlWidth - (controlWidth > 0 and 24 or 0)
+    local textWidth = width - indent - UI.space.panel - controlWidth - (controlWidth > 0 and UI.space.panel or 0)
 
     if PERSON_ROWS[kind] then
         row.initial:SetText(Initial(item.label()))
     end
 
     row.label:ClearAllPoints()
-    row.label:SetPoint("TOPLEFT", indent, -padding)
     row.label:SetWidth(textWidth)
-    row.label:SetText(item.label())
+    row.label:SetText(UI.Highlight(item.label(), O.searchQuery))
 
     local note = item.note and item.note()
     row.desc:SetWidth(textWidth)
-    row.desc:SetText(note or item.desc())
+    row.desc:SetText(UI.Highlight(note or item.desc(), O.searchQuery))
     UI.Ink(row.desc, note and "warning" or "textMuted")
 
     local height
     if kind == "aliasEdit" then
-        height = 64
+        row.label:SetPoint("TOPLEFT", indent, -padding)
+        height = UI.formGap + row.editor:GetHeight() + row.editor.errorHeight
     else
-        height = math.max(54, padding * 2 + row.label:GetStringHeight() + 4 + row.desc:GetStringHeight())
+        local textHeight = row.label:GetStringHeight()
+        if row.desc:GetText() and row.desc:GetText() ~= "" then
+            textHeight = textHeight + UI.space.text + row.desc:GetStringHeight()
+        end
+        height = math.max(54, math.ceil(padding * 2 + textHeight))
+        row.label:SetPoint("TOPLEFT", indent, -(height - textHeight) / 2)
     end
     row.height = math.floor(height + 0.5)
     row:SetHeight(row.height)
@@ -189,19 +214,20 @@ local HOVERLESS = { info = true, aliasEdit = true, swatch = true, action = true 
 local function CreateRow(parent)
     local row = CreateFrame("Button", nil, parent)
     row:SetWidth(CONTENT_W)
+    function row.openSettings()
+        O.OpenSetting(row.item.settings, row.item.setting)
+    end
     row:SetFrameLevel(parent:GetFrameLevel() + 3)
 
     row.hover = UI.Rect(row, "hover", { inset = 4 })
     row.hover:Hide()
 
     -- The line above every row but a card's first.
-    row.divider = UI.Line(row)
-    row.divider:SetPoint("TOPLEFT", 18, 0)
-    row.divider:SetPoint("TOPRIGHT", -18, 0)
+    row.divider = UI.RowDivider(row, UI.space.panel)
 
-    row.label = UI.Text(row, 13, "text", "medium")
-    row.desc = UI.Text(row, 12, "textMuted")
-    row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -4)
+    row.label = UI.Text(row, UI.fontSize.body, "text")
+    row.desc = UI.Text(row, UI.fontSize.body, "textMuted")
+    row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -UI.space.text)
     row.desc:SetSpacing(2)
 
     row:SetScript("OnEnter", function(self)
@@ -212,6 +238,14 @@ local function CreateRow(parent)
     row:SetScript("OnLeave", function(self)
         self.hover:Fade(false)
     end)
+    row:HookScript("OnEnter", function(self)
+        local item = self.item
+        if self.disabled then
+            local reason = item.reason or item.note
+            if reason then UI.ShowTip(self, reason(), item.label()) end
+        end
+    end)
+    UI.OverflowTip(row, row.label, row.desc)
     row:SetScript("OnClick", RowClicked)
     return row
 end
@@ -221,18 +255,12 @@ local function CreateCard(parent)
     local card = CreateFrame("Frame", nil, parent)
     card:SetWidth(CONTENT_W)
     card:SetFrameLevel(parent:GetFrameLevel() + 1)
-    UI.Surface(card, "card")
+    card.shape = UI.Surface(card, "panel")
 
-    -- A little light on the top edge.
-    local pixel = UI.Pixel(card)
-    local sheen = UI.Line(card, "sheenSoft")
-    sheen:SetPoint("TOPLEFT", 10, -pixel)
-    sheen:SetPoint("TOPRIGHT", -10, -pixel)
-
-    card.title = UI.Text(card, 12, "textDim", "heading")
-    card.title:SetPoint("BOTTOMLEFT", card, "TOPLEFT", 4, 9)
-    card.note = UI.Text(card, 12, "textMuted", "medium")
-    card.note:SetPoint("BOTTOMRIGHT", card, "TOPRIGHT", -4, 9)
+    card.title = UI.Text(card, UI.fontSize.section, "text", "semibold")
+    card.title:SetPoint("BOTTOMLEFT", card, "TOPLEFT", 0, UI.space.action)
+    card.note = UI.Text(card, UI.fontSize.metadata, "textMuted", "medium")
+    card.note:SetPoint("BOTTOMRIGHT", card, "TOPRIGHT", 0, UI.space.action)
     card.note:SetJustifyH("RIGHT")
     return card
 end

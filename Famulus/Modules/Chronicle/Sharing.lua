@@ -65,7 +65,7 @@ local sharing = ns:NewFeature({
     category = "chronicle",
     icon = "share", -- its entry in the settings (UI.media)
     preview = "share", -- its picture there (UI/Previews/Chronicle.lua)
-    default = false,
+    default = true,
     requires = {
         "C_ChatInfo.SendAddonMessage",
         "C_ChatInfo.RegisterAddonMessagePrefix",
@@ -132,7 +132,7 @@ local gone = {} -- key -> true: the client said they are offline, the lists not 
 local helloWaiting = {} -- key -> true: a hello to them waits in the queue
 local offeredAt = {} -- key -> GetTime() of the last offers queued for them
 local registered = false
-local greetedGuild = false
+local currentGuild, guildGreeting
 local statsPending = false -- the statistics will go out to the linked shortly
 local reactionsDue = {} -- entry -> true: clicked on, to be told after REACT_DELAY
 local reactionsPending = false -- that telling is on its way
@@ -335,7 +335,10 @@ local function Flush()
         -- Someone who went offline in the meantime gets nothing: whispering
         -- into the void would print an error in the player's chat. A skipped
         -- item was replaced by a later round of catching up.
-        if not item.skip and (item.channel or (online[item.key] and not gone[item.key])) then
+        -- A contact can be ignored while the queue waits for chat to unlock.
+        if item.stillCurrent and not item.stillCurrent() then item.skip = true end
+        local target = online[item.key]
+        if not item.skip and (item.channel or (target and not gone[item.key] and not ns.SocialService.Ignored(target))) then
             local text = item.text
             if type(text) == "function" then
                 text = text()
@@ -344,7 +347,7 @@ local function Flush()
             if bytes < #text + OVERHEAD or (counted and allowance < 1) then
                 return -- the next look has more
             end
-            result = C_ChatInfo.SendAddonMessage(PREFIX, text, item.channel or "WHISPER", online[item.key])
+            result = C_ChatInfo.SendAddonMessage(PREFIX, text, item.channel or "WHISPER", target)
             if ns.IsSecret(result) then
                 result = nil
             end
@@ -390,7 +393,7 @@ local function Flush()
             end
         elseif not item.skip then
             Trace("dropped %s to %s: %s", item.hello and "H" or Codec.KindOf(item.text), Tag(item.key),
-                gone[item.key] and "the client said they are offline" or "not online")
+                gone[item.key] and "the client said they are offline" or target and "ignored" or "not online")
         end
         if item.hello then
             helloWaiting[item.key] = nil
@@ -690,7 +693,7 @@ function handlers.H(key, since, release)
     Send(key, StatisticsMessage())
     SendOffers(key)
     TellReactions(key)
-    -- The campfire's readiness goes to whoever says hello (Readiness.lua).
+    -- Send the current plan to whoever says hello (Readiness.lua).
     ns:Fire("FRIEND_HELLO", online[key])
 end
 
@@ -727,10 +730,10 @@ function handlers.G(key)
     ns:Fire("FRIEND_GROUP_OFFER", online[key])
 end
 
--- A friend's readiness ("1~B~...", Modules/Campfire/Readiness.lua), nil when
+-- A friend's readiness ("1~B~...", Modules/Readiness/Readiness.lua), nil when
 -- it ended; the feature decides what to show.
-function handlers.B(key, kinds, dungeon, updatedAt, quests)
-    ns:Fire("FRIEND_READINESS", online[key], Codec.DecodeReadiness(kinds, dungeon, updatedAt, quests))
+function handlers.B(key, kinds, dungeon, updatedAt, quests, roles)
+    ns:Fire("FRIEND_READINESS", online[key], Codec.DecodeReadiness(kinds, dungeon, updatedAt, quests, roles))
 end
 
 -- A friend would come along with the player's readiness ("1~I").
@@ -863,7 +866,7 @@ function sharing:CHAT_MSG_ADDON(_, prefix, text, channel, sender)
         return
     end
     local key = Key(sender)
-    local version, kind, a, b, c, d = Codec.Decode(text)
+    local version, kind, a, b, c, d, e = Codec.Decode(text)
     local label = string.match(kind or "", "^%u$") or "?"
     if key == OwnKey() then
         if kind == "P" then
@@ -928,7 +931,7 @@ function sharing:CHAT_MSG_ADDON(_, prefix, text, channel, sender)
         Trace("first contact with %s: linked", Tag(key))
         Chronicle.Link(key, online[key])
     end
-    handler(key, a, b, c, d)
+    handler(key, a, b, c, d, e)
     if firstContact then
         SendHello(key, "first contact")
     end
@@ -987,6 +990,11 @@ function sharing:FRIENDLIST_UPDATE()
 end
 
 function sharing:GUILD_ROSTER_UPDATE()
+    local nameNow = ns.SocialService.GuildName()
+    if nameNow ~= currentGuild then
+        if guildGreeting then guildGreeting.skip = true end
+        currentGuild, guildGreeting, newcomers = nameNow, nil, {}
+    end
     guild, guildOnline = {}, {}
     local members, present = 0, 0
     local keeping = ns.SocialService.EachGuildMember(function(name, isOnline, isMobile)
@@ -1023,10 +1031,9 @@ function sharing:GUILD_ROSTER_UPDATE()
     Refresh()
     -- Greet the guild once its roster is known: the answers come by whisper
     -- and are taken only from members.
-    if not greetedGuild and next(guild) then
-        greetedGuild = true
-        Queue(nil, Codec.GuildGreeting(), "GUILD", true)
-        Trace("guild greeting queued")
+    if not guildGreeting and next(guild) then
+        guildGreeting = Queue(nil, Codec.GuildGreeting(), "GUILD", true)
+        if guildGreeting then Trace("guild greeting queued") end
     end
 end
 
@@ -1049,6 +1056,9 @@ function sharing:OnEnable()
     self:RegisterEvent("CHAT_MSG_ADDON")
     self:RegisterEvent("FRIENDLIST_UPDATE")
     self:RegisterEvent("GUILD_ROSTER_UPDATE")
+    self:RegisterEvent("PLAYER_GUILD_UPDATE", function(feature, _, unit)
+        if ns.SocialService.PlayerGuildUpdate(unit) then feature:GUILD_ROSTER_UPDATE() end
+    end)
     self:RegisterEvent("PLAYER_ENTERING_WORLD")
     -- Famulus was installed on this account just now (Core/Features.lua): the
     -- first time sharing is on, the chronicle says the player joined, and it
@@ -1083,7 +1093,7 @@ function sharing:OnDisable()
     gone, helloWaiting, offeredAt = {}, {}, {}
     tracedRoster, tracedFriends, tracedLockdown = nil, nil, false
     whispersCounted = false
-    greetedGuild, statsPending = false, false -- a pending After lapses with the feature
+    currentGuild, guildGreeting, statsPending = nil, nil, false -- a pending After lapses with the feature
     statsText = nil
     reactionsDue, reactionsPending, reactionWaiting = {}, false, {} -- what is untold waits for a hello
     gapAsked, freshFrom, offerHeard = {}, {}, {}
@@ -1115,14 +1125,15 @@ function sharing.OfferGroup(name)
     return Send(Key(name), Codec.VERSION .. "~G", true) ~= nil
 end
 
--- A message of the campfire's readiness (Readiness.lua) to a friend whose
--- Famulus answered this session, at once. Returns whether it is on its way.
-function sharing.Tell(name, text)
+-- A readiness message can become obsolete while waiting in the queue.
+function sharing.Tell(name, text, stillCurrent)
     local key = Key(name)
     if not (sharing.enabled and linked[key]) then
         return false
     end
-    return Send(key, text, true) ~= nil
+    local item = Send(key, text, true)
+    if item then item.stillCurrent = stillCurrent end
+    return item ~= nil
 end
 
 -- The same to everyone whose Famulus answered this session.

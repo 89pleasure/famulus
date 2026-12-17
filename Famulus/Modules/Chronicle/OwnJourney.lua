@@ -72,7 +72,7 @@ local SKILL_STEP = 75
 
 function journey:SKILL_LINES_CHANGED()
     self:CheckAbilities() -- some are known by a skill line
-    for _, profession in ipairs(Chronicle.Professions()) do
+    for _, profession in ipairs(ns.ProfessionService.List()) do
         local rank, skillLine = profession.rank, profession.skill
         local before = Chronicle.SeeSkill(skillLine, rank)
         -- The profession's icon goes into the entry, for its picture.

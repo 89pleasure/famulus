@@ -105,12 +105,12 @@ local function AddEntries(_, rootDescription, contextData)
         end)
     end
     if own then
-        rootDescription:CreateButton(L.menu_alias_remove, function()
+        rootDescription:CreateButton(ns.UI.Colored("danger", L.menu_alias_remove), function()
             Remove(name)
         end)
     end
     if shared then
-        rootDescription:CreateButton(L.menu_alias_account_remove, function()
+        rootDescription:CreateButton(ns.UI.Colored("danger", L.menu_alias_account_remove), function()
             Remove(tag)
         end)
     end

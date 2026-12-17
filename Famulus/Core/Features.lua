@@ -36,15 +36,17 @@
 local _, ns = ...
 local L = ns.L
 
-ns.categories = { "chronicle", "campfire", "aliases" }
+ns.categories = { "chronicle", "campfire", "readiness", "exchange", "aliases" }
 
 -- Main features ("areas") each get an entry in the window's sidebar and a
 -- page layout of their own (UI/Window/Areas/). Every category belongs to
 -- exactly one area. The order is the sidebar's; the window opens on the
--- first. The aliases come last: they serve the other two.
+-- first. Aliases come last.
 ns.areas = {
     { id = "chronicle", categories = { "chronicle" } },
     { id = "campfire", categories = { "campfire" } },
+    { id = "readiness", categories = { "readiness" } },
+    { id = "exchange", categories = { "exchange" } },
     { id = "aliases", categories = { "aliases" } },
 }
 
@@ -226,10 +228,12 @@ function Feature:IsAvailable()
     return self.available
 end
 
-local function Disable(feature)
+local function Disable(feature, restarting)
     feature.enabled = false
-    if feature.OnDisable then
-        xpcall(feature.OnDisable, geterrorhandler(), feature)
+    local stop = feature.OnDisable
+    if ns.demoMode then stop = feature.OnDemoDisable end
+    if stop then
+        xpcall(stop, geterrorhandler(), feature, restarting)
     end
     for event in pairs(feature.events) do
         ns:UnregisterEvent(event, feature)
@@ -241,7 +245,10 @@ end
 local function Enable(feature)
     feature.enabled = true
     feature.generation = feature.generation + 1
-    if feature.OnEnable and not xpcall(feature.OnEnable, geterrorhandler(), feature) then
+    -- Demo views need their normal enabled state, but no live listeners or hooks.
+    local start = feature.OnEnable
+    if ns.demoMode then start = feature.OnDemoEnable end
+    if start and not xpcall(start, geterrorhandler(), feature) then
         -- A broken feature must not take the rest of the addon down with it.
         Disable(feature)
         feature.failed = true
@@ -251,14 +258,16 @@ end
 
 local loggedIn = false
 
+local function Wanted(feature)
+    return not feature.failed and feature:IsAvailable()
+        and ns:IsCategoryEnabled(feature.category) and ns:GetOption(feature.id, "enabled")
+end
+
 function ns:SyncFeature(feature)
     if not loggedIn then
         return
     end
-    local wanted = not feature.failed
-        and feature:IsAvailable()
-        and self:IsCategoryEnabled(feature.category)
-        and self:GetOption(feature.id, "enabled")
+    local wanted = Wanted(feature)
     if wanted and not feature.enabled then
         Enable(feature)
     elseif not wanted and feature.enabled then
@@ -292,7 +301,7 @@ ns:On("OPTION_CHANGED", function(section, key, value)
     end
     if key == "enabled" then
         ns:SyncFeature(feature)
-    elseif feature.enabled and feature.OnOptionChanged then
+    elseif not ns.demoMode and feature.enabled and feature.OnOptionChanged then
         feature:OnOptionChanged(key, value)
     end
 end)
@@ -301,7 +310,8 @@ ns:On("PROFILE_CHANGED", function()
     -- A different profile can differ in every option: restart what is running.
     for i = 1, #featureList do
         if featureList[i].enabled then
-            Disable(featureList[i])
+            -- Restarting an active feature must not withdraw its saved plan or post.
+            Disable(featureList[i], Wanted(featureList[i]))
         end
     end
     for i = 1, #featureList do
@@ -314,18 +324,34 @@ local loader = {}
 ns:RegisterEvent("PLAYER_LOGIN", loader, function()
     ns:UnregisterEvent("PLAYER_LOGIN", loader)
     loggedIn = true
+    local first = not ns.global.seen
+    -- Sharing may already start during this login.
+    if first then ns.global.newcomer = true end
     for i = 1, #featureList do
         ns:SyncFeature(featureList[i])
     end
-    local first = not ns.global.seen
     if first then
         ns.global.seen = true
-        -- Famulus is new on this account: sharing announces it once (Sharing.lua).
-        ns.global.newcomer = true
         ns:Print(L.msg_welcome)
     end
     -- first: the window opens by itself on the welcome page (UI/Window/Options.lua).
     ns:Fire("LOGIN", first)
+    if ns.demoMode then
+        ns:Print(L.msg_demo_active)
+        local function Populate()
+            ns.ChronicleService.Demo()
+            ns.FellowService.Demo()
+            ns.features.readiness.Demo()
+        end
+        Populate()
+        -- Exchange localizes names on demand. Keep edits across language changes.
+        ns.features.exchange.Demo()
+        ns.features.readiness.Set({ "dungeon" }, ns.FellowService.DEMO_QUESTS.dungeon, nil, "t")
+        for name, alias in pairs(ns.FellowService.DEMO_ALIASES) do
+            ns.AliasService.Set(name, alias)
+        end
+        ns:On("LOCALE_CHANGED", Populate)
+    end
 end)
 
 ---------------------------------------------------------------------------
@@ -337,7 +363,16 @@ SLASH_FAMULUS2 = "/fam"
 
 SlashCmdList.FAMULUS = function(input)
     local command = string.lower(strtrim(input or ""))
-    if command == "test" then
+    if command == "demo" then
+        if ns.demoMode then
+            ns:Print(L.msg_demo_active)
+        else
+            ns.character.demoNext = not ns.character.demoNext or nil
+            ns:Print(ns.character.demoNext and L.msg_demo_pending or L.msg_demo_cancelled)
+        end
+    elseif command == "test recipes" then
+        ns:ProbeRecipes()
+    elseif command == "test" then
         ns:RunSelfTest()
     elseif command == "dev" then
         ns:SetDevMode(not ns:IsDevMode())
@@ -374,6 +409,16 @@ SlashCmdList.FAMULUS = function(input)
     elseif command == "fellows demo clear" then
         local count = ns.FellowService.ClearDemo()
         ns:Print(ns.Plural("msg_fellow_demo_cleared", count):format(count))
+    elseif command == "exchange demo" then
+        if ns.features.exchange.enabled then
+            ns.features.exchange.Demo()
+            ns:Print(L.msg_exchange_demo)
+        else
+            ns:Print(L.ui_exchange_off)
+        end
+    elseif command == "exchange demo clear" then
+        ns.features.exchange.ClearDemo()
+        ns:Print(L.msg_exchange_demo_clear)
     elseif command == "readiness demo" then
         local readiness, sharing = ns.features.readiness, ns.features.sharing
         if not (readiness and readiness.enabled) then

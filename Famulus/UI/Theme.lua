@@ -12,6 +12,9 @@ local ADDON_NAME, ns = ...
 local UI = {}
 ns.UI = UI
 
+-- The live sidebar and both previews share the same symbols.
+UI.areaIcons = { chronicle = "flag", campfire = "people", readiness = "fire", exchange = "chest", aliases = "tag" }
+
 local MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 -- Icons of the game, for the pictures of the chronicle: one per kind of
 -- event, used where an event brings no icon of its own (an item's, a
@@ -42,6 +45,8 @@ UI.gameIcons = {
     -- The three areas on their tiles in the sidebar (UI/Window/Sidebar.lua).
     area_chronicle = ICONS .. "INV_Misc_Book_09",
     area_campfire = ICONS .. "Spell_Fire_Fire", -- the campfire, as joined
+    area_readiness = ICONS .. "Ability_Warrior_RallyingCry",
+    area_exchange = ICONS .. "INV_Box_01",
     area_aliases = ICONS .. "INV_Misc_Note_01",
 }
 
@@ -52,8 +57,10 @@ function UI.InstanceIcon(map)
 end
 
 UI.media = {
+    switch = MEDIA .. "switch.tga",
     circle = MEDIA .. "circle.tga",
     ring = MEDIA .. "ring.tga",
+    arrow = MEDIA .. "arrow.tga",
     chevron = MEDIA .. "chevron.tga",
     close = MEDIA .. "close.tga",
     check = MEDIA .. "check.tga",
@@ -73,6 +80,7 @@ UI.media = {
     hammer = MEDIA .. "hammer.tga",
     horseshoe = MEDIA .. "horseshoe.tga",
     chest = MEDIA .. "chest.tga",
+    backpack = MEDIA .. "backpack.tga",
     -- Reactions to a friend's event (ChronicleService.REACTION_SETS).
     sad = MEDIA .. "sad.tga",
     cheer = MEDIA .. "cheer.tga",
@@ -86,6 +94,7 @@ UI.media = {
     -- Icons of the entries in the settings tabs (feature.icon and others).
     share = MEDIA .. "share.tga",
     bell = MEDIA .. "bell.tga",
+    discord = MEDIA .. "discord.tga",
     chat = MEDIA .. "chat.tga",
     shield = MEDIA .. "shield.tga",
     tooltip = MEDIA .. "tooltip.tga",
@@ -100,6 +109,9 @@ UI.media = {
     clock = MEDIA .. "clock.tga",
     calendar = MEDIA .. "calendar.tga",
     shadow = MEDIA .. "shadow.tga",
+    corner = MEDIA .. "corner.tga",
+    headers = MEDIA .. "headers.tga",
+    ember = MEDIA .. "ember.tga",
     grain = MEDIA .. "grain.tga",
     dash = MEDIA .. "dash.tga",
     logo = MEDIA .. "logo.tga",
@@ -107,23 +119,57 @@ UI.media = {
 }
 
 ---------------------------------------------------------------------------
--- Fonts: Commissioner in three weights for text, the game's own font
--- (Friz Quadrata) for headings. Clients whose own texts need glyphs that
--- Commissioner lacks (Korean, Chinese) keep the game's font.
+-- The modern window uses the selected family in three weights.
+-- Game lettering stays in the storybook and on clients needing CJK glyphs.
 ---------------------------------------------------------------------------
 
-local FONT_DIR = MEDIA .. "Fonts\\"
-UI.fonts = {
-    regular = FONT_DIR .. "Commissioner-Regular.ttf",
-    medium = FONT_DIR .. "Commissioner-Medium.ttf",
-    semibold = FONT_DIR .. "Commissioner-SemiBold.ttf",
+-- Layout roles in UI units. Hairlines follow UI.Pixel at the current scale.
+UI.space = { text = 4, action = 8, card = 12, panel = 16, section = 24 }
+UI.controlHeight = 28
+UI.iconGap = UI.space.action
+UI.formGap = UI.space.panel
+
+-- Sizes in UI units. Layout and measurement use the same role, including
+-- when a widget reuses a label for another kind of content.
+UI.fontSize = {
+    wordmark = 22, tagline = 10, pageTitle = 20, pageDescription = 12,
+    navigation = 13, secondaryNavigation = 12, tab = 12, fitMinimum = 11,
+    splash = 24, releaseTitle = 28, detailTitle = 16, section = 12,
+    featuredTitle = 13, cardTitle = 12, player = 12,
+    body = 12, control = 12, metadata = 12, caption = 11,
+    badge = 10, initial = 9, symbol = 15,
+    statistic = 18, compactStatistic = 15,
+    -- Storybook lettering and numbers inside pictures have their own scale.
+    chapter = 22, chapterMark = 14, groupNames = 16, fellowName = 17,
+    numeral = 18, portraitName = 22, pictureNumber = 24,
+    eventNumber = 18, milestoneNumber = 26, lineNumber = 14, feedNumber = 22,
 }
+
+local FONT_DIR = MEDIA .. "Fonts\\"
+local function Family(file, label)
+    return {
+        label = label,
+        paths = {
+            regular = FONT_DIR .. file .. "-Regular.ttf",
+            medium = FONT_DIR .. file .. "-Medium.ttf",
+            semibold = FONT_DIR .. file .. "-SemiBold.ttf",
+        },
+    }
+end
+
+UI.fontFamilies = {
+    openSans = Family("OpenSans", "Open Sans"),
+    inter = Family("Inter", "Inter"),
+}
+UI.fonts = UI.fontFamilies.openSans.paths
 
 local GAME_FONT_LOCALES = { koKR = true, zhCN = true, zhTW = true }
 
+UI.useClientFont = GAME_FONT_LOCALES[GetLocale and GetLocale() or ""]
+
 -- weight: "regular" (default), "medium", "semibold" or "heading".
 function UI.FontPath(weight)
-    if GAME_FONT_LOCALES[GetLocale and GetLocale() or ""] then
+    if UI.useClientFont then
         return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
     end
     local skin = UI.skins and UI.skins[UI.skin]
@@ -183,40 +229,46 @@ local WHITE, BLACK = { 1, 1, 1, 1 }, { 0, 0, 0, 1 }
 -- Lines and borders are lighter than the grounds they part, as in the window
 -- the website draws (--card-border, --control-border, --divider there).
 local ladder = {
-    sidebar = { 0.070, 1 },
-    window = { 0.092, 1 },
-    windowBorder = { 0.054, 1 }, -- the bug report's outline
-    card = { 0.125, 1 },
-    cardBorder = { 0.185, 0.9 }, -- a card on the window
-    control = { 0.150, 1 },
-    controlBorder = { 0.230, 0.9 }, -- a button or picture on a card
+    sidebar = { 0.050, 1 },
+    window = { 0.072, 1 },
+    windowBorder = { 0.018, 0.45 },
+    navGround = { 0.066, 0.85 },
+    navBorder = { 0.102, 0.65 },
+    card = { 0.112, 1 },
+    cardBorder = { 0.168, 0.65 }, -- a card on the window
+    control = { 0.145, 1 },
+    controlBorder = { 0.235, 0.65 }, -- a button or picture on a card
     field = { 0.055, 1 },
     fieldBorder = { 0.160, 0.9 },
     inset = { 0.055, 1 },
-    divider = { 0.160, 0.9 }, -- lines inside a card; the content's top and left edge
+    divider = { 0.152, 0.55 }, -- keep dividers subdued on the darker cards
     gameEdge = { 0.420, 0.5 }, -- the game's own border art round a card, darkened (UI/Skins/)
     track = { 0.240, 0.9 },
-    text = { 0.945, 0.9 },
-    textDim = { 0.740, 0.5 },
-    textMuted = { 0.535, 0.42 },
 }
 
 -- Washes and fixed colours, the same in every scheme.
 local washes = {
+    title = hex("f0ede7"),
+    text = hex("e5e2dc"),
+    textDim = hex("ccc9c5"),
+    textMuted = hex("afafb5"),
+    discord = hex("5865f2"), -- Discord Blurple
     knob = hex("ffffff"),
     gameArt = { 1, 1, 1, 1 }, -- a picture of the game in its own colours
+    pressed = { 0, 0, 0, 0.16 },
     hover = { 1, 1, 1, 0.045 },
     pressed = { 1, 1, 1, 0.08 },
     chip = { 1, 1, 1, 0.06 },
     thumb = { 1, 1, 1, 0.18 },
     sheen = { 1, 1, 1, 0.10 }, -- light catching the top edge of the window
-    sheenSoft = { 1, 1, 1, 0.06 }, -- the same on a card
+    sheenSoft = { 1, 1, 1, 0.023 }, -- the same on a card
     sunken = { 0, 0, 0, 0.16 }, -- rows that lie deeper in their card
     grain = { 1, 1, 1, 0.02 }, -- noise over the grounds
     grainEnd = { 1, 1, 1, 0 }, -- where it fades out
     dusk = { 0, 0, 0, 0.22 }, -- the grounds grow darker towards the bottom
     clear = { 0, 0, 0, 0 },
     shadow = { 0, 0, 0, 0.55 },
+    windowShadow = { 0, 0, 0, 0.40 },
     shadowSoft = { 0, 0, 0, 0.45 },
     -- Pictures of the chronicle: a death and a defeated foe have their own tones.
     deathGround = hex("2a2226"),
@@ -225,8 +277,9 @@ local washes = {
     bossGround = hex("2e2416"),
     bossLine = hex("f2a93b", 0.5),
     bossInk = hex("f2c36a"),
+    success = hex("83dc99"),
     warning = hex("f5b14c"),
-    danger = hex("f06a6a"),
+    danger = hex("fa7878"),
     levelClose = hex("83dc99"),
     levelMedium = hex("f6d766"),
     shareInk = hex("7cc4ff"), -- what goes to other players (the welcome page)
@@ -245,6 +298,7 @@ local washes = {
     tooltipBorder = hex("5d6470"),
     tooltipLabel = { 0.61, 0.64, 0.73, 1 }, -- as Modules/Aliases/TooltipAliases.lua writes "Alias"
     tooltipGuild = hex("8ef08e"),
+    tooltipOffline = hex("aaaaaa"),
     menuTitle = { 1, 0.82, 0, 1 },
     bnetBlue = { 0.51, 0.77, 1, 1 },
     bnetFill = { 0.04, 0.06, 0.1, 0.94 },
@@ -289,8 +343,8 @@ local washes = {
 local accents = {
     lemon = { hue = 190, saturation = 0.19, tones = { "f2d640", "fff29a", "2a2404" } },
     mint = { hue = 226, saturation = 0.30, tones = { "35d3bf", "92f0a8", "04211d" } },
-    rose = { hue = 330, saturation = 0.13, tones = { "f0567c", "ff9d8c", "2b0711" } },
-    lilac = { hue = 240, saturation = 0.19, tones = { "8f7cff", "e08cff", "120b33" } },
+    rose = { hue = 330, saturation = 0.13, tones = { "f86991", "ff9d8c", "2b0711" } },
+    lilac = { hue = 240, saturation = 0.19, tones = { "9985ff", "e08cff", "120b33" } },
     amber = { hue = 257, saturation = 0.13, tones = { "f2a93b", "ffd670", "1a1206" } },
 }
 -- A skin with colours of its own adds its scheme here (UI/Skins/); it is not
@@ -322,19 +376,42 @@ local function Compose(accent)
     end
 
     local base, bright = hex(scheme.tones[1]), hex(scheme.tones[2])
+    -- Keep feedback distinct from the nearest scheme accent.
+    if accent == "mint" then colors.success = hex("a2e77d") end
+    if accent == "rose" then colors.danger = hex("ff8062") end
+    if accent == "amber" then colors.warning = hex("ffe477") end
     colors.accent = base
     colors.accent2 = bright
     colors.onAccent = hex(scheme.tones[3])
     colors.accentSoft = alpha(base, 0.16)
     colors.accentLine = alpha(base, 0.55)
-    colors.accentGlow = alpha(base, 0.45) -- halo around what is switched on
+    colors.accentGlow = alpha(base, 0.25) -- halo around what is switched on
     colors.accentHaze = alpha(base, 0.20) -- the glow behind the logo
-    colors.accentFade = alpha(base, 0.22) -- chosen entry in the sidebar ...
+    colors.navFade = alpha(base, 0.14)
+    colors.previewEdge = mix(colors.cardBorder, base, 0.16)
+    colors.navEdge = mix(colors.navBorder, base, 0.26)
+    colors.accentFade = alpha(base, 0.14) -- selected row in the rail ...
     colors.accentFadeEnd = alpha(base, 0.04) -- ... fading out to the right
     colors.accentEdge = mix(base, BLACK, 0.38) -- border of a filled button
-    colors.accentRim = mix(base, WHITE, 0.30) -- light line just inside that border
-    colors.accentRim2 = mix(bright, WHITE, 0.30)
-    colors.ember = alpha(bright, 1) -- rising sparks; their animation sets the opacity
+    -- Keep dark lettering legible at the darker end of every gradient.
+    colors.primaryFace = mix(base, BLACK, 0.04)
+    colors.primaryEnd = mix(colors.primaryFace, bright, 0.46)
+    colors.accentRim = mix(colors.primaryFace, WHITE, 0.16)
+    colors.accentRim2 = mix(colors.primaryEnd, WHITE, 0.16)
+    colors.knobEdge = alpha(colors.window, 0.55)
+    colors.frameMetal = mix(colors.controlBorder, base, 0.22)
+    colors.frameLight = mix(colors.frameMetal, WHITE, 0.34)
+    colors.frameShade = mix(colors.frameMetal, BLACK, 0.58)
+    colors.frameTrim = mix(colors.frameLight, bright, 0.19)
+    -- Keep the glow in the scheme's hue, with a warmer core to the sparks.
+    -- Fade alpha alone. Fading the RGB channels to black as well makes
+    -- the wash drop off too quickly and darkens its lower edge.
+    colors.headerLight = alpha(mix(colors.control, base, 0.41), 0.22)
+    colors.headerFade = alpha(colors.headerLight, 0)
+    colors.headerGlow = alpha(bright, 0.12)
+    colors.headerArt = alpha(mix(bright, WHITE, 0.18), 0.17)
+    colors.mainDivider = mix(colors.divider, base, 0.13)
+    colors.ember = mix(bright, hex("ffd185"), 0.38)
     colors.accentDeep = mix(base, BLACK, 0.80) -- ground of a picture in the chronicle
     colors.accentTrail = alpha(base, 0.18) -- the line the chronicle's events hang on (0.28 until 2026-11-30)
     colors.accentNone = alpha(base, 0) -- where an accent line fades out
@@ -360,11 +437,33 @@ local function Compose(accent)
         colors["schemeAccent_" .. id] = hex(each.tones[1])
         colors["schemeAccent2_" .. id] = hex(each.tones[2])
     end
-    colors.title = colors.text -- headings (UI.Text with the weight "heading")
     colors.primaryInk = colors.onAccent -- the label of the main button
     for token, value in pairs(scheme.fixed or {}) do
         colors[token] = value
     end
+    -- Keep button edges independent of picture borders and metal trim.
+    colors.buttonBorder = mix(colors.control, colors.controlBorder, 0.68)
+    colors.buttonHover = mix(colors.buttonBorder, colors.accent, 0.68)
+    colors.secondaryInk = mix(colors.text, WHITE, 0.42)
+    colors.secondaryEdge = mix(colors.buttonBorder, colors.textDim, 0.08)
+    colors.settingSelected = alpha(colors.accent, 0.065)
+    colors.input = mix(colors.window, BLACK, 0.40)
+    -- Rows sit directly on the window. Only standalone posts rise above it.
+    colors.infoPanel = mix(colors.window, BLACK, 0.22)
+    colors.board = mix(colors.window, colors.card, 0.55)
+    colors.panoramaTop = alpha(colors.board, 0)
+    colors.panoramaBottom = alpha(colors.window, 0.89)
+    colors.boardBorder = mix(colors.board, colors.cardBorder, 0.60)
+    colors.rowSelected = alpha(colors.accent, 0.11)
+    colors.cardHover = alpha(colors.accent, 0.045)
+    colors.listHeading = mix(colors.textDim, colors.text, 0.22)
+    colors.inputCard = mix(colors.board, BLACK, 0.48)
+    -- Keep the same edge contrast against the background of each field.
+    local fieldEdge = 0.13
+    colors.inputBorder = mix(colors.window, WHITE, fieldEdge)
+    colors.inputCardBorder = mix(colors.board, WHITE, fieldEdge)
+    colors.inputHover = mix(colors.inputBorder, colors.accent, 0.45)
+    colors.inputHint = mix(colors.textDim, colors.text, 0.1)
     return true
 end
 Compose(DEFAULT_ACCENT)
@@ -653,12 +752,20 @@ function UI.CancelTween(key)
     for i = #tweens, 1, -1 do
         if tweens[i].key == key then
             table.remove(tweens, i)
+            if #tweens == 0 then driver:Hide() end
+            return
         end
     end
 end
 
 function UI.Tween(key, duration, fn)
-    UI.CancelTween(key)
+    for i = #tweens, 1, -1 do
+        local tween = tweens[i]
+        if tween.key == key then
+            tween.elapsed, tween.duration, tween.fn = 0, duration, fn
+            return
+        end
+    end
     tweens[#tweens + 1] = { key = key, elapsed = 0, duration = duration, fn = fn }
-    driver:Show()
+    if #tweens == 1 then driver:Show() end
 end
