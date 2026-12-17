@@ -167,6 +167,10 @@ def ellipse(cx, cy, rx, ry, steps=32):
 # Icons of the entries in the settings tabs, one per feature or setting
 # (feature.icon, GENERAL_ICONS in UI/Window/Options.lua). Drawn like the icons above.
 ICONS = {
+    "envelope": ([
+        [(5, 8), (27, 8), (27, 24), (5, 24), (5, 8)],
+        [(5, 9), (16, 17), (27, 9)],
+    ], []),
     # A backpack with a carry loop and front pocket for exchange requests.
     "backpack": ([
         arc(16, 7.5, 3.5, 180, 360),

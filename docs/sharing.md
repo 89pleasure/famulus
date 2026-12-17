@@ -16,7 +16,7 @@ It accepts up to eight supported skill lines in strictly increasing order.
 `1R~` clears them. The two parts can arrive in either order. Older clients
 ignore the extra message. Characters that have shared categories repeat an
 empty snapshot on login after removal so offline peers can catch up.
-No inventory or ranks travel. The initial greeting waits for a nonempty guild
+Inventory counts stay local. The initial greeting waits for a nonempty guild
 roster so knowledge replies can be checked against membership. A short random
 delay combines greetings and pending edits. Identical replies are spaced at
 least six seconds apart with a trailing reply for later arrivals. An edit
@@ -27,6 +27,23 @@ Chat lockdown and throttling delay the send. Disabling attempts a final withdraw
 from guildmates. A different guild name starts a fresh store. Only roster matches
 are shown. No relaying or server history. Players who missed an edit or withdrawal
 may see stale posts until the author next connects with Exchange enabled.
+
+### Primary professions
+
+With an active post, Exchange shares up to two primary skill lines and
+current ranks by default. Exchange settings expose a separate switch
+(`exchange.professions`). The independent guild packet
+`1P~164:120,186:205` contains ascending, distinct primary IDs with positive
+one-to-three-digit ranks. Localize the names on display. Secondary skills,
+inventories and aliases are excluded. Only an existing roster member with
+a post can update its profession line. Unrecognized or missing data leaves
+older clients' posts usable. Item and recipe changes preserve the line.
+
+Turning the option off sends `1P~` for a previously shared active post.
+Later announcements repeat the withdrawal for recipients who were offline.
+Withdrawing the post discards its profession data. Rank changes are combined
+over five seconds, unchanged ranks are skipped, and guild changes or disabling
+Exchange invalidate queued work. No extra recipe scans or idle timers.
 
 ### Requested recipe knowledge (7.6.2)
 

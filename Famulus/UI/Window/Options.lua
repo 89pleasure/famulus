@@ -602,11 +602,14 @@ function Render()
     else
         O.ChronicleBars(nil)
     end
+    local exchangeOffset
     if not searching and not off and tab.id == "exchange" then
-        window.exchange = window.exchange or UI.Exchange(content)
+        window.exchange = window.exchange or UI.Exchange(content, window.scroll)
         window.exchange:ClearAllPoints()
         window.exchange:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-        y = y + window.exchange:Layout(width, O.openHelp)
+        local height
+        height, exchangeOffset = window.exchange:Layout(width, O.openHelp, HEIGHT - top - bottom - y)
+        y = y + height
         O.openHelp = nil
         window.exchange:Show()
         bottom = window.exchange:Footer(window, left, width)
@@ -735,6 +738,8 @@ function Render()
     if key ~= renderedKey then
         renderedKey = key
         window.scroll:ScrollToTop()
+    elseif exchangeOffset then
+        window.scroll:ScrollTo(exchangeOffset)
     end
 
     -- The rail scrolls by itself, if it is longer than the window.
@@ -1039,7 +1044,7 @@ local function HandleEscape()
         local tab = CurrentTab()
         if tab.id == "exchange" and window.exchange and window.exchange:IsShown() then
             local view = window.exchange
-            if view.search.edit:GetText() ~= "" then
+            if not view:IsEditing() and view.search.edit:GetText() ~= "" then
                 Restore()
                 view.search.edit:SetText("")
                 return true

@@ -541,8 +541,19 @@ without "Where your people are".
   saved request. A green line and a right arrow mark requests matching a
   saved offer. Search adds a magnifier and gives other results a neutral line.
   The legend mirrors these indicators. A single inset hairline separates the
-  two sections only on mixed cards. Class labels use muted metadata text
-  below the class-coloured name.
+  two sections only on mixed cards. Request headings follow the green outgoing
+  arrow, offers the incoming accent arrow. Each section shows three entries
+  initially, prioritising personal matches, then owned requests, with names
+  sorted within each group. A chevron below the items shows the hidden count
+  and toggles the rest per member and side. Search always
+  shows every match. A folded request section sums hidden bag and bank stock
+  once per item, with a breakdown on hover. Offline advice and whisper actions
+  share the same minimum footer height. An envelope marks offline advice.
+  The compact header uses action padding. The crest identifies the class. Shared primary
+  professions and ranks use caption size under the name, as does the fold
+  control. Long pairs break between professions. See [primary professions](sharing.md#primary-professions).
+  The player's saved requests and offers use square icons with item or recipe
+  tooltips. The editor keeps the full names and removal controls.
   A fixed 38-unit legend with a full-width divider below the scroll area explains the marks on hover.
   It appears only with cards and includes the magnifier only during a search.
   Its measurements are reused until the width, font, language or search state changes.
@@ -624,7 +635,7 @@ without "Where your people are".
   sample stock. No inventory or search index is saved or sent.
   The first query starts a bounded name lookup after a short delay. Batches
   process up to 96 IDs with at most 12 explicit cold requests per pass.
-  Exact names rank before prefixes and other substrings. Only the best five
+  Exact names rank before prefixes and other substrings. Only the best eight
   matches need icons. Items already in the current draft column are excluded
   before ranking. A thin rule separates results from the current selection
   when both are visible. Matching selections use the skin's chosen state.
@@ -632,8 +643,18 @@ without "Where your people are".
   one item from multiple items without setting an input error. Clearing both
   fields or hiding the editor stops work.
   With empty fields, Enter can save a nonempty post. Removing a post
-  requires clicking Save. Tab cycles through requests, offers and the item
-  search. Chips and unconfirmed text survive navigation and search. A
+  requires clicking Save. The editor replaces the board, toolbar and legend
+  and skips building guild cards. Tab cycles between requests and offers.
+  The left 70% groups the two columns of profession suggestions with requests
+  above the divider for offers. The right side reuses the board card for a local preview,
+  sorted by item name and independent of the board query. It excludes stock,
+  matches and contact actions. Sharing notices follow profession preferences
+  and draft recipe requests. The demo shows a local-only notice instead.
+  Publish (or Save for existing posts) and Cancel stack at the bottom right.
+  The editor and vertical divider fill the available viewport and grow with
+  either column when the form needs to scroll.
+  Saving or cancelling restores the previous filter, query and scroll offset
+  within the new content bounds. Chips and unconfirmed text survive navigation and search. A
   different guild or demo data owner starts a fresh editor. The editor
   groups suggestions by profession and rank. Click a chip to remove it.
   Adding an item to the other side moves it. Save publishes both sides, including

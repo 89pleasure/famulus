@@ -79,6 +79,7 @@ Modules\Readiness\Readiness.lua
 Modules\Exchange\RecipeSyncService.lua
 Modules\Exchange\ExchangeService.lua
 Modules\Exchange\Data\Materials.lua
+Modules\Exchange\Data\PrimaryProfessions.lua
 Modules\Exchange\Data\Recipes.lua
 Modules\Exchange\ItemSearchService.lua
 Modules\Exchange\Data\Reagents.lua

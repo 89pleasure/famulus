@@ -4,6 +4,19 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+## Exchange card sections and professions
+
+The mock checks the split editor, local preview updates for both sides
+and recipe requests, and restoration of the filtered board. In game, check
+the longest names, a folded preview, the profession sharing switch and the
+local-only demo notice. Verify the stacked actions with both fonts.
+
+Mock coverage includes toggling each side separately, hidden stock and
+recipe overlap, visible search hits, rank validation, opt-out, throttling
+and recipe traffic during skill changes. Check long translated professions
+and aligned footers in game. Use two updated guild clients to verify skill
+changes, disabling profession sharing and clearing the post while online.
+
 ## Exchange binding checks
 
 The owner confirmed in Forever that a soulbound pattern no longer shows requesters.

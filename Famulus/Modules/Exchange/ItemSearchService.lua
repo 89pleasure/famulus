@@ -118,6 +118,7 @@ function Search.Clear(side)
     if not next(active.queries) then Search.Stop() end
 end
 
+local RESULT_LIMIT = 8
 function Search.Find(data, text, side, selected)
     local query = ns.Lower(strtrim(text))
     if query == "" then Search.Clear(side) return {} end
@@ -138,7 +139,7 @@ function Search.Find(data, text, side, selected)
             return
         end
         if name == query then pos = 0 end
-        -- Keep only the best five, even for a single common letter.
+        -- Keep only the best matches, even for a single common letter.
         local at = 1
         while matches[at] do
             local other = matches[at]
@@ -147,10 +148,10 @@ function Search.Find(data, text, side, selected)
                 (name < names[other] or (name == names[other] and id < other))) then break end
             at = at + 1
         end
-        if at > 5 then return end
+        if at > RESULT_LIMIT then return end
         table.insert(matches, at, id)
         table.insert(positions, at, pos)
-        matches[6], positions[6] = nil, nil
+        matches[RESULT_LIMIT + 1], positions[RESULT_LIMIT + 1] = nil, nil
     end
     local budget = 24
     local function Local(id)

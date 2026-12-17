@@ -3,6 +3,33 @@ local _, ns = ...
 local Service = {}
 ns.ExchangeService = Service
 
+function Service.PrimarySkills(professions)
+    local skills = {}
+    for _, job in ipairs(professions or ns.ProfessionService.List()) do
+        if Service.primary[job.skill] and job.rank > 0 and job.rank <= 999 then
+            skills[#skills + 1] = job.skill .. ":" .. job.rank
+            if #skills == 2 then break end
+        end
+    end
+    table.sort(skills)
+    return table.concat(skills, ",")
+end
+
+-- Accept a canonical pair or two ordered pairs. Empty snapshots clear the line.
+function Service.ProfessionText(value)
+    if type(value) ~= "string" or value == "" or #value > 15 then return end
+    local result, previous = nil, 0
+    for part in (value .. ","):gmatch("(.-),") do
+        local id, rank = part:match("^(%d%d%d):([1-9]%d?%d?)$")
+        id = tonumber(id)
+        if not Service.primary[id] or id <= previous then return end
+        previous = id
+        local label = ns.L["ui_exchange_job_" .. id] .. " " .. rank
+        result = result and result .. " · " .. label or label
+    end
+    return result
+end
+
 function Service.DisplayName(member, formattedName)
     local name = formattedName or member.name
     local alias = not member.demo and ns.AliasService.Get(member.name)
@@ -111,6 +138,19 @@ end
 
 function Service.ByName(a, b)
     return a.sort < b.sort or (a.sort == b.sort and a.id < b.id)
+end
+
+-- A cached item can appear on both sides. Only use the matching direction.
+local function WantedFirst(a, b)
+    local left = a.offeredByMe and 1 or a.stock and 2 or 3
+    local right = b.offeredByMe and 1 or b.stock and 2 or 3
+    if left ~= right then return left < right end
+    return Service.ByName(a, b)
+end
+
+local function OfferedFirst(a, b)
+    if a.requestedByMe ~= b.requestedByMe then return a.requestedByMe end
+    return Service.ByName(a, b)
 end
 
 local function ValidIcon(icon)
@@ -322,9 +362,38 @@ local function RecipeCounts(skill, record)
             bags, bank = bags - stock.bags, bank - stock.bank
         end
     end
-    local result = bags + bank > 0 and { bags = bags, bank = bank, total = bags + bank }
+    local result = bags + bank > 0 and { bags = bags, bank = bank, total = bags + bank, items = total.items }
     total.filtered[record] = result
     return result or nil
+end
+
+-- A specific pattern can also be included in a profession request. Prefer a
+-- visible row, then the explicit request. Only inspect the few IDs on this card.
+function Service.HiddenStock(list, limit)
+    local summary = { bags = 0, bank = 0, total = 0 }
+    for i = limit + 1, #list do
+        local item = list[i]
+        local stock = item.stock
+        if stock then
+            local bags, bank = stock.bags, stock.bank
+            for j, other in ipairs(list) do
+                local category, exact
+                if item.skill and not other.skill then category, exact = item, other
+                elseif not item.skill and other.skill and j <= limit then category, exact = other, item end
+                local contents = category and category.stock and category.stock.items
+                local overlap = contents and contents[exact.id]
+                if overlap and not Sync.Contains(category.record, category.skill, exact.id) then
+                    bags, bank = bags - overlap.bags, bank - overlap.bank
+                end
+            end
+            if bags + bank > 0 then
+                summary.bags, summary.bank = summary.bags + bags, summary.bank + bank
+                summary.total = summary.total + bags + bank
+                summary[#summary + 1] = { name = item.name, count = bags + bank }
+            end
+        end
+    end
+    if summary.total > 0 then return summary end
 end
 
 local function StockLookup()
@@ -370,7 +439,7 @@ local function HelpLookup(data, stock, countOnly, now)
         end
         if countOnly and offered then return true end
         local owned = stock(id, record)
-        return offered or owned, offered, owned
+        return offered or owned, offered, owned, record
     end
 end
 
@@ -407,8 +476,17 @@ function Service.HelpCount()
     return count
 end
 
+-- The editor only needs the item cache, without guild cards or stock checks.
+function Service.ItemResolver()
+    local items = {}
+    return function(id)
+        if not items[id] then items[id] = id < 0 and Service.RecipeItem(-id) or Service.Resolve(id) end
+        return items[id]
+    end
+end
+
 function Service.Model(data, members, filter, search, updateBadge)
-    local cards, items = {}, {}
+    local cards, Item = {}, Service.ItemResolver()
     local loading, failed = false, false
     local Stock = StockLookup()
     local CanHelp = HelpLookup(data, Stock)
@@ -426,10 +504,6 @@ function Service.Model(data, members, filter, search, updateBadge)
             wanted[id] = match
         end
         return wanted[id]
-    end
-    local function Item(id)
-        if not items[id] then items[id] = id < 0 and Service.RecipeItem(-id) or Service.Resolve(id) end
-        return items[id]
     end
     local query = ns.Lower(search or "")
     -- Count members once per filter, including when several items match.
@@ -466,20 +540,20 @@ function Service.Model(data, members, filter, search, updateBadge)
                     if Match(id) then
                         Count(1, key)
                         Count(side + 1, key)
-                        local relevant, offered, owned
+                        local relevant, offered, owned, record
                         if side == 1 then
-                            relevant, offered, owned = CanHelp(id, post)
+                            relevant, offered, owned, record = CanHelp(id, post)
                         else
                             relevant = Requested(id)
                         end
                         if relevant then Count(special, key) end
                         if filter == 1 or filter == side + 1 or (filter == special and relevant) then
-                            card = card or { member = member, id = key, {}, {} }
+                            card = card or { member = member, id = key, professions = post.professions or member.professions, {}, {} }
                             -- Never share mutable category badges between different members.
                             local item = id < 0 and Service.RecipeItem(-id) or Item(id)
                             card[side][#card[side] + 1] = item
                             if side == 1 then
-                                item.stock, item.offeredByMe = owned, offered
+                                item.stock, item.offeredByMe, item.record = owned, offered, record
                             else
                                 item.requestedByMe = relevant
                             end
@@ -489,8 +563,8 @@ function Service.Model(data, members, filter, search, updateBadge)
             end
             if card then
                 card.sort = ns.Lower(member.name)
-                table.sort(card[1], Service.ByName)
-                table.sort(card[2], Service.ByName)
+                table.sort(card[1], WantedFirst)
+                table.sort(card[2], OfferedFirst)
                 cards[#cards + 1] = card
             end
         end

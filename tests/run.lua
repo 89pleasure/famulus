@@ -6805,6 +6805,7 @@ do
         mock.state.guild = { { name = "Mira Dawn", online = true }, { name = "Borin Iron" } }
         mock.state.itemNames = { [2592] = "Wool Cloth", [4306] = "Silk Cloth", [3575] = "Iron Bar" }
         mock.state.professions = { { name = "Tailoring", id = 197, rank = 112 }, { name = "Cooking", id = 185, rank = 12 } }
+        check(service.PrimarySkills() == "197:112", "secondary professions are excluded from guild posts")
         local function click(button)
             mock.Click(button)
             mock.Advance(0.1)
@@ -6812,9 +6813,16 @@ do
         click(navButton("Exchange"))
         check(window.area.artCell == 3, "Exchange shows the balance engraving")
         local view = window.exchange
+        local function previewItem(id)
+            for _, row in ipairs(mock.frames) do
+                if row.parent == view and row.id == id and row.actionCard and row.actionCard.preview
+                    and row:IsVisible() then return row end
+            end
+        end
         local function button(text)
             for _, frame in ipairs(mock.frames) do
                 if frame.parent == view and frame:IsShown() and frame.label and frame.label.GetText
+                    and not (frame.actionCard and frame.actionCard.preview)
                     and (frame.filterLabel or frame.label:GetText()) == text then return frame end
             end
             error("missing exchange button " .. text)
@@ -6868,7 +6876,7 @@ do
         check(button("All").on and view.status.button.label:GetText() == ns.L.ui_state_post,
             "resetting the board filter restores the first-post action")
         click(view.status.button)
-        check(view.inputs[1]:IsVisible() and not view.status.button:IsShown() and #data.own[1] == 0,
+        check(view.inputs[1]:IsVisible() and not view.status.button:IsVisible() and #data.own[1] == 0,
             "starting a first post opens the editor without publishing")
         do
             local first, second = view.inputs[1].edit, view.inputs[2].edit
@@ -6880,12 +6888,15 @@ do
             check(mock.focus == first, "Shift-Tab goes from offers to requests")
             first.scripts.OnTabPressed(first)
             mock.state.shift = nil
-            check(mock.focus == view.search.edit, "reverse order includes the board search")
-            view.search.edit.scripts.OnTabPressed(view.search.edit)
+            check(mock.focus == second and not view.search:IsVisible(), "reverse order stays inside the editor")
+            second.scripts.OnTabPressed(second)
             first:SetText("2592")
             first.scripts.OnEnterPressed(first)
             mock.Advance(0.1)
             check(first:GetText() == "" and view:Changed() and #data.own[1] == 0, "Enter accepts an item before saving")
+            check(previewItem(2592) and not previewItem(2592).actionCard.divider:IsShown()
+                and previewItem(2592).mockPoint[4] > view.inputs[1]:GetWidth(),
+                "draft requests appear in the right preview without a contact footer")
             second:SetText("unfinished")
             click(navButton("Aliases"))
             editor.name.edit:SetText("Draft name")
@@ -6916,16 +6927,37 @@ do
         end
         local hints = service.Suggestions(data.own)
         check(view.inputs[1].parent ~= view and not view.inputs[1].parent.surface
-            and view.inputs[1].parent.formDivider:IsVisible()
+            and not view.inputs[1].parent.formDivider:IsVisible()
             and view.inputs[1].ground:Look().fill.token == "input" and view.search.ground:Look().fill.token == "input"
             and view.inputs[1].mockPoint[4] == 0
-            and view.inputs[2].mockPoint[4] + view.inputs[2]:GetWidth() == view:GetWidth()
-            and -view.search.mockPoint[5] == view.inputs[1].parent:GetHeight() + 16,
-            "exchange fields span the transparent form with a rule above the filters")
+            and view.inputs[2].mockPoint[4] == 0 and view.inputs[2].mockPoint[5] < view.inputs[1].mockPoint[5]
+            and view.inputs[2]:GetWidth() == math.floor(view:GetWidth() * 0.7) - ns.UI.space.card
+            and not view.search:IsVisible() and not view.status:IsVisible() and not view.reset:IsVisible(),
+            "exchange fields span the editor without the board toolbar, status or divider")
         check(hints[1].profession.name == "Tailoring" and hints[1].profession.rank == 112
             and table.concat(hints[1].ids, ",") == "-197,2592,4306" and hints[2].profession.name == "Cooking"
             and hints[2].ids[1] == -185 and hints[2].ids[2] == 6291, "private suggestions grouped by profession and rank")
         check(button("Wool Cloth"):GetWidth() < 200, "suggestions use content-sized chips")
+        do
+            local suggestion = button("Wool Cloth")
+            local cancel = button("Cancel")
+            local height = ns.UI.Options.HEIGHT - ns.UI.Options.HEADER - 18
+            check(suggestion.mockPoint[5] < view.inputs[1].mockPoint[5]
+                and suggestion.mockPoint[5] - suggestion:GetHeight() > view.inputs[2].mockPoint[5],
+                "profession suggestions stay between requests and offers")
+            check(view:GetHeight() == height and cancel:GetHeight() - cancel.mockPoint[5] == height,
+                "a short editor fills the viewport with actions at the bottom")
+            local split
+            for _, line in ipairs(view.regions or {}) do
+                if line:IsVisible() and line.mockPoint and line.mockPoint[1] == "BOTTOMLEFT"
+                    and line.mockPoint[2] == view.inputs[1].parent then split = line end
+            end
+            check(split and split.mockPoint[5] == 0, "the vertical rule reaches the bottom of the editor")
+            local tall = view:Layout(view:GetWidth(), false, 100)
+            check(tall > 100 and cancel:GetHeight() - cancel.mockPoint[5] == tall
+                and button("Publish post").mockPoint[5] < 0, "the editor grows when the viewport is too short")
+            view:Layout(view:GetWidth(), false, height)
+        end
         local function loading(id)
             for _, frame in ipairs(mock.frames) do
                 if frame.parent == view and frame.id == id and frame.loading and frame:IsVisible() then
@@ -7066,11 +7098,11 @@ do
             local firstReads = reads
             local results, _, busy = search.Find(data, "test pattern", 1)
             check(not busy and results[1] == sample and reads >= 1495, "search indexes the teaching items across professions")
-            check(#search.Find(data, "material", 2) == 5 and reads == firstReads,
-                "cached names serve both fields and only five results reach the UI")
+            check(#search.Find(data, "material", 2) == 8 and reads == firstReads,
+                "cached names serve both fields and only eight results reach the UI")
             local first = search.Find(data, "material", 1)
             local remaining = search.Find(data, "material", 1, { first[1], first[2] })
-            check(#remaining == 5 and remaining[1] == first[3] and not service.Contains(remaining, first[1])
+            check(#remaining == 8 and remaining[1] == first[3] and not service.Contains(remaining, first[1])
                 and not service.Contains(remaining, first[2]) and search.Find(data, "material", 2)[1] == first[1],
                 "selected items free up result slots and remain available on the opposite side")
             field.edit:SetText("")
@@ -7086,7 +7118,7 @@ do
         check(view.inputs[1].notice == "ui_exchange_duplicate" and not view.inputs[1].problem
             and view.inputs[1].ground.state ~= "error" and view.inputs[1].edit:GetText() == "Wool Cloth",
             "duplicates stay in the field and explain the conflict")
-        click(button("Save"))
+        click(button("Publish post"))
         check(view.inputs[1]:IsVisible() and #data.own[1] == 0, "an invalid field cannot publish a partial draft")
         view.inputs[1].edit:SetText("")
         view.inputs[2].edit:SetText("unknown")
@@ -7105,13 +7137,29 @@ do
         view.inputs[1].edit.scripts.OnEnterPressed(view.inputs[1].edit)
         mock.Advance(2)
         check(not view:IsEditing() and not view.inputs[1].edit:HasFocus(), "Enter in an empty field saves the complete post and releases focus")
-        local sent = mock.sent[#mock.sent]
+        local sent = mock.sent[#mock.sent - 1]
         check(sent and sent.prefix == "FamulusTrade" and sent.chatType == "GUILD" and sent.text:match("^1[HD]~2592~3575$"),
-            "only item IDs are sent to the guild")
+            "item snapshots still contain only item IDs")
+        check(mock.sent[#mock.sent].text == "1P~164:96,197:112" and feature:Get("professions"),
+            "an active post shares primary professions by default in skill order")
+        ns:SetOption("exchange", "professions", false)
+        check(mock.sent[#mock.sent].text == "1P~", "opting out withdraws published ranks")
+        ns:SetOption("exchange", "professions", true)
+        check(mock.sent[#mock.sent].text == "1P~164:96,197:112", "opting back in republishes current ranks")
         check(window.feedback.key == "ui_feedback_post_saved", "the board confirms the local save")
+        for _, name in ipairs({ "Wool Cloth", "Iron Bar" }) do
+            local chip = button(name)
+            check(chip:GetWidth() == chip:GetHeight() and chip.icon:IsVisible() and not chip.label:IsShown()
+                and not chip.action and not chip.ground and chip.iconEdge:IsShown()
+                and chip.icon:GetWidth() == ns.UI.iconSize.item,
+                "saved entries keep only the item edge on read-only icons for " .. name)
+        end
         click(button("Edit"))
         do
             local original = data.own
+            check(button("Wool Cloth").label:IsVisible() and button("Iron Bar").label:IsVisible()
+                and button("Wool Cloth").ground and button("Iron Bar").ground,
+                "editing restores names and control surfaces on both sides")
             click(button("Wool Cloth"))
             click(button("Iron Bar"))
             check(not window.prompt:IsShown() and data.own == original, "removing chips only changes the draft")
@@ -7169,9 +7217,81 @@ do
         check(#mock.sent == before, "guild greetings wait through chat lockdown")
         mock.state.lockdown = nil
         mock.Advance(5)
-        check(#mock.sent == before + 1 and mock.sent[#mock.sent].text == "1D~2592~3575",
-            "a burst of greetings gets one snapshot without another greeting")
+        check(#mock.sent == before + 2 and mock.sent[#mock.sent - 1].text == "1D~2592~3575"
+            and mock.sent[#mock.sent].text == "1P~164:96,197:112", "greetings get one item and one rank snapshot")
         message("1D~4306~2592", "Borin Iron")
+        do
+            local key = ns.SocialService.Key("Mira Dawn")
+            for _, value in ipairs({ "185:30", "164:0", "164:20,164:21", "197:2,164:4", "182:10,", "164:2,171:3,182:4" }) do
+                message("1P~" .. value)
+                check(not data.posts[key].professions, "ignore invalid profession snapshot " .. value)
+            end
+            message("1P~164:120,186:205", nil, "WHISPER")
+            check(not data.posts[key].professions, "ranks cannot arrive by whisper")
+            message("1P~164:120,186:205")
+            message("1D~2592,3575,4306,11001,11002~11003,11004,11005,11006")
+            local ranks = data.posts[key].professions
+            check(service.ProfessionText(ranks) == "Blacksmithing 120 · Mining 205",
+                "profession ranks survive a new item snapshot")
+            local jobs = ns.UI.Text(view, ns.UI.fontSize.caption, "textMuted")
+            ns.UI.SetExchangeJobs(jobs, service.ProfessionText(ranks), 130)
+            check(jobs:GetText() == "Blacksmithing 120\nMining 205", "break before the second profession")
+            ns.UI.SetExchangeJobs(jobs, service.ProfessionText(ranks), 300)
+            check(jobs:GetText() == service.ProfessionText(ranks), "wide cards restore the separator")
+            jobs:Hide()
+            local owned, bank = mock.state.owned, mock.state.bank
+            for id = 11001, 11006 do
+                mock.state.itemNames[id], mock.state.itemIcons[id] = "Zinc " .. id, 132905
+            end
+            mock.state.owned, mock.state.bank = { [11001] = 4, [2592] = 15, [4306] = 1 }, { [11002] = 9 }
+            mock.Fire("BAG_UPDATE_DELAYED")
+            mock.Advance(0.1)
+            local function section(side)
+                for _, frame in ipairs(mock.frames) do
+                    if frame.parent == view and frame.key == key and frame.side == side and frame:IsVisible() then
+                        return frame
+                    end
+                end
+            end
+            local wanted, offered = section(1), section(2)
+            local ranked = service.Model({
+                own = { { 11006 }, { 11005 } },
+                posts = { [key] = { { 11003, 11002, 11001, 11005 }, { 11004, 11006 } } },
+            }, feature.Members(), 1)
+            local requests, offers = ranked[1][1], ranked[1][2]
+            check(requests[1].id == 11005 and requests[2].id == 11001 and requests[3].id == 11002
+                and requests[4].id == 11003 and offers[1].id == 11006,
+                "personal matches precede alphabetical stock and remaining items on the board")
+            check(wanted.label:GetText() == "2 more items" and offered.label:GetText() == "1 more item",
+                "each fold control names the number of hidden items")
+            check(wanted and offered and wanted.bag and wanted.bag.count:GetText() == "13x"
+                and wanted.bag.tip:find("Zinc 11001", 1, true) and wanted.bag.tip:find("Zinc 11002", 1, true),
+                "folded requests sum only hidden bag and bank items and explain the total")
+            local card = wanted.actionCard
+            local height = card:GetHeight()
+            click(wanted)
+            check(card:GetHeight() > height and not wanted.bag:IsShown() and section(2).tip == ns.L.ui_exchange_expand,
+                "each section expands separately and restores item badges")
+            click(wanted)
+            check(card:GetHeight() == height, "folding restores the card height")
+            view.search.edit:SetText("Zinc")
+            mock.Advance(0.2)
+            check(not section(2) and button("Zinc 11006"):IsVisible(), "search never hides matching items")
+            view.search.edit:SetText("")
+            message("1P~")
+            check(not data.posts[key].professions, "withdrawn profession data disappears from an active post")
+            message("1D~3575~2592")
+            mock.state.owned, mock.state.bank = owned, bank
+            for id = 11001, 11006 do mock.state.itemNames[id], mock.state.itemIcons[id] = nil, nil end
+            mock.Fire("BAG_UPDATE_DELAYED")
+            mock.Advance(0.2)
+            local quantity = { bags = 2, bank = 1, total = 3 }
+            local recipe = { id = 2881, name = "Plans", stock = quantity }
+            local category = { skill = 164, name = "Smithing", stock = { total = 3, bags = 2, bank = 1, items = { [2881] = quantity } } }
+            check(service.HiddenStock({ recipe, category }, 0).total == 3
+                and not service.HiddenStock({ recipe, category }, 1)
+                and not service.HiddenStock({ category, recipe }, 1), "explicit and category recipe matches count once")
+        end
         local function bagLine(id, bag, getter)
             local original, lines = GameTooltip.AddLine, {}
             local colors = {}
@@ -7291,13 +7411,18 @@ do
             local original = data.own
             click(button("Edit"))
             click(button("Tailoring patterns"))
+            check(previewItem(-197) and previewItem(2592) and previewItem(3575) and data.own == original,
+                "the local preview combines recipe categories, requests and offers without publishing")
             check(button("Wool Cloth").mockPoint[5] == button("Tailoring patterns").mockPoint[5],
                 "selected recipes share a row with short item requests")
             click(button("Wool Cloth"))
             click(button("Iron Bar"))
+            check(not previewItem(2592) and not previewItem(3575) and previewItem(-197),
+                "removal updates the preview and keeps the remaining recipe request")
             click(button("Save"))
             mock.Advance(2)
-            check(data.own.recipes[1] == 197 and mock.sent[#mock.sent - 1].text == "1R~197"
+            check(data.own.recipes[1] == 197 and mock.sent[#mock.sent - 2].text == "1R~197"
+                and mock.sent[#mock.sent - 1].text == "1P~164:96,197:112"
                 and mock.sent[#mock.sent].text:match("^1K~197~"),
                 "category-only posts survive the editor and send skill IDs")
             local previous, attempts = mock.addonResult, 0
@@ -7311,7 +7436,8 @@ do
             mock.Advance(2)
             mock.Advance(5)
             mock.addonResult = previous
-            check(attempts == 4 and mock.sent[#mock.sent - 1].text == "1R~197"
+            check(attempts == 5 and mock.sent[#mock.sent - 2].text == "1R~197"
+                and mock.sent[#mock.sent - 1].text == "1P~164:96,197:112"
                 and mock.sent[#mock.sent].text:match("^1K~197~"),
                 "a category-only post retries the throttled part before sharing knowledge")
             local sync, key = ns.RecipeSyncService, ns.SocialService.Key("Mira Dawn")
@@ -7474,8 +7600,15 @@ do
                 mock.Advance(2.2)
             end
             tailor.rank = oldRank
-            check(#mock.sent == start + 1 and reads == initialReads,
-                "twenty separate rank increases cause no spell book scans or sends")
+            mock.Fire("SKILL_LINES_CHANGED")
+            mock.Advance(5.1)
+            local updates = #mock.sent - start - 1
+            check(updates > 0 and updates <= 9 and reads == initialReads and mock.sent[#mock.sent].text == "1P~164:96,197:112",
+                "twenty rank increases coalesce without rescanning the spell book")
+            for i = start + 2, #mock.sent do
+                check(mock.sent[i].text:match("^1P~164:96,197:%d+$"), "rank changes never retransmit the recipe mask")
+            end
+            start = start + updates
             learned = false
             mock.state.lockdown = true
             mock.Fire("SPELLS_CHANGED")
@@ -7530,16 +7663,17 @@ do
                 mock.Advance(2)
             end
             mock.Advance(2)
-            check(#mock.sent == beforeReplies + 6 and mock.sent[#mock.sent].text:match("^1K~197~"),
+            check(#mock.sent == beforeReplies + 8 and mock.sent[#mock.sent].text:match("^1K~197~"),
                 "staggered arrivals get one initial and one trailing reply including knowledge")
             message("1H~3575~2592")
             feature.Save(original, data)
             mock.Advance(2)
-            check(mock.sent[#mock.sent].text == "1R~", "an edit bypasses a delayed reply")
+            check(mock.sent[#mock.sent - 1].text == "1R~", "an edit bypasses a delayed reply")
             local afterEdit = #mock.sent
             mock.Advance(7)
             check(#mock.sent == afterEdit, "the delayed reply cannot resend a superseded post")
-            check(mock.sent[#mock.sent].text == "1R~", "removing the last category cancels updates and sends a withdrawal")
+            check(mock.sent[#mock.sent - 1].text == "1R~" and mock.sent[#mock.sent].text == "1P~164:96,197:112",
+                "removing the last category withdraws it and keeps ranks for the active post")
         end
         TestRecipePosts()
         local borin = "Wanted by:\n- Borin Iron"
@@ -7796,7 +7930,7 @@ do
         bag.scripts.OnLeave(bag)
         do
             local card = bag.actionCard
-            check(card.header:GetHeight() + ns.UI.Pixel(card) >= 42 + 2 * ns.UI.space.card
+            check(card.header:GetHeight() + ns.UI.Pixel(card) >= ns.UI.iconSize.boardCrest + 2 * ns.UI.space.action
                 and bag:GetHeight() == ns.UI.controlHeight and bag.parent:GetHeight() >= bag:GetHeight(),
                 "exchange headers and inventory targets use board and control metrics")
             card.scripts.OnEnter(card)
@@ -7937,6 +8071,36 @@ do
                 "enabled exchange offers a direct route to the board")
             click(page.open)
             check(view:IsVisible() and feature.View() == sample, "opening the board keeps its data")
+            click(button("For me"))
+            view.search.edit:SetText("wool")
+            mock.Advance(0.1)
+            for _, action in ipairs({ "Cancel", "Save" }) do
+                window.scroll:ScrollTo(32)
+                local model, calls = service.Model, 0
+                service.Model = function(...)
+                    calls = calls + 1
+                    return model(...)
+                end
+                click(button("Edit"))
+                ns:Fire("EXCHANGE_CHANGED", "view")
+                mock.Advance(0.1)
+                service.Model = model
+                check(calls == 0 and not view.hasCards and not view.legend:IsVisible()
+                    and not view.search:IsVisible() and not view.reset:IsVisible()
+                    and not view.status:IsVisible() and window.scroll:GetVerticalScroll() == 0,
+                    "the editor starts at the top and skips the guild board on refresh")
+                local wool = previewItem(2592)
+                check(wool and previewItem(3575) and not wool.actionCard.divider:IsShown()
+                    and not (wool.match and wool.match:IsShown()) and not (wool.bag and wool.bag:IsShown())
+                    and not (wool.searchIcon and wool.searchIcon:IsShown()),
+                    "the demo preview ignores the board filter, stock, matches and search markers")
+                click(button(action))
+                check(view.search:IsVisible() and view.search.edit:GetText() == "wool" and button("For me").on
+                    and view.legend:IsVisible() and window.scroll:GetVerticalScroll() == 32,
+                    action .. " restores the previous board, search, filter and scroll position")
+            end
+            view.search.edit:SetText("")
+            click(view.reset)
             click(button("Edit"))
             view.inputs[1].edit:SetText("unfinished")
             ns:ShowNews()
@@ -8059,6 +8223,17 @@ do
                     check(view.reset:IsVisible() and search.mockPoint[4] == x and search.mockPoint[5] == y
                         and (view.reset.mockPoint[5] ~= y or view.reset.mockPoint[4] + view.reset:GetWidth() < x),
                         code .. " keeps the query field stable when the reset appears")
+                    click(button(ns.L.ui_action_edit))
+                    local cancel, save = button(ns.L.ui_action_cancel), button(ns.L.ui_action_save)
+                    check(view:IsEditing() and not legend:IsVisible() and not search:IsVisible()
+                        and cancel.mockPoint[4] == save.mockPoint[4] and cancel.mockPoint[5] < save.mockPoint[5]
+                        and save.mockPoint[4] + save:GetWidth() == view:GetWidth()
+                        and cancel:GetHeight() - cancel.mockPoint[5] == view:GetHeight()
+                        and view.inputs[1]:GetWidth() < save.mockPoint[4] and view.inputs[2].mockPoint[4] == 0,
+                        family .. " separates the editor actions and fields in " .. code)
+                    click(cancel)
+                    check(last.on and view.reset:IsVisible() and legend:IsVisible(),
+                        family .. " restores the filtered demo in " .. code)
                     click(view.reset)
                 end
             end
@@ -8239,7 +8414,7 @@ do
             local other = id == "exchange" and "readiness" or "exchange"
             openSettings(label)
             local switches = visibleEntries()
-            check(#switches == (id == "exchange" and 3 or 2)
+            check(#switches == (id == "exchange" and 4 or 2)
                 and switches[1].entry.item.key == id and switches[2].entry.item.section == id
                 and not window.exchange:IsShown() and ns.features[id].enabled and ns.features[other].enabled,
                 label .. " has its own settings and runs with Campfire off")

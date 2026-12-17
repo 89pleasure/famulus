@@ -665,8 +665,8 @@ function UI.CampfireHeader(card)
     divider:SetPoint("TOPRIGHT", card.header, "BOTTOMRIGHT", edge, 0)
 end
 
-function UI.FitCampfireHeader(card, crest, textHeight)
-    local height = 2 * UI.space.card + math.max(crest:GetHeight(), textHeight)
+function UI.FitCampfireHeader(card, crest, textHeight, padding)
+    local height = 2 * (padding or UI.space.card) + math.max(crest:GetHeight(), textHeight)
     card.header:SetHeight(height - UI.Pixel(card))
     return height
 end
