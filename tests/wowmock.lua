@@ -919,6 +919,10 @@ end
 
 -- Tooltips
 C_Container = {
+    GetContainerItemInfo = function(bag, slot)
+        local id = C_Container.GetContainerItemID(bag, slot)
+        if id then return { itemID = id, isBound = false, isLocked = false, stackCount = 1 } end
+    end,
     GetContainerItemID = function(bag, slot)
         if bag == 0 and slot == 1 then return mock.state.bagItem end
     end,

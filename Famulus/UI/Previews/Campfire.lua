@@ -73,6 +73,19 @@ local function List(scene, count)
     return list
 end
 
+SCENES.mailAssistant = {
+    Build = function(scene)
+        Shared.Ground(scene)
+        scene.panel = UI.MailAssistantPreview(scene)
+    end,
+    Fill = function(scene)
+        local person = ns.FellowService.SamplePerson(1)
+        person.online = true
+        scene.panel:Fill(person, { id = 2592, icon = 132911, name = L.ui_exchange_wool, count = 8 })
+        Shared.Fit(scene, scene.panel, scene.panel:GetWidth(), scene.panel:GetHeight())
+    end,
+}
+
 SCENES.exchange = {
     Build = function(scene)
         Shared.Ground(scene)

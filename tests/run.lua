@@ -6822,6 +6822,11 @@ do
         check(view:IsShown() and not feature.enabled and not feature.Data(), "the exchange respects an explicit opt-out")
         click(view.status.button)
         check(detail.current.id == "exchange" and not feature.enabled, "the notice selects the exchange switch without enabling it")
+        do
+            local mail = visibleEntries()[3]
+            check(mail and mail.label:GetText() == ns.L.o_exchange_mail and mail.switch:IsVisible()
+                and mail.entry.item.disabled(), "mail has its own visible settings entry even when Exchange is off")
+        end
         click(navButton("Exchange"))
         SlashCmdList.FAMULUS("exchange demo")
         check(not feature.View() and not feature.enabled, "demo does not enable guild communication")
@@ -6830,6 +6835,18 @@ do
         enable("exchange")
         C_EventUtils = eventsAPI
         mock.Advance(0.1)
+        do
+            click(pageTab("Settings"))
+            local mail = visibleEntries()[3]
+            click(mail)
+            check(detail.title:GetText() == ns.L.o_exchange_mail and detail.desc:GetText() == ns.L.o_exchange_mail_desc,
+                "selecting the mail entry explains the assistant")
+            click(mail.switch)
+            check(feature.events.MAIL_SHOW and mail.toggle.on, "mail switch activates the mailbox listener")
+            click(mail.switch)
+            check(not feature.events.MAIL_SHOW and not mail.toggle.on, "mail switch releases the mailbox listener")
+            click(navButton("Exchange"))
+        end
         local data = feature.Data()
         check(button("All"):GetHeight() == view.search:GetHeight() and view.search:GetWidth() > 250
             and view.search.mockPoint[4] + view.search:GetWidth() == view:GetWidth(),
@@ -7205,6 +7222,47 @@ do
             mock.Fire("ITEM_DATA_LOAD_RESULT", 2881, true)
             check(bagLine(2881) == "Wanted by:\n- Mira Dawn\n- Borin Iron" and bagLine(2406) == "" and scanned == 0,
                 "merge recipe and item requests once per person, without enumerating bags on hover")
+            local info = C_Container.GetContainerItemInfo
+            do
+                local owned, bank, index = mock.state.owned, mock.state.bank, Enum.BagIndex
+                local previousSlots = C_Container.GetContainerNumSlots
+                local mixed, atBank = false, true
+                local bound = true
+                Enum.BagIndex = { ReagentBag = 5, CharacterBankTab_1 = 12, CharacterBankTab_9 = 12 }
+                C_Container.GetContainerNumSlots = function(bag)
+                    if bag == 0 then return mixed and 2 or 1 end
+                    return bag == 12 and atBank and 1 or 0
+                end
+                C_Container.GetContainerItemInfo = function(bag, slot)
+                    return { itemID = 2881, isLocked = false, isBound = slot == 1 and bound, stackCount = 1 }
+                end
+                mock.state.owned, mock.state.bank = { [2881] = 1 }, { [2881] = 1 }
+                mock.Fire("BAG_UPDATE_DELAYED")
+                check(bagLine(2881) == "" and not feature.MailRows() and service.HelpCount() == 0
+                    and #service.Model(data, feature.Members(), 5) == 0,
+                    "soulbound plans never satisfy exact or profession requests in bags or the bank")
+                bound = mock.SECRET
+                check(bagLine(2881) == "", "restricted binding data cannot disclose a request")
+                bound, mixed, atBank = true, true, false
+                mock.state.owned[2881] = 2
+                mock.Fire("BAG_UPDATE_DELAYED")
+                local matches = service.Model(data, feature.Members(), 5)
+                check(#matches == 2 and matches[1][1][1].stock.total == 1 and matches[2][1][1].stock.bags == 1
+                    and bagLine(2881) == "" and feature.MailRows()[2].count == 1,
+                    "only the unbound copy counts and a closed bank retains its observed bindings")
+                bound = false
+                check(bagLine(2881):find("Mira Dawn", 1, true), "tooltip reads the current copy on every hover")
+                C_Container.GetContainerNumSlots = previousSlots
+                mock.state.owned, mock.state.bank, Enum.BagIndex = owned, bank, index
+                service.InventoryChanged(true)
+            end
+            C_Container.GetContainerItemInfo = function()
+                return { itemID = 2881, isLocked = false, isBound = false, stackCount = 1 }
+            end
+            local mail = feature.MailRows()
+            check(#mail == 4 and mail[2] == mail[4] and mail[2].id == 2881,
+                "mail combines category and exact requests and resolves each recipe once")
+            C_Container.GetContainerItemInfo = info
             message("1D~~")
             check(bagLine(2881) == "Wanted by:\n- Mira Dawn\n- Borin Iron", "independent snapshots work in either order")
             local owned, bank = mock.state.owned, mock.state.bank
@@ -7509,6 +7567,107 @@ do
         mock.Fire("GUILD_ROSTER_UPDATE")
         check(bagLine(4306) == mira .. "\n- Zara Sun\n- Ari Moon\nSee the Exchange for the full list.",
             "a newly online requester moves into the top three without reposting")
+        ;(function()
+            local slots, info = C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo
+            local reads, left, right = 0, 30, 430
+            MailFrame = CreateFrame("Frame", nil, UIParent)
+            MailFrame.GetLeft = function() return left end
+            MailFrame.GetRight = function() return right end
+            OpenMailFrame = CreateFrame("Frame", nil, UIParent)
+            OpenMailFrame:Hide()
+            local stacks = {
+                { itemID = 4306, isLocked = false, isBound = false, stackCount = 3 },
+                { itemID = 4306, isLocked = true, isBound = false, stackCount = 8 },
+                { itemID = 4306, isLocked = false, isBound = true, stackCount = 9 },
+                { itemID = 4306, isLocked = false, isBound = false, stackCount = mock.SECRET },
+                { itemID = 2592, isLocked = false, isBound = false, stackCount = 6 },
+                mock.SECRET,
+            }
+            C_Container.GetContainerNumSlots = function(bag)
+                if bag == 0 then return #stacks end
+                return (bag == service.LastBag() or bag == 12) and 1 or 0
+            end
+            C_Container.GetContainerItemInfo = function(bag, slot)
+                reads = reads + 1
+                return stacks[slot]
+            end
+            check(not feature.events.MAIL_SHOW, "mail assistant is opt-in")
+            ns:SetOption("exchange", "mail", true)
+            mock.Fire("MAIL_SHOW")
+            for i = 1, 25 do mock.Fire("MAIL_SEND_INFO_UPDATE") end
+            mock.Advance(0.1)
+            local panel
+            for _, frame in ipairs(mock.frames) do
+                if frame.mockPoint and frame.mockPoint[2] == MailFrame then panel = frame end
+            end
+            check(panel and panel:IsVisible() and panel.mockPoint[1] == "TOPLEFT" and reads == #stacks + 1,
+                "mail coalesces updates into one carried bag scan")
+            check(#panel.rows == 8 and panel.rows[1].name == "Mira Dawn" and panel.rows[2].count == 6
+                and panel.rows[8].id == 4306, "all four requesters see eligible stock without bank or offers")
+            dofile("tests/mail.lua")(ns, mock, check, panel, stacks, message)
+            local bound, calls = C_Item.IsItemBindToAccountUntilEquip, 0
+            C_Item.IsItemBindToAccountUntilEquip = function(id)
+                calls = calls + 1
+                return id == 4306
+            end
+            mock.Fire("BAG_UPDATE_DELAYED")
+            mock.Advance(0.1)
+            check(not panel:IsShown() and calls == 1, "check account restrictions once per matched item")
+            C_Item.IsItemBindToAccountUntilEquip = bound
+            mock.Fire("BAG_UPDATE_DELAYED")
+            mock.Advance(0.1)
+            check(panel:IsShown(), "new stock restores matches during the same visit")
+            OpenMailFrame:Show()
+            check(not panel:IsShown(), "reading a letter hides the assistant")
+            left, right = 1500, 1900
+            OpenMailFrame:Hide()
+            mock.Advance(0.1)
+            check(panel:IsVisible() and panel.mockPoint[1] == "TOPRIGHT", "assistant reopens on the free side")
+            left = 20
+            MailFrame.scripts.OnDragStop(MailFrame)
+            mock.Advance(0.1)
+            check(not panel:IsShown(), "avoid covering a mailbox with no space on either side")
+            left = 1500
+            MailFrame.scripts.OnDragStop(MailFrame)
+            mock.Advance(0.1)
+            check(panel:IsShown(), "dragging the mailbox back into space restores the panel")
+            click(panel.close)
+            local before = reads
+            mock.Fire("MAIL_SEND_INFO_UPDATE")
+            mock.Advance(0.1)
+            check(not panel:IsShown() and reads == before, "dismissal lasts for the visit")
+            mock.Fire("MAIL_CLOSED")
+            mock.Fire("MAIL_SHOW")
+            mock.Fire("MAIL_CLOSED")
+            mock.Advance(0.1)
+            check(not panel:IsShown() and reads == before, "quick close cancels pending scans")
+            feature.Demo()
+            -- The open board refreshes independently of the mailbox.
+            mock.Advance(0.1)
+            before = reads
+            mock.Fire("MAIL_SHOW")
+            mock.Advance(0.1)
+            check(panel:IsVisible() and panel.title:GetText() == ns.L.ui_mail_demo and reads == before
+                and #panel.rows == 12 and panel.scroll.track:IsShown(), "demo mail uses sample stock only")
+            for _, row in ipairs(mock.frames) do
+                if row.parent == panel.scroll.content and row.index and row:IsVisible() then
+                    check(not row.member and not row.item.action, "demo rows cannot address or attach")
+                end
+            end
+            panel.scroll:ScrollTo(300)
+            feature.ClearDemo()
+            stacks = {}
+            mock.Advance(0.1)
+            check(not panel:IsShown(), "empty bags hide the panel after demo exit")
+            mock.Fire("MAIL_SEND_INFO_UPDATE")
+            ns:SetOption("exchange", "mail", false)
+            before = reads
+            mock.Advance(0.1)
+            check(not panel:IsShown() and reads == before and not feature.events.MAIL_SHOW,
+                "turning mail off releases events and cancels pending work")
+            MailFrame, OpenMailFrame = nil, nil
+            C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo = slots, info
+        end)()
         mock.state.guild[3], mock.state.guild[4] = nil, nil
         mock.Fire("GUILD_ROSTER_UPDATE")
         message("1D~3575~2592")
@@ -8080,7 +8239,8 @@ do
             local other = id == "exchange" and "readiness" or "exchange"
             openSettings(label)
             local switches = visibleEntries()
-            check(#switches == 2 and switches[1].entry.item.key == id and switches[2].entry.item.section == id
+            check(#switches == (id == "exchange" and 3 or 2)
+                and switches[1].entry.item.key == id and switches[2].entry.item.section == id
                 and not window.exchange:IsShown() and ns.features[id].enabled and ns.features[other].enabled,
                 label .. " has its own settings and runs with Campfire off")
             mock.Click(switches[1].switch)
@@ -10583,6 +10743,13 @@ mock.Advance(0.1)
                             mock.Click(entry)
                             mock.Advance(0.05)
                             local name = entry.entry.item.preview
+                            if name == "mailAssistant" then
+                                local preview = stage.scenes[name].panel
+                                check(preview and preview.title:GetText() == ns.L.o_exchange_mail
+                                    and preview.note:GetText() == ns.L.ui_mail_bags
+                                    and not preview.close and not preview.scroll,
+                                    "mail preview uses the localized panel without live controls in " .. language)
+                            end
                             if name and stage:IsShown() and stage.current == name and stage.scenes[name]:IsVisible() then
                                 drawn = drawn + 1
                             else

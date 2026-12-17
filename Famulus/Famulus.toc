@@ -94,6 +94,7 @@ UI\Widgets\People.lua
 UI\Widgets\QuestTooltip.lua
 UI\Widgets\Readiness.lua
 UI\Widgets\Exchange.lua
+UI\MailAssistant.lua
 UI\Book\Sessions.lua
 UI\Book\Layout.lua
 UI\Book\ChronicleCard.lua

@@ -23,7 +23,7 @@ end
 
 local STRIP_WIDTH = UI.loadingWidth
 
-local function ItemButton(parent, compact)
+local function ItemButton(parent, compact, qualityColor)
     local button = CreateFrame("Button", nil, parent)
     if compact then
         button.ground = UI.Surface(button, "control")
@@ -69,7 +69,7 @@ local function ItemButton(parent, compact)
             local inset = item.icon and 0.08 or 0
             self.icon:SetTexCoord(inset, 1 - inset, inset, 1 - inset)
             self.icon:SetTexture(item.icon or UI.media.chest)
-            self.label:SetText(compact and UI.QuestRewardName(item.name, item.quality) or item.name)
+            self.label:SetText((compact or qualityColor) and UI.QuestRewardName(item.name, item.quality) or item.name)
             self.mark:SetText(mark or "")
         end
     end
@@ -81,6 +81,10 @@ local function ItemButton(parent, compact)
         elseif GameTooltip and GameTooltip.SetItemByID then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetItemByID(self.id)
+            if self.action and self.actionHint then
+                local r, g, b = UI.Color("accent")
+                GameTooltip:AddLine(self.actionHint, r, g, b, true)
+            end
             GameTooltip:Show()
         end
     end)
@@ -103,6 +107,8 @@ local function ItemButton(parent, compact)
     if compact then UI.ControlFeedback(button, button.hover, button.ground) end
     return button
 end
+
+UI.ExchangeItemButton = ItemButton
 
 local function Panel(parent)
     local panel = CreateFrame("Frame", nil, parent)

@@ -4,6 +4,36 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+## Exchange binding checks
+
+The owner confirmed in Forever that a soulbound pattern no longer shows requesters.
+The mock checks an exact plan request and a profession request against
+soulbound, restricted and mixed copies, including a previously opened bank.
+In Forever hover a soulbound pattern and a tradeable copy, then compare the
+bag badge, help filter and mail assistant. Check stock without a manual offer.
+
+## Exchange mail assistant
+
+On 2026-12-17 the owner confirmed recipient selection, automatic subject
+and item attachment in Forever. The inbox screenshot shows the adjusted
+panel position, the character's alias and a single unit of Light Leather.
+
+The mock covers opt-in, carried stacks, locked, bound and restricted items,
+recipe and exact matches, more than three recipients, event bursts, reading
+letters, changing sides, dismissal, profiles and isolated localized demos.
+`tests/mail.lua` checks recipient names, draft preservation, tab and cursor
+conflicts, invalidated requests, stale stacks, attachment limits, quality
+colors and delayed confirmation without sending.
+For a live check, run `/fam exchange demo`, enable the mail assistant in
+Exchange settings and open a mailbox. Check scrolling, item tooltips and
+reading a letter. Close the assistant and reopen the mailbox. End the sample
+view with `/fam exchange demo clear`. Verify that a real bag change updates
+the list and a bank-only match stays hidden. With a real guild request,
+click the name, check the address, then click one inexpensive stack.
+Compare the attachment to the tooltip and remove it manually. Try an
+unrelated draft and a busy cursor. No mail needs to be sent.
+See [mail compatibility checks](campfire.md#mail-assistant-2026-12-17).
+
 ## 1.0.1 Exchange item search
 
 The mock covers unowned Tin Ore, partial and exact names, accented input,

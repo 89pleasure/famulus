@@ -109,7 +109,7 @@ function Service.Suggestions(own, professions)
     return result
 end
 
-local function ByName(a, b)
+function Service.ByName(a, b)
     return a.sort < b.sort or (a.sort == b.sort and a.id < b.id)
 end
 
@@ -117,7 +117,7 @@ local function ValidIcon(icon)
     return not ns.IsSecret(icon) and type(icon) == "number" and icon > 0 and icon ~= 134400
 end
 
-local function Resolve(id)
+function Service.Resolve(id)
     local name, _, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(id)
     if not ns.ChatService.IsPlainText(name) and C_Item.GetItemNameByID then
         name = C_Item.GetItemNameByID(id)
@@ -143,13 +143,18 @@ local function Resolve(id)
 end
 
 -- Counts belong to the current character only. Never copy them into a post.
+local boundBags, boundBank = {}, {}
 local function ItemCounts(id)
     if not C_Item.GetItemCount then return end
     local total = C_Item.GetItemCount(id, true, false, true, false)
     if ns.IsSecret(total) or type(total) ~= "number" or total <= 0 then return end
     local carried = C_Item.GetItemCount(id)
     if ns.IsSecret(carried) or type(carried) ~= "number" or carried < 0 or carried > total then return end
-    return { total = total, bags = carried, bank = total - carried }
+    if Service.AccountRestricted(id) then return end
+    if C_Container and C_Container.GetContainerItemInfo then Service.InventoryIDs() end
+    local bank = math.max(0, total - carried - (boundBank[id] or 0))
+    carried = math.max(0, carried - (boundBags[id] or 0))
+    if carried + bank > 0 then return { total = carried + bank, bags = carried, bank = bank } end
 end
 
 -- The badge is reused across renders, but only until the first relevant
@@ -169,18 +174,108 @@ end
 local observed, totals, scanned = {}, nil, false
 function Service.InventoryChanged(reset)
     totals, scanned = nil, false
-    if reset then observed, classified, unresolved, expiry = {}, {}, {}, nil end
+    wipe(boundBags)
+    if reset then
+        wipe(boundBank)
+        observed, classified, unresolved, expiry = {}, {}, {}, nil
+    end
 end
 
-local function Scan(bag)
+function Service.LastBag()
+    local index = Enum and Enum.BagIndex
+    return NUM_TOTAL_EQUIPPED_BAG_SLOTS or (index and index.ReagentBag) or 5
+end
+
+-- Binding belongs to a particular copy, even when two slots share an item ID.
+local function SlotID(info)
+    if ns.IsSecret(info) or not info or ns.IsSecret(info.itemID) then return end
+    if type(info.itemID) == "number" and info.itemID > 0 then return info.itemID end
+end
+
+local function Unbound(info)
+    return not ns.IsSecret(info.isBound) and info.isBound == false
+end
+
+local function Available(info)
+    return SlotID(info) and Unbound(info) and not ns.IsSecret(info.isLocked) and info.isLocked == false
+        and not ns.IsSecret(info.stackCount) and type(info.stackCount) == "number" and info.stackCount > 0
+end
+
+-- Check item-wide restrictions only once per matching ID, regardless of stack count.
+function Service.AccountRestricted(id)
+    if C_Item.IsItemBindToAccount then
+        local bound = C_Item.IsItemBindToAccount(id)
+        if ns.IsSecret(bound) or bound ~= false then return true end
+    end
+    if C_Item.IsItemBindToAccountUntilEquip then
+        local bound = C_Item.IsItemBindToAccountUntilEquip(id)
+        if ns.IsSecret(bound) or bound ~= false then return true end
+    end
+    return false
+end
+
+function Service.TradeableBagID(bag, slot)
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    local id = SlotID(info)
+    if id and Unbound(info) and not Service.AccountRestricted(id) then return id end
+end
+
+-- Mail shows the current carried quantity, never remembered bank stock.
+function Service.MailStock(sample)
+    local stock, sources = {}, {}
+    if sample then
+        for id, counts in pairs(ns.FellowService.DEMO_STOCK) do
+            if id > 0 and counts.bags > 0 then stock[id] = counts.bags end
+        end
+    elseif not ns.demoMode and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo then
+        for bag = 0, Service.LastBag() do
+            local slots = C_Container.GetContainerNumSlots(bag)
+            if not ns.IsSecret(slots) and type(slots) == "number" then
+                for slot = 1, slots do
+                    local info = C_Container.GetContainerItemInfo(bag, slot)
+                    if Available(info) then
+                        if not sources[info.itemID] then
+                            sources[info.itemID] = { bag = bag, slot = slot, count = info.stackCount }
+                        end
+                        stock[info.itemID] = (stock[info.itemID] or 0) + info.stackCount
+                    end
+                end
+            end
+        end
+    end
+    return stock, sources
+end
+
+-- Never substitute another stack for the one described by the hover hint.
+function Service.MailStackCurrent(item)
+    local source = item.source
+    if not source or not C_Container or not C_Container.GetContainerItemInfo then return false end
+    local info = C_Container.GetContainerItemInfo(source.bag, source.slot)
+    return Available(info) and info.itemID == item.id and info.stackCount == source.count
+        and not Service.AccountRestricted(item.id)
+end
+
+local function Scan(bag, bound)
     local slots = C_Container.GetContainerNumSlots(bag)
     if ns.IsSecret(slots) or type(slots) ~= "number" then return end
     for slot = 1, slots do
-        local id = C_Container.GetContainerItemID(bag, slot)
+        local info, id
+        if C_Container.GetContainerItemInfo then
+            info = C_Container.GetContainerItemInfo(bag, slot)
+            id = SlotID(info)
+            if id and not Unbound(info) then
+                local n = info.stackCount
+                if ns.IsSecret(n) or type(n) ~= "number" or n <= 0 then n = math.huge end
+                bound[id] = (bound[id] or 0) + n
+            end
+        else
+            id = C_Container.GetContainerItemID(bag, slot)
+        end
         if not ns.IsSecret(id) and type(id) == "number" and id > 0 then
             observed[id] = true
         end
     end
+    return slots > 0
 end
 
 function Service.InventoryIDs()
@@ -188,9 +283,13 @@ function Service.InventoryIDs()
     if not scanned and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID then
         scanned = true
         local index = Enum and Enum.BagIndex
-        for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or (index and index.ReagentBag) or 5 do Scan(bag) end
+        for bag = 0, Service.LastBag() do Scan(bag, boundBags) end
         if index and index.CharacterBankTab_1 and index.CharacterBankTab_9 then
-            for bag = index.CharacterBankTab_1, index.CharacterBankTab_9 do Scan(bag) end
+            local current, accessible = {}, false
+            for bag = index.CharacterBankTab_1, index.CharacterBankTab_9 do
+                if Scan(bag, current) then accessible = true end
+            end
+            if accessible then boundBank = current end
         end
     end
     return observed
@@ -329,7 +428,7 @@ function Service.Model(data, members, filter, search, updateBadge)
         return wanted[id]
     end
     local function Item(id)
-        if not items[id] then items[id] = id < 0 and Service.RecipeItem(-id) or Resolve(id) end
+        if not items[id] then items[id] = id < 0 and Service.RecipeItem(-id) or Service.Resolve(id) end
         return items[id]
     end
     local query = ns.Lower(search or "")
@@ -390,13 +489,13 @@ function Service.Model(data, members, filter, search, updateBadge)
             end
             if card then
                 card.sort = ns.Lower(member.name)
-                table.sort(card[1], ByName)
-                table.sort(card[2], ByName)
+                table.sort(card[1], Service.ByName)
+                table.sort(card[2], Service.ByName)
                 cards[#cards + 1] = card
             end
         end
     end
-    table.sort(cards, ByName)
+    table.sort(cards, Service.ByName)
     -- Filter counts cover every member unless a search narrows the source.
     -- Only the live board may populate the sidebar cache.
     if updateBadge and query == "" then helpCount = counts[5] end

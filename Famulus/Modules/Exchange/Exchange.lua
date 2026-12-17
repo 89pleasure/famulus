@@ -2,6 +2,9 @@
 local _, ns = ...
 local exchange = ns:NewFeature({
     id = "exchange", category = "exchange", default = true, icon = "chest", preview = "exchange",
+    options = {
+        { key = "mail", type = "toggle", default = false, standalone = true, icon = "backpack", preview = "mailAssistant" },
+    },
     requires = { "C_ChatInfo.SendAddonMessage", "C_ChatInfo.RegisterAddonMessagePrefix",
         "GetGuildInfo", "GetGuildRosterInfo", "GetNumGuildMembers", "IsInGuild", "UnitName",
         "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant" },
@@ -176,7 +179,7 @@ function exchange.Save(post, owner)
     return true, true
 end
 
--- Build the reverse lookup only on the first bag hover after a roster or post change.
+-- Bag tooltips and the mailbox share one lazy index per roster and post snapshot.
 local requests
 local TOOLTIP_LIMIT = 3
 local function OnlineFirst(a, b)
@@ -184,28 +187,18 @@ local function OnlineFirst(a, b)
     return a.name < b.name
 end
 
-local function BagTooltip(tooltip)
-    if tooltip ~= GameTooltip or not tooltip.GetProcessingTooltipInfo
-        or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
-    local info = tooltip:GetProcessingTooltipInfo()
-    if not info or info.append or info.getterName ~= "GetBagItem" or not info.getterArgs then return end
-    local bag, slot = (SafeUnpack or unpack)(info.getterArgs)
-    local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or (Enum.BagIndex and Enum.BagIndex.ReagentBag) or 5
-    if ns.IsSecret(bag) or ns.IsSecret(slot) or type(bag) ~= "number" or type(slot) ~= "number"
-        or bag < 0 or bag > lastBag or slot < 1 then return end
-    local data = demo or exchange.Data()
-    if not data or not next(data.posts) then return end
-    local id = C_Container.GetContainerItemID(bag, slot)
-    if ns.IsSecret(id) or not id then return end
+local function EachRequest(data, id, visit)
     -- Sample names follow the selected language. Resolve them only when rebuilding.
     local demoLocale = demo and ns:GetLocaleCode()
-    if not requests or requests.demoLocale ~= demoLocale then
-        requests = { demoLocale = demoLocale, posts = {} }
+    if not requests or requests.source ~= data or requests.demoLocale ~= demoLocale then
+        requests = { source = data, demoLocale = demoLocale, posts = {} }
         local roster = members
         if demo then roster = select(2, exchange.View()) end
+        local player = not demo and Social.FullName(UnitName("player"))
+        local me = player and Social.Key(player)
         for key, post in pairs(data.posts) do
             local member = roster[key]
-            if member then
+            if member and key ~= me then
                 requests.posts[member] = post
                 for i = 1, #post[1] + #(post.recipes or empty) do
                     local item = Service.RequestKey(post, i)
@@ -238,23 +231,87 @@ local function BagTooltip(tooltip)
         people.sorted = true
     end
     local now = skill and GetServerTime()
-    local shown = 0
     for _, member in ipairs(people) do
         local name = member.name
         local post = requests.posts[member]
         local skip = skill and Sync.Known(post, skill, id, now) and not Service.Contains(post[1], id)
         if not skip and (member.demo or not Social.Ignored(name)) then
-            if shown == TOOLTIP_LIMIT then
-                local r, g, b = ns.UI.Color("text")
-                tooltip:AddLine(ns.L.tt_exchange_more, r, g, b, true)
-                break
-            end
-            if shown == 0 then tooltip:AddLine(ns.L.tt_exchange_wanted, ns.UI.Color("accent")) end
-            local r, g, b = ns.UI.Color(member.online and "tooltipGuild" or "tooltipOffline")
-            tooltip:AddLine("- " .. ns.ExchangeService.DisplayName(member), r, g, b, true)
-            shown = shown + 1
+            if visit(member, id) then break end
         end
     end
+end
+
+local function BagTooltip(tooltip)
+    if tooltip ~= GameTooltip or not tooltip.GetProcessingTooltipInfo
+        or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
+    local info = tooltip:GetProcessingTooltipInfo()
+    if not info or info.append or info.getterName ~= "GetBagItem" or not info.getterArgs then return end
+    local bag, slot = (SafeUnpack or unpack)(info.getterArgs)
+    if ns.IsSecret(bag) or ns.IsSecret(slot) or type(bag) ~= "number" or type(slot) ~= "number"
+        or bag < 0 or bag > Service.LastBag() or slot < 1 then return end
+    local data = demo or exchange.Data()
+    if not data or not next(data.posts) then return end
+    local id = Service.TradeableBagID(bag, slot)
+    if not id then return end
+    local shown = 0
+    EachRequest(data, id, function(member)
+        if shown == TOOLTIP_LIMIT then
+            local r, g, b = ns.UI.Color("text")
+            tooltip:AddLine(ns.L.tt_exchange_more, r, g, b, true)
+            return true
+        end
+        if shown == 0 then tooltip:AddLine(ns.L.tt_exchange_wanted, ns.UI.Color("accent")) end
+        local r, g, b = ns.UI.Color(member.online and "tooltipGuild" or "tooltipOffline")
+        tooltip:AddLine("- " .. Service.DisplayName(member), r, g, b, true)
+        shown = shown + 1
+    end)
+end
+
+-- A click can arrive before the queued refresh after a post or roster change.
+function exchange.MailRecipient(member, id)
+    if not exchange.enabled or not exchange:Get("mail") or demo or ns.demoMode or not member or member.demo then return end
+    local data = exchange.Data()
+    local key = Social.Key(member.name)
+    if not data or not members or members[key] ~= member or not data.posts[key] or Social.Ignored(member.name) then return end
+    local found
+    EachRequest(data, id, function(person)
+        if person == member then found = person.recipient return true end
+    end)
+    return found
+end
+
+function exchange.MailRows()
+    local data = demo or exchange.Data()
+    if not data or not next(data.posts) or (ns.demoMode and not demo) then return end
+    local stock, sources = Service.MailStock(data.demo)
+    local groups, byMember, items = {}, {}, {}
+    local function Add(member, id)
+        if not items[id] then
+            if not data.demo and Service.AccountRestricted(id) then return true end
+            local item = Service.Resolve(id)
+            item.count, item.source = stock[id], sources[id]
+            items[id] = item
+        end
+        local group = byMember[member]
+        if not group then
+            group = { member = member, online = member.online, name = member.name }
+            byMember[member], groups[#groups + 1] = group, group
+        end
+        group[#group + 1] = items[id]
+    end
+    for id in pairs(stock) do EachRequest(data, id, Add) end
+    if #groups == 0 then return end
+    table.sort(groups, OnlineFirst)
+    local rows = { recipients = {} }
+    for _, group in ipairs(groups) do
+        table.sort(group, Service.ByName)
+        rows[#rows + 1] = group.member
+        for _, item in ipairs(group) do
+            rows[#rows + 1] = item
+            rows.recipients[#rows] = group.member
+        end
+    end
+    return rows, data.demo
 end
 
 local function Roster()
@@ -280,10 +337,10 @@ local function Roster()
                 local key, plain = Social.Key(full), Social.Plain(full)
                 local old = not joined and previous and previous[key]
                 local available = online and not mobile
-                if old and old.name == plain and old.class == class and old.online == available then
+                if old and old.recipient == full and old.class == class and old.online == available then
                     members[key] = old
                 else
-                    members[key] = { name = plain, class = class, online = available }
+                    members[key] = { name = plain, recipient = full, class = class, online = available }
                 end
             end
         end, joined)
@@ -426,7 +483,7 @@ end
 
 function exchange:OnEnable()
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType
-        and Enum.TooltipDataType.Item and C_Container and C_Container.GetContainerItemID then
+        and Enum.TooltipDataType.Item and C_Container and C_Container.GetContainerItemInfo then
         self:Once("bagTooltip", function()
             TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, self:Guard(BagTooltip))
         end)

@@ -97,7 +97,8 @@ local function OptionItem(feature, option)
     local item = {
         kind = option.type,
         id = feature.id .. "." .. option.key,
-        child = true,
+        child = not option.standalone,
+        preview = option.preview,
         section = feature.id,
         -- Options of a group (option.group) are shown together as chips,
         -- each with its icon, below a heading of their own.
