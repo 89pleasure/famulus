@@ -76,6 +76,14 @@ return function(check)
         "demo uses a fictional character and professions")
     check(ready.CountOthers() == 5 and ready.Own() and ready.Own().dungeon == 34, "sample plan has a match")
     local data, people = exchange.View()
+    local winners = { [2881] = 6, [2882] = 1, [2408] = 3, [4299] = 4, [4301] = 4 }
+    client.state.itemNames, client.state.itemIcons = {}, {}
+    for id, stock in pairs(data.stock) do
+        if stock.skill then
+            client.state.itemNames[id], client.state.itemIcons[id] = "Recipe " .. id, 132905
+            check(ns.RecipeService.RequiredRank(stock.skill, id) ~= nil, "demo recipe matches the catalog " .. id)
+        end
+    end
     local cards, item = ns.ExchangeService.Model(data, people, 1, "")
     check(#cards == 6 and item(4306).stock.total == 20, "sample exchange includes simulated bag and bank counts")
     MailFrame = CreateFrame("Frame", nil, UIParent)
@@ -111,6 +119,46 @@ return function(check)
         end
         check(assistant.title:GetText() == ns.L.ui_mail_demo and assistant.note:GetText() == ns.L.ui_mail_bags
             and sample and silk, "localized mail uses sample names and only carried demo stock in " .. code)
+        local _, localized = exchange.View()
+        local stars, mailStars = 0, 0
+        for _, card in ipairs(ns.ExchangeService.Model(data, localized, 1)) do
+            for _, request in ipairs(card[1]) do
+                for _, id in ipairs(request.recommendedRecipes or {}) do
+                    check(card.member == localized[winners[id]], "correct demo board recipient for " .. id .. " in " .. code)
+                    stars = stars + 1
+                end
+            end
+        end
+        for index, row in ipairs(assistant.rows) do
+            if row.id == 4301 then error("bank-only recipe in demo mail") end
+            if row.recommended and row.recommended == assistant.rows.recipients[index] then
+                check(row.recommended == localized[winners[row.id]], "matching mail recipient in " .. code)
+                mailStars = mailStars + 1
+            end
+        end
+        check(stars == 5 and mailStars == 4, "only the board recommends the bank pattern in " .. code)
+        local item
+        for _, row in ipairs(client.frames) do
+            if row.parent == assistant.scroll.content and row.index == 2 and row:IsVisible() then item = row.item end
+        end
+        local lines, setItem, add = {}, rawget(GameTooltip, "SetItemByID"), rawget(GameTooltip, "AddLine")
+        GameTooltip.SetItemByID = function() end
+        GameTooltip.AddLine = function(_, line) lines[#lines + 1] = line end
+        item.scripts.OnEnter(item)
+        item.scripts.OnLeave(item)
+        GameTooltip.SetItemByID, GameTooltip.AddLine = setItem, add
+        check(#lines == 3 and lines[2]:find(":12:12:", 1, true)
+            and lines[3]:find("|T" .. ns.UI.media.bullet .. ":12:12|t ", 1, true) == 1,
+            "mail shows equal marker widths without a second recommendation explanation in " .. code)
+        item.star.scripts.OnEnter(item.star)
+        client.Advance(0.2)
+        check(ns.UI.tip.owner == item.star and ns.UI.tip.note:GetText() == ns.L.ui_exchange_legend_recommended_desc
+            and ns.UI.tip.text:GetText() == ns.L.ui_exchange_legend_recommended, "localized star hover in " .. code)
+        item.star.scripts.OnLeave(item.star)
+        check(item.star:IsVisible() and not item.action and lines[1] == ns.L.tt_exchange_wanted
+            and lines[2]:find(localized[winners[item.id]].name, 1, true) and lines[2]:find(ns.UI.media.star, 1, true)
+            and lines[2]:find(ns.L["ui_exchange_job_" .. data.stock[item.id].skill], 1, true),
+            "read-only mail previews the localized bag recommendation without real inventory in " .. code)
     end
     ns:SetUseCharacterProfile(true)
     client.Advance(0.1)

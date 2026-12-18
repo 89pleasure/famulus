@@ -22,6 +22,29 @@ local function Click(button)
 end
 
 local STRIP_WIDTH = UI.loadingWidth
+UI.exchangeBullet = "|T" .. UI.media.bullet .. ":12:12|t "
+
+-- Both tooltip types use the same fixed-width texture regardless of font.
+function UI.RecommendationStar()
+    local r, g, b = UI.Color("accent")
+    return string.format("|T%s:12:12:0:0:64:64:0:64:0:64:%d:%d:%d|t ",
+        UI.media.star, math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+end
+
+-- Resolve only the short list under the pointer, never the entire inventory.
+local function RecipeTip(ids)
+    local heading = UI.RecommendationStar() .. UI.Colored("accent", L.ui_exchange_recommended_for)
+    local lines = { L.ui_exchange_recipe_desc, "", heading }
+    for i = 1, math.min(5, #ids) do
+        local id = ids[i]
+        local name
+        if C_Item.GetItemNameByID then name = C_Item.GetItemNameByID(id) end
+        if not ns.ChatService.IsPlainText(name) then name = C_Item.GetItemInfo(id) end
+        lines[#lines + 1] = UI.exchangeBullet .. (ns.ChatService.IsPlainText(name) and name or ("#" .. id))
+    end
+    if #ids > 5 then lines[#lines + 1] = ns.Plural("ui_exchange_more", #ids - 5):format(#ids - 5) end
+    return table.concat(lines, "\n")
+end
 
 local function ItemButton(parent, compact, qualityColor)
     local button = CreateFrame("Button", nil, parent)
@@ -77,10 +100,16 @@ local function ItemButton(parent, compact, qualityColor)
         if self.loading then return end
         if self.hover and self.action then self.hover:Fade(true) end
         if self.skill then
-            UI.ShowTip(self, L.ui_exchange_recipe_desc, L["ui_exchange_recipe_" .. self.skill])
+            local note = self.recommendation and RecipeTip(self.recommendation) or L.ui_exchange_recipe_desc
+            UI.ShowTip(self, note, L["ui_exchange_recipe_" .. self.skill])
         elseif GameTooltip and GameTooltip.SetItemByID then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetItemByID(self.id)
+            if self.demoMail then exchange.DemoRecipeTooltip(GameTooltip, self.id) end
+            if self.recommendation then
+                local r, g, b = UI.Color("accent")
+                GameTooltip:AddLine(UI.RecommendationStar() .. L.ui_exchange_legend_recommended_desc, r, g, b, true)
+            end
             if self.action and self.actionHint then
                 local r, g, b = UI.Color("accent")
                 GameTooltip:AddLine(self.actionHint, r, g, b, true)
@@ -139,13 +168,6 @@ local function Marker(parent, x, height)
     return mark
 end
 
-local function Arrow(parent, incoming)
-    local icon = UI.Icon(parent, "arrow", UI.iconSize.inline, incoming and "accent" or "success")
-    icon:SetAlpha(0.85)
-    if incoming then icon:SetTexCoord(1, 0, 0, 1) end
-    return icon
-end
-
 local function Explain(self)
     UI.ShowTip(self, L[self.key .. "_desc"], L[self.key])
 end
@@ -166,46 +188,50 @@ local function Legend(parent)
         entry:SetScript("OnEnter", Explain)
         entry:SetScript("OnLeave", UI.HideTip)
         entry:SetScript("OnHide", UI.HideTip)
-        local icon = media and UI.Icon(entry, media, UI.iconSize.action, token) or Arrow(entry, key == "want")
-        local offset = 0
-        if key ~= "stock" then
+        local icon
+        if media then
+            icon = UI.Icon(entry, media, UI.iconSize.action, token)
+            icon:SetPoint("LEFT")
+        else
             entry.marker = Marker(entry, 0, UI.iconSize.inline)
-            UI.Paint(entry.marker, token or (key == "want" and "accent" or "success"))
-            offset = UI.iconGap
+            UI.Paint(entry.marker, token)
+            icon = entry.marker
         end
-        entry.symbolWidth = offset + icon:GetWidth()
-        icon:SetPoint("LEFT", offset, 0)
+        entry.symbolWidth = icon:GetWidth()
         entry.label = UI.Text(entry, UI.fontSize.metadata, "textDim")
         entry.label:SetPoint("LEFT", icon, "RIGHT", UI.iconGap, 0)
         entry.label:SetWordWrap(false)
         entries[#entries + 1] = entry
     end
-    Entry("want")
-    Entry("offer")
+    Entry("want", nil, "accent")
+    Entry("offer", nil, "success")
     Entry("stock", "backpack", "textMuted")
-    Entry("search", "search", "textMuted")
+    Entry("search", nil, "textMuted")
     function bar:Layout(width, searching)
         local locale = ns:GetLocaleCode()
-        if self.locale == locale and self.fonts == UI.fonts and self.searching == searching and self.width == width then
+        if self.locale == locale and self.fonts == UI.fonts and self.searching == searching
+            and self.width == width then
             self:Show()
             return
         end
         self.locale, self.fonts, self.searching, self.width = locale, UI.fonts, searching, width
-        local total, count = 0, searching and 4 or 3
+        local total, count = 0, 0
         entries[4]:SetShown(searching)
-        for i = 1, count do
-            local entry = entries[i]
-            entry.label:SetText(L[entry.key])
-            local w = entry.symbolWidth + UI.iconGap + math.ceil(UI.TextWidth(entry.label))
-            entry:SetSize(w, self:GetHeight())
-            total = total + w
+        for _, entry in ipairs(entries) do
+            if entry:IsShown() then
+                entry.label:SetText(L[entry.key])
+                local w = entry.symbolWidth + UI.iconGap + math.ceil(UI.TextWidth(entry.label))
+                entry:SetSize(w, self:GetHeight())
+                total, count = total + w, count + 1
+            end
         end
         local gap = math.min(UI.space.section, math.floor((width - total) / (count - 1)))
         local x = math.floor((width - total - gap * (count - 1)) / 2)
-        for i = 1, count do
-            local entry = entries[i]
-            entry:SetPoint("LEFT", self, "LEFT", x, 0)
-            x = x + entry:GetWidth() + gap
+        for _, entry in ipairs(entries) do
+            if entry:IsShown() then
+                entry:SetPoint("LEFT", self, "LEFT", x, 0)
+                x = x + entry:GetWidth() + gap
+            end
         end
         self:Show()
     end
@@ -351,21 +377,7 @@ function UI.Exchange(parent, scroll)
             button.bag:Hide()
         end
         local inset = stock and button.bag:GetWidth() + GAP or 0
-        if incoming and not button.incoming then button.incoming = Arrow(button, true) end
-        if outgoing and not button.outgoing then button.outgoing = Arrow(button, false) end
-        if button.incoming then button.incoming:SetShown(not not incoming) end
-        if button.outgoing then button.outgoing:SetShown(not not outgoing) end
-        local arrow = incoming and button.incoming or outgoing and button.outgoing
-        if arrow then
-            arrow:SetPoint("RIGHT", -inset, 0)
-            inset = inset + UI.iconSize.inline + UI.iconGap
-        end
-        if searching then
-            button.searchIcon = button.searchIcon or UI.Icon(button, "search", UI.iconSize.action, "textMuted")
-            button.searchIcon:SetPoint("RIGHT", -inset, 0)
-            inset = inset + UI.iconSize.action + UI.iconGap
-        end
-        if button.searchIcon then button.searchIcon:SetShown(searching) end
+        button.recommendation = wanted and item.recommendedRecipes
         button.label:SetWidth(width - UI.iconSize.boardItem - UI.iconGap - inset)
         local height = button.loading and UI.controlHeight or math.max(UI.controlHeight, button.label:GetStringHeight() + GAP)
         button:SetHeight(height)
@@ -967,7 +979,7 @@ function UI.Exchange(parent, scroll)
             member.name = ns.SocialService.FullName(UnitName("player")) or member.name
             member.class = UnitClass and ns.SocialService.ClassFile(select(2, UnitClass("player")))
         end
-        local ranks = exchange:Get("professions") and Service.PrimarySkills(professions) or ""
+        local ranks = Service.PrimarySkills(professions)
         local card = { {}, {}, id = draft, member = member, professions = ranks, preview = true }
         for side, list in ipairs(selected) do
             for i, id in ipairs(list) do card[side][i] = resolve(id) end

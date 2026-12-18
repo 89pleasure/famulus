@@ -10,6 +10,11 @@ function Service.Spell(skill, item)
     if catalog then return catalog[item] end
 end
 
+-- Skill alone does not establish eligibility (e.g. reputation or specialization).
+function Service.RequiredRank(skill, item)
+    if Service.Spell(skill, item) then return Service.requiredRanks[item] end
+end
+
 local function InBook(spell)
     if ns.demoMode then return false end
     local read = C_SpellBook and C_SpellBook.IsSpellKnown

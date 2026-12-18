@@ -86,28 +86,6 @@ SCENES.mailAssistant = {
     end,
 }
 
-SCENES.exchangeProfessions = {
-    Build = function(scene)
-        Shared.Ground(scene)
-        local card = Shared.Panel(scene, "board", "boardBorder")
-        scene.card = card
-        scene.crest = UI.Crest(card, UI.iconSize.boardCrest)
-        scene.crest:SetPoint("LEFT", 16, 0)
-        scene.name = UI.Text(card, UI.fontSize.featuredTitle, "text", "medium")
-        scene.name:SetPoint("TOPLEFT", 72, -16)
-        scene.jobs = UI.Text(card, UI.fontSize.caption, "textMuted")
-        scene.jobs:SetPoint("TOPLEFT", scene.name, "BOTTOMLEFT", 0, -UI.space.text)
-    end,
-    Fill = function(scene)
-        local person = ns.FellowService.SamplePerson(1)
-        scene.crest:SetPerson(person.name, person.class)
-        scene.name:SetText(UI.Colored("class" .. person.class, person.name))
-        UI.SetExchangeJobs(scene.jobs, ns.ExchangeService.ProfessionText(ns.FellowService.DEMO_EXCHANGE.professions[1]), LIST_W - 88)
-        Shared.Fit(scene, scene.card, LIST_W, 32 + math.max(UI.iconSize.boardCrest,
-            scene.name:GetStringHeight() + UI.space.text + scene.jobs:GetStringHeight()))
-    end,
-}
-
 SCENES.exchange = {
     Build = function(scene)
         Shared.Ground(scene)

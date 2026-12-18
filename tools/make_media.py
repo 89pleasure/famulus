@@ -89,6 +89,8 @@ PEN = 2.6  # icons are drawn at 32 px for about 16 px on screen
 
 # White shapes; the addon tints them at runtime.
 write_tga("circle.tga", 64, lambda x, y: white(coverage(math.hypot(x - 32, y - 32) - 31)))
+# Padding keeps the small list dot centred in the same inline box as a star.
+write_tga("bullet.tga", 16, lambda x, y: white(coverage(math.hypot(x - 8, y - 8) - 2.5)))
 
 # The square texture maps to a 34 x 17 track.
 def switch_distance(x, y):

@@ -8,14 +8,58 @@ the index there says which file it is in.
 
 The mock checks the split editor, local preview updates for both sides
 and recipe requests, and restoration of the filtered board. In game, check
-the longest names, a folded preview, the profession sharing switch and the
+the longest names, a folded preview, the primary profession notice and the
 local-only demo notice. Verify the stacked actions with both fonts.
 
 Mock coverage includes toggling each side separately, hidden stock and
-recipe overlap, visible search hits, rank validation, opt-out, throttling
+recipe overlap, visible search hits, rank validation, profile migration, throttling
 and recipe traffic during skill changes. Check long translated professions
 and aligned footers in game. Use two updated guild clients to verify skill
-changes, disabling profession sharing and clearing the post while online.
+changes, losing a profession and clearing the post while online.
+
+## Recipe learning requirements
+
+Run `python tools/make_recipe_catalog.py <Forever-AddOns-directory>` to
+regenerate both tables. The spell index still uses What's Training? 12.0.0
+(Camelot) checked against OneForAll 6.17.0. Their skill values disagree
+on 63 items. Even matching recipe values can differ from the actual
+teaching item, e.g. [Frothing Slippers](https://www.wowhead.com/forever/item=254004).
+Use the numeric ItemSparse/ItemEffect requirements for Forever 1.60.1.71427
+as indexed by SkillUpForever 1.23.5 (`Data/Recipes.lua`, `RecipeScrolls`).
+1,489 of 1,495 exact item/spell pairs are present. The other six were
+checked on the Forever item pages on 2026-12-18:
+[6345](https://www.wowhead.com/forever/item=6345),
+[6376](https://www.wowhead.com/forever/item=6376),
+[7192](https://www.wowhead.com/forever/item=7192),
+[34262](https://www.wowhead.com/forever/item=34262),
+[250996](https://www.wowhead.com/forever/item=250996) and
+[274049](https://www.wowhead.com/forever/item=274049).
+
+`RecipeService.RequiredRank(skill, item)` checks the skill line before
+looking up the item ID. Missing mappings return nil. No localized names,
+tooltip reads, guild messages or changes to the spell index are required.
+This is the minimum profession rank only. Other conditions such as
+reputation and specialization can still prevent learning. The mock validates
+coverage and representative ranks. In game, compare the requirement on the
+recipe item with the catalog, including items 2408, 4299, 2881 and 6345.
+
+The Exchange mock alternates plans 2881 and 2882 (55 and 100 Blacksmithing)
+on one cached requester list. It checks ties, changing and missing ranks,
+ignored members, known recipes, explicit requests and mail recommendations.
+In game, compare the order for two guildmates on opposite sides of a
+minimum and repeat after one reaches that rank.
+The mock checks star markup, name colours and profession labels across the
+five offered languages, five accents and both font families. Check the actual
+star tint, bullet alignment and wrapping with a long alias in the game tooltip.
+Hover the star in mail to check its short explanation, then hover the item
+to check that the regular tooltip does not repeat it. The star must never
+prepare an attachment. Check that card icons align across both sections
+and that searching only adds a line for otherwise unmarked matches.
+The board tests exercise two different winners for the same profession,
+the category hover list, overlapping exact requests and legend visibility.
+The mail mock checks a rank change while the mailbox is open and recycling
+the starred row for an ordinary item. In game, compare the star on one
+carried recipe across all three views. A bank-only copy is board-only.
 
 ## Exchange binding checks
 
@@ -38,8 +82,20 @@ letters, changing sides, dismissal, profiles and isolated localized demos.
 conflicts, invalidated requests, stale stacks, attachment limits, quality
 colors and delayed confirmation without sending.
 For a live check, run `/fam exchange demo`, enable the mail assistant in
-Exchange settings and open a mailbox. Check scrolling, item tooltips and
-reading a letter. Close the assistant and reopen the mailbox. End the sample
+Exchange settings and open a mailbox. Hover a sample recipe to preview
+its bag tooltip. The same examples work in the isolated demo. Check the
+following results with both fonts and after a language or accent change.
+
+| Item ID | Minimum | Expected recommendation |
+|---|---:|---|
+| 2881 | 55 | Ena (55, offline) |
+| 2882 | 100 | Mira (145, online) |
+| 3873 | 170 | Neither smith, both names remain visible |
+| 2408 | 50 | Lysa (50, online) |
+| 4299 | 150 | Kael (185, offline) |
+| 4301 | 175 | Kael, board only because the pattern is in the bank |
+
+Check scrolling and reading a letter. Close the assistant and reopen the mailbox. End the sample
 view with `/fam exchange demo clear`. Verify that a real bag change updates
 the list and a bank-only match stays hidden. With a real guild request,
 click the name, check the address, then click one inexpensive stack.

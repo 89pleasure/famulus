@@ -400,6 +400,14 @@ do
     check(old.profile.general.accent == "ember" and old.seen == true, "migrating keeps the player's settings")
 
     for _, part in ipairs({ "account", "character" }) do
+        local retired = ns.MigrateSaved({ dataVersion = 10, profile = {
+            exchange = { professions = false, mail = true, enabled = false },
+        } }, part).profile.exchange
+        check(retired.professions == nil and retired.mail and retired.enabled == false,
+            "retire only the rank preference in the " .. part .. " profile")
+        check(ns.MigrateSaved({ dataVersion = 10, profile = {
+            exchange = { professions = false },
+        } }, part).profile.exchange == nil, "drop an empty Exchange override for " .. part)
         local migrated = ns.MigrateSaved({ dataVersion = 7, profile = {
             exchangeView = { list = true }, exchange = { enabled = true },
         }, exchange = { own = { { 4306 }, {} } } }, part)
@@ -7166,12 +7174,8 @@ do
         local sent = mock.sent[#mock.sent - 1]
         check(sent and sent.prefix == "FamulusTrade" and sent.chatType == "GUILD" and sent.text:match("^1[HD]~2592~3575$"),
             "item snapshots still contain only item IDs")
-        check(mock.sent[#mock.sent].text == "1P~164:96,197:112" and feature:Get("professions"),
-            "an active post shares primary professions by default in skill order")
-        ns:SetOption("exchange", "professions", false)
-        check(mock.sent[#mock.sent].text == "1P~", "opting out withdraws published ranks")
-        ns:SetOption("exchange", "professions", true)
-        check(mock.sent[#mock.sent].text == "1P~164:96,197:112", "opting back in republishes current ranks")
+        check(mock.sent[#mock.sent].text == "1P~164:96,197:112" and ns:GetDefault("exchange", "professions") == nil,
+            "an active post includes primary ranks without a separate preference")
         check(window.feedback.key == "ui_feedback_post_saved", "the board confirms the local save")
         for _, name in ipairs({ "Wool Cloth", "Iron Bar" }) do
             local chip = button(name)
@@ -7322,6 +7326,8 @@ do
             local original, lines = GameTooltip.AddLine, {}
             local colors = {}
             GameTooltip.AddLine = function(_, line, r, g, b)
+                local bullet = ns.UI.exchangeBullet
+                if line:sub(1, #bullet) == bullet then line = "• " .. line:sub(#bullet + 1) end
                 lines[#lines + 1] = line
                 colors[line] = { r, g, b }
             end
@@ -7345,7 +7351,7 @@ do
             local scanned, cold = 0, true
             C_Item.GetItemInfoInstant = function(id)
                 if id == 2881 and cold then return id, nil, nil, nil, nil, 9, mock.SECRET end
-                if id == 2881 then return id, nil, nil, nil, nil, 9, 4 end
+                if id == 2881 or id == 2882 then return id, nil, nil, nil, nil, 9, 4 end
                 if id == 2406 then return id, nil, nil, nil, nil, 9, 0 end
                 return instant(id)
             end
@@ -7363,10 +7369,10 @@ do
             message("1R~164")
             message("1D~2881~2592")
             message("1R~164", "Borin Iron")
-            check(bagLine(2881) == "Wanted by:\n- Mira Dawn", "unknown recipe metadata preserves the explicit request")
+            check(bagLine(2881) == "Wanted by:\n• Mira Dawn", "unknown recipe metadata preserves the explicit request")
             cold = false
             mock.Fire("ITEM_DATA_LOAD_RESULT", 2881, true)
-            check(bagLine(2881) == "Wanted by:\n- Mira Dawn\n- Borin Iron" and bagLine(2406) == "" and scanned == 0,
+            check(bagLine(2881) == "Wanted by:\n• Mira Dawn\n• Borin Iron" and bagLine(2406) == "" and scanned == 0,
                 "merge recipe and item requests once per person, without enumerating bags on hover")
             local info = C_Container.GetContainerItemInfo
             do
@@ -7403,14 +7409,75 @@ do
                 service.InventoryChanged(true)
             end
             C_Container.GetContainerItemInfo = function()
-                return { itemID = 2881, isLocked = false, isBound = false, stackCount = 1 }
+                return { itemID = mock.state.bagItem or 2881, isLocked = false, isBound = false, stackCount = 1 }
             end
             local mail = feature.MailRows()
             check(#mail == 4 and mail[2] == mail[4] and mail[2].id == 2881,
                 "mail combines category and exact requests and resolves each recipe once")
+            do
+                local function plans(id)
+                    local lines = bagLine(id)
+                    return (lines:gsub("|T[^|]+|t", "*"))
+                end
+                local offline = "Wanted by:\n* Borin Iron · Blacksmithing 55\n• Mira Dawn · Blacksmithing 185"
+                local online = "Wanted by:\n* Mira Dawn · Blacksmithing 185\n• Borin Iron · Blacksmithing 55"
+                check(not mail[2].recommended, "missing ranks never imply a recommendation")
+                message("1P~164:185")
+                message("1P~164:55,186:205", "Borin Iron")
+                check(plans(2881) == offline and feature.MailRows()[2].recommended.name == "Borin Iron",
+                    "the lowest sufficient rank wins even offline, including the exact minimum")
+                local lang, accent, font = ns:GetOption("general", "language"), ns:GetOption("general", "accent"), ns:GetOption("general", "font")
+                for i, code in ipairs(ns:GetLocaleCodes()) do
+                    ns:SetOption("general", "language", code)
+                    ns:SetOption("general", "accent", ns.UI.accents[i])
+                    for family in pairs(ns.UI.fontFamilies) do
+                        ns:SetOption("general", "font", family)
+                        local lines, colors = bagLine(2881)
+                        local r, g, b = ns.UI.Color("accent")
+                        local tint = string.format(":%d:%d:%d|t ", math.floor(r*255+0.5), math.floor(g*255+0.5), math.floor(b*255+0.5))
+                        local first = lines:match("\n([^\n]+)")
+                        local second = "• Mira Dawn · " .. ns.L.ui_exchange_job_164 .. " 185"
+                        check(lines:find(ns.L.tt_exchange_wanted .. "\n|T" .. ns.UI.media.star, 1, true) == 1
+                            and lines:find(tint .. "Borin Iron · " .. ns.L.ui_exchange_job_164 .. " 55\n" .. second, 1, true)
+                            and colors[first][1] == ns.UI.Color("tooltipOffline") and colors[second][1] == ns.UI.Color("tooltipGuild"),
+                            code .. " " .. family .. " localizes recipe ranks and tints only the recommendation star")
+                    end
+                end
+                ns:SetOption("general", "language", lang)
+                ns:SetOption("general", "accent", accent)
+                ns:SetOption("general", "font", font)
+                ns.AliasService.Set("Borin Iron", "Max")
+                check(plans(2881) == offline:gsub("Borin Iron", "Borin Iron (Max)"),
+                    "the alias stays next to the recipe recipient before the profession")
+                ns.AliasService.Set("Borin Iron", nil)
+                mock.state.ignored = { ["Borin Iron"] = true }
+                check(plans(2881) == "Wanted by:\n* Mira Dawn · Blacksmithing 185" and feature.MailRows()[2].recommended.name == "Mira Dawn",
+                    "ignoring the best match immediately promotes the next eligible recipient")
+                mock.state.ignored = nil
+                message("1D~~")
+                check(plans(2881) == offline and plans(2882) == online and plans(2881) == offline,
+                    "two plans sharing a category use independent minimum ranks")
+                message("1P~164:55")
+                check(plans(2881) == online:gsub("185", "55"), "equal ranks prefer the online character")
+                message("1P~164:30")
+                check(plans(2882) == "Wanted by:\n• Borin Iron · Blacksmithing 55\n• Mira Dawn · Blacksmithing 30"
+                    and plans(2881) == offline:gsub("185", "30") and feature.MailRows()[2].recommended.name == "Borin Iron",
+                    "rank updates reorder cached recipients and put the closest insufficient rank first")
+                message("1P~164:54", "Borin Iron")
+                check(not feature.MailRows()[2].recommended, "nobody is recommended below the minimum")
+                message("1P~186:300", "Borin Iron")
+                check(plans(2881) == "Wanted by:\n• Borin Iron\n• Mira Dawn · Blacksmithing 30" and not feature.MailRows()[2].recommended,
+                    "an unrelated profession is unknown and precedes insufficient ranks without a recommendation")
+                message("1P~164:55")
+                check(plans(2881) == "Wanted by:\n* Mira Dawn · Blacksmithing 55\n• Borin Iron" and feature.MailRows()[2].recommended.name == "Mira Dawn",
+                    "a sufficient rank precedes an unknown rank")
+                message("1P~")
+                message("1P~", "Borin Iron")
+                message("1D~2881~2592")
+            end
             C_Container.GetContainerItemInfo = info
             message("1D~~")
-            check(bagLine(2881) == "Wanted by:\n- Mira Dawn\n- Borin Iron", "independent snapshots work in either order")
+            check(bagLine(2881) == "Wanted by:\n• Mira Dawn\n• Borin Iron", "independent snapshots work in either order")
             local owned, bank = mock.state.owned, mock.state.bank
             mock.state.bagItem, mock.state.owned, mock.state.bank = 2881, { [2881] = 1 }, { [2881] = 2 }
             mock.Fire("BAG_UPDATE_DELAYED")
@@ -7419,6 +7486,60 @@ do
             check(#cards == 2 and item and item.stock.total == 3 and not item.offeredByMe and service.HelpCount() == 2,
                 "recipe stock qualifies each requester once without suggesting a saved offer")
             local first = scanned
+            do
+                message("1P~164:185")
+                message("1P~164:55", "Borin Iron")
+                local slots = C_Container.GetContainerNumSlots
+                C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 2 or 0 end
+                C_Container.GetContainerItemInfo = function(_, slot)
+                    return { itemID = 2880 + slot, isBound = false, stackCount = 1 }
+                end
+                mock.state.itemNames[2881], mock.state.itemIcons[2881] = "Copper plan", 132905
+                mock.state.itemNames[2882], mock.state.itemIcons[2882] = "Iron plan", 132905
+                mock.state.owned[2882] = 1
+                mock.Fire("BAG_UPDATE_DELAYED")
+                local ranked = service.Model(data, feature.Members(), 5)
+                check(ranked[1][1][1].recommendedRecipes[1] == 2881 and ranked[2][1][1].recommendedRecipes[1] == 2882,
+                    "the same profession request can recommend different plans to different people")
+                mock.Advance(0.2)
+                local recommendations = 0
+                for _, row in ipairs(mock.frames) do
+                    if row.parent == view and row.skill == 164 and row:IsVisible() and row.recommendation then
+                        recommendations = recommendations + 1
+                        check(not row.star and row.icon.mockPoint[2] == 0
+                            and row.bag.mockPoint[1] == "RIGHT", "recommended rows align the icon left and stock right")
+                        row.scripts.OnEnter(row)
+                        mock.Advance(0.2)
+                        local note = ns.UI.tip.note:GetText()
+                        check(note:find(mock.state.itemNames[row.recommendation[1]], 1, true) and #row.recommendation == 1,
+                            "hover lists just the plan recommended on this card")
+                        row.scripts.OnLeave(row)
+                        local heading = ns.UI.RecommendationStar() .. ns.UI.Colored("accent", ns.L.ui_exchange_recommended_for)
+                        check(note:find(heading .. "\n" .. ns.UI.exchangeBullet .. mock.state.itemNames[row.recommendation[1]], 1, true),
+                            "only the recommendation heading and star use the accent, leaving recipe names plain")
+                    end
+                end
+                check(recommendations == 2 and #view.legend.entries == 4, "recommendations appear only in board tooltips")
+                message("1D~2881~")
+                message("1D~2881~", "Borin Iron")
+                ranked = service.Model(data, feature.Members(), 1)
+                check(ranked[1][1][1].id == 2881 and ranked[1][1][1].recommendedRecipes
+                    and not ranked[1][1][2].recommendedRecipes and not ranked[2][1][2].recommendedRecipes,
+                    "an exact request owns its star without duplicating it or leaking it to another card")
+                message("1D~~")
+                message("1D~4306~2592", "Borin Iron")
+                message("1P~")
+                message("1P~", "Borin Iron")
+                C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo = slots, info
+                mock.state.owned[2882] = nil
+                mock.state.itemNames[2881], mock.state.itemIcons[2881] = nil, nil
+                mock.state.itemNames[2882], mock.state.itemIcons[2882] = nil, nil
+                mock.Fire("BAG_UPDATE_DELAYED")
+                mock.Advance(0.2)
+                check(not service.Model(data, feature.Members(), 5)[1][1][1].recommendedRecipes,
+                    "withdrawing ranks clears the recommendation")
+                first = scanned
+            end
             local sample = { own = { {}, { 2881 } }, posts = data.posts }
             cards = service.Model(sample, feature.Members(), 5, "plans")
             check(scanned == first and first > 0 and cards[1][1][1].offeredByMe, "saved plans mark category requests without rescanning")
@@ -7564,7 +7685,7 @@ do
                 service.InventoryChanged(true)
                 mock.state.owned, mock.state.bank = { [2598] = 2, [999001] = 1 }, { [2598] = 3, [999001] = 2 }
                 message("1R~197", "Borin Iron")
-                check(bagLine(2598) == "Wanted by:\n- Borin Iron" and scans == 0,
+                check(bagLine(2598) == "Wanted by:\n• Borin Iron" and scans == 0,
                     "only the member who still needs this pattern appears, with no inventory scan")
                 local sample = { own = { {}, { 2598 } }, posts = data.posts }
                 local cards, _, _, _, counts = service.Model(sample, feature.Members(), 1, "patterns")
@@ -7587,11 +7708,11 @@ do
                     and not mira.offeredByMe and cards[1][1][1].stock.total == 8,
                     "subtract only confirmed patterns and keep uncatalogued ones across bags and bank")
                 mock.state.serverTime = GetServerTime() + 86401
-                check(not sync.Known(post, 197, 2598) and bagLine(2598) == "Wanted by:\n- Mira Dawn\n- Borin Iron",
+                check(not sync.Known(post, 197, 2598) and bagLine(2598) == "Wanted by:\n• Mira Dawn\n• Borin Iron",
                     "expired records no longer suppress a cached tooltip")
                 mock.state.serverTime = clock
                 message("1D~2598~")
-                check(bagLine(2598) == "Wanted by:\n- Mira Dawn\n- Borin Iron", "explicit requests override confirmed knowledge once")
+                check(bagLine(2598) == "Wanted by:\n• Borin Iron\n• Mira Dawn", "explicit requests retain known recipes once, after other candidates")
                 cards = service.Model(sample, feature.Members(), 5)
                 local found
                 for _, item in ipairs(cards[2][1]) do
@@ -7702,30 +7823,30 @@ do
                 "removing the last category withdraws it and keeps ranks for the active post")
         end
         TestRecipePosts()
-        local borin = "Wanted by:\n- Borin Iron"
+        local borin = "Wanted by:\n• Borin Iron"
         check(bagLine(4306) == borin and bagLine(2592) == "",
             "bag tooltips include offline requests and skip offers and the player's own requests")
         ns.AliasService.Set("Borin Iron", "Max")
         check(bagLine(4306) == borin .. " (Max)", "bag tooltips append the current alias without a roster update")
         ns.AliasService.Set("Borin Iron", nil)
         message("1D~3575,4306~2592")
-        local mira = "Wanted by:\n- Mira Dawn"
+        local mira = "Wanted by:\n• Mira Dawn"
         local listing, colors = bagLine(4306)
-        check(listing == mira .. "\n- Borin Iron", "bag tooltip puts online requesters first")
-        local online, offline = colors["- Mira Dawn"], colors["- Borin Iron"]
+        check(listing == mira .. "\n• Borin Iron", "bag tooltip puts online requesters first")
+        local online, offline = colors["• Mira Dawn"], colors["• Borin Iron"]
         check(online[2] > online[1] and online[2] > online[3]
             and offline[1] == offline[2] and offline[2] == offline[3] and offline[1] < 1,
             "bag tooltip shows online names in green and offline names in grey")
         mock.state.guild[3], mock.state.guild[4] = { name = "Zara Sun" }, { name = "Ari Moon" }
         mock.Fire("GUILD_ROSTER_UPDATE")
         message("1D~4306~", "Zara Sun")
-        check(bagLine(4306) == mira .. "\n- Borin Iron\n- Zara Sun", "three names need no overflow hint")
+        check(bagLine(4306) == mira .. "\n• Borin Iron\n• Zara Sun", "three names need no overflow hint")
         message("1D~4306~", "Ari Moon")
-        check(bagLine(4306) == mira .. "\n- Ari Moon\n- Borin Iron\nSee the Exchange for the full list.",
+        check(bagLine(4306) == mira .. "\n• Ari Moon\n• Borin Iron\nSee the Exchange for the full list.",
             "a fourth requester adds a hint below the first three names")
         mock.state.guild[3].online = true
         mock.Fire("GUILD_ROSTER_UPDATE")
-        check(bagLine(4306) == mira .. "\n- Zara Sun\n- Ari Moon\nSee the Exchange for the full list.",
+        check(bagLine(4306) == mira .. "\n• Zara Sun\n• Ari Moon\nSee the Exchange for the full list.",
             "a newly online requester moves into the top three without reposting")
         ;(function()
             local slots, info = C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo
@@ -7811,7 +7932,7 @@ do
             mock.Fire("MAIL_SHOW")
             mock.Advance(0.1)
             check(panel:IsVisible() and panel.title:GetText() == ns.L.ui_mail_demo and reads == before
-                and #panel.rows == 12 and panel.scroll.track:IsShown(), "demo mail uses sample stock only")
+                and #panel.rows == 22 and panel.scroll.track:IsShown(), "demo mail uses sample stock only")
             for _, row in ipairs(mock.frames) do
                 if row.parent == panel.scroll.content and row.index and row:IsVisible() then
                     check(not row.member and not row.item.action, "demo rows cannot address or attach")
@@ -7992,7 +8113,7 @@ do
         do
             local stock = badge(4306)
             check(view.legend:IsVisible() and view.legend.parent == window and view.legend.entries[4]:IsVisible()
-                and stock.parent.searchIcon:IsVisible(), "search shows the magnifier on the item and fixed legend")
+                and view.legend.entries[4].marker and not stock.parent.searchIcon, "search uses only a line on the item and legend")
             check(stock and stock.parent.match and stock.parent.match:IsVisible() and not badge(3575)
                 and stock.count:GetText() == "126x" and button("I can help").on,
                 "a case-insensitive board search highlights the matching request and keeps its stock")
@@ -8014,7 +8135,7 @@ do
             ns:SetOption("general", "accent", original)
             view.search.edit:SetText("")
             mock.Advance(0.1)
-            check(not stock.parent.searchIcon:IsShown() and not view.legend.entries[4]:IsShown()
+            check(not stock.parent.searchIcon and not view.legend.entries[4]:IsShown()
                 and not stock.parent.match:IsShown() and badge(3575) and badge(4306),
                 "clearing search removes the pooled highlight and restores the filtered board")
         end
@@ -8092,6 +8213,18 @@ do
         SlashCmdList.FAMULUS("exchange demo")
         mock.Advance(0.1)
         local sample, people = feature.View()
+        do
+            local plans = bagLine(2881)
+            check(plans:find("|T" .. ns.UI.media.star, 1, true)
+                and plans:find(people[6].name .. " · Blacksmithing 55", 1, true)
+                and plans:find("• " .. people[1].name .. " · Blacksmithing 145", 1, true),
+                "the offline apprentice wins the entry-level demo plan")
+            check(not bagLine(3873):find("|T", 1, true) and bagLine(3873):find(people[1].name, 1, true),
+                "the advanced plan keeps the requesters but has no recommendation")
+            local stock = sample.stock[-165]
+            check(stock.bags == 2 and stock.bank == 1 and stock.total == 3 and stock.items[4301].bags == 0,
+                "the short demo builds category totals from the same sample stock as mail")
+        end
         ;(function()
             local sent = #mock.sent
             ns:ShowNews()
@@ -8159,8 +8292,8 @@ do
                 "the stock story opens matching requests without publishing")
             click(view.reset)
         end)()
-        local sampleSilk = "Wanted by:\n- " .. people[2].name .. "\n- " .. people[1].name
-            .. "\n- " .. people[6].name .. "\nSee the Exchange for the full list."
+        local sampleSilk = "Wanted by:\n• " .. people[2].name .. "\n• " .. people[1].name
+            .. "\n• " .. people[6].name .. "\nSee the Exchange for the full list."
         ns.AliasService.Set(people[1].name, "Lisa")
         check(bagLine(4306) == sampleSilk, "sample characters never inherit real aliases")
         ns.AliasService.Set(people[1].name, nil)
@@ -8174,10 +8307,9 @@ do
                     and (not token or row.matchToken == token) then
                     check(row.match:GetWidth() == 2 and row.match:GetHeight() == 18 and row.icon:GetWidth() == 18
                         and not row.label:GetText():find("|c", 1, true), "compact board icons and neutral names beside narrow markers")
-                    check((row.incoming and row.incoming:IsShown() or false) == (row.matchToken == "accent")
-                        and (row.outgoing and row.outgoing:IsShown() or false) == (row.matchToken == "success")
-                        and (row.searchIcon and row.searchIcon:IsShown() or false) == view.legend.entries[4]:IsShown(),
-                        "direction and search marks agree with the current item after reuse")
+                    check(not row.incoming and not row.outgoing and not row.searchIcon
+                        and row.icon.mockPoint[2] == 0 and not row.star,
+                        "every row aligns left without extra icons")
                     count = count + 1
                 end
             end
@@ -8208,10 +8340,24 @@ do
         view.search.edit:SetText("")
         mock.Advance(0.1)
         check(highlighted(3575) == 1, "clearing search retains only the matching request")
+        local function checkRecipeHeading(context)
+            for _, row in ipairs(mock.frames) do
+                if row.parent == view and row.skill and row.recommendation and row:IsVisible() then
+                    row.scripts.OnEnter(row)
+                    mock.Advance(0.2)
+                    local heading = ns.UI.RecommendationStar() .. ns.UI.Colored("accent", ns.L.ui_exchange_recommended_for)
+                    check(ns.UI.tip.owner == row and ns.UI.tip.note:GetText():find(heading, 1, true) and not row.star,
+                        context .. " shows the current recommendation heading only on hover")
+                    row.scripts.OnLeave(row)
+                    return
+                end
+            end
+            check(false, context .. " has a visible recommended recipe category")
+        end
         local board = service.Model(sample, people, 1)
         check(sample.demo and #board == 6 and people[1].demo and not people[4].online
             and button("Whisper").disabled, "the demo shows six sample cards with disabled whispers and grouped items")
-        check(#service.Model(sample, people, 4) == 3 and #service.Model(sample, people, 5) == 3,
+        check(#service.Model(sample, people, 4) == 3 and #service.Model(sample, people, 5) == 5,
             "both exchange match filters have sample results")
         do
             local language = ns:GetOption("general", "language")
@@ -8225,6 +8371,7 @@ do
                     check(localized == select(2, feature.View())
                         and localized[1].name == ns.FellowService.SamplePerson(1).name,
                         family .. " reuses demo members in " .. code)
+                    checkRecipeHeading(family .. " " .. code)
                     local legend = view.legend
                     legend:Layout(view:GetWidth(), true)
                     local edge = 0
@@ -8245,7 +8392,7 @@ do
                     local last = button(ns.L.ui_exchange_help)
                     local search = view.search
                     local x, y = search.mockPoint[4], search.mockPoint[5]
-                    check(button(ns.L.ui_exchange_all).count == 6 and last.count == 3
+                    check(button(ns.L.ui_exchange_all).count == 6 and last.count == 5
                         and search:GetWidth() >= 200 and (last.mockPoint[5] ~= y
                             or last.mockPoint[4] + last:GetWidth() < x), code .. " fits counted filters and search")
                     click(last)
@@ -8293,6 +8440,8 @@ do
             for _, scheme in ipairs(ns.UI.accents) do
                 ns:SetOption("general", "accent", scheme)
                 cycle()
+                mock.Advance(0.1)
+                checkRecipeHeading(scheme)
                 check(highlighted(3575, "success") == 1 and highlighted(2592, "accent") == 3,
                     scheme .. " keeps both match directions distinct after reusing the rows")
                 check(mock.widgetCount == widgets and #mock.frames == frames,
@@ -8443,7 +8592,7 @@ do
             local other = id == "exchange" and "readiness" or "exchange"
             openSettings(label)
             local switches = visibleEntries()
-            check(#switches == (id == "exchange" and 4 or 2)
+            check(#switches == (id == "exchange" and 3 or 2)
                 and switches[1].entry.item.key == id and switches[2].entry.item.section == id
                 and not window.exchange:IsShown() and ns.features[id].enabled and ns.features[other].enabled,
                 label .. " has its own settings and runs with Campfire off")
@@ -11265,10 +11414,22 @@ check(findCheck(result, "chronicle", "ability spells").status == "warn" and find
         check(ns.ExchangeService.Supported(skill), "recipe catalog has a supported skill line")
         for item, spell in pairs(catalog) do
             assert(type(item) == "number" and item > 0 and type(spell) == "number" and spell > 0 and not seen[item])
+            local rank = service.RequiredRank(skill, item)
+            assert(type(rank) == "number" and rank >= 1 and rank <= 300 and rank == math.floor(rank))
             seen[item], count = skill, count + 1
         end
     end
     check(count == 1495 and skills == 8, "catalog has unique corroborated teaching items across eight professions")
+    for item in pairs(service.requiredRanks) do assert(seen[item], "rank without a teaching item") end
+    check(service.RequiredRank(165, 2408) == 50 and service.RequiredRank(165, 4299) == 150
+        and service.RequiredRank(185, 6325) == 1, "primary and secondary recipe learning ranks")
+    check(service.RequiredRank(164, 2881) == 55 and service.RequiredRank(197, 254004) == 140
+        and service.RequiredRank(197, 253886) == 50, "item requirements take precedence over recipe list values")
+    check(service.RequiredRank(333, 6345) == 90 and service.RequiredRank(202, 7192) == 130,
+        "reviewed requirements cover conflicting or missing scroll data")
+    check(not service.RequiredRank(164, 2864) and not service.RequiredRank(197, 2881)
+        and not service.RequiredRank(mock.SECRET, 2881) and not service.RequiredRank(164, mock.SECRET)
+        and not service.RequiredRank(165, nil), "unknown or protected ranks never become zero")
     for _, sample in ipairs(ns.ProfessionService.recipeSamples) do
         check(service.Spell(sample[4], sample[1]) == sample[2]
             and ns.ExchangeService.recipeSkills[sample[3]] == sample[4], "diagnostic pair agrees with the catalog")
@@ -11701,7 +11862,7 @@ do
             local item = card.itemTarget
             item.scripts.OnEnter(item)
             check(ns.UI.tip.owner == item and ns.UI.tip.text:GetText():find(ns.L.tt_exchange_wanted, 1, true)
-                and ns.UI.tip.text:GetText():find(ns.UI.Colored("tooltipOffline", "- " .. cards[1].name:GetText()), 1, true),
+                and ns.UI.tip.text:GetText():find(ns.UI.Colored("tooltipOffline", ns.UI.exchangeBullet .. cards[1].name:GetText()), 1, true),
                 "both preview items show the sample requesters, including the offline guildmate")
             item.scripts.OnLeave(item)
             check(not ns.UI.tip:IsShown(), "leaving the preview clears the item tooltip")

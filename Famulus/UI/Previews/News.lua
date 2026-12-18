@@ -28,7 +28,7 @@ end
 local requesters = { 3, 4, 1 }
 local BAGS, BANK = 5, 12
 local function SampleName(i)
-    return "- " .. ns.FellowService.SamplePerson(requesters[i]).name
+    return UI.exchangeBullet .. ns.FellowService.SamplePerson(requesters[i]).name
 end
 
 local function StockText(key, n)

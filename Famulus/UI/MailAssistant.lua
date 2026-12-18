@@ -185,7 +185,30 @@ local function NewRow(parent)
     return row
 end
 
-local function Bind(row, entry, index, member, stock)
+-- A separate mouse target keeps the explanation independent of the attachment button.
+local function Recommendation(item, show, inset)
+    if not show or item.loading then
+        if item.star then item.star:Hide() end
+        return inset
+    end
+    if not item.star then
+        local star = CreateFrame("Frame", nil, item)
+        star:SetSize(UI.iconSize.action + UI.iconGap, ROW)
+        star:EnableMouse(true)
+        UI.Icon(star, "star", UI.iconSize.action, "accent"):SetPoint("CENTER")
+        star:SetScript("OnEnter", function(self)
+            UI.ShowTip(self, L.ui_exchange_legend_recommended_desc, L.ui_exchange_legend_recommended)
+        end)
+        star:SetScript("OnLeave", UI.HideTip)
+        star:SetScript("OnHide", UI.HideTip)
+        item.star = star
+    end
+    item.star:SetPoint("RIGHT", -inset + UI.iconGap / 2, 0)
+    item.star:Show()
+    return inset + item.star:GetWidth()
+end
+
+local function Bind(row, entry, index, member, stock, recipient)
     row:Hide()
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW)
@@ -199,9 +222,10 @@ local function Bind(row, entry, index, member, stock)
         row.fullName = nil
         local count = ns.Plural("ui_exchange_count", entry.count):format(entry.count)
         row.item:Fill(entry, count, member and row.attach)
+        row.item.demoMail = recipient and recipient.demo
         row.item.actionHint = member and ns.Plural("ui_mail_attach", entry.source.count):format(entry.source.count, member.name)
-        row.item.label:SetWidth(row.item:GetWidth() - UI.iconSize.boardItem - UI.iconGap
-            - UI.TextWidth(row.item.mark) - 16)
+        local inset = Recommendation(row.item, recipient and entry.recommended == recipient, UI.TextWidth(row.item.mark) + 16)
+        row.item.label:SetWidth(row.item:GetWidth() - UI.iconSize.boardItem - UI.iconGap - inset)
     else
         local name = ns.ExchangeService.DisplayName(entry)
         local status = entry.online and L.ui_mail_online or L.ui_mail_offline
@@ -273,7 +297,7 @@ local function Build()
             if row.version ~= self.version or row.index ~= i then
                 local entry = self.rows[i]
                 local member = entry.id and self.rows.recipients[i] or entry
-                Bind(row, entry, i, not member.demo and member or nil, entry.id and entry or self.rows[i + 1])
+                Bind(row, entry, i, not member.demo and member or nil, entry.id and entry or self.rows[i + 1], member)
                 row.version, row.index = self.version, i
             end
         end
