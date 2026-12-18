@@ -171,7 +171,8 @@ function UI.FamulusWidget(parent, width, height, preview)
         end
     end
     if preview then return bar end
-    for signal, id in pairs({ CHRONICLE_CHANGED = "chronicle", NEARBY_CHANGED = "readiness",
+    for signal, id in pairs({ CHRONICLE_CHANGED = "chronicle", CHRONICLE_READ = "chronicle",
+        NEARBY_CHANGED = "readiness",
         EXCHANGE_CHANGED = "exchange", SOCIAL_CHANGED = "exchange" }) do
         ns:On(signal, function()
             if not feed.enabled or not UI.Feed.toolbar then return end

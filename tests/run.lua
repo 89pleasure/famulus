@@ -4160,6 +4160,9 @@ do
         and card.actionButtons[1].reactionIcon == "invite" and card.actionButtons[2].reactionIcon == "chat"
         and card.actionButtons[2]:IsShown() and not card.react:IsShown(),
         "help offered after an own death is kept and shown, with two answers: invite her, or whisper")
+    react("1~X~" .. death.t .. "~death~help~")
+    check(#ns.UI.Feed.Shown() == 1 and ns.UI.Feed.Shown()[1] == card,
+        "a repeated help message does not announce the same offer again")
     local whispers = mock.count("ChatFrameUtil.SendTell")
     card.actionButtons[2].scripts.OnClick(card.actionButtons[2])
     check(mock.count("ChatFrameUtil.SendTell") == whispers + 1 and mock.calls[#mock.calls][2] == "Jaina Proudmoore"
@@ -4496,7 +4499,12 @@ do
         options[3].scripts.OnEnter(options[3])
         mock.Advance(9)
         check(card:IsShown() and card:GetAlpha() == 1 and Picker.IsOpenFor(button), "while the bar is open, the card stays")
+        local unread = Chronicle.UnreadCount()
+        check(find("level", at).unread, "opening the reaction picker leaves the level unread")
         mock.Click(options[3])
+        check(not find("level", at).unread and Chronicle.UnreadCount() == unread - 1
+            and Feed.widget.chronicle.count:GetText() == tostring(unread - 1),
+            "a feed reaction immediately removes only that level from the widget count")
         bar.mouseOver, options[3].mouseOver = nil, nil
         check(find("level", at).mine == "strong" and button.ground.fill.token == "accentDeep" and button.reactionIcon == "strong"
             and not Picker.IsOpenFor(button), "a choice gives it, the button shows it lit")
@@ -4580,6 +4588,9 @@ do
     check(find("death", at).mine == "sad" and card.actionButtons[1].ground.fill.token == "control",
         "reacted first, help cannot be offered as well")
     Feed.Clear()
+    mock.Advance(3)
+    mock.sent = {}
+    Feed.SetKeep(3)
     at = time() - 22
     mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~death~level=21;zone=Redridge Mountains", "WHISPER", "Jaina Proudmoore")
     card = Feed.Shown()[1]
@@ -4589,13 +4600,30 @@ do
         and card.actionButtons[1]:GetWidth() == 24 and card.react:GetWidth() == 24,
         "a slim row keeps both buttons, smaller: a card shrinks before one could click")
     check(card.title:GetWidth() <= card:GetWidth() - 24 - 24 - 4, "and its line keeps clear of them")
-    card.actionButtons[1].scripts.OnClick(card.actionButtons[1])
+    helper = card.actionButtons[1]
+    check(not helper.disabled, "a reused help button starts active for a new death")
+    mock.Click(helper)
     check(find("death", at).mine == "help", "help is offered from the slim row too")
+    mock.Advance(3)
+    helper.scripts.OnEnter(helper)
+    helper.scripts.OnMouseDown(helper, "LeftButton")
+    check(card:IsShown() and helper.lit and helper.disabled and card.react.disabled
+        and helper.hover.level == 0 and not ns.UI.tip:IsShown(),
+        "a kept offer stays lit without a press effect or another offer tooltip")
+    helper.scripts.OnMouseUp(helper, "LeftButton")
+    mock.Click(helper)
+    mock.Click(helper)
+    helper.scripts.OnLeave(helper)
+    mock.Advance(3)
+    check(#mock.sent == 1 and mock.sent[1].text == "1~X~" .. at .. "~death~help~",
+        "repeated clicks on a kept card send only one offer: " .. sent())
     Feed.Clear()
+    Feed.SetKeep(false)
     mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. (at - 1) .. "~level~level=60;zone=Redridge Mountains", "WHISPER", "Jaina Proudmoore")
     mock.Advance(0.6)
     check(Feed.celebration.react:IsVisible(), "shared milestones offer a real reaction")
     mock.Click(Feed.celebration.react)
+    check(not find("level", at - 1).unread, "a celebration reaction acknowledges the level too")
     check(find("level", at - 1).mine == "cheer" and Feed.celebration.react.lit,
         "congratulations on a celebration use the chronicle reaction")
     Feed.Clear()
@@ -5490,7 +5518,8 @@ end
     service.Add("zone", { who = who, zone = "Desolace", t = now - 86400 })
     service.Add("zone", { who = who, zone = "Desolace", t = now - 86400 })
     mock.Advance(0.1)
-    check(ns.UI.Feed.widget.chronicle.count:GetText() == "2", "widget tracks unread events")
+    local widget = ns.UI.Feed.widget.chronicle
+    check(widget.count:GetText() == "2", "widget tracks unread events")
     check(shortcut:IsShown() and shortcut.count:GetText() == "2" and shortcut.tip == ns.L.c_unread:format(2),
         "late arrivals count once, including a level reported twice")
     mock.Click(shortcut)
@@ -5505,9 +5534,11 @@ end
     mock.Click(tabButton("Everyone"))
     check(shortcut.count:GetText() == "1" and service.UnreadCount() == 1,
         "leaving Friends only acknowledges entries loaded during that visit")
-    mock.Click(shortcut)
+    check(widget.count:GetText() == "1", "widget keeps only unseen events when leaving Friends")
+    mock.Click(widget)
     window:Hide()
     check(service.UnreadCount() == 0, "closing the window acknowledges the Friends book")
+    check(widget.count:GetText() == "0", "widget clears its count when the Friends window closes")
     window:Show()
     check(not shortcut:IsShown() and not bookFrames("story")[1].spark:IsShown(),
         "the next visit restores all events without stale highlights")

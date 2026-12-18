@@ -29,7 +29,9 @@ picture-book look are built and checked against the mock only.
   be found beyond the normal paging limit. Leaving Friends or closing the window clears
   the flags for the entries loaded during that visit, across filters and pages. This tracks
   loaded pages, not individual scroll positions. Everyone can show the same highlights
-  without clearing them. Checked against the mock only.
+  without clearing them. Reacting on a live feed card or celebration immediately
+  marks the event as read. Opening the reaction picker alone leaves it unread.
+  Checked against the mock only.
 - **Limit (since 2026-11-25, the owner's go-ahead after closing issue #12):** at most 2000
   entries (`MAX_ENTRIES`), of them at most 1000 of others (`MAX_OTHERS`, entries with `who`),
   in `Trim` in `ChronicleService.lua`, on every new entry and on loading. Beyond 1000 of others
@@ -880,7 +882,9 @@ picture-book look are built and checked against the mock only.
     `help` (`ChronicleService.HELP`, kinds `death` only; never in the bar), so it goes as `X` like
     any reaction. One or the other (the owner's requirement): the entry keeps one reaction, so
     once either button is given both stop, and only the one given is lit (`lit` in `Buttons`,
-    `LiveFeed.lua`). A slim row keeps both, at 24 px like its reaction (the owner, after
+    `LiveFeed.lua`). On a kept card neither button shows a press effect or action
+    tooltip after the choice. Repeated clicks send one offer in the mock, and
+    duplicate delivery shows one notification. A slim row keeps both, at 24 px like its reaction (the owner, after
     `/fam feed test`: the next card comes too fast to click the large one). None on a bundle
     (a wipe: to whom?), and none
     for a death inside an instance (the owner's request: dungeon, raid, battleground, arena;

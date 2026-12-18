@@ -173,7 +173,7 @@ local function Reaction(entry)
     end, function(choice)
         -- Reactions may have been switched off since the card came.
         if Chronicle.ReactionsOn() then
-            Chronicle.React(entry, choice)
+            Chronicle.React(entry, choice, true)
         end
     end)
 end

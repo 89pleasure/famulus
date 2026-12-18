@@ -341,6 +341,12 @@ local function PaintReaction(button)
     local reaction = button.card[button.key]
     if reaction then
         local lit = reaction.given()
+        -- Help and the regular reaction share a choice. Only the chosen icon lights up.
+        button.disabled = not not lit
+        if button.disabled then
+            button.tip = nil
+            button:ResetFeedback()
+        end
         if reaction.lit then
             lit = reaction.lit()
         end
@@ -442,15 +448,14 @@ local function NewReactButton(card, key)
         Hold(card)
         -- Once given there is nothing more to click.
         local reaction = card[key]
-        if reaction and not reaction.given() then
-            self.hover:Fade(true)
-        end
         PaintReaction(self)
+        if not reaction or self.disabled then return end
+        self.hover:Fade(true)
         -- What it does, in the game's tooltip (the slot's `tip`, a text key,
         -- read now so it follows the language); a reaction with a set says
         -- that holding it brings the others.
-        self.tip = reaction and reaction.tip and ns.L[reaction.tip] or nil
-        local more = self.tip and reaction.choices and #reaction.choices > 1 and not reaction.given()
+        self.tip = reaction.tip and ns.L[reaction.tip] or nil
+        local more = self.tip and reaction.choices and #reaction.choices > 1
         UI.ShowTip(self, more and ns.L.c_react_more or nil)
     end)
     button:SetScript("OnLeave", function(self)
