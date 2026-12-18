@@ -92,7 +92,7 @@ end
 function News.ShowCard(story)
     local feed = ns.features.liveFeed
     local Feed = ns.UI and ns.UI.Feed
-    if not (feed and Feed) then
+    if not (feed and Feed) or Feed.blocked then
         return false
     end
     Feed.Show(story or News.Story(), SECONDS)

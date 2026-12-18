@@ -87,6 +87,23 @@ def stroke(paths, width, circles=()):
 
 PEN = 2.6  # icons are drawn at 32 px for about 16 px on screen
 
+
+def sunburst(x, y):
+    """Soft, tapering shafts of light around a milestone badge."""
+    dx, dy = x - 128, y - 128
+    radius = math.hypot(dx, dy) / 128
+    angle = math.atan2(dy, dx)
+    rays = (0.5 + 0.5 * math.cos(22 * angle)) ** 4
+    rays += 0.35 * (0.5 + 0.5 * math.sin(35 * angle)) ** 6
+    return white(rays * max(0, 1 - radius) ** 1.6)
+
+
+write_tga("sunburst.tga", 256, sunburst)
+write_tga("crown.tga", 32, stroke([
+    [(6, 22), (3, 9), (11, 15), (16, 5), (21, 15), (29, 9), (26, 22), (6, 22)],
+    [(7, 27), (25, 27)],
+], PEN))
+
 # White shapes; the addon tints them at runtime.
 write_tga("circle.tga", 64, lambda x, y: white(coverage(math.hypot(x - 32, y - 32) - 31)))
 # Padding keeps the small list dot centred in the same inline box as a star.

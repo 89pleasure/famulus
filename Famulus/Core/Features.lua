@@ -379,16 +379,20 @@ SlashCmdList.FAMULUS = function(input)
     elseif command == "news" then
         -- The card that tells of news after an update (Core/NewsService.lua).
         ns.NewsService.ShowCard()
+    elseif command == "sounds" then
+        ns.UI.SoundBrowser.Toggle()
     elseif command == "report" then
         -- What helps to find a bug, ready to copy into an issue (UI/Window/Report.lua).
         ns:ShowBugReport()
+    elseif command == "feed test 40" or command == "feed test 60" then
+        ns.features.liveFeed.TestCelebration(tonumber(command:match("%d+$")))
     elseif command == "feed" or command == "feed reset" or command == "feed test" then
         local Feed = ns.UI and ns.UI.Feed
         if not Feed then
             return
         end
         if command == "feed test" then
-            -- A burst of sample cards (Modules/Chronicle/LiveFeed.lua).
+            -- A burst of sample cards (Modules/General/LiveFeed.lua).
             ns.features.liveFeed.Test()
         elseif command == "feed reset" then
             Feed.ResetPlace()

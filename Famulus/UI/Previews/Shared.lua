@@ -244,7 +244,7 @@ function Shared.Said(template, name, message, token, mark)
     }
 end
 
-local FEED_TOP, FEED_GAP = 16, 10
+local FEED_TOP, FEED_GAP = 16, UI.Feed.GAP
 
 -- How long the feed's cards stay, in seconds (the live feed's choice).
 function Shared.FeedSeconds()
@@ -303,6 +303,16 @@ function Shared.LayFeed(scene, stories, faint, caption, rest)
     if scene:GetParent().news or scene:GetParent().setup then
         y = math.max(Shared.PAD, math.floor((scene.height - stack + FEED_GAP) / 2))
         caption = nil
+    end
+    local toolbar = scene.toolbar
+    if toolbar and toolbar:IsShown() then
+        local height = toolbar:GetHeight() + stack
+        if caption then height = height + FEED_GAP + 2 + scene.caption:GetHeight() end
+        y = math.max(0, math.floor((scene.height - height) / 2))
+        widest = toolbar:GetWidth()
+        toolbar:ClearAllPoints()
+        toolbar:SetPoint("TOP", scene, "TOP", 0, -y)
+        y = y + toolbar:GetHeight() + FEED_GAP
     end
     local left = math.floor((scene.width - widest) / 2)
     for index, card in ipairs(scene.cards) do

@@ -4,6 +4,30 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+## Sound browser
+
+In developer mode (`/fam dev`), use `/fam sounds` to open or close the
+audition window. Leaving developer mode closes it and cancels playback.
+Search English SoundKit names (try `level up` or `fanfare`) or enter a
+positive numeric SoundKit ID directly. Scroll the wheel to change pages.
+The first entries are candidates from Blizzard's Mainline constants. The
+browser also reads numeric entries in the client's SOUNDKIT table if
+available. Neither list guarantees playback on Forever or covers every
+audio file. A SoundKit ID is different from a FileDataID.
+
+The mock checks filtering, pagination, account favorites, direct IDs,
+playback failures and cancellation. In game, check the SFX channel, compare
+Play with With click, then stop during the click and during a long sound.
+Check that closing the window leaves unrelated game sounds alone. Mark a
+heart, reload and verify Favorites still shows it. The browser does not
+change the widget's sounds.
+
+The optional short sound filter hides IDs with CLICK in a kit name and
+those last measured below one second. Unknown durations stay visible.
+Verify SOUNDKIT_FINISHED on Forever with a short sound and a longer one.
+Timing starts after the optional intro. Stopping, replacing or closing a
+preview must not classify it. The filter and observations are account-wide.
+
 ## Exchange card sections and professions
 
 The mock checks the split editor, local preview updates for both sides
@@ -433,6 +457,11 @@ been checked in game. Equal counts do not prove identical item sets.
 - **Sound of the live feed (2026-11-25, checked against the mock only, not yet in game):** see
   "Sound" under "Live feed". Open in game: whether `click.ogg` plays after a `/reload`
   (`/fam feed test`), whether it is too loud or too quiet next to the game's sounds.
+  Use `/fam feed test 40` and `/fam feed test 60` for local milestone effects,
+  simulated reaction counts and the Ardenweald and Bastion sounds. Both kits
+  were heard in game via the browser. Check the animation timing, absence of
+  the opening click, stopping the sound on skip, stacking, the pause
+  exception, right-click to skip and the return of earlier cards in game.
 - **Live feed: waiting, sliding, keeping the last three (2026-11-27, checked against the mock
   only, not yet in game):** see "Sliding in, waiting its turn, keeping the last three" under
   "Live feed". Open in game: whether the cards glide and shrink to rows smoothly (`SetPoint` and

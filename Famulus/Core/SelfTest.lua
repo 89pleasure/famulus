@@ -897,6 +897,8 @@ function ns:SetDevMode(enabled)
     end
     ns.global.dev = enabled or nil
     if not enabled then
+        local browser = ns.UI.SoundBrowser.Frame()
+        if browser then browser:Hide() end
         ns.global.devLog, ns.global.devTrace = nil, nil
         traceStarted, lastTraceAt = false, nil
     end

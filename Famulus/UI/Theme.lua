@@ -78,6 +78,8 @@ UI.media = {
     swords = MEDIA .. "swords.tga",
     peaks = MEDIA .. "peaks.tga",
     star = MEDIA .. "star.tga",
+    crown = MEDIA .. "crown.tga",
+    sunburst = MEDIA .. "sunburst.tga",
     hammer = MEDIA .. "hammer.tga",
     horseshoe = MEDIA .. "horseshoe.tga",
     chest = MEDIA .. "chest.tga",
@@ -405,6 +407,10 @@ local function Compose(accent)
     colors.frameLight = mix(colors.frameMetal, WHITE, 0.34)
     colors.frameShade = mix(colors.frameMetal, BLACK, 0.58)
     colors.frameTrim = mix(colors.frameLight, bright, 0.19)
+    colors.celebrationViolet = hex(accents.lilac.tones[1])
+    colors.celebrationSilver = mix(colors.celebrationViolet, WHITE, 0.72)
+    colors.celebrationAmber = hex(accents.amber.tones[1])
+    colors.celebrationGold = hex(accents.amber.tones[2])
     -- Keep the glow in the scheme's hue, with a warmer core to the sparks.
     -- Fade alpha alone. Fading the RGB channels to black as well makes
     -- the wash drop off too quickly and darkens its lower edge.

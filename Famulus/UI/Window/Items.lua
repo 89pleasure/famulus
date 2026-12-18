@@ -226,14 +226,18 @@ local function InfoItem(key, value)
     }
 end
 
+local function AppendFeature(items, feature)
+    items[#items + 1] = FeatureItem(feature)
+    for _, option in ipairs(feature.options) do
+        items[#items + 1] = OptionItem(feature, option)
+    end
+end
+
 local function FeatureItems(category)
     local items = {}
     for _, feature in ipairs(ns.featureList) do
         if feature.category == category and feature:IsShown() then
-            items[#items + 1] = FeatureItem(feature)
-            for _, option in ipairs(feature.options) do
-                items[#items + 1] = OptionItem(feature, option)
-            end
+            AppendFeature(items, feature)
         end
     end
     return items
@@ -308,6 +312,49 @@ local function SettingsTabs()
         GeneralItem("minimapButton", "toggle"),
         profileItem,
     })
+    local feed = ns.features.liveFeed
+    local widgetSwitch = FeatureItem(feed)
+    widgetSwitch.controls = { "ui_widget_expand", "ui_widget_dismiss", "ui_widget_dismissAll" }
+    widgetSwitch.find = function()
+        local words = { widgetSwitch.label(), widgetSwitch.desc(), L.ui_widget_controls }
+        for _, key in ipairs(widgetSwitch.controls) do
+            words[#words + 1] = L[key] .. " " .. L[key .. "_desc"]
+        end
+        return table.concat(words, " ")
+    end
+    local function WidgetSection(key, icon)
+        local prefix = "o_liveFeed_" .. key
+        return {
+            kind = "info", id = "widget." .. key, icon = icon, preview = feed.preview,
+            optionSwitch = widgetSwitch,
+            label = function() return L[prefix] end,
+            desc = function() return L[prefix .. "_desc"] end,
+        }
+    end
+    local widgetItems = { widgetSwitch }
+    local sections = {
+        { WidgetSection("look", "tooltip") },
+        { WidgetSection("events", "people") },
+        { WidgetSection("cards", "sparkle") },
+    }
+    for _, option in ipairs(feed.options) do
+        local item = OptionItem(feed, option)
+        local target = widgetItems
+        if option.group then
+            target = sections[3]
+        elseif option.heading == "look" then
+            target = sections[1]
+            item.heading, item.headingId = nil, nil
+        elseif option.heading then
+            target = sections[2]
+        end
+        target[#target + 1] = item
+    end
+    for _, section in ipairs(sections) do
+        for _, item in ipairs(section) do widgetItems[#widgetItems + 1] = item end
+    end
+    local widget = SimpleTab("widget", widgetItems)
+    widget.startAtTop = true -- Show the mouse instructions when entering the tab.
 
     -- The look: the window's own or the game's (UI/Skins/), as far as the
     -- client can draw it. A skin with colours of its own hides the scheme
@@ -389,7 +436,7 @@ local function SettingsTabs()
             return list
         end),
     })
-    return { general, appearance, language }
+    return { general, widget, appearance, language }
 end
 
 O.GeneralItem, O.InfoItem, O.CategoryTab, O.SettingsTabs = GeneralItem, InfoItem, CategoryTab, SettingsTabs

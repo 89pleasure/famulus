@@ -270,7 +270,7 @@ for _, feature in ipairs(ns.featureList) do
         local key = "o_" .. feature.id .. "_" .. option.key
         check(en[key] and en[key .. "_desc"], "option strings for " .. key)
     end
-    local known = false
+    local known = feature.category == "general"
     for _, category in ipairs(ns.categories) do
         known = known or category == feature.category
     end
@@ -1058,7 +1058,7 @@ do
             labels[#labels + 1] = button.label:GetText()
         end
     end
-    check(table.concat(labels, ", ") == "General, Appearance, Language & time",
+    check(table.concat(labels, ", ") == "General, Widget, Appearance, Language & time",
         "only global settings remain: " .. table.concat(labels, ", "))
     openSettings("Aliases")
 end
@@ -1395,7 +1395,7 @@ for _, language in ipairs({ "enUS", "esES", "frFR", "itIT", "deDE" }) do
                 end
             end
             if page == "cat_general" then
-                check(#tabs == 3 and not tabButton(ns.L.cat_general), "three global tabs in " .. language)
+                check(#tabs == 4 and tabs[2].label:GetText() == ns.L.ui_tab_widget and not tabButton(ns.L.cat_general), "four global tabs in " .. language)
             elseif page ~= "cat_about" then
                 local gear = tabs[#tabs]
                 check(gear.gear:IsShown() and gear.label:GetText() == ns.L.cat_general
@@ -1832,8 +1832,8 @@ check(FamulusDB.aliases == nil, "the tests leave no alias behind")
 -- Settings: general tab.
 mock.Click(navButton("Settings"))
 mock.Click(tabButton("General"))
-check(tabButton("General").selected and tabButton("Appearance") and tabButton("Language & time"),
-    "the settings page has a general, an appearance and a language & time tab")
+check(tabButton("General").selected and tabButton("Widget") and tabButton("Appearance") and tabButton("Language & time"),
+    "the settings page has General, Widget, Appearance and Language & time tabs")
 check(tabButton("General").label:IsShown() and window.resetButton.mockPoint[2] == window.tabs,
     "the settings page's own tabs keep their names, and reset stands at the right end")
 local generalRows = visibleEntries()
@@ -3322,7 +3322,7 @@ do -- the live feed: what was just written down appears on screen for a while
         file:close()
     end
     check(card.crest:GetHeight() < card:GetHeight() and card.crest:GetWidth() < card:GetWidth()
-        and card:GetWidth() >= 230 and card.shape.border.token == "cardActive" and card.mark == nil and card.grain ~= nil,
+        and card:GetWidth() == 340 and card.shape.border.token == "cardActive" and card.mark == nil and card.grain ~= nil,
         "the picture is a crest inside its band; a milestone has the accent border, no mark at its left")
     check(card.bar:IsShown() and card.barGroup:IsPlaying(), "a line along its foot runs out while it stays")
     Chronicle.Add("zone", { zone = "Nowhere", t = time() - 21, probe = true })
@@ -3344,14 +3344,17 @@ do -- the live feed: what was just written down appears on screen for a while
     check(not Feed.Shown()[2].head:IsShown() and not Feed.Shown()[2].headDot:IsShown() and not Feed.Shown()[2].headDot.glow:IsShown()
         and Feed.Shown()[1].headDot:IsShown(),
         "the player's own event has no head: the card is theirs")
-    check(not Feed.Shown()[1].react:IsShown() and not Feed.Shown()[2].react:IsShown() and not Feed.Shown()[1].mouseEnabled,
-        "without sharing there is no button to react, and the cards let the mouse through")
-    check(Feed.Shown()[1]:GetWidth() > Feed.Shown()[2]:GetWidth() and Feed.Shown()[1].shape.border.token == "cardBorder",
-        "a band is as wide as its text needs; a friend's event is no milestone")
+    check(not Feed.Shown()[1].react:IsShown() and not Feed.Shown()[2].react:IsShown() and Feed.Shown()[1].mouseEnabled,
+        "cards without reaction buttons still accept dismissal")
+    check(Feed.Shown()[1]:GetWidth() == 340 and Feed.Shown()[2]:GetWidth() == 340 and Feed.Shown()[1].shape.border.token == "cardBorder",
+        "both bands share the full width and the friend's event has the regular border")
     check(sounds() == heard + 1, "cards that come together bring one sound")
     for skill = 1, 3 do
         Chronicle.Add("skill", { skill = skill, name = "Craft " .. skill, rank = 75, probe = true })
     end
+    check(Feed.deck.count.mockPoint[1] == "TOPRIGHT" and Feed.deck.count.mockPoint[5] < 0
+        and Feed.deck.count:GetHeight() == 14
+        and Feed.deck.edges[2].mockPoint[5] < 6, "queued cards and their count clear the toolbar")
     check(#Feed.Shown() == 2 and #Feed.Waiting() == 3 and Feed.deck.count.text:GetText() == "+3"
         and Feed.deck.edges[1]:IsShown() and Feed.deck.edges[2]:IsShown(),
         "many at once wait as a stack behind the top card, with their number")
@@ -3363,7 +3366,22 @@ do -- the live feed: what was just written down appears on screen for a while
         and not Feed.deck.count:IsShown() and not Feed.deck.edges[1]:IsShown(),
         "one after another they come in; at most three cards, the oldest is pushed out, and nothing waits any more")
     local newest, older = Feed.Shown()[1], Feed.Shown()[2]
-    check(not newest.slim and newest:GetHeight() == 64 and older.slim and older:GetHeight() == 34 and Feed.Shown()[3].slim
+    for i, band in ipairs(Feed.Shown()) do
+        local previous = Feed.Shown()[i - 1]
+        local bottom = previous and previous.slideTo - previous:GetHeight() or -Feed.widget:GetHeight()
+        check(band:GetWidth() == Feed.widget:GetWidth() and bottom - band.slideTo == 6,
+            "all feed rows align with the toolbar and leave a six-unit gap")
+        local shadow = false
+        for _, texture in ipairs(band.regions) do
+            if texture.sublevel == -8 then shadow = true end
+        end
+        check(not shadow, "feed cards have no outer shadow")
+    end
+    check(newest.bar:GetAlpha() == 1 and older.bar:GetAlpha() == 0.60, "only slim progress lines are subdued")
+    check(newest.title.fontSize == 12 and newest.detail.fontSize == 11 and newest.head.fontSize == 11
+        and newest.crest:GetWidth() == 42 and older.head.fontSize == 11 and older.title.fontSize == 11
+        and older.sep.fontSize == 11, "the event title leads on large cards and slim rows use caption text")
+    check(not newest.slim and newest:GetHeight() == 60 and older.slim and older:GetHeight() == 34 and Feed.Shown()[3].slim
         and older.title:IsShown() and not older.detail:IsShown() and not older.sep:IsShown() and older.crest:GetWidth() == 24,
         "only the newest card is large; the older ones are slim rows: a small crest and what happened")
     ns:SetOption("liveFeed", "own", false)
@@ -3444,7 +3462,7 @@ do -- the live feed: what was just written down appears on screen for a while
         .. "waiting behind it: " .. tostring(waiting[7] and waiting[7].title))
     local sample = Feed.Shown()[1]
     check(sample.head:IsShown() and sample.head:GetText() == (ns.ChronicleService.Character() or "Ilsa")
-        and sample.detail:GetText() == GetRealZoneText() and sample:GetHeight() == 76,
+        and sample.detail:GetText() == GetRealZoneText() and sample:GetHeight() == 68,
         "the sample card has all three rows: the player's own name, the level, the zone: "
         .. tostring(sample.head:GetText()) .. " / " .. tostring(sample.detail:GetText()))
     -- A long text is cut at the widest band instead of stretching it.
@@ -3452,8 +3470,8 @@ do -- the live feed: what was just written down appears on screen for a while
         detail = "The Deadmines" })
     check(sample:GetWidth() == 340 and sample.title:GetWidth() < 340, "the band is at most 340 wide: " .. sample:GetWidth())
     Feed.Fill(sample, { kind = "zone", title = "Arrived" })
-    check(sample:GetHeight() == 64 and sample:GetWidth() == 230 and not sample.head:IsShown() and not sample.detail:IsShown(),
-        "one row stays in the band of 64, at least 230 wide")
+    check(sample:GetHeight() == 60 and sample:GetWidth() == 340 and not sample.head:IsShown() and not sample.detail:IsShown(),
+        "a short title keeps the 340 by 60 band")
     Feed.Clear()
     forgetProbes()
 end
@@ -3548,6 +3566,116 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     Feed.Clear()
     mock.Advance(3)
     check(ns:GetOption("liveFeed", "keep") == "hide" and not Feed.IsKeeping(), "from the start the cards fade out after their time")
+    do
+        local card = Feed.Show({ kind = "zone", title = "Arrived" }, 2)
+        card.scripts.OnEnter(card)
+        mock.Advance(0.25)
+        check(ns.UI.tip.owner ~= card, "a complete feed title needs no tooltip")
+        card.scripts.OnLeave(card)
+        card.title.mockTruncated = true
+        card.scripts.OnEnter(card)
+        mock.Advance(0.25)
+        check(ns.UI.tip.owner == card and ns.UI.tip.text:GetText() == "Arrived", "the client decides when to show overflow")
+        card.scripts.OnLeave(card)
+        card.title.mockTruncated = nil
+        check(not ns.UI.tip:IsShown(), "leaving the feed hides its overflow tip")
+        check(card.mouseEnabled and not card.react:IsShown(),
+            "a live card without actions still accepts right clicks")
+        Feed.Show({ kind = "zone", title = "Next" }, 2)
+        card.scripts.OnEnter(card)
+        mock.Advance(4)
+        check(card.held and card.due and card:IsShown() and #Feed.Waiting() == 1,
+            "hovering the body holds an expired card even with a pending arrival")
+        card.scripts.OnLeave(card)
+        mock.Advance(0.5)
+        check(card:IsShown() and #Feed.Waiting() == 0 and Feed.Shown()[1].title:GetText() == "Next",
+            "leaving resumes the queue and gives the reader a moment")
+        mock.Advance(1.7)
+        check(not card:IsShown(), "the expired card fades after leaving")
+        Feed.Clear()
+        card = Feed.Show({ kind = "zone", title = "Returning" }, 2)
+        mock.Advance(2.2)
+        card.scripts.OnEnter(card)
+        mock.Advance(2)
+        check(card:IsShown() and card:GetAlpha() == 1, "hovering a fading card restores full opacity")
+        Feed.Clear()
+        card = Feed.Show({ kind = "zone", title = "Reused" }, 2)
+        mock.Advance(3)
+        check(not card:IsShown(), "clearing a held card leaves no hover state in the pool")
+    end
+    do
+        local bottom = Feed.Show({ kind = "zone", title = "Oldest" }, 30)
+        mock.Advance(2)
+        local acted = false
+        local middle = Feed.Show({ kind = "level", title = "Reached level 35", chip = { text = "Mira" },
+            detail = "Duskwood", number = 35, actions = {
+                { icon = "chat", given = function() return false end, give = function() acted = true end },
+            } }, 30)
+        mock.Advance(2)
+        local newest = Feed.Show({ kind = "zone", title = "Newest" }, 30)
+        mock.Advance(1)
+        local y, below = middle.y, bottom.y
+        check(newest.mouseEnabled and middle.mouseEnabled and middle.slim and not middle.detail:IsShown(),
+            "both full and compact cards take clicks")
+        mock.Click(newest)
+        check(not newest.expanded and not newest.slim, "left click leaves a fresh full card alone")
+        middle.title.mockTruncated = true
+        middle.scripts.OnEnter(middle)
+        mock.Advance(0.25)
+        middle.title.mockTruncated = nil
+        mock.Click(middle)
+        mock.Advance(0.2)
+        check(bottom.y < below and bottom.y > below - 34 and middle.y == y and middle:GetHeight() > 34,
+            "expanding a middle card slides the following row without moving the card")
+        mock.Advance(0.3)
+        check(Feed.Shown()[2] == middle and middle.detail:IsShown() and middle.detail:GetText() == "Duskwood"
+            and middle:GetHeight() == 68 and bottom.y == below - 34 and not ns.UI.tip:IsShown(),
+            "the full story replaces the clipped row in place and clears the old tooltip")
+        mock.Click(middle.actionButtons[1])
+        check(acted and middle.expanded, "the action button acts without collapsing the card")
+        mock.Click(bottom)
+        mock.Advance(0.5)
+        check(bottom.expanded and middle.expanded, "two cards can be open at once")
+        mock.Click(middle)
+        mock.Advance(0.5)
+        check(middle.slim and middle:GetHeight() == 34 and bottom.y == below and bottom.expanded,
+            "another click restores the row and its neighbours independently")
+        mock.Click(middle, "RightButton")
+        mock.Advance(0.5)
+        check(not middle:IsShown() and #Feed.Shown() == 2 and Feed.Shown()[1] == newest
+            and Feed.Shown()[2] == bottom and bottom.y == y and bottom.expanded,
+            "right click removes just the held row and slides its neighbour up")
+        mock.Click(bottom, "RightButton")
+        check(not bottom:IsShown() and #Feed.Shown() == 1, "expanded rows can be dismissed too")
+        newest.scripts.OnEnter(newest)
+        Feed.Show({ kind = "zone", title = "Queued" }, 10)
+        check(#Feed.Waiting() == 1, "another story waits during hover")
+        mock.state.shift = true
+        mock.Click(newest, "RightButton")
+        mock.state.shift = nil
+        mock.Advance(2)
+        check(#Feed.Shown() == 0 and #Feed.Waiting() == 0 and not Feed.deck.count:IsShown()
+            and Feed.widget:IsShown(), "shift-right-click clears all cards and the queue but keeps the bar")
+        local found = false
+        for i = 1, 3 do
+            local reused = Feed.Show({ kind = "zone", title = "Fresh" }, 10)
+            if reused == bottom then
+                found = true
+                check(not reused.expanded and reused.mouseEnabled and not reused.slim,
+                    "the previously expanded card starts fresh when reused")
+            end
+            mock.Advance(2)
+        end
+        check(found, "the feed reused the expanded card")
+        Feed.Show({ kind = "zone", title = "Fourth" }, 10)
+        Feed.Show({ kind = "zone", title = "Waiting" }, 10)
+        check(#Feed.Shown() == 3 and #Feed.Waiting() == 1, "the next arrival already has a timer")
+        mock.state.shift = true
+        mock.Click(Feed.Shown()[2], "RightButton")
+        mock.state.shift = nil
+        mock.Advance(2)
+        check(#Feed.Shown() == 0 and #Feed.Waiting() == 0, "clearing from a compact row cancels scheduled arrivals")
+    end
     ns:SetOption("liveFeed", "keep", "always")
     check(Feed.IsKeeping() == 3, "asked for, the last three stay")
     Chronicle.Add("level", { level = 30, who = "Jaina Proudmoore", t = time() - 40, probe = true })
@@ -3555,9 +3683,30 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     mock.Advance(7.6)
     check(#Feed.Shown() == 1 and first:IsShown() and rests(first),
         "past its time a kept card rests as a row: its content fainter, its band opaque, without its line")
+    first.detail.mockTruncated = true
+    first.scripts.OnEnter(first)
+    mock.Advance(0.25)
+    check(ns.UI.tip.owner ~= first, "a hidden detail never triggers a tooltip on a slim row")
+    first.scripts.OnLeave(first)
+    first.detail.mockTruncated = nil
+    first.title.mockTruncated = true
+    first.scripts.OnEnter(first)
+    mock.Advance(0.25)
+    check(ns.UI.tip.owner == first and ns.UI.tip.text:GetText() == first.title:GetText(), "read a clipped slim title on hover")
+    first.title.mockTruncated = nil
+    mock.Click(first)
+    mock.Advance(0.5)
+    check(first.resting and first.expanded and not first.slim and not first.bar:IsShown(),
+        "opening the first resting row does not restart its timer")
+    mock.Click(first)
+    mock.Advance(0.5)
+    local fullTitleWidth = first.title:GetWidth()
     for level = 31, 34 do
         Chronicle.Add("level", { level = level, who = "Jaina Proudmoore", t = time() - 10 - level, probe = true })
     end
+    check(Feed.deck.count.mockPoint[1] == "RIGHT" and first.title:GetWidth() < fullTitleWidth,
+        "queue count reserves space before the actions of a held row")
+    first.scripts.OnLeave(first)
     mock.Advance(4.3)
     check(#Feed.Shown() == 3 and #Feed.Waiting() == 0 and Feed.Shown()[1].number:GetText() == "34"
         and Feed.Shown()[3].number:GetText() == "32", "kept or not, a fourth card pushes the oldest out")
@@ -3587,7 +3736,7 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     mock.Advance(0.6)
     check(rests(reacted) and #Feed.Shown() == 3, "and it rests again once the mouse has left")
     SlashCmdList.FAMULUS("feed")
-    check(Feed.IsMoving() and Feed.mover:GetHeight() >= 76 + 2 * 34, "the mark to move the feed shows the room three cards take")
+    check(Feed.IsMoving() and Feed.mover:GetHeight() >= 68 + 2 * 34, "the mark to move the feed shows the room three cards take")
     local three = Feed.mover:GetHeight()
     local anchor = Feed.mover:GetParent()
     local function clampedBelow()
@@ -3603,17 +3752,24 @@ do -- the live feed keeps the last three if asked; the same event of several fri
     ns:SetOption("liveFeed", "keep", "delayed")
     mock.Advance(29)
     check(#Feed.Shown() == 2 and rests(Feed.Shown()[1]), "delayed, the resting rows stay a while longer")
-    Feed.Shown()[1].react.scripts.OnEnter(Feed.Shown()[1].react)
+    reacted.scripts.OnEnter(reacted)
+    check(reacted.body:GetAlpha() == 1, "the whole resting row brightens on hover")
+    reacted.react.scripts.OnEnter(reacted.react)
+    reacted.scripts.OnLeave(reacted)
     mock.Advance(1.6)
     check(#Feed.Shown() == 1 and Feed.Shown()[1] == reacted, "then they fade, but not while the mouse is on one")
     reacted.react.scripts.OnLeave(reacted.react)
+    reacted.scripts.OnEnter(reacted)
+    mock.Advance(2.2)
+    check(reacted:IsShown() and reacted.body:GetAlpha() == 1, "moving back from an action keeps the expired row bright")
+    reacted.scripts.OnLeave(reacted)
     mock.Advance(2.2)
     check(#Feed.Shown() == 0, "which goes once the mouse has left")
     ns:SetOption("liveFeed", "count", 3)
     ns:SetOption("liveFeed", "keep", "hide")
     mock.Advance(0.6)
-    check(#Feed.Shown() == 0 and not Feed.IsKeeping() and Feed.mover:GetHeight() == 64
-        and Feed.mover:GetParent().mockClamp[4] == 0, "switched off, the resting cards go and the anchor alone stays on screen")
+    check(#Feed.Shown() == 0 and not Feed.IsKeeping() and Feed.mover:GetHeight() == 60
+        and Feed.mover:GetParent().mockClamp[4] == -36, "the anchor keeps room for the toolbar when resting cards go")
 
     -- The same event of several friends at once shares a card.
     local friends = { "Jaina Proudmoore", "Thrall Doomhammer", "Varian Wrynn", "Tyrande Whisperwind", "Malfurion Stormrage" }
@@ -3775,7 +3931,7 @@ check(Chronicle.Text(theirs):find("Jaina Proudmoore has fallen in", 1, true) ~= 
 do
     local card = ns.UI.Feed.Shown()[1]
     check(card and card:IsShown() and card.head:GetText() == "Jaina Proudmoore" and card.title:GetText() == "Fallen"
-        and card.detail:GetText() == theirs.zone .. "  ·  at level 20" and card:GetHeight() == 76,
+        and card.detail:GetText() == theirs.zone .. "  ·  at level 20" and card:GetHeight() == 68,
         "fresh news of a friend appears as a card on screen: who above, what, and where below, in a band of three rows: "
         .. tostring(card and card.title:GetText()) .. " / " .. tostring(card and card.detail:GetText()))
 end
@@ -4251,10 +4407,11 @@ do
     local boss = find("boss", at)
     local card = Feed.Shown()[1]
     local button = card and card.react
-    check(boss and button and button:IsShown() and button.mouseEnabled and not card.mouseEnabled
+    check(boss and button and button:IsShown() and button.mouseEnabled and card.mouseEnabled
         and button.ground.fill.token == "control",
-        "a friend's card on screen has a button to react; only the button catches the mouse")
-    check(card.title:GetWidth() <= card:GetWidth() - 76 - 16 - 32, "the text keeps clear of the button")
+        "a friend's card has an independent reaction button")
+    check(button:GetWidth() == 28 and button.icon:GetWidth() == 16 and card.title:GetWidth() == 340 - 70 - 16 - 28 - 12,
+        "the text keeps clear of the standard action button")
     button.scripts.OnEnter(button)
     local tip = ns.UI.tip
     mock.Advance(0.19)
@@ -4390,7 +4547,7 @@ do
         and button.reactionIcon == "sad" and helper.mockPoint[1] == "RIGHT" and helper.mockPoint[2] == button
         and helper.mockPoint[3] == "LEFT",
         "a friend's death has a button to offer help, left of the reaction")
-    check(card.title:GetWidth() <= card:GetWidth() - 76 - 16 - 32 - 4 - 32, "the text keeps clear of both")
+    check(card.title:GetWidth() == 340 - 70 - 16 - 28 - 4 - 28 - 12, "the text keeps clear of both")
     helper.scripts.OnEnter(helper)
     check(ns.UI.tip:IsShown() and ns.UI.tip.text:GetText() == "Offer help" and not ns.UI.tip.note:IsShown(),
         "pointed at, it says what it does")
@@ -4419,7 +4576,7 @@ do
     at = time() - 22
     mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~death~level=21;zone=Redridge Mountains", "WHISPER", "Jaina Proudmoore")
     card = Feed.Shown()[1]
-    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~level~level=40;zone=Redridge Mountains", "WHISPER", "Jaina Proudmoore")
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~level~level=41;zone=Redridge Mountains", "WHISPER", "Jaina Proudmoore")
     mock.Advance(1.5)
     check(Feed.Shown()[2] == card and card.slim and card.react:IsShown() and card.actionButtons[1]:IsShown()
         and card.actionButtons[1]:GetWidth() == 24 and card.react:GetWidth() == 24,
@@ -4427,6 +4584,13 @@ do
     check(card.title:GetWidth() <= card:GetWidth() - 24 - 24 - 4, "and its line keeps clear of them")
     card.actionButtons[1].scripts.OnClick(card.actionButtons[1])
     check(find("death", at).mine == "help", "help is offered from the slim row too")
+    Feed.Clear()
+    mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. (at - 1) .. "~level~level=60;zone=Redridge Mountains", "WHISPER", "Jaina Proudmoore")
+    mock.Advance(0.6)
+    check(Feed.celebration.react:IsVisible(), "shared milestones offer a real reaction")
+    mock.Click(Feed.celebration.react)
+    check(find("level", at - 1).mine == "cheer" and Feed.celebration.react.lit,
+        "congratulations on a celebration use the chronicle reaction")
     Feed.Clear()
     at = time() - 23
     mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~death~level=21;zone=The Deadmines;inside=1", "WHISPER", "Jaina Proudmoore")
@@ -4471,7 +4635,7 @@ do
     whisperButton.scripts.OnLeave(whisperButton)
     check(not two.react:IsShown() and offer:IsShown() and offer.reactionIcon == "wave" and whisperButton:IsShown()
         and whisperButton.reactionIcon == "chat" and offer.mockPoint[2] == two and whisperButton.mockPoint[2] == offer
-        and two.title:GetWidth() <= two:GetWidth() - 76 - 16 - 32 - 4 - 32,
+        and two.title:GetWidth() == two:GetWidth() - 70 - 16 - offer:GetWidth() - 4 - whisperButton:GetWidth() - 12,
         "on the card the offer stands at the end, the whisper left of it, the text clear of both")
     Feed.Clear()
     nearbyStory.actions[1].give()
@@ -5319,6 +5483,7 @@ end
     service.Add("zone", { who = who, zone = "Desolace", t = now - 86400 })
     service.Add("zone", { who = who, zone = "Desolace", t = now - 86400 })
     mock.Advance(0.1)
+    check(ns.UI.Feed.widget.chronicle.count:GetText() == "2", "widget tracks unread events")
     check(shortcut:IsShown() and shortcut.count:GetText() == "2" and shortcut.tip == ns.L.c_unread:format(2),
         "late arrivals count once, including a level reported twice")
     mock.Click(shortcut)
@@ -6274,95 +6439,165 @@ do
     check(recording[1].entry.item.section == "categories" and recording[1].entry.item.key == "chronicle",
         "Chronicle › Settings starts with its master switch")
     table.remove(recording, 1)
-    check(#recording == 6 and recording[1].toggle:IsShown() and #bookFrames("story") == 0 and not window.railScroll:IsShown() and not window.railDivider:IsShown()
+    check(#recording == 5 and recording[1].toggle:IsShown() and #bookFrames("story") == 0 and not window.railScroll:IsShown() and not window.railDivider:IsShown()
         and window.list:IsShown() and window.detail:IsShown(),
-        "recording: the five switches and how people are named, as entries; no book, no rail (got " .. #recording .. ")")
-    check(recording[6].entry.item.key == "chronicleNames" and recording[6].toggle.on and recording[6].entry.title == "Display",
+        "recording: the four switches and how people are named, as entries; no book, no rail (got " .. #recording .. ")")
+    check(recording[5].entry.item.key == "chronicleNames" and recording[5].toggle.on and recording[5].entry.title == "Display",
         "the character name behind an alias is a switch of its own under a heading, on from the start")
-    check(recording[3].entry.item.section == "liveFeed" and recording[4].entry.item.section == "friends",
-        "Chronicle › Settings lists the live feed before WoW friend tracking")
-    local liveFeedEntry = recording[3]
-    mock.Click(liveFeedEntry)
+    check(recording[3].entry.item.section == "friends", "friend tracking follows sharing")
+    mock.Click(navButton("Settings"))
+    mock.Click(tabButton("Widget"))
     local detail = window.detail
-    local function chips()
-        local list = {}
-        for _, chip in ipairs(detail.chips) do
-            if chip:IsVisible() then
-                list[#list + 1] = chip
+    do
+        local chat = ns:GetOption("general", "chatOutput")
+        ns:SetOption("general", "chatOutput", not ns:GetDefault("general", "chatOutput"))
+        ns:SetOption("liveFeed", "duration", "long")
+        mock.Advance(0.1)
+        mock.Click(tabButton("General"))
+        check(window.list:IsShown() and detail.stage.mockPoint[2] == 24, "General restores the entry list and preview")
+        mock.Click(window.resetButton)
+        mock.Click(window.prompt.discard)
+        mock.Advance(0.1)
+        check(ns:GetOption("liveFeed", "duration") == "long" and ns:GetOption("general", "chatOutput") == ns:GetDefault("general", "chatOutput"),
+            "resetting General leaves widget settings alone")
+        ns:SetOption("general", "chatOutput", not ns:GetDefault("general", "chatOutput"))
+        mock.Click(tabButton("Widget"))
+        mock.Advance(0.1)
+        mock.Click(window.resetButton)
+        mock.Click(window.prompt.discard)
+        mock.Advance(0.1)
+        check(ns:GetOption("liveFeed", "duration") == "normal" and ns:GetOption("general", "chatOutput") ~= ns:GetDefault("general", "chatOutput"),
+            "resetting Widget leaves General alone")
+        ns:SetOption("general", "chatOutput", chat)
+    end
+    for _, key in ipairs({ "sound", "duration", "bosses", "death" }) do
+        window.search.edit:SetText(ns.L["o_liveFeed_" .. key])
+        local found = false
+        for _, row in ipairs(visibleRows()) do
+            if row.item.id == "liveFeed." .. key then found = true end
+        end
+        check(found, "search finds the widget setting " .. key)
+        window.search.edit:SetText("")
+    end
+    local rows = visibleEntries()
+    local n = #ns.features.liveFeed.KINDS
+    local function optionKeys()
+        local keys = {}
+        for _, box in ipairs(detail.boxes) do
+            if box.frame:IsShown() then
+                for _, row in ipairs(box.rows) do
+                    if row:IsShown() then keys[#keys + 1] = row.item.optionKey end
+                end
             end
         end
-        return list
+        return table.concat(keys, ",")
     end
-    local kinds = chips()
-    -- Every kind is a chip; all are on but the zones, the last two are the zones and the reactions.
-    local n = #ns.features.liveFeed.KINDS
-    check(liveFeedEntry.sub:GetText() == "On  ·  8 options" and #visibleRows() == 7 and #kinds == n
-        and detail.chipsTitle:GetText() == "Kinds of events" and detail.chipsCount:GetText() == (n - 1) .. " of " .. n .. " on",
-        "the live feed: duration, keeping cards, how many, sound, own events, group members and bosses as rows, every kind as a chip, all but one on; the chips count as one option")
-    local boxes = detail.boxes
-    check(boxes[1].title:GetText() == "Display" and boxes[2].title:GetText() == "Whose events"
-        and boxes[1].frame:IsShown() and boxes[2].frame:IsShown() and #boxes[1].rows == 4 and #boxes[2].rows == 2,
-        "its options stand under two headings: display, and whose events")
-    check(kinds[2].label:GetText() == "Deaths" and kinds[2].on and kinds[2].option.icon == "skull" and ns.UI.media.skull
-        and kinds[n - 1].label:GetText() == "New zones" and not kinds[n - 1].on and not kinds[n - 1].lit.parts[1]:IsShown() and kinds[n].label:GetText() == "Reactions" and kinds[n].option.icon == "cheer",
-        "each chip with its kind's icon, lit while on")
-    check(detail.hint:GetText() == ns.L.o_liveFeed_kinds_desc, "below the chips what they are for")
-    kinds[2].scripts.OnEnter(kinds[2])
-    check(detail.hint:GetText() == ns.L.o_liveFeed_death_desc, "pointing at a chip explains it")
-    kinds[2].scripts.OnLeave(kinds[2])
-    check(detail.hint:GetText() == ns.L.o_liveFeed_kinds_desc, "and the explanation goes again")
-    mock.Click(kinds[2])
+    check(window.list:IsShown() and #rows == 4 and detail.current.id == "liveFeed"
+        and detail.desc:GetText() == ns.L.f_liveFeed_desc and optionKeys() == "quiet,sound",
+        "Widget opens with instructions, instance pause and sound")
+    local controls = detail.controls
+    check(controls:IsVisible() and controls.title:GetText() == ns.L.ui_widget_controls
+        and controls.rows[1].key.text:GetText() == ns.L.ui_widget_expand
+        and controls.rows[2].action:GetText() == ns.L.ui_widget_dismiss_desc
+        and controls.rows[3].key.text:GetText() == ns.L.ui_widget_dismissAll
+        and controls.rows[1].action.mockPoint[4] > controls.rows[3].key:GetWidth(),
+        "mouse gestures have their own labels and an aligned action column")
+    mock.Click(rows[2])
+    check(not controls:IsVisible(), "card controls only appear on the widget overview")
+    check(detail.title:GetText() == "Display" and optionKeys() == "display,duration,keep,count"
+        and detail.stage.current == "feed", "Display groups the four layout options")
+    mock.Click(rows[3])
+    check(detail.title:GetText() == "Events" and optionKeys() == "celebrate,celebratePaused,own,group,bosses",
+        "Events groups sources and boss fights")
+    do
+        local scene = detail.stage.scenes.feed
+        local sounds = mock.count("PlaySoundFile")
+        local kits = mock.count("PlaySound")
+        for i, level in ipairs({ 40, 60 }) do
+            local row = detail.boxes[1].rows[i]
+            row.scripts.OnEnter(row)
+            mock.Advance(0.9)
+            check(scene.celebration:IsVisible() and not scene.toolbar:IsShown()
+                and scene.celebration.title:GetText() == ns.L.c_level:format(level)
+                and mock.count("PlaySoundFile") == sounds and mock.count("PlaySound") == kits,
+                "silent celebration preview for level " .. level)
+            row.scripts.OnLeave(row)
+            check(not scene.celebration:IsShown() and scene.toolbar:IsVisible(), "leaving restores the widget preview")
+        end
+    end
+    mock.Click(rows[4])
+    local chips = detail.chips
+    check(detail.title:GetText() == "Event cards" and optionKeys() == "" and #chips == n
+        and chips[2].option.optionKey == "death" and detail.chipsCount:GetText() == (n - 1) .. " of " .. n .. " on",
+        "Event cards shows the event chips and active count")
+    mock.Click(rows[1].switch)
     mock.Advance(0.1)
-    check(ns:GetOption("liveFeed", "death") == false and not kinds[2].on and detail.chipsCount:GetText() == (n - 2) .. " of " .. n .. " on",
-        "a click on a chip switches its kind")
-    mock.Click(kinds[2])
+    mock.Click(chips[2])
+    check(not ns.features.liveFeed.enabled and chips[2].disabled and ns:GetOption("liveFeed", "death"),
+        "the master switch disables event chips")
+    for _, index in ipairs({ 4, 1, 2, 3 }) do
+        if index ~= 4 then mock.Click(rows[index]) end
+        check(detail.off:IsVisible() and detail.off:GetText() == ns.L.ui_options_off:format(ns.L.f_liveFeed),
+            "disabled widget explains how to enable options in " .. detail.title:GetText())
+    end
+    mock.Click(rows[1].switch)
     mock.Advance(0.1)
-    check(ns:GetOption("liveFeed", "death") == true and kinds[2].on, "and back")
-    detail.scroll:SetVerticalScroll(30)
-    mock.Click(detail.switch)
-    mock.Advance(0.1)
-    check(not ns.features.liveFeed.enabled and kinds[2].disabled and kinds[2]:GetAlpha() < 1 and detail.off:IsShown(),
-        "switched off, its chips are greyed out")
-    mock.Click(kinds[2])
-    mock.Advance(0.1)
-    check(ns:GetOption("liveFeed", "death") == true, "and clicks on them do nothing")
-    mock.Click(detail.switch)
-    mock.Advance(0.1)
-    check(ns.features.liveFeed.enabled and not kinds[2].disabled and detail.scroll:GetVerticalScroll() == 30,
-        "switching it off and on does not make the detail jump")
+    check(not detail.off:IsShown(), "enabling the widget removes the notice on the selected section")
+    mock.Click(rows[1])
     -- Its picture: the feed's own cards with the chronicle's sample people.
     local Sample = Chronicle.Sample
     local feed = detail.stage.scenes.feed
     local cards = feed.cards
-    check(detail.stage.current == "feed" and feed:IsVisible() and detail.title.mockPoint[5] < -200
+    check(detail.stage.current == "feed" and feed:IsVisible() and detail.title.mockPoint[5] < -196
+        and detail.stage.mockPoint[2] == 24
         and cards[1]:IsShown() and cards[2]:IsShown() and cards[1]:GetParent() == feed
         and cards[1].title:GetText() == ns.UI.FeedStory(Sample("level")).title and cards[1].head:GetText():find("Mira Stormfeather", 1, true)
         and cards[2].title:GetText() == ns.UI.FeedStory(Sample("boss")).title and not cards[1].number:IsShown(),
-        "above the live feed its cards, as the feed draws them: Mira's level, Borin's boss: "
+        "above the widget instructions its cards, as the feed draws them: Mira's level, Borin's boss: "
         .. cards[1].head:GetText() .. " / " .. cards[1].title:GetText())
     check(feed.caption.text:GetText() == "Visible for 7 seconds" and cards[1].bar:IsShown() and feed.animations[1]:IsPlaying()
         and cards[1]:GetAlpha() == 1, "how long a card stays, with a line that runs out")
+    local toolbar = feed.toolbar
+    check(toolbar:IsVisible() and toolbar ~= ns.UI.Feed.widget and toolbar:GetWidth() == cards[1]:GetWidth()
+        and toolbar.mockPoint[5] - toolbar:GetHeight() - cards[1].mockPoint[5] == ns.UI.Feed.GAP
+        and not toolbar.logo.mouseEnabled and not toolbar.settings.mouseEnabled and not toolbar.pause.mouseEnabled
+        and not toolbar.chronicle.mouseEnabled and not toolbar.settings.scripts.OnClick
+        and math.abs(feed.height + feed.caption.mockPoint[5] - feed.caption:GetHeight() + toolbar.mockPoint[5]) <= 1,
+        "the inert toolbar fits above both cards and the caption with the live spacing")
+    ns:SetOption("liveFeed", "display", "bar")
+    mock.Advance(0.1)
+    check(toolbar:IsVisible() and not toolbar.pause:IsShown() and not cards[1]:IsShown()
+        and not cards[2]:IsShown() and not feed.caption:IsShown(), "bar-only preview hides cards and caption")
+    ns:SetOption("liveFeed", "display", "cards")
+    mock.Advance(0.1)
+    check(not toolbar:IsShown() and cards[1]:IsVisible() and cards[2]:IsVisible()
+        and feed.caption:IsVisible(), "cards-only preview hides the toolbar")
+    ns:SetOption("liveFeed", "display", "both")
+    mock.Advance(0.1)
+    check(toolbar:IsVisible() and toolbar.pause:IsShown() and cards[1]:IsVisible(), "combined mode restores the toolbar")
     check(#ns.UI.Feed.Shown() == 0, "the picture puts no card on the screen")
     ns:SetOption("liveFeed", "duration", "long")
     mock.Advance(0.1)
     check(feed.caption.text:GetText() == "Visible for 12 seconds", "the picture follows the duration")
     ns:SetOption("liveFeed", "duration", "normal")
     mock.Advance(0.1)
-    -- Pointed at a kind: a card of that kind, faint while it is off.
-    kinds[2].scripts.OnEnter(kinds[2])
+    mock.Click(rows[4])
+    chips[2].scripts.OnEnter(chips[2])
+    check(toolbar:IsVisible() and detail.hint:GetText() == ns.L.o_liveFeed_death_desc, "hover keeps the toolbar above the event")
     check(cards[1].title:GetText() == ns.UI.FeedStory(Sample("death")).title and not cards[2]:IsShown()
-        and feed.caption.text:GetText() == "Shown" and cards[1]:GetAlpha() == 1, "pointing at a chip shows its kind's card")
-    mock.Click(kinds[2])
+        and feed.caption.text:GetText() == "Shown" and cards[1]:GetAlpha() == 1, "hovering over an event shows its kind's card")
+    mock.Click(chips[2])
     mock.Advance(0.1)
     check(cards[1]:GetAlpha() < 0.5 and not cards[1].bar:IsShown() and feed.caption.text:GetText() == "Not shown",
         "a kind switched off is faint")
-    mock.Click(kinds[2])
+    mock.Click(chips[2])
     mock.Advance(0.1)
-    kinds[2].scripts.OnLeave(kinds[2])
-    kinds[n].scripts.OnEnter(kinds[n])
+    chips[2].scripts.OnLeave(chips[2])
+    chips[n].scripts.OnEnter(chips[n])
     check(cards[1].title:GetText() == ns.L.c_reacted_cheer:format("Mira Stormfeather"), "a reaction as the feed shows it")
-    kinds[n].scripts.OnLeave(kinds[n])
-    check(cards[2]:IsShown() and feed.caption.text:GetText() == "Visible for 7 seconds", "and back to the two cards")
+    chips[n].scripts.OnLeave(chips[n])
+    check(detail.hint:GetText() == ns.L.o_liveFeed_kinds_desc and cards[2]:IsShown() and feed.caption.text:GetText() == "Visible for 7 seconds", "and back to the two cards")
+    mock.Click(rows[1])
     mock.Click(detail.switch)
     mock.Advance(0.1)
     check(cards[1]:GetAlpha() < 0.5 and feed.caption.text:GetText() == "No cards while this is off", "switched off, the cards are faint")
@@ -6372,6 +6607,7 @@ do
     check(not feed.animations[1]:IsPlaying(), "what moves stops when the picture is hidden")
     feed:Show()
     check(feed.animations[1]:IsPlaying(), "and goes on when it is back")
+    openSettings("Chronicle")
     local item = recording[1].entry.item
     item.preview = nil
     mock.Click(recording[1])
@@ -8130,6 +8366,7 @@ do
                 "1,000 guild posts share two stock lookups across all cards and counts")
         end)()
         local shortcut = navButton("Exchange").shortcut
+        check(ns.UI.Feed.widget.exchange.count:GetText() == "2", "widget shows the same bank matches as Exchange")
         check(shortcut:IsShown() and shortcut.count:GetText() == "2", "exchange badge counts guildmates including bank matches")
         click(navButton("Readiness"))
         check(window.area.artCell == 2, "Readiness shows the crossed standards")
@@ -11262,8 +11499,11 @@ mock.Advance(0.1)
     check(share.pills[1]:IsShown() and share.pills[1].text:GetText() == "Level 40" and share.pills[2].text:GetText() == "Challenge"
         and share.caption.text:GetText() == "Only to friends and guild", "switched on, news goes both ways")
     -- The live feed's cards with their button to react, as in the feed, while reactions are on.
-    local feed = choose("area_chronicle", "cat_general", ns.L.f_liveFeed)
-    check(stage.current == "feed" and feed.cards[1].react:IsShown() and not feed.cards[1].react.mouseEnabled,
+    mock.Click(navButton(ns.L.cat_general))
+    mock.Click(tabButton(ns.L.ui_tab_widget))
+    mock.Advance(0.05)
+    local feed = stage.scenes.feed
+    check(stage.current == "feed" and not feed.cards[1].mouseMotionEnabled and feed.cards[1].react:IsShown() and not feed.cards[1].react.mouseEnabled,
         "with reactions on, a friend's card shows its button, which catches no mouse here")
     ns.UI.Previews.Focus(stage, "death")
     check(feed.cards[1].actionButtons[1]:IsShown() and not feed.cards[1].actionButtons[1].mouseEnabled
@@ -11718,6 +11958,92 @@ check(type(FamulusDB.selfTest) == "table" and mock.ActiveTimers() == 0, "the sel
 SlashCmdList.FAMULUS("dev")
 FamulusDB.selfTest = nil
 check(ns:CountRegisteredEvents() == eventsBefore, "idle cost is back to normal afterwards")
+
+-- Developer sound browser. Test the audition separately from game audio.
+do
+    local kits, play, stop = SOUNDKIT, PlaySound, StopSound
+    local played, stopped = {}, {}
+    SOUNDKIT = { TEST_FANFARE = 123456, TEST_ALIAS = 123456, OTHER = 54321 }
+    PlaySound = function(id, channel)
+        played[#played + 1] = id
+        return id ~= 999 and channel == "SFX", 42
+    end
+    StopSound = function(handle) stopped[#stopped + 1] = handle end
+    local browser = ns.UI.SoundBrowser
+    check(not browser.Frame(), "sound browser is lazy")
+    SlashCmdList.FAMULUS("sounds")
+    check(not browser.Frame() and not ns:IsDevMode(), "sounds stays unavailable outside developer mode")
+    SlashCmdList.FAMULUS("dev")
+    SlashCmdList.FAMULUS("sounds")
+    local f = browser.Frame()
+    local row = f.rows[1]
+    check(f:IsShown() and #played == 0, "opening sounds is silent")
+    local first = row.id
+    mock.Click(f.next)
+    check(row.id ~= first, "next page reuses sound rows")
+    f.search.edit:SetText("test fanfare")
+    check(row.id == 123456 and not f.rows[2]:IsShown(), "search by sound alias")
+    mock.Click(row.play)
+    check(played[1] == 123456, "play the selected sound kit")
+    mock.Click(row.click)
+    check(stopped[1] == 42 and #played == 1, "preview replaces playback with a click")
+    mock.Click(f.stop)
+    mock.Advance(.4)
+    check(#played == 1 and stopped[2] == 1, "stop cancels the queued sound")
+    f.search.edit:SetText("987654")
+    mock.Click(row.favorite)
+    mock.Click(row.click)
+    mock.Advance(.4)
+    check(played[2] == 987654, "play a direct ID after the click")
+    mock.Click(f.close)
+    check(stopped[#stopped] == 42, "close stops the browser sound")
+    SOUNDKIT = nil
+    SlashCmdList.FAMULUS("sounds")
+    mock.Click(f.filter)
+    check(row.id == 987654 and not f.rows[2]:IsShown(), "saved ID without SOUNDKIT")
+    mock.Click(row.favorite)
+    check(f.empty:IsShown(), "removing the last favorite clears the list")
+    mock.Click(f.filter)
+    f.search.edit:SetText("999")
+    mock.Click(row.play)
+    check(f.status:GetText():find(ns.L.ui_sounds_failed, 1, true), "failed audition is visible")
+    mock.Click(row.click)
+    SlashCmdList.FAMULUS("sounds")
+    mock.Advance(.4)
+    check(not f:IsShown() and #played == 3, "toggle closes and cancels pending play")
+    SOUNDKIT = { BUTTON_CLICK = 501, TEST_SHORT = 502, TEST_LONG = 503 }
+    SlashCmdList.FAMULUS("sounds")
+    mock.Click(f.short)
+    f.search.edit:SetText("501")
+    check(f.empty:IsShown(), "click names are filtered before playback")
+    f.search.edit:SetText("502")
+    mock.Click(row.click)
+    mock.Advance(1.08)
+    mock.Fire("SOUNDKIT_FINISHED", 43)
+    check(row:IsShown(), "ignore other sounds")
+    mock.Fire("SOUNDKIT_FINISHED", 42)
+    check(f.empty:IsShown(), "measure the sound without the introductory click")
+    f.search.edit:SetText("503")
+    mock.Click(row.play)
+    mock.Click(f.stop)
+    mock.Fire("SOUNDKIT_FINISHED", 42)
+    check(not ns.global.shortSounds[503], "stopping early does not classify the sound")
+    mock.Click(row.play)
+    mock.Advance(1.1)
+    mock.Fire("SOUNDKIT_FINISHED", 42)
+    check(row:IsShown(), "long sound stays visible")
+    mock.Click(f.short)
+    f.search.edit:SetText("502")
+    check(row:IsShown() and row.id == 502, "turning off the filter restores short sounds")
+    mock.Click(row.click)
+    local before = #played
+    SlashCmdList.FAMULUS("dev")
+    mock.Advance(.4)
+    check(not f:IsShown() and #played == before, "leaving developer mode closes the browser and cancels playback")
+    SlashCmdList.FAMULUS("sounds")
+    check(not f:IsShown(), "a previously built browser stays closed outside developer mode")
+    SOUNDKIT, PlaySound, StopSound = kits, play, stop
+end
 
 -- The bug report: what helps to find a bug, as text to copy into an issue, without names.
 do
@@ -12373,6 +12699,337 @@ do
 end
 
 ---------------------------------------------------------------------------
+print("Famulus widget")
+do
+    local UI, feed = ns.UI, ns.features.liveFeed
+    local Feed, O = UI.Feed, UI.Options
+    enable("liveFeed")
+    ns:SetOption("liveFeed", "display", "both")
+    local bar = Feed.widget
+    do
+        local look = bar.surface:Look()
+        check(bar.surface.kind == "card" and look.border.token == "cardBorder" and look.fill.token == "card"
+            and look.trim:IsShown() and #look.trim.regions == 4 and not look.sheen,
+            "widget keeps the card outline and only the four top lines of the window trim")
+        local function checkLayout()
+            local factor = PixelUtil.GetPixelToUIUnitFactor
+            PixelUtil.GetPixelToUIUnitFactor = function() return 0.5 end
+            UI.RefreshRules()
+            local dividers, shadows = 0, 0
+            for _, line in ipairs(bar.regions) do
+                if line.sublevel == -8 then shadows = shadows + 1 end
+                if line.layer == "BORDER" and line:GetHeight() == 15 then
+                    check(line:GetAlpha() == 0.60, "widget dividers use 60% opacity")
+                    check(line:GetWidth() == 0.5 and line.mockPoint[2] == 40 + ((bar:GetWidth() - 104) / 3) * dividers,
+                        "the widget divider stays one screen pixel wide")
+                    dividers = dividers + 1
+                end
+            end
+            check(bar.chronicle.icon:GetWidth() == UI.iconSize.inline and bar.pause.active:GetWidth() == UI.iconSize.inline
+                and bar.settings:GetWidth() == 32, "compact icons keep the full action targets")
+            check(shadows == 0, "the toolbar casts no shadow")
+            check(bar.chronicle.icon.mockPoint[3] == -2 and bar.pause.active.mockPoint[3] == -2
+                and bar.chronicle.mockPoint[3] == 0, "artwork clears the trim while hit targets stay aligned")
+            check(dividers == 4, "four half-height dividers keep the two actions together")
+            PixelUtil.GetPixelToUIUnitFactor = factor
+            UI.RefreshRules()
+            local count, button = O.counts.chronicle, bar.chronicle
+            for _, n in ipairs({ 0, 1, 23, 100 }) do
+                O.counts.chronicle = function() return n end
+                bar:Refresh("chronicle")
+                check(button:GetAlpha() == (n == 0 and 0.70 or 1), "only empty counters are muted at " .. n)
+                local content = button.icon:GetWidth() + UI.iconGap + UI.TextWidth(button.count)
+                check(math.abs(2 * button.icon.mockPoint[2] + content - button:GetWidth()) <= 1,
+                    "icon and count are centered together at " .. n)
+            end
+            O.counts.chronicle = count
+            bar:Refresh("chronicle")
+        end
+        checkLayout()
+        local gear = bar.settings
+        check(gear.tip == ns.L.ui_widget_settings and not gear.note, "the gear only names widget settings")
+        check(bar:GetAlpha() == 0.80, "the toolbar starts slightly transparent")
+        bar.scripts.OnEnter(bar)
+        check(bar:GetAlpha() == 1, "the space between controls also reveals the toolbar")
+        bar.scripts.OnLeave(bar)
+        check(bar:GetAlpha() == 0.80, "leaving the toolbar restores its opacity")
+        gear.scripts.OnEnter(gear)
+        check(bar:GetAlpha() == 1, "hovering an action reveals the entire toolbar")
+        mock.Advance(0.2)
+        check(gear.hover.level == 1 and bar.logo.hover.level == 0, "only the hovered widget action lights up")
+        gear.scripts.OnMouseDown(gear)
+        check(gear.hover.token == "pressed", "widget actions use the shared pressed state")
+        gear.scripts.OnMouseUp(gear)
+        gear.scripts.OnLeave(gear)
+        mock.Advance(0.2)
+        check(bar:GetAlpha() == 0.80, "leaving a control outside the bar restores its opacity")
+        check(gear.hover.level == 0 and gear.hover.token == "hover", "widget action restores its resting state")
+    end
+    check(bar:IsShown() and bar:GetWidth() == 340 and bar:GetHeight() == 30, "compact toolbar on the feed anchor")
+    do
+        local card = Feed.Card(UIParent)
+        local long = string.rep("Long event ", 6)
+        local story = { title = long, chip = { text = "Mira" }, detail = long }
+        Feed.Fill(card, story, false)
+        check(card:GetHeight() == 84 and card.title.mockMaxLines == 2 and card.detail.mockMaxLines == 1,
+            "a long title gets the fourth row before a long detail")
+        Feed.Fill(card, story, true)
+        check(card:GetHeight() == 34 and card.title.mockMaxLines == 1, "compact cards still fit one line")
+        story.title = "Reached level 40"
+        Feed.Fill(card, story, false)
+        check(card:GetHeight() == 82 and card.title.mockMaxLines == 1 and card.detail.mockMaxLines == 2,
+            "a long detail can use the fourth row")
+        story.detail = "Duskwood"
+        Feed.Fill(card, story, false)
+        check(card:GetHeight() == 68 and card.detail.mockMaxLines == 1, "short cards reclaim the extra row")
+        card:Hide()
+    end
+    Feed.SetMoving(true)
+    check(not bar:IsShown() and Feed.mover:IsShown(), "the mover takes the toolbar's place")
+    Feed.SetMoving(false)
+    Feed.Clear()
+    Feed.Show(ns.UI.FeedStory(ns.ChronicleService.Sample("level")))
+    mock.Advance(0.5)
+    check(Feed.Shown()[1].y == -36, "the first card hangs below the toolbar")
+    local instance = mock.state.instanceType
+    do
+        local sounds = mock.count("PlaySoundFile")
+        local function notice(title, duration)
+            local card = Feed.Shown()[1]
+            return #Feed.Shown() == 1 and card.title:GetText() == title
+                and card.detail:GetText() == (duration or "") and #Feed.Waiting() == 0
+        end
+        ns:SetOption("liveFeed", "keep", "always")
+        mock.Click(bar.pause)
+        Feed.Chime()
+        Feed.Show({})
+        check(feed.paused and bar.pause.active:IsShown() and notice(ns.L.ui_widget_paused, ns.L.ui_widget_30)
+            and mock.count("PlaySoundFile") == sounds, "pause clears cards and silences all feed sources")
+        check(feed.pause == 30 and feed.enabled, "one click pauses the feed for 30 minutes")
+        mock.Advance(4)
+        mock.Advance(1)
+        check(#Feed.Shown() == 0, "pause feedback disappears even when cards normally stay")
+        mock.Advance(1794)
+        check(feed.paused, "the pause lasts the full 30 minutes")
+        mock.Advance(1)
+        check(not feed.paused and feed.enabled and notice(ns.L.ui_widget_resumed), "the feed confirms automatic resume")
+        mock.Click(bar.pause)
+        mock.Click(bar.pause)
+        check(not feed.paused and feed.enabled and notice(ns.L.ui_widget_resumed), "early resume replaces the pause notice")
+        ns:SetOption("liveFeed", "keep", "hide")
+        mock.Click(bar.pause, "RightButton")
+        check(not UI.menu.rows[4] or not UI.menu.rows[4]:IsShown(), "no indefinite pause outside instances")
+        mock.Click(UI.menu.rows[1])
+        check(feed.pause == 15, "the menu starts a timed pause")
+        mock.Advance(901)
+        check(not feed.paused and notice(ns.L.ui_widget_resumed), "a timed pause ends without replay")
+        mock.state.instanceType = "party"
+        mock.Click(bar.pause, "RightButton")
+        mock.Click(UI.menu.rows[4])
+        check(feed.pause == "instance" and notice(ns.L.ui_widget_paused, ns.L.ui_widget_instance),
+            "the pause notice names the instance duration")
+    end
+    mock.state.instanceType = nil
+    mock.Fire("PLAYER_ENTERING_WORLD")
+    check(not feed.paused and not feed.events.PLAYER_ENTERING_WORLD, "leaving ends the pause and removes the listener")
+    ns:SetOption("liveFeed", "quiet", true)
+    mock.Click(bar.pause)
+    mock.state.instanceType = "party"
+    mock.Fire("PLAYER_ENTERING_WORLD")
+    mock.Advance(1801)
+    check(feed.paused and not feed.pause, "automatic instance pause survives the end of a timed pause")
+    mock.Click(bar.pause)
+    check(not feed.paused, "manual resume overrides automatic pause")
+    mock.state.instanceType = instance
+    ns:SetOption("liveFeed", "quiet", false)
+    ns:SetOption("liveFeed", "display", "bar")
+    Feed.Show({})
+    check(bar:IsShown() and #Feed.Shown() == 0, "bar alone has no cards")
+    ns:SetOption("liveFeed", "display", "cards")
+    check(not bar:IsShown() and not Feed.blocked, "cards alone use the original display")
+    ns:SetOption("liveFeed", "display", "both")
+    ns:SetOption("categories", "chronicle", false)
+    check(feed.enabled and bar:IsShown() and bar.chronicle.count:GetText() == "–", "widget works independently of Chronicle")
+    ns:SetOption("categories", "chronicle", true)
+    window:Hide()
+    mock.Click(bar.settings)
+    check(window:IsShown() and O.currentPage == "general" and O.CurrentTab().id == "widget", "gear opens Widget")
+    check(O.detailKey == "general:widget:liveFeed" and window.detail.stage.current == "feed",
+        "gear goes straight to the widget controls")
+    mock.Click(tabButton(ns.L.ui_tab_general))
+    mock.Click(visibleEntries()[1])
+    mock.Click(bar.settings)
+    check(O.detailKey == "general:widget:liveFeed", "gear replaces a different General selection")
+    for _, id in ipairs({ "chronicle", "readiness", "exchange" }) do
+        mock.Click(bar[id])
+        check(O.currentPage == id and bar[id].count:GetText() == tostring(O.counts[id]()), "shortcut and count for " .. id)
+    end
+    do
+        local logo, saved = bar.logo, ns.global.feed
+        check(logo.icon:GetWidth() == UI.iconSize.action and logo:GetWidth() == 40 and logo:GetAlpha() == 0.62,
+            "the smaller flame starts muted with its full drag target")
+        logo.scripts.OnEnter(logo)
+        check(logo:GetAlpha() == 1, "hover brings the flame to full brightness")
+        logo.scripts.OnLeave(logo)
+        check(logo:GetAlpha() == 0.62, "leaving the logo dims the flame again")
+        logo.scripts.OnMouseDown(logo, "LeftButton")
+        logo.scripts.OnDragStart(logo)
+        logo.scripts.OnDragStop(logo)
+        mock.Click(logo)
+        check(window:IsShown() and ns.global.feed ~= saved and ns.global.feed.point == "CENTER",
+            "dragging the logo saves the feed position without toggling the window on release")
+        ns.global.feed = saved
+        logo.scripts.OnMouseDown(logo, "LeftButton")
+        logo.scripts.OnMouseUp(logo, "LeftButton")
+    end
+    mock.Click(bar.logo)
+    check(not window:IsShown(), "logo toggles the main window")
+end
+
+print("Mega celebrations")
+;(function()
+    local Feed, feed = ns.UI.Feed, ns.features.liveFeed
+    local function option(key, value) ns:SetOption("liveFeed", key, value) end
+    local function level(n, who)
+        local entry = { k = "level", level = n, t = time(), who = who }
+        ns:Fire("CHRONICLE_CHANGED", entry)
+        return entry
+    end
+    option("level", true)
+    option("reaction", true)
+    option("sound", true)
+    option("own", false)
+    option("group", "show")
+    option("keep", "hide")
+    ns:SetOption("categories", "chronicle", true)
+    Feed.Clear()
+    local entries = #ns.ChronicleService.Entries()
+    local prior = Feed.Show({ title = "Before" }, 6)
+    local function checkFanfare(level)
+        local expected = level == 40 and 171878 or 171877
+        for i = #mock.calls, 1, -1 do
+            local call = mock.calls[i]
+            if call[1] == "PlaySound" then
+                check(call[2] == expected
+                    and call[3] == "SFX", "the level " .. level .. " test plays the current fanfare")
+                return
+            end
+        end
+        check(false, "missing fanfare for level " .. level)
+    end
+    mock.Advance(1)
+    local sounds = mock.count("PlaySoundFile")
+    local kits, stops = mock.count("PlaySound"), mock.count("StopSound")
+    SlashCmdList.FAMULUS("feed test 40")
+    mock.Advance(1)
+    local frame = Feed.celebration
+    check(frame:IsVisible() and frame.title:GetText() == ns.L.c_level:format(40)
+        and Feed.widget:IsVisible() and not prior:IsShown() and mock.count("PlaySoundFile") == sounds
+        and mock.count("PlaySound") == kits + 1,
+        "test 40 replaces the stack below the toolbar with a fanfare")
+    checkFanfare(40)
+    local _, how = Feed.Show({ title = "After" })
+    check(how == "waiting" and #Feed.Waiting() == 1, "ordinary cards wait during a celebration")
+    SlashCmdList.FAMULUS("feed test 60")
+    mock.Advance(0.38)
+    check(frame.seal.scale > 1.12 and not frame.ripple:IsShown(), "silver reveal follows the Ardenweald swell")
+    -- Sample opposite phases after the silver burst has fully faded.
+    mock.Advance(1.42)
+    local phase = frame.seal.scale
+    mock.Advance(1)
+    check(math.abs(frame.seal.scale - phase) > 0.04, "the level badge keeps pulsing after the opening flash")
+    check(frame.counter.mockPoint[1] == "CENTER" and not frame.counter.mockPoint[4]
+        and frame.counter:GetParent().mockPoint[5] == -124, "the reaction pop scales around a fixed center")
+    mock.Advance(0.2)
+    check(frame.counter:IsShown() and tonumber(frame.number:GetText()) > 1 and #Feed.Waiting() == 1,
+        "the test count animates while the regular queue is suspended")
+    mock.Click(frame, "RightButton")
+    mock.Advance(1)
+    check(frame:IsVisible() and frame.title:GetText() == ns.L.c_level:format(60)
+        and not prior:IsShown() and mock.count("PlaySoundFile") == sounds
+        and mock.count("PlaySound") == kits + 2 and mock.count("StopSound") == stops + 1,
+        "right-click cuts the previous kit and advances without a click sound")
+    checkFanfare(60)
+    mock.Advance(0.32)
+    check(frame.seal.scale > 1.17 and frame.ripple:IsShown(), "Bastion impact launches the gold wave")
+    local angle = frame.rays.rotation
+    mock.Advance(2.62)
+    check(frame.rays.rotation > angle and frame.sheen:IsShown() and not frame.ripple:IsShown(),
+        "rotating rays and a name highlight follow the wave")
+    mock.Advance(4.16)
+    check(not Feed.celebrating and not frame:IsShown() and prior:IsShown() and Feed.Shown()[1].title:GetText() == "After"
+        and #ns.ChronicleService.Entries() == entries, "test commands leave no records and restore suspended cards and queue")
+    Feed.Clear()
+    option("sound", false)
+    sounds = mock.count("PlaySoundFile")
+    level(39)
+    check(not Feed.celebrating and #Feed.Shown() == 0, "ordinary own levels remain silent")
+    local own = level(60)
+    mock.Advance(1)
+    check(Feed.celebrating and Feed.celebrating.entry == own and not frame.counter:IsShown()
+        and mock.count("PlaySoundFile") == sounds and mock.count("PlaySound") == kits + 2,
+        "an own milestone respects muted sound and starts without made-up reactions")
+    own.r = { Mira = "cheer", Borin = "cheer" }
+    ns:Fire("CHRONICLE_CHANGED")
+    ns:Fire("CHRONICLE_REACTION", own, "Borin", "cheer")
+    mock.Advance(0.6)
+    check(frame.number:GetText() == "2" and #Feed.Waiting() == 0, "two replies count up in place without duplicate cards")
+    own.r.Mira = nil
+    ns:Fire("CHRONICLE_CHANGED")
+    mock.Advance(0.6)
+    check(frame.number:GetText() == "1", "taking back a reaction updates the total")
+    mock.Click(frame, "RightButton")
+    ns:Fire("CHRONICLE_REACTION", own, "Aria", "cheer")
+    ns:Fire("CHRONICLE_REACTION", own, "Lysa", "cheer")
+    mock.Advance(0.6)
+    check(Feed.Shown()[1].badgeText:GetText() == "2" and #Feed.Shown() == 1,
+        "congratulations after the celebration still count up on a single card")
+    Feed.Clear()
+    local friend = level(40, "Mira")
+    mock.Advance(0.6)
+    check(frame:IsVisible() and Feed.celebrating.entry == friend and not frame.counter:IsShown(), "a friend's level 40 celebrates without invented counts")
+    Feed.Clear()
+    feed:Pause(30)
+    level(40)
+    check(not Feed.celebrating, "celebrations respect pause by default")
+    option("celebratePaused", true)
+    level(60)
+    mock.Advance(1)
+    local _, blocked = Feed.Show({ title = "Silent" })
+    check(frame:IsVisible() and feed.paused and blocked == "paused" and #Feed.Waiting() == 0, "the exception lets only milestones through")
+    mock.Click(frame, "RightButton")
+    check(feed.paused and Feed.blocked and #Feed.Shown() == 0, "skipping leaves the pause in place")
+    feed:Pause(nil)
+    Feed.Clear()
+    option("celebratePaused", false)
+    option("celebrate", false)
+    level(40, "Mira")
+    check(not Feed.celebrating and #Feed.Shown() == 1, "without celebrations a friend gets a normal card")
+    Feed.Clear()
+    option("celebrate", true)
+    option("display", "bar")
+    level(60)
+    check(not Feed.celebrating, "bar-only mode stays free of cards")
+    option("display", "both")
+    option("keep", "always")
+    local kept = Feed.Show({ title = "Kept" }, 1)
+    mock.Advance(2)
+    level(60)
+    mock.Advance(1)
+    option("celebrate", false)
+    mock.Advance(0.4)
+    check(not Feed.celebrating and kept:IsShown() and kept.resting and kept.slim,
+        "disabling celebrations restores compact cards without restarting them")
+    option("celebrate", true)
+    option("keep", "hide")
+    Feed.Clear()
+    level(40)
+    Feed.Clear()
+    mock.Advance(9)
+    check(not frame:IsShown() and #Feed.Shown() == 0, "clearing during the lead-in cancels the celebration")
+    option("sound", true)
+end)()
+
 print("Isolated demo session")
 dofile("tests/demo.lua")(check)
 print("")

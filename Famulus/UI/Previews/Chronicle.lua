@@ -148,7 +148,7 @@ local function FeedStory(kind, own)
     end
     local story = UI.FeedStory(entry)
     -- A friend's card brings the button to react while reactions are on,
-    -- as in the feed (Modules/Chronicle/LiveFeed.lua); here it does nothing.
+    -- as in the feed (Modules/General/LiveFeed.lua); here it does nothing.
     local reaction = not own and Chronicle.ReactionsOn() and Chronicle.Reaction(entry)
     if reaction then
         story.reaction = {
@@ -188,11 +188,39 @@ local function KeepText()
 end
 
 SCENES.feed = {
-    Build = Shared.FeedCards,
+    Build = function(scene, width, height)
+        Shared.FeedCards(scene, width, height)
+        local stage = scene:GetParent()
+        if not stage.news and not stage.setup then
+            scene.toolbar = UI.Feed.CreateToolbar(scene, true)
+        end
+    end,
 
     Fill = function(scene, focus)
         local feature = ns.features.liveFeed
         local enabled = Shared.On(scene, "liveFeed")
+        if scene.toolbar then
+            if focus == "celebrate" or focus == "celebratePaused" then
+                scene.toolbar:Hide()
+                Shared.LayFeed(scene, {}, false, nil)
+                if not scene.celebration then
+                    scene.celebration = UI.Celebration(scene, scene.toolbar:GetWidth())
+                    scene.celebration:SetPoint("CENTER")
+                end
+                local sample = ns.ChronicleService.Sample("level")
+                scene.celebration:Play({ level = focus == "celebrate" and 40 or 60,
+                    name = ns.ChronicleService.Label(sample), class = "MAGE", sample = true }, true)
+                return
+            end
+            if scene.celebration then scene.celebration:Hide() end
+            local display = feature:Get("display")
+            scene.toolbar:SetShown(display ~= "cards")
+            if display ~= "cards" then scene.toolbar:Refresh(nil, not enabled and Shared.FAINT) end
+            if display == "bar" then
+                Shared.LayFeed(scene, {}, false, nil)
+                return
+            end
+        end
         if focus and IsKind(feature, focus) then
             local on = enabled and feature:Get(focus) == true
             Shared.LayFeed(scene, { FeedStory(focus) }, not on, on and L.ui_preview_feed_shown or L.ui_preview_feed_hidden)

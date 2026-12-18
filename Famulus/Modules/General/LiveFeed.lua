@@ -23,7 +23,7 @@ local _, ns = ...
 -- (Modules/Readiness/Readiness.lua).
 local KINDS = { "level", "death", "boss", "pvpRank", "instance", "achievement", "ability", "mount", "item", "profession", "skill", "milestone", "joined", "readiness", "zone", "reaction" }
 local OFF_BY_DEFAULT = { zone = true }
--- The window shows the kinds as a group of chips ("kinds"), each with the
+-- The widget settings show event chips under "kinds", each with the
 -- icon of its kind (a name from UI.media, as the chronicle's cards use).
 local ICONS = {
     level = "flag",
@@ -45,10 +45,14 @@ local ICONS = {
 }
 
 local options = {
+    { key = "display", type = "select", default = "both", values = { "both", "bar", "cards" }, heading = "look" },
+    { key = "quiet", type = "toggle", default = false },
     { key = "duration", type = "select", default = "normal", values = { "short", "normal", "long" }, heading = "look" },
     { key = "keep", type = "select", default = "hide", values = { "hide", "delayed", "always" }, heading = "look" },
     { key = "count", type = "select", default = 3, values = { 2, 3, 4, 5, 6, 7, 8 }, heading = "look" },
-    { key = "sound", type = "toggle", default = true, heading = "look" },
+    { key = "sound", type = "toggle", default = true },
+    { key = "celebrate", type = "toggle", default = true, heading = "celebrations" },
+    { key = "celebratePaused", type = "toggle", default = false, heading = "celebrations", dependsOn = "celebrate" },
     { key = "own", type = "toggle", default = false, heading = "whose" },
     { key = "group", type = "select", default = "away", values = { "show", "away", "hide" }, heading = "whose" },
     { key = "bosses", type = "select", default = "first", values = { "first", "all", "cleared" }, heading = "which" },
@@ -59,7 +63,7 @@ end
 
 local feed = ns:NewFeature({
     id = "liveFeed",
-    category = "chronicle",
+    category = "general",
     icon = "bell", -- its entry in the settings (UI.media)
     preview = "feed", -- its picture there (UI/Previews/Chronicle.lua)
     default = true,
@@ -101,7 +105,7 @@ end
 -- appear" can be told from "it was overlooked".
 local function Show(kind, story)
     local UI = ns.UI
-    if not (UI and UI.Feed) then
+    if not (UI and UI.Feed) or UI.Feed.blocked then
         return
     end
     local state
@@ -270,8 +274,34 @@ local function SeenTogether(entry)
     return false
 end
 
+local function Milestone(entry)
+    if entry.k ~= "level" and entry.k ~= "friendLevel" then return end
+    local level = tonumber(entry.level)
+    if level == 40 or level == 60 then return level end
+end
+
+local function Celebration(entry, level)
+    local chronicle = ns.ChronicleService
+    local who = entry.who or chronicle.Character()
+    return {
+        entry = entry, level = level, class = chronicle.Class(who),
+        name = entry.who and chronicle.Label(entry) or who or ns.L.c_someone,
+        reaction = entry.who and Reaction(entry) or nil,
+    }
+end
+
+function feed.TestCelebration(level)
+    local story = Celebration({}, level)
+    story.sample, story.entry = true, nil
+    ns.UI.Feed.Celebrate(story)
+end
+
 local function OnChronicleChanged(entry)
-    if not feed.enabled or type(entry) ~= "table" or entry.demo then
+    local Feed = ns.UI and ns.UI.Feed
+    if not entry and Feed and Feed.celebrating and Feed.celebrating.entry and feed:Get("reaction") then
+        Feed.RefreshCheers(Feed.celebrating.entry)
+    end
+    if not feed.enabled or not ns:IsCategoryEnabled("chronicle") or type(entry) ~= "table" or entry.demo then
         return
     end
     -- Older news (caught up on, passed on) is not announced.
@@ -289,10 +319,17 @@ local function OnChronicleChanged(entry)
     if bosses == "first" and not (entry.first or entry.firstEver) or bosses == "cleared" and not entry.instance then
         return
     end
-    if not entry.who and not feed:Get("own") then
+    if type(entry.who) == "string" and SeenTogether(entry) then
         return
     end
-    if type(entry.who) == "string" and SeenTogether(entry) then
+    local level = Milestone(entry)
+    if level and Feed and feed:Get("celebrate") and feed:Get("display") ~= "bar" then
+        if not feed.paused or feed:Get("celebratePaused") then
+            Feed.Celebrate(Celebration(entry, level))
+        end
+        return
+    end
+    if not entry.who and not feed:Get("own") then
         return
     end
     -- The player's own level-up is announced by the game itself, even with
@@ -366,6 +403,7 @@ function feed.ReactionStory(entry, who, reaction)
     local Chronicle, L = ns.ChronicleService, ns.L
     local story = {
         kind = "reaction",
+        celebrationReplies = Milestone(entry) ~= nil,
         icon = reaction,
         chip = { text = Chronicle.Label({ who = who }) },
         title = L["c_reacted_" .. reaction],
@@ -386,9 +424,10 @@ end
 local HELP_FRESH = 300
 
 local function OnReaction(entry, who, reaction)
-    if not feed.enabled or type(entry) ~= "table" or feed:Get("reaction") ~= true then
+    if not feed.enabled or not ns:IsCategoryEnabled("chronicle") or type(entry) ~= "table" or feed:Get("reaction") ~= true then
         return
     end
+    if Milestone(entry) and ns.UI.Feed.RefreshCheers(entry) then return end
     if reaction == "help" and time() - (tonumber(entry.t) or 0) > HELP_FRESH then
         return
     end
@@ -561,7 +600,62 @@ function feed.Test()
     feed:Chime()
 end
 
+local function Inside()
+    local inside = IsInInstance and IsInInstance()
+    return not ns.IsSecret(inside) and inside or false
+end
+
+function feed:UpdateWidget()
+    local Feed = ns.UI.Feed
+    local display = self:Get("display")
+    local auto = self:Get("quiet") and display ~= "bar"
+    local inside = (auto or self.pause == "instance") and Inside()
+    if not inside then
+        if self.pause == "instance" then self.pause = nil end
+        self.resumeInside = nil
+    end
+    if auto or self.pause == "instance" then
+        if not self.events.PLAYER_ENTERING_WORLD then
+            self:RegisterEvent("PLAYER_ENTERING_WORLD", self.UpdateWidget)
+        end
+    else
+        self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+    end
+    -- nil marks the initial sync. A new duration replaces the previous notice.
+    local status = self.pause or (auto and inside and not self.resumeInside and "instance") or false
+    local changed = self.pauseStatus ~= nil and self.pauseStatus ~= status
+    self.pauseStatus, self.paused = status, status ~= false
+    Feed.blocked = self.paused or display == "bar"
+    if changed or display == "bar" then Feed.Clear() end
+    Feed.SetToolbar(display ~= "cards")
+    if Feed.widget then Feed.widget:Refresh() end
+    if changed and display ~= "bar" then
+        local title = self.paused and ns.L.ui_widget_paused or ns.L.ui_widget_resumed
+        local duration = status and ns.L["ui_widget_" .. status] or nil
+        Feed.PauseNotice(title, duration, self.SECONDS.short)
+    end
+end
+
+function feed:Pause(mode)
+    if not self.enabled then return end
+    self.pause = mode
+    self.resumeInside = not mode and self:Get("quiet") and Inside()
+    self.pauseTurn = (self.pauseTurn or 0) + 1
+    if type(mode) == "number" then
+        local turn = self.pauseTurn
+        self:After(mode * 60, function()
+            if turn == self.pauseTurn and self.pause == mode then
+                -- A timer expiring is not an explicit override of the instance setting.
+                self.pause = nil
+                self:UpdateWidget()
+            end
+        end)
+    end
+    self:UpdateWidget()
+end
+
 function feed:OnEnable()
+    self:UpdateWidget()
     if not listening then
         listening = true
         ns:On("CHRONICLE_CHANGED", OnChronicleChanged)
@@ -582,6 +676,19 @@ function feed:OnEnable()
 end
 
 function feed:OnOptionChanged(key, value)
+    local Feed = ns.UI.Feed
+    if Feed.celebrating and not Feed.celebrating.sample then
+        if key == "reaction" then
+            Feed.RefreshCheers(Feed.celebrating.entry)
+        elseif not value and (key == "celebrate" or key == "level" or (key == "celebratePaused" and self.paused)) then
+            Feed.StopCelebrations()
+        end
+    end
+    if key == "display" or key == "quiet" then
+        if key == "display" and value ~= "both" then self.pause = nil end
+        self.resumeInside = nil
+        self:UpdateWidget()
+    end
     if key == "keep" or key == "count" then
         self:Keep()
     end
@@ -590,6 +697,9 @@ end
 function feed:OnDisable()
     local Feed = ns.UI and ns.UI.Feed
     if Feed then
+        self.pause, self.paused, self.resumeInside, self.pauseStatus = nil, false, nil, nil
+        Feed.blocked = false
+        Feed.SetToolbar(false)
         Feed.SetMoving(false)
         Feed.SetKeep(nil)
         Feed.Clear()

@@ -34,6 +34,8 @@ Core\Database.lua
 Core\Features.lua
 Core\ChatService.lua
 Core\GroupService.lua
+Core\SoundService.lua
+Core\Data\SoundKits.lua
 Core\BossService.lua
 Core\Data\BossCreatures.lua
 Core\SocialService.lua
@@ -64,7 +66,7 @@ Modules\Chronicle\Data\Samples.lua
 Modules\Chronicle\OwnJourney.lua
 Modules\Chronicle\SharingCodecService.lua
 Modules\Chronicle\Sharing.lua
-Modules\Chronicle\LiveFeed.lua
+Modules\General\LiveFeed.lua
 Modules\Chronicle\Friends.lua
 Modules\Chronicle\GroupChat.lua
 Modules\Campfire\FellowService.lua
@@ -103,6 +105,7 @@ UI\Book\ChronicleCard.lua
 UI\ChronicleEntries.lua
 UI\Window\Rail.lua
 UI\Fellows.lua
+UI\Celebration.lua
 UI\Feed.lua
 UI\Previews\Stage.lua
 UI\Previews\Shared.lua
@@ -114,6 +117,7 @@ UI\Previews\News.lua
 UI\Window\Splash.lua
 UI\Window\Welcome.lua
 UI\Window\Report.lua
+UI\Window\SoundBrowser.lua
 UI\Window\NewsPage.lua
 UI\Window\Shared.lua
 UI\Window\Items.lua
@@ -128,4 +132,5 @@ UI\Window\Areas\Readiness.lua
 UI\Window\Areas\Exchange.lua
 UI\Window\Sidebar.lua
 UI\Window\Options.lua
+UI\Widget.lua
 UI\MinimapButton.lua

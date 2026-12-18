@@ -42,7 +42,7 @@ for name in
     string.gmatch(
         [[
     SetPoint ClearAllPoints SetAllPoints SetFrameStrata SetFrameLevel SetToplevel
-    EnableMouseMotion SetClampedToScreen SetMovable RegisterForDrag RegisterForClicks
+    SetClampedToScreen SetMovable RegisterForDrag RegisterForClicks
     StartMoving StopMovingOrSizing SetColorTexture SetTexture SetTexCoord
     SetVertexColor SetShadowOffset SetShadowColor SetTextColor
     SetJustifyV SetWordWrap SetSpacing SetAutoFocus SetMaxLetters
@@ -207,6 +207,9 @@ end
 function Widget:GetFrameLevel()
     return 1
 end
+function Widget:EnableMouseMotion(enabled)
+    self.mouseMotionEnabled = enabled
+end
 function Widget:EnableMouse(enabled)
     self.mouseEnabled = enabled and true or false
 end
@@ -230,6 +233,9 @@ function Widget:ClearHistory()
 end
 function Widget:SetScale(scale)
     self.scale = scale
+end
+function Widget:SetRotation(angle)
+    self.rotation = angle
 end
 function Widget:SetAlpha(alpha)
     self.alpha = alpha
@@ -531,6 +537,13 @@ function hooksecurefunc(name, hook)
 end
 function InCombatLockdown()
     return mock.state.inCombat or false
+end
+function PlaySound(id, channel)
+    record("PlaySound", id, channel)
+    return true, 12
+end
+function StopSound(handle)
+    record("StopSound", handle)
 end
 function PlaySoundFile(sound, channel)
     record("PlaySoundFile", sound, channel)
