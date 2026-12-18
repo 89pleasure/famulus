@@ -8,7 +8,12 @@
 local _, ns = ...
 local L = ns:NewLocale("enUS")
 L.tt_exchange_wanted = "Wanted by:"
+L.tt_exchange_offered = "Offered by:"
 L.tt_exchange_more = "See the Exchange for the full list."
+L.o_exchange_offersOnly = "Show only offers for items you want"
+L.o_exchange_offersOnly_desc = "For items you want, bag and bank tooltips show only who offers them. For recipes, you also see who wants them."
+L.o_exchange_tooltips = "Show item tooltips"
+L.o_exchange_tooltips_desc = "In your bags and bank, see which guildmates want an item or can offer it to you."
 L.o_exchange_mail = "Mail assistant"
 L.o_exchange_mail_desc = "At the mailbox, see which items in your bags your guildmates need. Click a name to address the letter or an item to attach one stack. You send it yourself."
 L.ui_mail_demo = "Mail assistant · Demo"

@@ -4,7 +4,12 @@
 local _, ns = ...
 local L = ns:NewLocale("plPL")
 L.tt_exchange_wanted = "W gildii szukają:"
+L.tt_exchange_offered = "W gildii oferują:"
 L.tt_exchange_more = "Pełną listę znajdziesz w zakładce Wymiana."
+L.o_exchange_offersOnly = "Pokazuj tylko oferty dla szukanych przedmiotów"
+L.o_exchange_offersOnly_desc = "Jeśli szukasz przedmiotu, w podpowiedzi w torbach i banku zobaczysz tylko, kto go oferuje. W przypadku receptur zobaczysz też, kto ich szuka."
+L.o_exchange_tooltips = "Pokazuj podpowiedzi przedmiotów"
+L.o_exchange_tooltips_desc = "W torbach i banku zobaczysz, kto w gildii szuka przedmiotu lub może ci go zaoferować."
 L.o_exchange_mail = "Asystent poczty"
 L.o_exchange_mail_desc = "Przy skrzynce pocztowej zobaczysz, których przedmiotów z twoich toreb szukają członkowie gildii. Kliknij imię, by wpisać odbiorcę, lub przedmiot, by dołączyć jeden stos. List wysyłasz samodzielnie."
 L.ui_mail_demo = "Asystent poczty · Demo"

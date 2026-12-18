@@ -116,9 +116,12 @@ local function OptionItem(feature, option)
             return L[prefix .. "_desc"]
         end,
         disabled = function()
-            return not feature.enabled
+            return not feature.enabled or (option.dependsOn ~= nil and not feature:Get(option.dependsOn))
         end,
         reason = function()
+            if feature.enabled and option.dependsOn then
+                return L.ui_tip_enable:format(L["o_" .. feature.id .. "_" .. option.dependsOn])
+            end
             return L.ui_tip_enable:format(L["f_" .. feature.id])
         end,
         get = function()

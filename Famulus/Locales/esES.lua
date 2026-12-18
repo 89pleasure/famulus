@@ -3,7 +3,12 @@
 local _, ns = ...
 local L = ns:NewLocale("esES")
 L.tt_exchange_wanted = "Lo buscan en la hermandad:"
+L.tt_exchange_offered = "Lo ofrecen en la hermandad:"
 L.tt_exchange_more = "Consulta la lista completa en Intercambio."
+L.o_exchange_offersOnly = "Ver solo ofertas de lo que buscas"
+L.o_exchange_offersOnly_desc = "Si buscas un objeto, la descripción en las bolsas y el banco solo muestra quién lo ofrece. Para las recetas también verás quién las busca."
+L.o_exchange_tooltips = "Mostrar información de objetos"
+L.o_exchange_tooltips_desc = "En las bolsas y el banco, mira quién de tu hermandad busca un objeto o puede ofrecértelo."
 L.o_exchange_mail = "Asistente de correo"
 L.o_exchange_mail_desc = "Al abrir el buzón, verás qué objetos de tus bolsas buscan tus compañeros de hermandad. Haz clic en un nombre para indicar el destinatario o en un objeto para adjuntar una pila. Tú envías la carta."
 L.ui_mail_demo = "Correo · Demo"

@@ -592,16 +592,28 @@ without "Where your people are".
   distinct request matching the query, including the personal reagent bank and excluding
   the account bank. Bag and bank events refresh the visible exchange. No counts
   are saved or sent. Check bank counts with the bank closed in Forever.
-- Bag item tooltips list guildmates who requested the item under “Wanted by:”,
-  up to three names with online members in green and offline members in grey.
+- Bag and personal bank tooltips show guild requests in a section with a green heading.
+  The Exchange option `tooltips` defaults to on. Switching it off skips slot
+  reads on hover and hides the same additions in the demo mail preview.
+  The offer filter is disabled until tooltips return and keeps its saved value.
+  The board and mail assistant remain available.
+  By default, the Exchange option `offersOnly` hides that section for items the
+  player requests, even when nobody offers the item. Recipes keep the requester
+  list and recommendations for both exact and profession requests. Disabling
+  the filter restores both sections on the next hover. The board and mail
+  recipient list ignore this local display preference.
+  An accent heading introduces offers only when the player's saved post requests
+  the item. The same check as the board covers recipe categories, excludes
+  learned recipes and honours an explicit request for another copy.
+  Each section lists up to three names with online members in green and offline members in grey.
   By default online members come first, then character name breaks ties.
   Local aliases appear in parentheses
   after real character names, just as on the board and in the list.
-  A fourth match adds a hint to open the Exchange for the full list.
-  Demo mode shows only sample requests, even without a guild. Clearing the
-  demo restores live requests on the next hover. The first bag
-  hover after a roster or post change indexes requests by item ID. The tooltip
-  uses the local index without sending messages. Checked in the mock only.
+  A fourth match in either section adds one shared hint after both lists.
+  Demo mode uses sample posts even without a guild. Clearing the demo
+  restores live posts on the next hover. The offer index is built lazily
+  for players with a saved request and expires with the request index.
+  Hovering reads only the current slot and sends no messages.
 - For recipes with a known minimum rank, the lowest sufficient rank comes
   first, followed by higher ranks, unknown ranks and then insufficient ranks
   closest to the minimum first. Ties use the default ordering. Confirmed
@@ -637,8 +649,8 @@ without "Where your people are".
 - With Exchange enabled, `/fam exchange demo` shows six sample characters and a
   matching sample post of your own, even without a guild. Board search,
   filters and editing work. Demo edits stay in memory and whispers are disabled.
-  Hover over Silk Cloth in a bag to see two online names, one offline name
-  and the hint for the fourth requester.
+  Hover over Silk Cloth to see two online requesters, one offline requester,
+  Lysa's offer and the common hint for the fourth requester.
   Both Exchange demos build category totals once from the same fictional
   bag and bank items in `FellowService.DEMO_STOCK`. Each sample recipe
   supplies its profession ID so ranking works with a cold item cache.

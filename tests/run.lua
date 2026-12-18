@@ -6872,7 +6872,19 @@ do
         mock.Advance(0.1)
         do
             click(pageTab("Settings"))
-            local mail = visibleEntries()[3]
+            click(visibleEntries()[2])
+            local tips, filter, mail = visibleRows()[1], visibleRows()[2], visibleEntries()[3]
+            check(tips.label:GetText() == ns.L.o_exchange_tooltips and tips.toggle.on, "item tooltips default on")
+            check(filter.label:GetText() == ns.L.o_exchange_offersOnly and feature:Get("offersOnly"), "offer filter defaults on")
+            click(filter)
+            check(not feature:Get("offersOnly"), "offer filter can be disabled")
+            click(tips)
+            check(filter.disabled and filter.item.reason() == ns.L.ui_tip_enable:format(ns.L.o_exchange_tooltips)
+                and not mail.entry.item.disabled(), "only the offer filter depends on item tooltips")
+            click(filter)
+            click(tips)
+            check(not filter.disabled and not feature:Get("offersOnly"), "disabled filter preserves the saved choice")
+            click(filter)
             click(mail)
             check(detail.title:GetText() == ns.L.o_exchange_mail and detail.desc:GetText() == ns.L.o_exchange_mail_desc,
                 "selecting the mail entry explains the assistant")
@@ -7720,6 +7732,15 @@ do
                 end
                 check(found, "an explicit request retains its own stock and offer arrow")
                 message("1D~~2598,999001")
+                check(not bagLine(2598):find("Offered by:", 1, true)
+                    and bagLine(999001):find("Offered by:\n• Mira Dawn", 1, true),
+                    "category offers exclude learned patterns and keep unknown patterns")
+                local previous = data.own
+                data.own = { { 2598 }, {} }
+                check(bagLine(2598):find("Wanted by:", 1, true) and bagLine(2598):find("Offered by:\n• Mira Dawn", 1, true)
+                    and not bagLine(999001):find("Offered by:", 1, true),
+                    "a new exact request overrides learned status without rebuilding the guild index")
+                data.own = previous
                 local mine = { own = { {}, {}, recipes = { 197 } }, posts = data.posts }
                 cards = service.Model(mine, feature.Members(), 4)
                 check(#cards == 1 and #cards[1][2] == 1 and cards[1][2][1].id == 999001
@@ -7824,8 +7845,55 @@ do
         end
         TestRecipePosts()
         local borin = "Wanted by:\n• Borin Iron"
-        check(bagLine(4306) == borin and bagLine(2592) == "",
-            "bag tooltips include offline requests and skip offers and the player's own requests")
+        local woolOffers = "Offered by:\n• Mira Dawn\n• Borin Iron"
+        check(bagLine(4306) == borin and bagLine(2592) == woolOffers,
+            "show only guild offers for my own wool request, online first")
+        do
+            local indices, original = Enum.BagIndex, C_Container.GetContainerItemInfo
+            Enum.BagIndex = { ReagentBag = 5, CharacterBankTab_1 = 6, CharacterBankTab_9 = 14, AccountBankTab_1 = 15 }
+            local reads, bound = 0, false
+            C_Container.GetContainerItemInfo = function(bag, slot)
+                reads = reads + 1
+                return { itemID = mock.state.bagItem, isBound = bound }
+            end
+            for _, bag in ipairs({ 0, 1, 5, 6, 14 }) do
+                check(bagLine(2592, bag) == woolOffers and bagLine(4306, bag) == borin,
+                    "shared request and offer lists for bag or character bank tab " .. bag)
+            end
+            check(bagLine(2592, -2) == "" and bagLine(2592, 15) == "" and bagLine(2592, 23) == ""
+                and bagLine(2592, 6.5) == "" and reads == 10, "only read the hovered slot of an allowed container")
+            bound = true
+            check(bagLine(2592, 6) == "" and bagLine(4306, 14) == "", "bound bank copies suppress both sections")
+            bound = mock.SECRET
+            check(bagLine(2592, 6) == "", "restricted bank binding suppresses offers")
+            bound = false
+            ns.AliasService.Set("Borin Iron", "Max")
+            mock.state.ignored = { ["Mira Dawn"] = true }
+            check(bagLine(2592, 6) == "Offered by:\n• Borin Iron (Max)", "bank offers respect aliases and ignores")
+            ns.AliasService.Set("Borin Iron", nil)
+            mock.state.ignored = nil
+            message("1D~2592~4306", "Borin Iron")
+            check(bagLine(2592, 6) == "Offered by:\n• Mira Dawn" and bagLine(2592) == bagLine(2592, 6),
+                "saved requests hide competing requests in bags and personal bank")
+            ns:SetOption("exchange", "tooltips", false)
+            local before = reads
+            check(bagLine(2592) == "" and bagLine(2592, 6) == "" and reads == before,
+                "disabled tooltips skip all bag and bank reads")
+            ns:SetOption("exchange", "tooltips", true)
+            check(bagLine(2592) == "Offered by:\n• Mira Dawn", "tooltips resume once without a reload")
+            message("1D~~")
+            check(bagLine(2592) == "", "no heading when nobody offers the requested item")
+            message("1D~3575~2592")
+            ns:SetOption("exchange", "offersOnly", false)
+            local both, ink = bagLine(2592, 6)
+            check(both == borin .. "\nOffered by:\n• Mira Dawn" and bagLine(4306, 6) == "",
+                "combine both sections and hide offers I did not request")
+            check(ink["Wanted by:"][1] == ns.UI.Color("success") and ink["Offered by:"][1] == ns.UI.Color("accent"),
+                "the bank uses the board heading colours")
+            ns:SetOption("exchange", "offersOnly", true)
+            message("1D~4306~2592", "Borin Iron")
+            Enum.BagIndex, C_Container.GetContainerItemInfo = indices, original
+        end
         ns.AliasService.Set("Borin Iron", "Max")
         check(bagLine(4306) == borin .. " (Max)", "bag tooltips append the current alias without a roster update")
         ns.AliasService.Set("Borin Iron", nil)
@@ -7841,7 +7909,27 @@ do
         mock.Fire("GUILD_ROSTER_UPDATE")
         message("1D~4306~", "Zara Sun")
         check(bagLine(4306) == mira .. "\n• Borin Iron\n• Zara Sun", "three names need no overflow hint")
+        message("1D~4306~2592", "Ari Moon")
+        message("1D~4306~2592", "Zara Sun")
+        check(bagLine(2592) == "Offered by:\n• Mira Dawn\n• Ari Moon\n• Borin Iron\nSee the Exchange for the full list.",
+            "cap offers at three with one overflow hint")
+        do
+            local names = { "Ava Stone", "Bea Stone", "Cai Stone", "Dan Stone" }
+            for i, name in ipairs(names) do mock.state.guild[4 + i] = { name = name } end
+            mock.Fire("GUILD_ROSTER_UPDATE")
+            for _, name in ipairs(names) do message("1D~2592~", name) end
+            ns:SetOption("exchange", "offersOnly", false)
+            check(bagLine(2592) == "Wanted by:\n• Ava Stone\n• Bea Stone\n• Cai Stone\nOffered by:\n• Mira Dawn\n• Ari Moon\n• Borin Iron\nSee the Exchange for the full list.",
+                "each section stops at three and shares one hint below both lists")
+            ns:SetOption("exchange", "offersOnly", true)
+            for i, name in ipairs(names) do
+                message("1D~~", name)
+                mock.state.guild[4 + i] = nil
+            end
+            mock.Fire("GUILD_ROSTER_UPDATE")
+        end
         message("1D~4306~", "Ari Moon")
+        message("1D~4306~", "Zara Sun")
         check(bagLine(4306) == mira .. "\n• Ari Moon\n• Borin Iron\nSee the Exchange for the full list.",
             "a fourth requester adds a hint below the first three names")
         mock.state.guild[3].online = true
@@ -7932,7 +8020,7 @@ do
             mock.Fire("MAIL_SHOW")
             mock.Advance(0.1)
             check(panel:IsVisible() and panel.title:GetText() == ns.L.ui_mail_demo and reads == before
-                and #panel.rows == 22 and panel.scroll.track:IsShown(), "demo mail uses sample stock only")
+                and #panel.rows == 23 and panel.scroll.track:IsShown(), "demo mail uses sample stock only")
             for _, row in ipairs(mock.frames) do
                 if row.parent == panel.scroll.content and row.index and row:IsVisible() then
                     check(not row.member and not row.item.action, "demo rows cannot address or attach")
@@ -8292,14 +8380,18 @@ do
                 "the stock story opens matching requests without publishing")
             click(view.reset)
         end)()
-        local sampleSilk = "Wanted by:\n• " .. people[2].name .. "\n• " .. people[1].name
-            .. "\n• " .. people[6].name .. "\nSee the Exchange for the full list."
+        local sampleSilk = "Offered by:\n• " .. people[3].name
+        check(bagLine(4306) == sampleSilk, "sample silk shows just the offer without a request overflow hint")
+        ns:SetOption("exchange", "offersOnly", false)
+        local allSilk = "Wanted by:\n• " .. people[2].name .. "\n• " .. people[1].name
+            .. "\n• " .. people[6].name .. "\nOffered by:\n• " .. people[3].name .. "\nSee the Exchange for the full list."
         ns.AliasService.Set(people[1].name, "Lisa")
-        check(bagLine(4306) == sampleSilk, "sample characters never inherit real aliases")
+        check(bagLine(4306) == allSilk, "sample characters never inherit real aliases")
         ns.AliasService.Set(people[1].name, nil)
-        check(bagLine(4306) == sampleSilk and people[2].online and people[1].online
+        check(bagLine(4306) == allSilk and people[2].online and people[1].online
             and not people[6].online and not people[4].online,
             "Silk Cloth demonstrates two online names, one offline name and the overflow hint")
+        ns:SetOption("exchange", "offersOnly", true)
         local function highlighted(id, token)
             local count = 0
             for _, row in ipairs(mock.frames) do
