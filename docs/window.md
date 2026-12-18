@@ -4,6 +4,12 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+**Design principle (owner, 2026-12-18).** Keep even the busiest views calm and easy to scan.
+Keep essential actions and consequences visible. Put secondary details where players need
+them, such as in a tooltip or an expanded row. Before adding an icon, label or colour, check
+whether the view already conveys the same information. For example, the Exchange shows the
+recipe recommendation in the card tooltip and reserves visible stars for comparing recipients.
+
 **Redesign 2026-11-18** at the owner's request: the aliases brought the first larger feature; the
 window should stay clear as more main features are added. Requirements: main features
 in the sidebar with a layout of their own per feature, modern and

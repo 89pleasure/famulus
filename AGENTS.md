@@ -12,7 +12,10 @@ The owner plays WoW Forever and has tried three collection addons and likes them
 **FlareUI** and **Polestar**. Famulus is to take its cue from them and to focus on, and limit
 itself to, the following:
 
-1. **Modern, clear layout.** Polestar is the owner's favourite so far.
+1. **Keep the interface calm and uncluttered**, even for complex features. Make the most
+   important information and actions easy to spot. Polestar is the owner's favourite so far.
+   **Use plain language in every locale.** Keep explanations, hints and tooltips short and
+   clear. Include technical details only when they help players understand a choice or act on it.
 2. **Playing together at the centre (the owner's decision, 2026-11-23).** Famulus is to improve,
    ease or extend playing among friends and in the community. The features are the
    **chronicle**, the **fellows** (shown as "Campfire", see docs/campfire.md) and the **aliases** (since 2026-11-23). No unit frames,

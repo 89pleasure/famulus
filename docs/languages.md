@@ -4,6 +4,10 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+- **Player-facing explanations (owner, 2026-12-18).** In every language, use familiar words
+  and lead with what the player needs to know or do. Keep hints and tooltips brief. Explain
+  how a feature works internally only if it affects the player's decision. For example, a
+  recipe hint can say who benefits most. The ranking rules belong in the documentation.
 - **Languages (since 2026-11-26, the owner's request):** English (`enUS`, the reference and the
   fallback for a missing key), German (`deDE`), Spanish (`esES`), French (`frFR`), Italian
   (`itIT`), Polish (`plPL`) and Ukrainian (`ukUA`). Ukrainian was asked for as the hard test:
