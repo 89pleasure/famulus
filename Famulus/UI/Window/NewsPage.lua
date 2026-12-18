@@ -119,7 +119,7 @@ function NewsPage.Build(window, size, actions)
         local off = feature and not feature.enabled
         self.hint:SetShown(off or false)
         if item.target then
-            self.open:SetLabel(off and L.ui_off_enable or L["ui_news_open_" .. (item.filter or item.target)])
+            self.open:SetLabel((off or item.filter == "mail") and L.ui_off_enable or L["ui_news_open_" .. (item.filter or item.target)])
             if off then
                 self.hint:SetText(L.ui_off_notice:format(L["area_" .. item.target]))
             end

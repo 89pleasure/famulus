@@ -160,15 +160,18 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     and on "What's new" in the sidebar (`page.dot`). Seen means: the news page was in front of the
     player (`ns:ShowNews` calls `NewsService.MarkRead`, signal `NEWS_READ`); until 2026-12-02
     About itself, which showed the news.
-  - **Release news (1.0.0, Phase 7.1)**. A live-feed card and the sidebar open
+  - **Release news (1.1.0)**. A live-feed card and the sidebar open
     `UI/Window/NewsPage.lua` on demand. The page uses the Welcome splash
     layout. Release news pairs a larger heading with the About compass engraving.
     Five extra sparks follow the window's particle setting and visibility.
-    The release opens with two starred highlights followed by three shorter
+    The release opens with two starred highlights followed by two shorter
     entries. A story click fades the preview in over 160 ms unless the skin
     requests stillness. Closing or refreshing cancels the transition.
-    All preview grounds share a one-pixel accent edge. News and Setup share the same
-    quest and dungeon cards with localized role icons and a local interest button.
+    All preview grounds share a one-pixel accent edge. The first story shows
+    the widget bar with one sample card regardless of the live display mode.
+    It opens the Widget tab. Milestone celebrations are intentionally left
+    out of release news. The mail assistant story opens its setting
+    when Exchange is enabled. No news action changes a setting.
     The category and optional disabled notice sit above the story title.
     The footer centres two localized lines between the actions. When all stories have the same kind the pills disappear.
     A click updates only the selected story and its action. The content model
@@ -177,8 +180,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     `UI/Previews/News.lua` builds the sample board, stock tooltip and interactive
     window preview on first use. Both sample Wool Cloth rows, the blacksmithing
     plans request and the stock count have tooltips. The layout example follows the selected theme. These use sample people and local colour
-    tokens. Previewing a scheme never writes to the profile. The other two
-    stories reuse the Readiness and area scenes.
+    tokens. Previewing a scheme never writes to the profile.
     Dismissal returns to the previous view. Optional destinations use existing
     navigation. A disabled feature leads to its switch without enabling it.
     Closing resets the selection and preview. No automatic opening on login.
@@ -874,10 +876,11 @@ The widget is independent of the Chronicle switch. Readiness still needs
 Sharing to receive plans. No change to sharing permissions or saved keys.
 
 - UI/Widget.lua builds the 340 × 30 logo and shortcut bar on the feed anchor.
-  It uses the reaction picker's card surface without a shadow, the feed's
-  grain and standard control feedback. The modern skin reuses the window's top
-  trim without its corners. Artwork sits two units lower to clear the trim,
-  with full-height click targets. Four half-height dividers use one physical pixel and the frameMetal colour
+  The shared toolbar panel matches the website widget. A two-pixel accent
+  tops a sidebar fill with a one-pixel card border on the other three edges.
+  These are physical pixels. There is no grain or shadow. Action and shortcut
+  icons use the accent. Artwork sits one unit lower with full-height click
+  targets. Four half-height controlBorder dividers use one physical pixel
   at 60% opacity.
   The bar rests at 80% opacity and becomes opaque on hover. Cards keep their
   own opacity. Each icon and count stays centered in a fixed cell. Pause and Settings share

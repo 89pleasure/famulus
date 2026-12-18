@@ -51,8 +51,7 @@ local options = {
     { key = "keep", type = "select", default = "hide", values = { "hide", "delayed", "always" }, heading = "look" },
     { key = "count", type = "select", default = 3, values = { 2, 3, 4, 5, 6, 7, 8 }, heading = "look" },
     { key = "sound", type = "toggle", default = true },
-    { key = "celebrate", type = "toggle", default = true, heading = "celebrations" },
-    { key = "celebratePaused", type = "toggle", default = false, heading = "celebrations", dependsOn = "celebrate" },
+    { key = "celebratePaused", type = "toggle", default = false, heading = "pause" },
     { key = "own", type = "toggle", default = false, heading = "whose" },
     { key = "group", type = "select", default = "away", values = { "show", "away", "hide" }, heading = "whose" },
     { key = "bosses", type = "select", default = "first", values = { "first", "all", "cleared" }, heading = "which" },
@@ -323,7 +322,7 @@ local function OnChronicleChanged(entry)
         return
     end
     local level = Milestone(entry)
-    if level and Feed and feed:Get("celebrate") and feed:Get("display") ~= "bar" then
+    if level and Feed and feed:Get("display") ~= "bar" then
         if not feed.paused or feed:Get("celebratePaused") then
             Feed.Celebrate(Celebration(entry, level))
         end
@@ -680,7 +679,7 @@ function feed:OnOptionChanged(key, value)
     if Feed.celebrating and not Feed.celebrating.sample then
         if key == "reaction" then
             Feed.RefreshCheers(Feed.celebrating.entry)
-        elseif not value and (key == "celebrate" or key == "level" or (key == "celebratePaused" and self.paused)) then
+        elseif not value and (key == "level" or (key == "celebratePaused" and self.paused)) then
             Feed.StopCelebrations()
         end
     end

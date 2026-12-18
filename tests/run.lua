@@ -473,6 +473,13 @@ do
     ns.MigrateSaved(kept, "account")
     ns.MigrateSaved(charKept, "character")
     ns.MigrateSaved({ dataVersion = 2, profile = "broken" }, "account")
+    for _, part in ipairs({ "account", "character" }) do
+        local saved = ns.MigrateSaved({ dataVersion = 11, profile = {
+            liveFeed = { celebrate = false, celebratePaused = true },
+        } }, part)
+        check(saved.profile.liveFeed.celebrate == nil and saved.profile.liveFeed.celebratePaused,
+            "step 12 keeps the pause exception for " .. part)
+    end
     check(kept.profile.liveFeed.keep == "always" and kept.profile.liveFeed.sound == false
         and charKept.profile.liveFeed.keep == "always", "step 3 turns the live feed's kept cards into \"always\"")
 
@@ -6507,23 +6514,14 @@ do
     check(detail.title:GetText() == "Display" and optionKeys() == "display,duration,keep,count"
         and detail.stage.current == "feed", "Display groups the four layout options")
     mock.Click(rows[3])
-    check(detail.title:GetText() == "Events" and optionKeys() == "celebrate,celebratePaused,own,group,bosses",
+    check(detail.title:GetText() == "Events" and optionKeys() == "celebratePaused,own,group,bosses",
         "Events groups sources and boss fights")
     do
         local scene = detail.stage.scenes.feed
-        local sounds = mock.count("PlaySoundFile")
-        local kits = mock.count("PlaySound")
-        for i, level in ipairs({ 40, 60 }) do
-            local row = detail.boxes[1].rows[i]
-            row.scripts.OnEnter(row)
-            mock.Advance(0.9)
-            check(scene.celebration:IsVisible() and not scene.toolbar:IsShown()
-                and scene.celebration.title:GetText() == ns.L.c_level:format(level)
-                and mock.count("PlaySoundFile") == sounds and mock.count("PlaySound") == kits,
-                "silent celebration preview for level " .. level)
-            row.scripts.OnLeave(row)
-            check(not scene.celebration:IsShown() and scene.toolbar:IsVisible(), "leaving restores the widget preview")
-        end
+        local row = detail.boxes[1].rows[1]
+        row.scripts.OnEnter(row)
+        check(not scene.celebration and scene.toolbar:IsVisible(), "pause exception keeps milestones a surprise")
+        row.scripts.OnLeave(row)
     end
     mock.Click(rows[4])
     local chips = detail.chips
@@ -8554,6 +8552,13 @@ do
             local sent = #mock.sent
             ns:ShowNews()
             local page = welcomePage(true)
+            local mailEnabled = feature:Get("mail")
+            mock.Click(page.rows[2])
+            click(page.open)
+            check(detail.current.id == "exchange.mail" and feature:Get("mail") == mailEnabled and #mock.sent == sent,
+                "mail news opens the assistant setting without toggling it or publishing")
+            ns:ShowNews()
+            mock.Click(page.rows[4])
             check(page.open.label:GetText() == ns.L.ui_news_open_exchange and not page.hint:IsShown(),
                 "enabled exchange offers a direct route to the board")
             click(page.open)
@@ -12209,15 +12214,16 @@ do
         "a new install has seen the news: no card and no dot")
     for _, code in ipairs(ns:GetLocaleCodes(true)) do
         local strings = ns.locales[code]
-        check(strings.ui_news_1:find("{" .. strings.area_exchange .. "}", 1, true)
-            and strings.ui_news_5:find("{" .. strings.area_chronicle .. " » " .. strings.cat_general .. "}", 1, true)
+        local widget = "{" .. strings.cat_general .. " » " .. strings.ui_tab_widget .. "}"
+        check(strings.ui_news_1:find(widget, 1, true)
+            and strings.ui_news_2:find("{" .. strings.area_exchange .. " » " .. strings.cat_general .. "}", 1, true)
+            and strings.ui_news_4:find("{" .. strings.area_exchange .. "}", 1, true)
             and strings.ui_news_3:find("{" .. strings.ui_exchange_help .. "}", 1, true)
-            and strings.ui_news_4:find("{" .. strings.area_readiness .. "}", 1, true)
             and strings["ui_news_" .. (News.COUNT + 1)] == nil,
             code .. " uses the actual menu and filter labels in release news")
     end
     -- An update from a version whose news the player had seen.
-    FamulusDB.news = { read = "0.8.0", card = "0.8.0" }
+    FamulusDB.news = { read = "1.0.0", card = "1.0.0" }
     ns:Fire("NEWS_READ") -- (only to draw the minimap button again)
     check(News.Unread() and FamulusMinimapButton.dot:IsShown(), "after an update the minimap button has a dot")
     enable("liveFeed")
@@ -12262,8 +12268,8 @@ do
     check(window:IsShown() and page and page:IsShown() and not News.Unread()
         and not FamulusMinimapButton.dot:IsShown() and not navButton(ns.L.about_news).dot:IsShown(),
         "the card's button opens the news page over the window, and the dots go")
-    check(News.ITEMS[1].preview == "guildBoard" and #page.stage.scenes.guildBoard.cards == 2,
-        "the release opens with the guild exchange example")
+    check(News.ITEMS[1].preview == "feed" and page.stage.scenes.feed.toolbar:IsShown()
+        and page.stage.scenes.feed.cards[1]:IsShown(), "the release opens with the widget and a card")
     check(page.eyebrow:GetText() == "NEW IN v" .. News.RELEASE and page.title:GetText() == ns.L.ui_news_heading
         and #page.rows == News.COUNT and page.rows[1].name:GetText() == ns.L.ui_news_1_t
         and page.rows[1].line:GetText() == ns.L.ui_news_1_s and page.rows[News.COUNT].line:IsShown()
@@ -12274,6 +12280,7 @@ do
         and page.done.label:GetText() == ns.L.ui_news_done,
         "the news page: a row each with kind, title and short line; the first chosen, its picture and whole text at the right")
     check(not page.rows[2]:GetScript("OnEnter"), "pointing at a row does not choose it")
+    mock.Click(page.rows[4])
     ;(function()
         local cards = page.stage.scenes.guildBoard.cards
         for _, card in ipairs(cards) do
@@ -12299,12 +12306,15 @@ do
     end)()
     mock.Click(page.rows[2])
     check(not ns.UI.tip:IsShown(), "switching stories closes the sample tooltip")
+    check(page.stage.scenes.mailAssistant.panel:IsVisible(), "news shows the sample mailbox")
     check(page.rows[1].pill.star and page.rows[2].pill.star and not page.rows[3].pill.star
         and page.rows[1].icon:GetWidth() > page.rows[3].icon:GetWidth(), "only highlights have a star and larger icon")
     check(page.stage:GetAlpha() < 1, "a story click starts the preview fade")
     mock.Click(page.rows[4])
     mock.Advance(0.2)
     check(page.stage:GetAlpha() == 1, "a second click replaces the fade and returns to full opacity")
+    check(News.COUNT == 4 and not page.stage.scenes.feed.celebration and page.stage.current == "guildBoard",
+        "news ends with Exchange search and leaves milestone celebrations a surprise")
     ;(function()
         ns:SetOption("general", "embers", false)
         mock.Advance(0.1)
@@ -12312,6 +12322,7 @@ do
         ns:SetOption("general", "embers", true)
         mock.Advance(0.1)
         check(page.sparks.playing and page.embers.playing, "the particle switch resumes both news layers")
+        ns.UI.Previews.Show(page.stage, "setupPlans")
         local scene = page.stage.scenes.setupPlans
         local first, last = scene.cards[1], scene.cards[2]
         check(first.mockPoint[1] == "CENTER" and first.mockPoint[2] == -last.mockPoint[2]
@@ -12321,11 +12332,14 @@ do
         mock.Click(last.action)
         check(last.action.on and #mock.sent == before, "sample interest stays local in news")
         mock.Click(last.action)
+        page:SelectStory()
+        local board = page.stage.scenes.guildBoard
         local saved = ns:GetOption("general", "accent")
         for _, accent in ipairs(ns.UI.accents) do
             ns:SetOption("general", "accent", accent)
             mock.Advance(0.1)
-            check(page.stage.scenes.setupPlans == scene and page.stage.current == "setupPlans"
+            check(page.stage.scenes.guildBoard == board and board:IsVisible()
+                and page.stage.current == News.ITEMS[4].preview
                 and page.sky.artCell == 6 and page.sky.art:GetHeight() == ns.UI.Options.ART_SIZE
                 and ns.UI.colors.previewEdge and page.sparks.playing == page.embers.playing,
                 "the news preview stays in place in " .. accent)
@@ -12338,9 +12352,9 @@ do
         and not page.rows[1].mark:IsShown() and page.stage.current == News.ITEMS[2].preview
         and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L.ui_news_2),
         "a click chooses another row and shows its picture and text")
-    mock.Click(page.rows[5])
+    mock.Click(page.rows[1])
     check(not page.detail.text:GetText():find("{", 1, true)
-        and page.detail.text:GetText():find(ns.UI.Colored("accent", ns.L.area_chronicle .. " » " .. ns.L.cat_general), 1, true),
+        and page.detail.text:GetText():find(ns.UI.Colored("accent", ns.L.cat_general .. " » " .. ns.L.ui_tab_widget), 1, true),
         "a path through the window stands in the accent, without its braces")
     -- (In functions of their own: the main chunk is near Lua's 200 locals.)
     ;(function()
@@ -12362,8 +12376,9 @@ do
     end)()
     ;(function()
         local old, sent = ns:GetOption("general", "accent"), #mock.sent
-        local palette = page.stage.scenes.palette
         page:SelectStory()
+        ns.UI.Previews.Show(page.stage, "palette")
+        local palette = page.stage.scenes.palette
         for i, id in ipairs(ns.UI.accents) do
             mock.Click(palette.choices[i])
             check(palette.selected == id and palette.caption:GetText() == ns.L["g_accent_" .. id]
@@ -12394,17 +12409,18 @@ do
                     check(page.stage.current == News.ITEMS[index].preview
                         and page.detail.text:GetText() == ns.UI.Breadcrumbs(ns.L["ui_news_" .. index]),
                         family .. " shows the localized preview and description for " .. language .. " row " .. index)
-                    if index == 1 then
+                    if index == 4 then
                         local scene = page.stage.scenes.guildBoard
                         local label = scene.cards[1].recipe
                         check(label:GetText() == ns.L.ui_exchange_recipe_164 and label:GetStringHeight() <= 32
                             and -scene.hint.mockPoint[3] >= (scene.height + scene.cards[1]:GetHeight()) / 2 + 12
                             and scene.hint:GetStringHeight() <= scene.height + scene.hint.mockPoint[3],
                             "sample recipe and hint fit in " .. language .. " with " .. family)
-                    elseif index == 4 then
+                        ns.UI.Previews.Show(page.stage, "setupPlans")
                         local strip = page.stage.scenes.setupPlans.cards[2].roleStrip
                         check(strip.tip == ns.L.ui_ready_role_t .. ", " .. ns.L.ui_ready_role_d,
                             "sample roles follow the language in " .. language .. " with " .. family)
+                        page:SelectStory()
                     end
                     local column = 44 + 46 + 16 + page.title:GetStringHeight() + 8 + page.lede:GetStringHeight() + ns.UI.space.section
                         + (News.COUNT - 1) * 4
@@ -12423,7 +12439,7 @@ do
                         "the news page fits above its foot in " .. language .. " with row " .. index .. " chosen")
                 end
                 if language == "deDE" then
-                    check(page:IsShown() and page.title:GetText() == "Willkommen bei Famulus 1.0", "switching the language, the page follows")
+                    check(page:IsShown() and page.title:GetText() == ns.locales.deDE.ui_news_heading, "switching the language, the page follows")
                 end
             end
         end
@@ -12506,7 +12522,7 @@ do
     ;(function()
         local O = ns.UI.Options
         local sent = #mock.sent
-        for _, index in ipairs({ 1, 3, 4 }) do
+        for _, index in ipairs({ 2, 3, 4 }) do
             local id = News.ITEMS[index].target
             ns:ShowNews()
             mock.Click(page.rows[index])
@@ -12517,15 +12533,10 @@ do
                 and not ns.features[id].enabled and #mock.sent == sent, "news never opts into " .. id)
         end
         ns:ShowNews()
-        mock.Click(page.rows[5])
+        mock.Click(page.rows[1])
         mock.Click(page.open)
-        check(O.currentPage == "chronicle" and O.CurrentTab().id == "settings" and not ns.features.sharing.enabled,
-            "the privacy action opens chronicle settings without changing sharing")
-        ns:ShowNews()
-        mock.Click(page.rows[2])
-        mock.Click(page.open)
-        check(not page:IsShown() and O.currentPage == "general" and O.CurrentTab().id == "appearance",
-            "the redesign story opens appearance settings")
+        check(not page:IsShown() and O.currentPage == "general" and O.CurrentTab().id == "widget",
+            "widget news opens widget settings")
     end)()
     window:Hide()
     check(News.UpdateStory("9.9.9").reaction == nil and News.UpdateStory("9.9.9").detail:find("CurseForge", 1, true),
@@ -12708,13 +12719,16 @@ do
     local bar = Feed.widget
     do
         local look = bar.surface:Look()
-        check(bar.surface.kind == "card" and look.border.token == "cardBorder" and look.fill.token == "card"
-            and look.trim:IsShown() and #look.trim.regions == 4 and not look.sheen,
-            "widget keeps the card outline and only the four top lines of the window trim")
+        check(bar.surface.kind == "panel" and look.fill.token == "sidebar"
+            and look.accent:IsShown() and #look.parts == 5 and not look.trim,
+            "widget uses a flat sidebar panel with an accent and three hairlines")
         local function checkLayout()
             local factor = PixelUtil.GetPixelToUIUnitFactor
             PixelUtil.GetPixelToUIUnitFactor = function() return 0.5 end
             UI.RefreshRules()
+            check(look.accent:GetHeight() == 1 and look.parts[3]:GetHeight() == 0.5
+                and look.parts[4]:GetWidth() == 0.5 and look.parts[5]:GetWidth() == 0.5,
+                "widget top accent stays two physical pixels and the outline one")
             local dividers, shadows = 0, 0
             for _, line in ipairs(bar.regions) do
                 if line.sublevel == -8 then shadows = shadows + 1 end
@@ -12728,8 +12742,9 @@ do
             check(bar.chronicle.icon:GetWidth() == UI.iconSize.inline and bar.pause.active:GetWidth() == UI.iconSize.inline
                 and bar.settings:GetWidth() == 32, "compact icons keep the full action targets")
             check(shadows == 0, "the toolbar casts no shadow")
-            check(bar.chronicle.icon.mockPoint[3] == -2 and bar.pause.active.mockPoint[3] == -2
-                and bar.chronicle.mockPoint[3] == 0, "artwork clears the trim while hit targets stay aligned")
+            check(bar.chronicle.icon.mockPoint[3] == -1 and bar.pause.active.mockPoint[3] == -1
+                and bar.settings.icon.mockPoint[3] == -1 and bar.chronicle.mockPoint[3] == 0,
+                "icons sit below the accent while hit targets stay aligned")
             check(dividers == 4, "four half-height dividers keep the two actions together")
             PixelUtil.GetPixelToUIUnitFactor = factor
             UI.RefreshRules()
@@ -13002,11 +13017,6 @@ print("Mega celebrations")
     feed:Pause(nil)
     Feed.Clear()
     option("celebratePaused", false)
-    option("celebrate", false)
-    level(40, "Mira")
-    check(not Feed.celebrating and #Feed.Shown() == 1, "without celebrations a friend gets a normal card")
-    Feed.Clear()
-    option("celebrate", true)
     option("display", "bar")
     level(60)
     check(not Feed.celebrating, "bar-only mode stays free of cards")
@@ -13016,11 +13026,11 @@ print("Mega celebrations")
     mock.Advance(2)
     level(60)
     mock.Advance(1)
-    option("celebrate", false)
+    option("level", false)
     mock.Advance(0.4)
     check(not Feed.celebrating and kept:IsShown() and kept.resting and kept.slim,
-        "disabling celebrations restores compact cards without restarting them")
-    option("celebrate", true)
+        "disabling level events restores compact cards without restarting them")
+    option("level", true)
     option("keep", "hide")
     Feed.Clear()
     level(40)

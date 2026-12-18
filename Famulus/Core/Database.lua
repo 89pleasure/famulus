@@ -227,6 +227,11 @@ local function RemoveProfessionOption(db)
     if not next(options) then db.profile.exchange = nil end
 end
 
+local function RemoveCelebrationOption(db)
+    local feed = type(db.profile) == "table" and db.profile.liveFeed
+    if type(feed) == "table" then feed.celebrate = nil end
+end
+
 local MIGRATIONS = {
     -- 1: the journal left with the quality-of-life features (2026-11-23).
     { account = function(db) db.journal = nil end },
@@ -293,6 +298,8 @@ local MIGRATIONS = {
     end },
     -- 11: primary professions are part of every active guild post.
     { account = RemoveProfessionOption, character = RemoveProfessionOption },
+    -- 12: milestone celebrations follow the level event setting.
+    { account = RemoveCelebrationOption, character = RemoveCelebrationOption },
 }
 ns.MIGRATIONS = MIGRATIONS
 ns.DATA_VERSION = #MIGRATIONS

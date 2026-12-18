@@ -1969,6 +1969,7 @@
         else selected.add(key);
         button.setAttribute('aria-pressed', String(selected.has(key)));
         updateMatches();
+        filterChoices();
         renderPreviewPosts();
       });
       $('#exchange-' + kind).append(button);
@@ -1994,6 +1995,8 @@
       }
     }
     minePosts.replaceChildren(icon('chest'), t('ex_board_mine') + ' · ' + mine);
+    counter('help', 'bag', 'ex_help', help);
+    for (const offers of $$('.exchange__offers', board)) offers.hidden = !need(offers.dataset.key);
     helpPosts.replaceChildren(icon('bag'), t('ex_help') + ' · ' + help);
     filterPosts();
   }
@@ -2029,6 +2032,83 @@
     return item;
   }
 
+  const finder = $('#exchange-find');
+  const noItems = make('p', 'hint');
+  finder.after(noItems);
+  function filterChoices() {
+    const term = fold(finder.value.trim());
+    let found = false;
+    for (const group of $$('.exchange__choices', $('#exchange-editor'))) {
+      for (const button of $$('button', group)) {
+        const match = fold(button.textContent).includes(term);
+        button.hidden = !match && button.getAttribute('aria-pressed') !== 'true';
+        button.classList.toggle('is-match', !!term && match);
+        found ||= match;
+      }
+      group.hidden = !group.querySelector('button:not([hidden])');
+    }
+    noItems.hidden = found;
+  }
+  finder.oninput = filterChoices;
+
+  // Make a local draft using only bag stock, never the bank total.
+  function sampleMail() {
+    const mail = $('#exchange-mail');
+    const draft = make('output');
+    const stack = stock.wool[0] + ' × ' + t('ex_wool');
+    let recipient = '', attached = false;
+    const paint = () => {
+      draft.textContent = t('ex_to') + ' · ' + (recipient || '—') + (attached ? '   /   ' + t('ex_attached') + ' · ' + stack : '');
+    };
+    mail.replaceChildren();
+    for (const { who, wanted } of posts) {
+      if (!wanted.includes('wool')) continue;
+      const button = make('button', 'chip', labelOf(who));
+      button.onclick = () => {
+        recipient = labelOf(who);
+        for (const choice of $$('button', mail)) {
+          if (choice !== item) choice.setAttribute('aria-pressed', String(choice === button));
+        }
+        paint();
+      };
+      mail.append(button);
+    }
+    const item = make('button', 'chip', stack);
+    item.prepend(icon('bag'));
+    describe(item, t('ex_attach') + ' · ' + stack);
+    item.onclick = () => {
+      attached = !attached;
+      item.setAttribute('aria-pressed', String(attached));
+      paint();
+    };
+    mail.append(item, draft);
+    paint();
+  }
+  // The example plan goes to the first smith who can learn it.
+  function recipeExample() {
+    const example = $('#exchange-recipe');
+    const summary = make('summary', 'chip', t('ex_vest'));
+    summary.append(icon('chevron', 12));
+    const list = make('ul');
+    for (const [who, rank] of [[MIRA, 125], [BORIN, 210]]) {
+      const smith = make('li', '', labelOf(who) + ' · ' + t('ex_profession') + ' ' + rank);
+      if (who === MIRA) {
+        smith.className = 'recipe-pick';
+        smith.prepend(icon('star'));
+      }
+      list.append(smith);
+    }
+    example.replaceChildren(summary, list);
+  }
+  renderers.push(() => {
+    finder.placeholder = t('ex_find');
+    finder.setAttribute('aria-label', t('ex_find'));
+    noItems.textContent = t('ex_nothing');
+    filterChoices();
+    sampleMail();
+    recipeExample();
+  });
+
   function stockDetails(key) {
     const [bags, bank] = stock[key];
     const details = make('details', 'exchange__stock');
@@ -2047,6 +2127,13 @@
     }
     details.append(summary, joined(make('p'), [t('ex_bags', bags), t('ex_bank', bank)]),
       make('strong', '', t('ex_by')), list);
+    const suppliers = posts.filter(post => post.offered.includes(key));
+    if (suppliers.length) {
+      const offers = make('p', 'exchange__offers');
+      offers.dataset.key = key;
+      offers.append(t('ex_offered') + ' · ' + suppliers.map(post => labelOf(post.who)).join(', '));
+      details.append(offers);
+    }
     return details;
   }
 
@@ -2178,8 +2265,8 @@
   const MAX_CARDS = 3;
 
   // Things that happen now, so they fit what the book and the rail say:
-  // Mira was 40 already yesterday, Borin is 31. Yorick learns to ride in
-  // Elwynn, as the section's title says; the zone has a name per language.
+  // Mira learns to ride in Elwynn. The separate level 40 and 60 examples
+  // are local previews and never create entries in the sample Chronicle.
   // Reuse the actual book entries for stories that appear in both demos.
   const sharedEntries = CHAPTERS.flatMap(chapter => chapter.events).filter(event => event.who);
   const sharedEntry = (who, kind) => sharedEntries.find(event => event.who === who && event.kind === kind);
@@ -2227,51 +2314,109 @@
   // The last row of a card: the place first, then what else there is to say.
   const feedLine = event => [event.zoneKey ? t(event.zoneKey) : event.zone, tell(event).detail].filter(Boolean).join('  ·  ');
 
-  // As Famulus/UI/Feed.lua since #75: only the newest card is large, the
-  // ones before it are slim rows below it (a small crest, whose it is and
-  // what happened on one line), and a fourth is pushed out. A new card
-  // stays on top for a moment (STEP) before the next comes; those that wait
-  // are counted on the top card.
-  const STEP = 1200;
-  const TALL = 76;
-  const LARGE = 64;
-  const SLIM = 34;
-  const GAP = 10; // below the large card
-  const SLIM_GAP = 6; // below a row
-
-  // Stacks the cards: the newest on top, the rows below it.
-  function arrange(host) {
-    const cards = $$('.toast:not(.is-leaving)', host);
-    let y = 0;
-    cards.forEach((card, index) => {
-      card.classList.toggle('is-slim', index > 0);
-      card.style.setProperty('--y', `${y}px`);
-      y += index ? SLIM + SLIM_GAP : (card.classList.contains('is-tall') ? TALL : LARGE) + GAP;
-    });
-    cards.slice(MAX_CARDS).forEach(leave);
-    for (const count of $$('.toast__count', host)) count.remove();
-    const waiting = (host.waiting || []).length;
-    if (waiting && cards[0]) cards[0].append(make('span', 'toast__count', `+${waiting}`));
+  // Keep the remaining lifetime when the player hovers, tabs into a
+  // card, or a milestone temporarily takes the whole stack's place.
+  function syncCard(card) {
+    if (card.remaining == null || card.classList.contains('is-leaving')) return;
+    const held = feedCards.hidden || card.querySelector(':focus-visible') ||
+      (matchMedia('(hover: hover)').matches && card.matches(':hover'));
+    card.style.setProperty('--running', held ? 'paused' : 'running');
+    if (held && card.timer) {
+      clearTimeout(card.timer);
+      card.timer = 0;
+      card.remaining = Math.max(0, card.remaining - (performance.now() - card.started));
+    } else if (!held && !card.timer) {
+      card.started = performance.now();
+      card.timer = setTimeout(() => leave(card), card.remaining);
+    }
   }
 
-  // Cards that come faster than STEP wait their turn.
-  function showCard(host, event, seconds) {
-    host.waiting = host.waiting || [];
-    const due = (host.last || 0) + STEP - Date.now();
-    if (due <= 0 && !host.waiting.length) {
-      enter(host, event, seconds);
+  function stackVisible(visible) {
+    feedCards.hidden = !visible;
+    for (const card of feedCards.children) syncCard(card);
+    if (visible) arrange(feedCards);
+  }
+
+  function clearStack() {
+    clearTimeout(feedCards.pump);
+    feedCards.pump = feedCards.last = 0;
+    feedCards.waiting = [];
+    for (const card of feedCards.children) clearTimeout(card.timer);
+    feedCards.replaceChildren();
+  }
+
+  function arrange(host) {
+    const cards = $$('.toast:not(.is-leaving)', host);
+    const narrow = host.clientWidth < 326;
+    let y = 0;
+    for (const [index, card] of cards.entries()) {
+      const person = narrow ? nameOf(card.person).split(' ')[0] : labelOf(card.person);
+      const who = $('.toast__who', card);
+      if (who) who.textContent = person;
+      $('.toast__line b', card).textContent = person;
+      const slim = card.folded ?? (index > 0);
+      card.classList.toggle('is-slim', slim);
+      $('.toast-toggle', card).setAttribute('aria-expanded', String(!slim));
+      card.style.setProperty('--y', y + 'px');
+      y += card.offsetHeight + 6;
+      const line = $('.toast__line', card);
+      if (slim && line.scrollWidth > line.clientWidth) line.title = line.textContent;
+      else line.removeAttribute('title');
+    }
+    for (const count of $$('.toast__count', host)) count.remove();
+    if (host.waiting?.length && cards[0]) cards[0].append(make('span', 'toast__count', '+' + host.waiting.length));
+  }
+
+  const STEP = 1200;
+  function pumpCards() {
+    clearTimeout(feedCards.pump);
+    if (!feedCards.waiting?.length || feedCards.hidden || paused) return;
+    $('.widget-notice', feedCards)?.remove();
+    const due = (feedCards.last || 0) + STEP - Date.now();
+    if (due > 0) {
+      feedCards.pump = setTimeout(pumpCards, due);
       return;
     }
-    host.waiting.push([event, seconds]);
-    arrange(host);
-    if (!host.pump) {
-      const pump = () => {
-        const [next, time] = host.waiting.shift();
-        enter(host, next, time);
-        host.pump = host.waiting.length ? setTimeout(pump, STEP) : 0;
-      };
-      host.pump = setTimeout(pump, Math.max(due, 0));
+    const cards = $$('.toast:not(.is-leaving)', feedCards);
+    if (cards.length >= MAX_CARDS) {
+      const old = cards.reverse().find(card => !card.matches(':hover, :focus-within'));
+      if (!old) return;
+      leave(old);
     }
+    enter(feedCards, ...feedCards.waiting.shift());
+    if (feedCards.waiting.length) feedCards.pump = setTimeout(pumpCards, STEP);
+  }
+
+  function showCard(host, event, seconds) {
+    if (paused) return;
+    host.waiting ||= [];
+    host.waiting.push([event, seconds]);
+    pumpCards();
+    arrange(host);
+  }
+
+  function controls(card, toggle, close) {
+    if (toggle) {
+      const expand = make('button', 'sr-only toast-toggle');
+      expand.setAttribute('aria-label', t('fd_compact') + ' · ' + $('.toast__line', card).textContent);
+      expand.onclick = toggle;
+      card.prepend(expand);
+      card.addEventListener('click', event => {
+        if (!event.target.closest('button')) toggle();
+      });
+    }
+    card.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      close(event.shiftKey);
+    });
+    card.addEventListener('keydown', event => {
+      if (event.key === 'Delete' || event.key === 'Escape') close(event.shiftKey);
+    });
+    const dismiss = make('button', 'widget-dismiss', '×');
+    dismiss.type = 'button';
+    describe(dismiss, t('fd_dismiss'));
+    dismiss.onclick = event => close(event.shiftKey);
+    card.append(dismiss);
   }
 
   // A card in three rows: whose it is (none for your own), what happened,
@@ -2282,6 +2427,7 @@
   function enter(host, event, seconds) {
     host.last = Date.now();
     const card = make('div', `toast toast--${PICTURES[event.kind].tone}${event.big ? ' is-big' : ''}`);
+    card.person = event.who || ME;
     const text = make('div', 'toast__text');
     if (event.who) text.append(make('p', 'toast__who', labelOf(event.who)));
     text.append(make('strong', '', tell(event).title));
@@ -2313,7 +2459,9 @@
         if (!gives) return;
         button.classList.add('is-lit');
         clearTimeout(card.timer);
-        card.timer = setTimeout(() => leave(card), 1000);
+        card.timer = 0;
+        card.remaining = 1000;
+        syncCard(card);
         card.given = true;
       });
       card.append(button);
@@ -2326,21 +2474,29 @@
       const kind = REACTIONS[event.kind];
       if (kind) addButton(kind, t('c_react'), null, true);
     }
+    controls(card, () => {
+      card.folded = !card.classList.contains('is-slim');
+      arrange(host);
+    }, all => all ? clearStack() : leave(card));
     if (Number.isFinite(seconds)) {
       const bar = make('i', 'toast__bar');
-      bar.style.animationDuration = `${seconds}s`;
+      bar.style.animationDuration = seconds + 's';
       card.append(bar);
-      card.addEventListener('mouseenter', () => {
-        if (!card.given) clearTimeout(card.timer);
-      });
-      card.addEventListener('mouseleave', () => {
-        if (!card.given && !card.classList.contains('is-leaving')) card.timer = setTimeout(() => leave(card), 1500);
-      });
+      card.remaining = seconds * 1000;
+    }
+    for (const type of ['mouseenter', 'mouseleave', 'focusin', 'focusout']) {
+      card.addEventListener(type, () => queueMicrotask(() => {
+        if (!card.isConnected) return;
+        syncCard(card);
+        if (type === 'mouseleave' || type === 'focusout') pumpCards();
+      }));
     }
     host.prepend(card);
     arrange(host);
-    requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('is-in')));
-    if (Number.isFinite(seconds)) card.timer = setTimeout(() => leave(card), seconds * 1000);
+    syncCard(card);
+    requestAnimationFrame(() => {
+      if (!card.classList.contains('is-leaving')) card.classList.add('is-in');
+    });
   }
 
   // Shows the events in turn while `anchor` is on screen; nothing runs while
@@ -2353,15 +2509,16 @@
     let timer = 0;
     let first = 0;
     let onScreen = false;
-    const next = () => showCard(host, FEED[order[index++ % order.length]], seconds);
+    const next = () => {
+      if (autoEvents && !paused && !host.hidden && !host.querySelector(':focus-visible') &&
+          !(matchMedia('(hover: hover)').matches && host.querySelector('.toast:hover'))) {
+        showCard(host, FEED[order[index++ % order.length]], seconds);
+      }
+    };
     // A language or motion change replaces the entire queue, including pending timers.
     const reset = () => {
-      clearTimeout(host.pump);
-      host.pump = host.last = 0;
-      host.waiting = [];
-      for (const card of host.children) clearTimeout(card.timer);
-      host.replaceChildren();
-      if (motion.matches) {
+      clearStack();
+      if (motion.matches && !paused && autoEvents) {
         enter(host, FEED[order[1]], Infinity);
         enter(host, FEED[order[0]], Infinity);
         host.last = 0;
@@ -2406,31 +2563,205 @@
       feedReturn.hidden = true;
       feedHint.textContent = t('fd_hint');
       const event = FEED[chip.dataset.feed];
-      if (motion.matches) enter(feedCards, event, Infinity);
-      else showCard(feedCards, event, 7);
+      toggleSettings(false);
+      showCard(feedCards, event, motion.matches ? Infinity : 7);
       feedSaid.textContent = [event.who && labelOf(event.who), tell(event).title, feedLine(event)].filter(Boolean).join(', ');
     });
   }
 
-  // "Move the spot": like /fam feed, a marked field that can be dragged.
+  // Toolbar shortcuts, local settings and two silent milestone scenes.
   const feedView = $('#feed-view');
   const spot = $('#feed-spot');
   const mover = $('#feed-mover');
-  const moveButton = $('#feed-move');
+  const stage = $('#widget-stage');
+  const pause = $('#widget-pause');
+  const gear = $('#widget-settings');
+  const options = $('#widget-options');
+  let paused = false, autoEvents = true, celebratePaused = false;
+  let resumeTimer, finale, applause, dragged;
+  const milestones = [];
+  function describe(element, title) {
+    element.title = title;
+    element.setAttribute('aria-label', title);
+  }
 
-  moveButton.addEventListener('click', () => {
-    const on = moveButton.getAttribute('aria-pressed') !== 'true';
-    moveButton.setAttribute('aria-pressed', String(on));
-    mover.hidden = !on;
-    if (on) mover.focus({ preventScroll: true });
+  function counter(id, symbol, label, n) {
+    const link = $('#widget-' + id);
+    link.replaceChildren(icon(symbol, 14), String(n));
+    describe(link, t(label) + ' · ' + n);
+    link.classList.toggle('is-muted', n === 0);
+  }
+  $('#widget-events').addEventListener('click', () => {
+    $('#book-tab-theirs').click();
+    counter('events', 'sparkle', 'fd_unread', 0);
   });
+  $('#widget-help').addEventListener('click', () => {
+    query.value = '';
+    if (activeFilter !== helpPosts) helpPosts.click();
+    else filterPosts();
+  });
+  function paintPause() {
+    pause.replaceChildren(icon(paused ? 'play' : 'pause'));
+    describe(pause, t(paused ? 'fd_resume' : 'fd_pause'));
+    pause.setAttribute('aria-pressed', String(paused));
+    for (const chip of $$('[data-feed]')) chip.disabled = paused;
+    for (const chip of $$('[data-milestone]')) chip.disabled = paused && !celebratePaused;
+  }
 
-  // Puts the spot at `left`, `top` inside the view, leaving room below the
-  // field for the card that hangs under it.
+  function finishMilestone(all = false) {
+    clearInterval(applause);
+    clearTimeout(finale);
+    stage.replaceChildren();
+    stage.hidden = true;
+    if (all) {
+      milestones.length = 0;
+      clearStack();
+    }
+    if (milestones.length) celebrate(milestones.shift());
+    else {
+      stackVisible(options.hidden);
+      pumpCards();
+    }
+  }
+
+  function celebrate(level) {
+    if (paused && !celebratePaused) return;
+    if (!stage.hidden) {
+      milestones.push(level);
+      return;
+    }
+    toggleSettings(false);
+    stackVisible(false);
+    const high = level === 60;
+    const person = labelOf(high ? BORIN : MIRA);
+    const card = make('div', 'milestone ' + (high ? 'is-gold' : 'is-silver'));
+    const art = make('div', 'milestone-art');
+    art.setAttribute('aria-hidden', 'true');
+    const badge = make('div', 'milestone-badge', String(level));
+    const symbol = high ? 'crown' : 'horseshoe';
+    art.append(make('i', 'milestone-rays'), make('i', 'milestone-wave'), icon(symbol), badge, icon(symbol));
+    if (!motion.matches) {
+      for (let i = 0; i < 28; i++) {
+        const spark = make('i', 'milestone-spark');
+        spark.style.setProperty('--x', ((i * 0.618 % 1) - 0.5) * 315 + 'px');
+        spark.style.setProperty('--lag', (i % 5) * 0.16 + 's');
+        spark.style.setProperty('--drift', (i % 2 ? 1 : -1) * (8 + i % 16) + 'px');
+        art.append(spark);
+      }
+    }
+    const title = make('strong', '', t('c_level', level));
+    const name = make('span', 'milestone-name', person);
+    const count = make('b');
+    const total = make('div', 'milestone-total');
+    total.append(icon('cheer'), count);
+    const cheer = make('button', 'react');
+    describe(cheer, t('c_react'));
+    cheer.append(icon('cheer'));
+    let n = 0;
+    const update = () => {
+      count.textContent = String(n + Number(cheer.disabled));
+    };
+    cheer.onclick = () => {
+      cheer.disabled = true;
+      cheer.classList.add('is-lit');
+      feedHint.textContent = t('fd_reacted', person);
+      update();
+      if (!motion.matches) total.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.38)' }, { transform: 'scale(1)' }], 440);
+    };
+    const cap = high ? 42 : 16;
+    if (motion.matches) n = cap;
+    else applause = setInterval(() => {
+      if (++n >= cap) clearInterval(applause);
+      update();
+    }, high ? 145 : 345);
+    update();
+    card.append(art, title, name, total, cheer);
+    controls(card, null, finishMilestone);
+    stage.append(card);
+    stage.hidden = false;
+    feedSaid.textContent = person + ' · ' + title.textContent;
+    finale = setTimeout(() => finishMilestone(), 8000);
+  }
+
+  function toggleSettings(open) {
+    options.hidden = !open;
+    gear.setAttribute('aria-expanded', String(open));
+    stackVisible(!open && stage.hidden);
+    if (!open) pumpCards();
+  }
+
+  function setPaused(on) {
+    clearTimeout(resumeTimer);
+    paused = on;
+    if (paused) {
+      finishMilestone(true);
+      resumeTimer = setTimeout(() => setPaused(false), 30 * 60000);
+    }
+    toggleSettings(false);
+    paintPause();
+    feedHint.textContent = t(on ? 'fd_paused' : 'fd_resumed');
+    if (stage.hidden) {
+      $('.widget-notice', feedCards)?.remove();
+      const notice = make('div', 'widget-notice', feedHint.textContent);
+      notice.prepend(icon('bell'));
+      feedCards.append(notice);
+      notice.timer = setTimeout(() => notice.remove(), 4000);
+    }
+  }
+
+  pause.onclick = () => setPaused(!paused);
+  gear.onclick = () => toggleSettings(options.hidden);
+  options.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      toggleSettings(false);
+      gear.focus();
+    }
+  });
+  function setting(label, checked, change) {
+    const row = make('label');
+    const input = make('input');
+    input.type = 'checkbox';
+    input.checked = checked;
+    input.onchange = () => change(input.checked);
+    row.append(input, t(label));
+    options.append(row);
+  }
+  renderers.push(() => {
+    finishMilestone(true);
+    toggleSettings(false);
+    describe(mover, t('fd_move'));
+    describe(gear, t('fd_eyebrow') + ' · ' + t('preview_settings'));
+    gear.replaceChildren(icon('gear', 14));
+    counter('events', 'sparkle', 'fd_unread', bookTab === 'theirs' ? 0 : 3);
+    counter('plans', 'fire', 'cf_tab_readiness', plans.length);
+    counter('help', 'bag', 'ex_help', posts.filter(canHelp).length);
+    paintPause();
+    options.replaceChildren();
+    setting('fd_auto', autoEvents, on => { autoEvents = on; });
+    setting('fd_celebrate', celebratePaused, on => { celebratePaused = on; paintPause(); });
+    const clear = make('button', 'chip', t('fd_clear'));
+    clear.onclick = () => { finishMilestone(true); toggleSettings(false); };
+    options.append(clear);
+    $('#feed-reset').textContent = t('fd_reset');
+    for (const chip of $$('[data-milestone]')) {
+      const level = Number(chip.dataset.milestone);
+      chip.replaceChildren(icon(level === 60 ? 'crown' : 'horseshoe'), t('c_ch_level', level));
+      chip.onclick = () => {
+        feedReturn.hidden = true;
+        feedHint.textContent = t('fd_hint');
+        celebrate(level);
+      };
+    }
+  });
+  $('#feed-reset').onclick = () => spot.removeAttribute('style');
+  mover.onclick = event => {
+    if (!dragged || !event.detail) $('#addon-preview').scrollIntoView({ block: 'center' });
+  };
+
+  // Keep the entire stack inside the scene, even with three expanded cards.
   function placeSpot(left, top) {
-    const room = mover.hidden ? 0 : mover.offsetHeight;
-    spot.style.left = `${clamp(left, 0, Math.max(0, feedView.clientWidth - spot.offsetWidth))}px`;
-    spot.style.top = `${clamp(top, 0, Math.max(0, feedView.clientHeight - room - 84))}px`;
+    spot.style.left = clamp(left, 0, Math.max(0, feedView.clientWidth - spot.offsetWidth)) + 'px';
+    spot.style.top = clamp(top, 0, Math.max(0, feedView.clientHeight - 306)) + 'px';
     spot.style.transform = 'none';
   }
   const moved = () => spot.style.transform === 'none';
@@ -2440,8 +2771,13 @@
     const view = feedView.getBoundingClientRect();
     const box = spot.getBoundingClientRect();
     const grip = { x: down.clientX - box.left, y: down.clientY - box.top };
+    dragged = false;
     mover.setPointerCapture(down.pointerId);
-    const move = event => placeSpot(event.clientX - view.left - grip.x, event.clientY - view.top - grip.y);
+    const move = event => {
+      if (!dragged && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 4) return;
+      dragged = true;
+      placeSpot(event.clientX - view.left - grip.x, event.clientY - view.top - grip.y);
+    };
     const up = () => {
       mover.removeEventListener('pointermove', move);
       mover.removeEventListener('pointerup', up);
@@ -2469,6 +2805,7 @@
 
   // A narrower view keeps a moved spot inside.
   const keepSpot = () => {
+    arrange(feedCards);
     if (moved()) placeSpot(spot.offsetLeft, spot.offsetTop);
   };
 

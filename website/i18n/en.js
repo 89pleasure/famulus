@@ -9,6 +9,23 @@
 window.FAMULUS_I18N = {};
 
 window.FAMULUS_I18N.en = {
+  fd_move: "Drag to move · Click to open Famulus",
+  fd_paused: "Notifications paused",
+  fd_resumed: "Notifications resumed",
+  fd_pause: "Pause for 30 minutes",
+  fd_resume: "Resume notifications",
+  fd_reset: "Reset position",
+  fd_compact: "Expand or collapse",
+  fd_dismiss: "Dismiss",
+  fd_celebrate: "Celebrate during pauses",
+  fd_clear: "Dismiss all",
+  fd_auto: "Automatic events",
+  fd_unread: "New events",
+  ex_find: "Search sample items",
+  ex_to: "Recipient",
+  ex_attach: "Attach",
+  ex_attached: "Attached",
+  ex_nothing: "No matching items",
   preview_settings: "Settings",
   preview_desc: "See what your guildmates need or can spare.",
   preview_overview: "Overview",

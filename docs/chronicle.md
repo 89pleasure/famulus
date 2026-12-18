@@ -1128,13 +1128,13 @@ picture-book look are built and checked against the mock only.
     meant to mean exactly was interpreted this way by the assistant; not yet seen in game by the
     owner.
   - **Level celebrations** (2026-12-18, mock only). The game announces ordinary
-    personal level-ups. With `level` and `celebrate` on, fresh personal and friend
+    personal level-ups. With `level` on, fresh personal and friend
     milestones at 40 and 60 get an eight-second celebration. Personal milestones
     are independent of `own`. Existing group filters still apply. The toolbar
     stays visible, the normal stack suspends its timers and new stories wait.
     Right-click skips one celebration. A second milestone plays before the
     normal stack returns. The opt-in `celebratePaused` exception leaves other
-    notifications muted. Bar-only mode never shows real celebrations.
+    notifications muted. Its preview shows ordinary cards to keep milestones a surprise. Bar-only mode never shows real celebrations.
     The player's counter follows the distinct reactions on the chronicle entry.
     Friends' cards offer the existing reaction picker when sharing permits it.
     No new network messages are needed. Both milestones use native WoW
