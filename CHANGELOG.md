@@ -3,6 +3,17 @@
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
 That section becomes the changelog of the file on CurseForge.
 
+## 1.1.1
+
+### Fixes
+
+- The widget now updates the unread Chronicle count when you leave the
+  Friends tab or close the window.
+- Reacting to a feed card or a level celebration immediately marks that
+  event as read. Other unread events stay in the count.
+- After you offer help or react to a death, only your choice stays lit.
+  Neither button shows a tooltip or responds to further clicks on that card.
+
 ## 1.1.0
 
 ### The Famulus widget
