@@ -472,7 +472,7 @@ end
 -- Gives or takes back the player's reaction to a friend's entry: `on`
 -- is a reaction of the kind's set, true for its default, or false or nil
 -- to take it back. Another than the one given replaces it.
-function ChronicleService.React(entry, on)
+function ChronicleService.React(entry, on, markRead)
     local default = ChronicleService.Reaction(entry)
     if not default then
         return
@@ -490,6 +490,11 @@ function ChronicleService.React(entry, on)
         return
     end
     entry.mine = reaction
+    -- Feed reactions acknowledge the event immediately. The book waits until exit.
+    if markRead and reaction and entry.unread then
+        entry.unread = nil
+        countedEntries = nil
+    end
     ns:Fire("CHRONICLE_CHANGED")
     ns:Fire("CHRONICLE_REACTED", entry)
 end
@@ -792,10 +797,12 @@ function ChronicleService.UnreadCount()
 end
 
 function ChronicleService.MarkRead(presented)
+    if not next(presented) then return end
     for entry in pairs(presented) do
         entry.unread = nil
     end
     countedEntries = nil
+    ns:Fire("CHRONICLE_READ")
 end
 
 local ClassFile = ns.SocialService.ClassFile

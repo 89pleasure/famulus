@@ -42,12 +42,15 @@ return function(check)
             if packet.prefix == "FamulusTrade" then
                 check(packet.chatType == "GUILD" and not packet.target, "exchange stays on the guild channel")
                 receiver.Fire("CHAT_MSG_ADDON", packet.prefix, packet.text, packet.chatType, sender.name)
+            elseif packet.prefix == "Famulus" and (packet.chatType == "GUILD"
+                or packet.chatType == "WHISPER" and packet.target == receiver.name) then
+                receiver.Fire("CHAT_MSG_ADDON", packet.prefix, packet.text, packet.chatType, sender.name)
             end
         end
         sender.sent = {}
     end
-    local function settle()
-        for _ = 1, 50 do
+    local function settle(steps)
+        for _ = 1, steps or 50 do
             a.Advance(0.2)
             b.Advance(0.2)
             deliver(a, b)
@@ -82,4 +85,38 @@ return function(check)
     exchange.Save({ {}, {} }, exchange.Data())
     settle()
     check(not post() and b.ns.ExchangeService.HelpCount() == 0, "withdrawal clears requests and knowledge")
+
+    local function offerHelp(mode)
+        if mode ~= "default" then
+            a, b = login("Mira", "deDE"), login("Borin", "frFR")
+            settle()
+        end
+        if mode == "bar" then a.ns:SetOption("liveFeed", "display", "bar") end
+        if mode == "muted" then a.ns:SetOption("liveFeed", "reaction", false) end
+        if mode == "off" then a.ns:SetOption("sharing", "reactions", false) end
+        a.ns.UI.Feed.Clear()
+        b.ns.UI.Feed.Clear()
+        a.Fire("PLAYER_DEAD")
+        settle(10)
+        local card = b.ns.UI.Feed.Shown()[1]
+        local help = card and card.actionButtons[1]
+        check(help and help:IsVisible() and help.reactionIcon == "help", "Borin can offer help after Mira dies: " .. mode)
+        if not help then return end
+        b.Click(help)
+        settle(20)
+        local received
+        for _, entry in ipairs(a.ns.ChronicleService.Entries()) do
+            if entry.k == "death" and entry.r then received = entry.r.Borin end
+        end
+        check(received == (mode ~= "off" and "help" or nil), "Mira's chronicle records help according to sharing: " .. mode)
+        local offer = a.ns.UI.Feed.Shown()[1]
+        if mode == "default" then
+            check(offer and offer.title:GetText() == a.ns.L.c_reacted_help and offer:IsVisible()
+                and offer.actionButtons[1].reactionIcon == "invite" and offer.actionButtons[2].reactionIcon == "chat",
+                "Mira sees Borin's offer with invite and whisper actions")
+        else
+            check(not offer, "Mira's settings suppress the help card: " .. mode)
+        end
+    end
+    for _, mode in ipairs({ "default", "bar", "muted", "off" }) do offerHelp(mode) end
 end
