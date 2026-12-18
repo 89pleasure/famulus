@@ -19,6 +19,25 @@ owner.
   (as `website` in `.claude/launch.json`). The Windows machine has no `python3`; there
   `website-node` in the same file starts a small Node server without packages (since
   2026-11-24).
+- **Guild invitation** (`#recommend`) sits between installation and help. The sample
+  and the editor share `banner.js`. The sample starts with the hero landscape and
+  cycles every 7.5 seconds while visible. A new hero choice resets the preview.
+  Visitors can pause it. Reduced motion keeps the selected landscape still.
+- **Guilds** (`guilds/index.html`, 2026-12-18) links to the live feed, Exchange and
+  Readiness demos on the home page. The two tools share the guild name and output
+  language. Output follows the page language until the visitor chooses one explicitly.
+  The Discord tool copies plain text with Markdown and selects it for manual copying
+  if clipboard access fails. The banner preview is the 1200 × 540 export canvas.
+  It uses Commissioner, the two Readiness panoramas or five home page landscapes,
+  and the Famulus flame or a local
+  PNG, JPEG or WebP up to 5 MB. No guild data is stored or sent. The existing site
+  language preference is the only setting saved. Check both tools at
+  `/guilds/?lang=de`, including switching tools, invalid logos and PNG export.
+  The five WebP backgrounds are stills of `#scene` at 1600 × 900 with reduced
+  motion, `?world=<key>`, overlays and animations hidden, and the sky sheets
+  (`.world`) shifted down 111 px to keep the aurora visible. Crop to 1600 × 568
+  at (0, 118), then resize to 1200 × 426 and encode at quality 93. Only the
+  selected background loads. The smaller standard leaves the camp visible.
 - **Inline emphasis:** use one short `<strong>` phrase per feature lead for its benefit,
   `<b>` for a control label and `<i>` for an example name. Mark the phrase in each
   translation and in the English HTML. CSS uses the current world's accent pair and the

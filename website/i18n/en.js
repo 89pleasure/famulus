@@ -9,6 +9,23 @@
 window.FAMULUS_I18N = {};
 
 window.FAMULUS_I18N.en = {
+  // Guild tools
+  g_sample: "Silver Foxes",
+  g_pause: "Pause banner rotation",
+  g_resume: "Resume banner rotation",
+  g_copied: "Copied. Paste it into Discord.",
+  g_manual: "Copy the selected text manually.",
+  g_invalid: "Choose a valid PNG, JPG or WebP up to 5 MB.",
+  g_failed: "Could not create the banner. Reload the page and try again.",
+  g_hello: "Hey everyone!",
+  g_invite: "Let’s try Famulus together in WoW Forever!",
+  g_cheer: "Celebrate a guildmate’s level-up with one click in the live feed.",
+  g_help: "Check Exchange to see who needs the materials in your bags.",
+  g_play: "Use Readiness to see who’s up for a dungeon tonight.",
+  g_generic: "Our guild",
+  g_tag: "We play with Famulus",
+  g_motto: "Celebrate together. Help each other. Play together.",
+
   fd_move: "Drag to move · Click to open Famulus",
   fd_paused: "Notifications paused",
   fd_resumed: "Notifications resumed",
