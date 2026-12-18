@@ -59,6 +59,7 @@ end
 UI.media = {
     switch = MEDIA .. "switch.tga",
     circle = MEDIA .. "circle.tga",
+    bullet = MEDIA .. "bullet.tga",
     ring = MEDIA .. "ring.tga",
     arrow = MEDIA .. "arrow.tga",
     chevron = MEDIA .. "chevron.tga",

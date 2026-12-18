@@ -16,24 +16,31 @@ FellowService.DEMO_STOCK = {
     [3575] = { bags = 6, bank = 0, total = 6 },
     [2450] = { bags = 3, bank = 9, total = 12 },
     [2319] = { bags = 0, bank = 7, total = 7 },
-    [-164] = { bags = 1, bank = 0, total = 1 },
+    -- Plans at 55, 100 and 170. Neither smith meets the last minimum.
+    [2881] = { skill = 164, bags = 1, bank = 0, total = 1 },
+    [2882] = { skill = 164, bags = 1, bank = 0, total = 1 },
+    [3873] = { skill = 164, bags = 1, bank = 0, total = 1 },
+    -- Patterns at 50, 150 and 175. Only the board sees the last one.
+    [2408] = { skill = 165, bags = 1, bank = 0, total = 1 },
+    [4299] = { skill = 165, bags = 1, bank = 0, total = 1 },
+    [4301] = { skill = 165, bags = 0, bank = 1, total = 1 },
 }
 
 -- Wanted and offered item IDs, in SamplePerson order. Overlapping lists
 -- exercise both match filters and the grouped item view.
 FellowService.DEMO_EXCHANGE = {
     professions = {
-        "164:145,186:173", "197:182,333:120", "171:115,182:141",
-        "165:186,393:209", "186:132,202:120", "171:75,182:98",
+        "164:145,186:173", "197:182,333:120", "165:50,182:141",
+        "165:185,393:209", "186:132,202:120", "164:55,171:75",
     },
     own = { { 2592, 4306 }, { 3575, 2450 } },
     posts = {
         { { 2592, 4306, 4338 }, { 1529 }, recipes = { 164 } },
         { { 3575, 3860, 4306 }, { 2592, 2589 }, recipes = { 197 } },
-        { { 2450 }, { 4306, 2592, 3356 } },
-        { { 2319, 4234, 4306 }, {} },
+        { { 2450 }, { 4306, 2592, 3356 }, recipes = { 165 } },
+        { { 2319, 4234, 4306 }, {}, recipes = { 165 } },
         { {}, { 3575, 2840, 2841, 3860 } },
-        { { 2450, 3356, 1529, 4306 }, { 2592 } },
+        { { 2450, 3356, 1529, 4306 }, { 2592 }, recipes = { 164 } },
     },
     offline = { [4] = true, [6] = true },
 }

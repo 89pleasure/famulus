@@ -41,6 +41,7 @@ Core\ProfessionService.lua
 Core\Data\RecipeSamples.lua
 Core\RecipeService.lua
 Core\Data\RecipeSpells.lua
+Core\Data\RecipeRanks.lua
 Core\NewsService.lua
 Core\SelfTest.lua
 

@@ -16,7 +16,7 @@ function Service.PrimarySkills(professions)
 end
 
 -- Accept a canonical pair or two ordered pairs. Empty snapshots clear the line.
-function Service.ProfessionText(value)
+local function ReadProfessions(value, skill)
     if type(value) ~= "string" or value == "" or #value > 15 then return end
     local result, previous = nil, 0
     for part in (value .. ","):gmatch("(.-),") do
@@ -24,10 +24,22 @@ function Service.ProfessionText(value)
         id = tonumber(id)
         if not Service.primary[id] or id <= previous then return end
         previous = id
-        local label = ns.L["ui_exchange_job_" .. id] .. " " .. rank
-        result = result and result .. " · " .. label or label
+        if not skill then
+            local label = ns.L["ui_exchange_job_" .. id] .. " " .. rank
+            result = result and result .. " · " .. label or label
+        elseif id == skill then
+            result = tonumber(rank)
+        end
     end
     return result
+end
+
+function Service.ProfessionText(value)
+    return ReadProfessions(value)
+end
+
+function Service.ProfessionRank(value, skill)
+    if Service.primary[skill] then return ReadProfessions(value, skill) end
 end
 
 function Service.DisplayName(member, formattedName)
@@ -142,8 +154,8 @@ end
 
 -- A cached item can appear on both sides. Only use the matching direction.
 local function WantedFirst(a, b)
-    local left = a.offeredByMe and 1 or a.stock and 2 or 3
-    local right = b.offeredByMe and 1 or b.stock and 2 or 3
+    local left = a.recommendedRecipes and 0 or a.offeredByMe and 1 or a.stock and 2 or 3
+    local right = b.recommendedRecipes and 0 or b.offeredByMe and 1 or b.stock and 2 or 3
     if left ~= right then return left < right end
     return Service.ByName(a, b)
 end
@@ -335,19 +347,31 @@ function Service.InventoryIDs()
     return observed
 end
 
+local function AddRecipe(groups, skill, id, stock)
+    local sum = groups[skill] or { bags = 0, bank = 0, total = 0, items = {} }
+    sum.items[id] = stock
+    sum.bags, sum.bank = sum.bags + stock.bags, sum.bank + stock.bank
+    sum.total = sum.total + stock.total
+    groups[skill] = sum
+end
+
+-- Build once per demo session without reading or invalidating live inventory.
+function Service.DemoStock()
+    local stock = {}
+    for id, item in pairs(ns.FellowService.DEMO_STOCK) do
+        stock[id] = item
+        if item.skill then AddRecipe(stock, -item.skill, id, item) end
+    end
+    return stock
+end
+
 local function RecipeCounts(skill, record)
     if not totals then
         totals = {}
         for id in pairs(Service.InventoryIDs()) do
             local profession = Service.RecipeSkill(id)
             local stock = profession and ItemCounts(id)
-            if stock then
-                local sum = totals[profession] or { bags = 0, bank = 0, total = 0, items = {} }
-                sum.items[id] = stock
-                sum.bags, sum.bank = sum.bags + stock.bags, sum.bank + stock.bank
-                sum.total = sum.total + stock.total
-                totals[profession] = sum
-            end
+            if stock then AddRecipe(totals, profession, id, stock) end
         end
     end
     local total = totals[skill]
@@ -396,9 +420,9 @@ function Service.HiddenStock(list, limit)
     if summary.total > 0 then return summary end
 end
 
-local function StockLookup()
-    if ns.demoMode then
-        local stock = ns.FellowService.DEMO_STOCK
+local function StockLookup(data)
+    if data.demo or ns.demoMode then
+        local stock = data.demo and data.stock or ns.FellowService.DEMO_STOCK
         return function(id) return stock[id] end
     end
     local counts = {}
@@ -450,7 +474,7 @@ end
 -- Count each person once, without resolving item names or requesting icons.
 local helpCount
 ns:On("EXCHANGE_CHANGED", function(change)
-    if change ~= "view" then helpCount = nil end
+    if change ~= "view" and change ~= "ranks" then helpCount = nil end
 end)
 function Service.HelpCount()
     local exchange = ns.features.exchange
@@ -460,7 +484,7 @@ function Service.HelpCount()
     if helpCount then return helpCount end
     local data, members = exchange.View()
     if not data then return 0 end
-    local CanHelp, count = HelpLookup(data, StockLookup(), true, now), 0
+    local CanHelp, count = HelpLookup(data, StockLookup(data), true, now), 0
     for key, post in pairs(data.posts) do
         if members[key] then
             local ids = post[1]
@@ -485,10 +509,62 @@ function Service.ItemResolver()
     end
 end
 
+-- Rank each owned plan once per board refresh, against the entire guild even
+-- when a search hides some cards. A category's stock.items includes known
+-- recipes too. The shared recipient lookup applies knowledge and ignore rules.
+local function Recommend(card, Winner, categories)
+    local exact
+    for i, item in ipairs(card[1]) do
+        if item.stock and not item.skill and ns.RecipeService.requiredRanks[item.id] and Winner(item.id) == card.member then
+            -- The resolver shares the original item across members and offers.
+            local copy = {}
+            for key, value in pairs(item) do copy[key] = value end
+            copy.recommendedRecipes = { item.id }
+            card[1][i] = copy
+            exact = exact or {}
+            exact[item.id] = true
+        end
+    end
+    for _, item in ipairs(card[1]) do
+        local contents = item.skill and item.stock and item.stock.items
+        if contents then
+            local byMember = categories[item.skill]
+            if not byMember then
+                byMember = {}
+                categories[item.skill] = byMember
+                for id in pairs(contents) do
+                    local member = Winner(id)
+                    if member then
+                        local ids = byMember[member] or {}
+                        ids[#ids + 1] = id
+                        byMember[member] = ids
+                    end
+                end
+            end
+            local ids = byMember[card.member]
+            if ids and exact then
+                -- Each member has at most one category row per profession.
+                for i = #ids, 1, -1 do
+                    if exact[ids[i]] then table.remove(ids, i) end
+                end
+            end
+            if ids and #ids > 0 then
+                table.sort(ids)
+                item.recommendedRecipes = ids
+            end
+        end
+    end
+end
+
 function Service.Model(data, members, filter, search, updateBadge)
     local cards, Item = {}, Service.ItemResolver()
+    local winners, categories = {}, {}
+    local function Winner(id)
+        if winners[id] == nil then winners[id] = ns.features.exchange.Recommended(data, id) or false end
+        return winners[id]
+    end
     local loading, failed = false, false
-    local Stock = StockLookup()
+    local Stock = StockLookup(data)
     local CanHelp = HelpLookup(data, Stock)
     local wanted, professions = {}, nil
     local function Requested(id)
@@ -531,7 +607,7 @@ function Service.Model(data, members, filter, search, updateBadge)
     for key, post in pairs(data.posts) do
         local member = members[key]
         if member then
-            local card
+            local card, hasPlans
             for side, ids in ipairs(post) do
                 local special = side == 1 and 5 or 4
                 local extra = side == 1 and post.recipes and #post.recipes or 0
@@ -554,6 +630,7 @@ function Service.Model(data, members, filter, search, updateBadge)
                             card[side][#card[side] + 1] = item
                             if side == 1 then
                                 item.stock, item.offeredByMe, item.record = owned, offered, record
+                                if owned and (owned.items or ns.RecipeService.requiredRanks[id]) then hasPlans = true end
                             else
                                 item.requestedByMe = relevant
                             end
@@ -563,6 +640,7 @@ function Service.Model(data, members, filter, search, updateBadge)
             end
             if card then
                 card.sort = ns.Lower(member.name)
+                if hasPlans then Recommend(card, Winner, categories) end
                 table.sort(card[1], WantedFirst)
                 table.sort(card[2], OfferedFirst)
                 cards[#cards + 1] = card

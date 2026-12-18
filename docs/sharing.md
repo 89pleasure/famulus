@@ -31,15 +31,16 @@ may see stale posts until the author next connects with Exchange enabled.
 ### Primary professions
 
 With an active post, Exchange shares up to two primary skill lines and
-current ranks by default. Exchange settings expose a separate switch
-(`exchange.professions`). The independent guild packet
+current ranks with the guild. Data version 11 removes the separate
+`exchange.professions` preference from account and character profiles,
+including any previous opt-out. The independent guild packet
 `1P~164:120,186:205` contains ascending, distinct primary IDs with positive
 one-to-three-digit ranks. Localize the names on display. Secondary skills,
 inventories and aliases are excluded. Only an existing roster member with
 a post can update its profession line. Unrecognized or missing data leaves
 older clients' posts usable. Item and recipe changes preserve the line.
 
-Turning the option off sends `1P~` for a previously shared active post.
+Losing the last primary profession sends `1P~` for a previously shared active post.
 Later announcements repeat the withdrawal for recipients who were offline.
 Withdrawing the post discards its profession data. Rank changes are combined
 over five seconds, unchanged ranks are skipped, and guild changes or disabling

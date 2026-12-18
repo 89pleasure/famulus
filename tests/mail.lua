@@ -46,6 +46,43 @@ return function(ns, mock, check, panel, stacks, message)
         end
         error("missing mail row " .. index)
     end
+    do
+        local instant = C_Item.GetItemInfoInstant
+        C_Item.GetItemInfoInstant = function(id)
+            if id == 2881 then return id, nil, nil, nil, 132905, 9, 4 end
+            return instant(id)
+        end
+        mock.state.itemNames[2881] = "Plans"
+        stacks[1].itemID = 2881
+        message("1R~164")
+        message("1R~164", "Borin Iron")
+        message("1P~164:185")
+        message("1P~164:55", "Borin Iron")
+        mock.Fire("BAG_UPDATE_DELAYED")
+        mock.Advance(0.1)
+        check(panel.rows[1].name == "Borin Iron" and row(2).item.id == 2881 and row(2).item.star:IsVisible()
+            and row(2).item.action, "mail promotes the best recipient and marks the matching plan without disabling attachment")
+        local star = row(2).item.star
+        star.scripts.OnEnter(star)
+        mock.Advance(0.2)
+        check(ns.UI.tip.owner == star and not star.scripts.OnClick and pickups == 0 and not SendMailFrame:IsShown(),
+            "the recommendation has a dedicated hover target without a mail action")
+        star.scripts.OnLeave(star)
+        message("1P~164:54", "Borin Iron")
+        mock.Advance(0.1)
+        check(panel.rows[1].name == "Mira Dawn" and row(2).item.star:IsVisible(),
+            "a rank update changes the mail recommendation while the mailbox stays open")
+        message("1R~")
+        message("1R~", "Borin Iron")
+        message("1P~")
+        message("1P~", "Borin Iron")
+        C_Item.GetItemInfoInstant = instant
+        mock.state.itemNames[2881] = nil
+        stacks[1].itemID = 4306
+        mock.Fire("BAG_UPDATE_DELAYED")
+        mock.Advance(0.1)
+        check(not row(2).item.star:IsShown(), "reused mail rows drop the old star")
+    end
     local colors, info = ColorManager, C_Item.GetItemInfo
     ColorManager = { GetColorDataForItemQuality = function(quality)
         if quality == 2 then return { r = 0, g = 1, b = 0 } end

@@ -220,6 +220,13 @@ local function SharingDefaults(db)
     end
 end
 
+local function RemoveProfessionOption(db)
+    local options = type(db.profile) == "table" and db.profile.exchange
+    if type(options) ~= "table" then return end
+    options.professions = nil
+    if not next(options) then db.profile.exchange = nil end
+end
+
 local MIGRATIONS = {
     -- 1: the journal left with the quality-of-life features (2026-11-23).
     { account = function(db) db.journal = nil end },
@@ -284,6 +291,8 @@ local MIGRATIONS = {
             db.readiness = nil
         end
     end },
+    -- 11: primary professions are part of every active guild post.
+    { account = RemoveProfessionOption, character = RemoveProfessionOption },
 }
 ns.MIGRATIONS = MIGRATIONS
 ns.DATA_VERSION = #MIGRATIONS

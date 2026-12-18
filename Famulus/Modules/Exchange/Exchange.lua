@@ -4,7 +4,6 @@ local exchange = ns:NewFeature({
     id = "exchange", category = "exchange", default = true, icon = "chest", preview = "exchange",
     options = {
         { key = "mail", type = "toggle", default = false, standalone = true, icon = "backpack", preview = "mailAssistant" },
-        { key = "professions", type = "toggle", default = true, standalone = true, icon = "hammer", preview = "exchangeProfessions" },
     },
     requires = { "C_ChatInfo.SendAddonMessage", "C_ChatInfo.RegisterAddonMessagePrefix",
         "GetGuildInfo", "GetGuildRosterInfo", "GetNumGuildMembers", "IsInGuild", "UnitName",
@@ -75,7 +74,7 @@ local demo
 function exchange.Demo()
     if not exchange.enabled then return end
     local sample = ns.FellowService.DEMO_EXCHANGE
-    demo = { demo = true, own = sample.own, posts = sample.posts }
+    demo = { demo = true, own = sample.own, posts = sample.posts, stock = Service.DemoStock() }
     Changed()
 end
 
@@ -119,7 +118,7 @@ local function PublishRanks(force)
         lastRanks = nil
         return
     end
-    local value = exchange:Get("professions") and Service.PrimarySkills() or ""
+    local value = Service.PrimarySkills()
     if value == "" and not data.sharedRanks then return end
     if not force and lastRanks == value then return end
     local retry, accepted = ns.ChatService.InLockdown()
@@ -132,10 +131,6 @@ local function PublishRanks(force)
         rankTicket = ticket
         exchange:After(5, function() if rankTicket == ticket then PublishRanks(force) end end)
     end
-end
-
-function exchange:OnOptionChanged(key)
-    if key == "professions" then PublishRanks(true) end
 end
 
 local function Send()
@@ -221,11 +216,32 @@ local function OnlineFirst(a, b)
     return a.name < b.name
 end
 
-local function EachRequest(data, id, visit)
+-- One set of buckets per requester list, shared across all minimum ranks.
+-- People arrive online first and in name order, also the tie-break within a rank.
+local function Ranked(people, skill)
+    if people.ranked and people.ranked.version == requests.version then return people.ranked end
+    local buckets, ordered = {}, { version = requests.version }
+    for _, member in ipairs(people) do
+        local value = requests.posts[member].professions or member.professions
+        local rank = Service.ProfessionRank(value, skill) or 0
+        if not buckets[rank] then
+            buckets[rank] = { rank = rank > 0 and rank or nil }
+            if rank > 0 then ordered[#ordered + 1] = buckets[rank] end
+        end
+        local bucket = buckets[rank]
+        bucket[#bucket + 1] = member
+    end
+    table.sort(ordered, function(a, b) return a.rank < b.rank end)
+    ordered.unknown = buckets[0]
+    people.ranked = ordered
+    return ordered
+end
+
+local function EachRequest(data, id, visit, onlyBest)
     -- Sample names follow the selected language. Resolve them only when rebuilding.
     local demoLocale = demo and ns:GetLocaleCode()
     if not requests or requests.source ~= data or requests.demoLocale ~= demoLocale then
-        requests = { source = data, demoLocale = demoLocale, posts = {} }
+        requests = { source = data, demoLocale = demoLocale, posts = {}, version = 0 }
         local roster = members
         if demo then roster = select(2, exchange.View()) end
         local player = not demo and Social.FullName(UnitName("player"))
@@ -245,8 +261,9 @@ local function EachRequest(data, id, visit)
         end
     end
     local people, skill = requests[id]
-    if requests.categories then
-        skill = Service.RecipeSkill(id)
+    if requests.categories or (people and ns.RecipeService.requiredRanks[id]) then
+        local sample = data.demo and ns.FellowService.DEMO_STOCK[id]
+        if sample then skill = sample.skill else skill = Service.RecipeSkill(id) end
         local group = skill and requests[-skill]
         if group and not people then
             people = group
@@ -256,7 +273,7 @@ local function EachRequest(data, id, visit)
             for _, person in ipairs(group) do
                 if not seen[person] then people[#people + 1] = person end
             end
-            people.merged, people.sorted = true, nil
+            people.merged, people.sorted, people.ranked = true, nil, nil
         end
     end
     if not people then return end
@@ -264,14 +281,80 @@ local function EachRequest(data, id, visit)
         table.sort(people, OnlineFirst)
         people.sorted = true
     end
-    local now = skill and GetServerTime()
-    for _, member in ipairs(people) do
-        local name = member.name
-        local post = requests.posts[member]
-        local skip = skill and Sync.Known(post, skill, id, now) and not Service.Contains(post[1], id)
-        if not skip and (member.demo or not Social.Ignored(name)) then
-            if visit(member, id) then break end
+    if onlyBest and not skill then return end
+    if not skill then
+        for _, member in ipairs(people) do
+            if (member.demo or not Social.Ignored(member.name)) and visit(member, id) then return end
         end
+        return
+    end
+    local now = GetServerTime()
+    local required = ns.RecipeService.RequiredRank(skill, id)
+    if onlyBest and not required then return end
+    local chosen, explicit
+    -- Knowledge can expire and ignores can change without a new guild snapshot.
+    local function Offer(list)
+        local rank = list.rank
+        for _, member in ipairs(list) do
+            local post = requests.posts[member]
+            local known = Sync.Known(post, skill, id, now)
+            if (not known or (not onlyBest and Service.Contains(post[1], id)))
+                and (member.demo or not Social.Ignored(member.name)) then
+                if known and required then
+                    explicit = explicit or {}
+                    explicit[#explicit + 1] = { member = member, rank = rank }
+                else
+                    local best = not chosen and rank and rank >= required
+                    if best then chosen = true end
+                    if visit(member, id, best, rank, skill) then return true end
+                end
+            end
+        end
+    end
+    if not required then return Offer(people) end
+    local order = Ranked(people, skill)
+    local first = 1
+    while order[first] and order[first].rank < required do first = first + 1 end
+    for i = first, #order do if Offer(order[i]) then return end end
+    if onlyBest then return end
+    if order.unknown and Offer(order.unknown) then return end
+    for i = first - 1, 1, -1 do if Offer(order[i]) then return end end
+    for _, entry in ipairs(explicit or empty) do
+        if visit(entry.member, id, false, entry.rank, skill) then return end
+    end
+end
+
+function exchange.Recommended(data, id)
+    if not ns.RecipeService.requiredRanks[id] then return end
+    local winner
+    EachRequest(data, id, function(member)
+        winner = member
+        return true
+    end, true)
+    return winner
+end
+
+local function AppendRequests(tooltip, data, id)
+    local shown = 0
+    EachRequest(data, id, function(member, _, best, rank, skill)
+        if shown == TOOLTIP_LIMIT then
+            local r, g, b = ns.UI.Color("text")
+            tooltip:AddLine(ns.L.tt_exchange_more, r, g, b, true)
+            return true
+        end
+        if shown == 0 then tooltip:AddLine(ns.L.tt_exchange_wanted, ns.UI.Color("accent")) end
+        local r, g, b = ns.UI.Color(member.online and "tooltipGuild" or "tooltipOffline")
+        local line = (best and ns.UI.RecommendationStar() or ns.UI.exchangeBullet) .. Service.DisplayName(member)
+        if rank then line = line .. " · " .. ns.L["ui_exchange_job_" .. skill] .. " " .. rank end
+        tooltip:AddLine(line, r, g, b, true)
+        shown = shown + 1
+    end)
+end
+
+-- Preview the same lines without requiring an actual copy in the player's bag.
+function exchange.DemoRecipeTooltip(tooltip, id)
+    if demo and demo.stock[id] and demo.stock[id].skill then
+        AppendRequests(tooltip, demo, id)
     end
 end
 
@@ -286,19 +369,7 @@ local function BagTooltip(tooltip)
     local data = demo or exchange.Data()
     if not data or not next(data.posts) then return end
     local id = Service.TradeableBagID(bag, slot)
-    if not id then return end
-    local shown = 0
-    EachRequest(data, id, function(member)
-        if shown == TOOLTIP_LIMIT then
-            local r, g, b = ns.UI.Color("text")
-            tooltip:AddLine(ns.L.tt_exchange_more, r, g, b, true)
-            return true
-        end
-        if shown == 0 then tooltip:AddLine(ns.L.tt_exchange_wanted, ns.UI.Color("accent")) end
-        local r, g, b = ns.UI.Color(member.online and "tooltipGuild" or "tooltipOffline")
-        tooltip:AddLine("- " .. Service.DisplayName(member), r, g, b, true)
-        shown = shown + 1
-    end)
+    if id then AppendRequests(tooltip, data, id) end
 end
 
 -- A click can arrive before the queued refresh after a post or roster change.
@@ -319,7 +390,7 @@ function exchange.MailRows()
     if not data or not next(data.posts) or (ns.demoMode and not demo) then return end
     local stock, sources = Service.MailStock(data.demo)
     local groups, byMember, items = {}, {}, {}
-    local function Add(member, id)
+    local function Add(member, id, best)
         if not items[id] then
             if not data.demo and Service.AccountRestricted(id) then return true end
             local item = Service.Resolve(id)
@@ -331,14 +402,25 @@ function exchange.MailRows()
             group = { member = member, online = member.online, name = member.name }
             byMember[member], groups[#groups + 1] = group, group
         end
+        if best then
+            items[id].recommended = member
+            group.recommended = true
+        end
         group[#group + 1] = items[id]
     end
     for id in pairs(stock) do EachRequest(data, id, Add) end
     if #groups == 0 then return end
-    table.sort(groups, OnlineFirst)
+    table.sort(groups, function(a, b)
+        if a.recommended ~= b.recommended then return a.recommended end
+        return OnlineFirst(a, b)
+    end)
     local rows = { recipients = {} }
     for _, group in ipairs(groups) do
-        table.sort(group, Service.ByName)
+        table.sort(group, function(a, b)
+            local left, right = a.recommended == group.member, b.recommended == group.member
+            if left ~= right then return left end
+            return Service.ByName(a, b)
+        end)
         rows[#rows + 1] = group.member
         for _, item in ipairs(group) do
             rows[#rows + 1] = item
@@ -418,7 +500,10 @@ function exchange:CHAT_MSG_ADDON(_, prefix, text, channel, sender)
         elseif not Service.ProfessionText(value) then return end
         if post.professions ~= value then
             post.professions = value
-            if not demo then ns:Fire("EXCHANGE_CHANGED", "view") end
+            if not demo then
+                if requests then requests.version = requests.version + 1 end
+                ns:Fire("EXCHANGE_CHANGED", "ranks")
+            end
         end
         return
     end
@@ -546,7 +631,7 @@ function exchange:OnEnable()
     self:RegisterEvent("SKILL_LINES_CHANGED", function()
         Sync.SkillsChanged()
         local data = exchange.Data()
-        if not rankTicket and data and exchange.HasPost(data.own) and self:Get("professions") then
+        if not rankTicket and data and exchange.HasPost(data.own) then
             local ticket = {}
             rankTicket = ticket
             self:After(5, function() if rankTicket == ticket then PublishRanks(false) end end)

@@ -537,13 +537,14 @@ without "Where your people are".
   three-column notice board groups items by character. Searching a localized item
   name narrows the active filter and highlights matching items on the board.
   Board items use 18-unit icons and plain names. Game tooltips retain quality
-  colours. A two-unit accent line and a left arrow mark offers matching a
-  saved request. A green line and a right arrow mark requests matching a
-  saved offer. Search adds a magnifier and gives other results a neutral line.
-  The legend mirrors these indicators. A single inset hairline separates the
-  two sections only on mixed cards. Request headings follow the green outgoing
-  arrow, offers the incoming accent arrow. Each section shows three entries
-  initially, prioritising personal matches, then owned requests, with names
+  colours. A two-unit accent line marks offers matching a saved request.
+  A green line marks requests matching a saved offer. Search gives other
+  matches a neutral line. The legend mirrors these indicators. All rows
+  align item icons at the left edge. Only the bag and count
+  appear on the right. A single inset hairline separates the two sections
+  only on mixed cards. Requests use green headings and offers use the
+  accent colour. Each section shows three entries
+  initially, prioritising recommended recipes, then personal matches and owned requests, with names
   sorted within each group. A chevron below the items shows the hidden count
   and toggles the rest per member and side. Search always
   shows every match. A folded request section sums hidden bag and bank stock
@@ -555,8 +556,13 @@ without "Where your people are".
   The player's saved requests and offers use square icons with item or recipe
   tooltips. The editor keeps the full names and removal controls.
   A fixed 38-unit legend with a full-width divider below the scroll area explains the marks on hover.
-  It appears only with cards and includes the magnifier only during a search.
-  Its measurements are reused until the width, font, language or search state changes.
+  It appears only with cards and includes the neutral line only during a search.
+  Its layout follows the width, font, language and visible symbols.
+  Each owned recipe is ranked at most once per board refresh, including
+  bank stock. A matching exact request takes priority over a category on
+  the same card. The star and accent heading appear only on hover. The category
+  tooltip lists up to five recipes the recipient benefits from most and
+  reports any remaining count. Searching never changes the winner.
   Stock alone adds the bag count and qualifies
   for “I can help” without implying an offer.
   The same pass counts each character once per matching filter and builds
@@ -587,14 +593,26 @@ without "Where your people are".
   the account bank. Bag and bank events refresh the visible exchange. No counts
   are saved or sent. Check bank counts with the bank closed in Forever.
 - Bag item tooltips list guildmates who requested the item under “Wanted by:”,
-  up to three names with online members first in green and offline members in grey.
-  Each group is sorted by character name. Local aliases appear in parentheses
+  up to three names with online members in green and offline members in grey.
+  By default online members come first, then character name breaks ties.
+  Local aliases appear in parentheses
   after real character names, just as on the board and in the list.
   A fourth match adds a hint to open the Exchange for the full list.
   Demo mode shows only sample requests, even without a guild. Clearing the
   demo restores live requests on the next hover. The first bag
   hover after a roster or post change indexes requests by item ID. The tooltip
   uses the local index without sending messages. Checked in the mock only.
+- For recipes with a known minimum rank, the lowest sufficient rank comes
+  first, followed by higher ranks, unknown ranks and then insufficient ranks
+  closest to the minimum first. Ties use the default ordering. Confirmed
+  knowledge suppresses category matches. An explicit request for a known
+  recipe remains last. Only the first sufficient candidate without confirmed
+  knowledge gets a recommendation, stored per item in mail. This checks rank
+  alone, not reputation or specialization. Rank buckets are shared across
+  plans in the same request list and rebuilt lazily after a rank update.
+  Bag tooltips align the accent star and padded bullet in equal 12-unit
+  texture boxes. Each visible rank follows the alias and localized profession
+  name. Unknown ranks omit the suffix. Regular items keep the compact list.
 - Exchange keeps duplicate items on the same side and unconfirmed text
   in the input field with an inline explanation. Adding an item on the
   opposite side moves it. Saving an unchanged post skips the outgoing queue.
@@ -621,6 +639,12 @@ without "Where your people are".
   filters and editing work. Demo edits stay in memory and whispers are disabled.
   Hover over Silk Cloth in a bag to see two online names, one offline name
   and the hint for the fourth requester.
+  Both Exchange demos build category totals once from the same fictional
+  bag and bank items in `FellowService.DEMO_STOCK`. Each sample recipe
+  supplies its profession ID so ranking works with a cold item cache.
+  The minimum still comes from the live catalog. Hovering a sample recipe
+  in the mail assistant previews the bag tooltip's requester list without
+  reading a bag slot. Demo rows cannot address a letter or attach an item.
   `/fam exchange demo clear`, disabling Exchange or reloading restores the live view.
   Normal guild sync continues separately while the demo is visible.
 - Click Change. Drop a bag item into either field, focus the field and shift-click,
@@ -648,7 +672,7 @@ without "Where your people are".
   The left 70% groups the two columns of profession suggestions with requests
   above the divider for offers. The right side reuses the board card for a local preview,
   sorted by item name and independent of the board query. It excludes stock,
-  matches and contact actions. Sharing notices follow profession preferences
+  matches and contact actions. Sharing notices follow available primary professions
   and draft recipe requests. The demo shows a local-only notice instead.
   Publish (or Save for existing posts) and Cancel stack at the bottom right.
   The editor and vertical divider fill the available viewport and grow with
@@ -667,7 +691,7 @@ without "Where your people are".
   requests wrap together. Labels follow the addon locale. Only confirmed
   knowledge excludes a category match. Exact item requests always take priority.
   For me consults the current character's spell book once per candidate per
-  render. I can help, the sidebar, outgoing arrows and bag badges consult
+  render. I can help, the sidebar, outgoing markers and bag badges consult
   the requester's fresh mask. Inventory counts are shared by item and filtered
   per requester, including separate bag and bank totals. A category stays
   visible on the unfiltered board even if nothing currently matches.
@@ -718,8 +742,12 @@ as candidates until verified on Forever. Check capabilities at the mailbox.
   Exchange stock totals include the bank and the help filter includes
   offers, so neither represents the contents available to mail.
 - `EachRequest` in `Exchange.lua` shares the reverse lookup with bag
-  tooltips. Mail includes all matches, online first, grouped by character
-  with aliases. An explicit request takes precedence over a known recipe.
+  tooltips. Mail includes all matches grouped by character with aliases.
+  Characters with recommendations come first, then online status and name
+  break ties. Within a group, recommended plans appear first with a star.
+  The star has its own hover target without a mail action. The item retains
+  the regular game tooltip. The same shared item has no star for another recipient. An explicit
+  request takes precedence over a known recipe.
   Quantities describe the same stock across recipients. Both demo modes
   use only the positive item IDs and carried counts in `DEMO_STOCK`.
 - Bag, mail attachment and relevant Exchange changes share an 80 ms
