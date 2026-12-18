@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Famulus · For guilds</title>
+  <meta name="description" content="Introduce Famulus to your WoW Forever guild with a Discord post and a custom guild banner.">
+  <link rel="canonical" href="https://famulus.camp/guilds/">
+  <link rel="icon" href="../assets/logo.svg">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="guilds.css">
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="i-chevron" viewBox="0 0 32 32"><path d="M9 12.5l7 7 7-7"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 32 32"><path d="M16 6v19M8.5 17.5 16 25l7.5-7.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 32 32"><path d="M8.5 22.5v-8a7.5 7.5 0 0 1 15 0v8l2 2.5h-19zM13 25.5a3 3 0 0 0 6 0"/></symbol>
+    <symbol id="i-chest" viewBox="0 0 32 32"><path d="M6 11.5h20V25H6zM6 11.5l3-5h14l3 5M6 17h7.5M18.5 17H26"/><circle cx="16" cy="17" r="2.2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 32 32"><path d="M16 4.5 26 8v7.5L22.5 22 16 27.5 9.5 22 6 15.5V8z"/></symbol>
+  </svg>
+  <nav class="nav is-stuck" data-i18n-attr="aria-label:nav_main" aria-label="Main">
+    <a class="nav__brand" href="../"><img src="../assets/logo.svg" width="30" height="30" alt="">Famulus</a>
+    <div class="nav__end">
+      <div class="pick" id="langs">
+        <button type="button" class="pick__toggle pick__toggle--text" id="langs-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="langs-menu">
+          <span id="langs-current">EN</span>
+          <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </button>
+        <div class="pick__menu" id="langs-menu" role="menu" aria-label="Language" data-i18n-attr="aria-label:nav_lang" hidden>
+          <button type="button" role="menuitemradio" data-lang="de" lang="de"><span class="pick__code" aria-hidden="true">DE</span><span>Deutsch</span></button>
+          <button type="button" role="menuitemradio" data-lang="en" lang="en"><span class="pick__code" aria-hidden="true">EN</span><span>English</span></button>
+          <button type="button" role="menuitemradio" data-lang="es" lang="es"><span class="pick__code" aria-hidden="true">ES</span><span>Español</span></button>
+          <button type="button" role="menuitemradio" data-lang="fr" lang="fr"><span class="pick__code" aria-hidden="true">FR</span><span>Français</span></button>
+          <button type="button" role="menuitemradio" data-lang="it" lang="it"><span class="pick__code" aria-hidden="true">IT</span><span>Italiano</span></button>
+        </div>
+      </div>
+      <a class="btn btn--small btn--primary" href="../#install" data-i18n="nav_download">Download</a>
+    </div>
+  </nav>
+  <header>
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow"><span class="eyebrow__mark"></span>WoW Forever · <span data-i18n="g_nav">For guilds</span></p>
+        <h1 data-i18n="g_title">Bring your guild <em>together.</em></h1>
+        <p class="lead" data-i18n="g_intro">Celebrate level-ups, share supplies and find a group for tonight. Try the demos or introduce Famulus to your guild on Discord.</p>
+        <div class="actions">
+          <a class="btn btn--primary" href="#tools"><span data-i18n="g_start">Create a post or banner</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+      <div class="hero__examples" style="--i:3">
+        <a href="../#feed"><span class="area__tile"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-bell"/></svg></span>
+          <span><small data-i18n="g_feed">Live feed</small><strong data-i18n="g_event">Celebrate Mira reaching level 40</strong></span>
+          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </a>
+        <a href="../#exchange"><span class="area__tile"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chest"/></svg></span>
+          <span><small data-i18n="nav_exchange">Exchange</small><strong data-i18n="hero_request">Mira needs Wool Cloth</strong></span>
+          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </a>
+        <a href="../#readiness"><span class="area__tile"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-shield"/></svg></span>
+          <span><small data-i18n="cf_tab_readiness">Readiness</small><strong data-i18n="hero_plan">Lysa can heal in Uldaman</strong></span>
+          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="tools" tabindex="-1">
+    <div class="actions switch">
+      <button class="btn btn--ghost" aria-controls="post" data-i18n="g_post">Discord post</button>
+      <button class="btn btn--ghost" aria-controls="banner" data-i18n="g_banner">Guild banner</button>
+    </div>
+    <div class="settings">
+      <label><span data-i18n="g_name">Guild name</span><input id="name" maxlength="48" autocomplete="off"></label>
+      <label><span data-i18n="g_output">Post and banner language</span>
+        <select id="language">
+          <option value="de">Deutsch</option><option value="en">English</option><option value="es">Español</option>
+          <option value="fr">Français</option><option value="it">Italiano</option>
+        </select>
+      </label>
+      <p data-i18n="g_local">Your text and logo stay in this browser. You decide what to share.</p>
+    </div>
+    <section class="split" id="post">
+      <div>
+        <h2 data-i18n="g_post">Discord post</h2>
+        <fieldset>
+          <legend data-i18n="g_features">What would you like to introduce?</legend>
+          <label><input type="checkbox" value="g_cheer" checked><span data-i18n="g_feed">Live feed</span></label>
+          <label><input type="checkbox" value="g_help" checked><span data-i18n="nav_exchange">Exchange</span></label>
+          <label><input type="checkbox" value="g_play" checked><span data-i18n="cf_tab_readiness">Readiness</span></label>
+        </fieldset>
+        <label><span data-i18n="g_note">Personal message (optional)</span><textarea rows="3" maxlength="900" id="note"></textarea></label>
+      </div>
+      <div>
+        <label class="eyebrow" for="preview" data-i18n="g_preview">Preview</label>
+        <textarea readonly id="preview" rows="12"></textarea>
+        <button class="btn btn--primary" id="copy" data-i18n="g_copy">Copy for Discord</button>
+        <p id="feedback" role="status"></p>
+      </div>
+    </section>
+    <section class="split" id="banner" hidden>
+      <div>
+        <h2 data-i18n="g_banner">Guild banner</h2>
+        <label><span data-i18n="g_faction">Faction</span>
+          <select id="faction">
+            <option value="" data-i18n="g_none">Hide faction</option>
+            <option value="g_alliance" data-i18n="g_alliance">Alliance</option>
+            <option value="g_horde" data-i18n="g_horde">Horde</option>
+          </select>
+        </label>
+        <div class="art">
+          <label><span data-i18n="g_scene">Background</span>
+            <select id="scene">
+              <option value="uldaman" data-panorama data-i18n="cf_ready_uldaman">Uldaman</option>
+              <option value="stockade" data-panorama data-i18n="cf_ready_stockade">The Stockade</option>
+              <option value="night" data-i18n="world_night">Moonlit night</option>
+              <option value="arcane" data-i18n="world_arcane">Arcane tower</option>
+              <option value="dusk" data-i18n="world_dusk">Sunset</option>
+              <option value="forest" data-i18n="world_forest">World tree</option>
+              <option value="frost" data-i18n="world_frost">Frost peaks</option>
+            </select>
+          </label>
+          <label><span data-i18n="g_color">Accent</span><input id="color" type="color" value="#f2d640"></label>
+        </div>
+        <label><span data-i18n="g_logo">Guild logo (optional)</span> · PNG, JPG, WebP ≤ 5 MB
+          <input type="file" id="logo" accept="image/png,image/jpeg,image/webp">
+        </label>
+        <button id="clear" hidden data-i18n="g_clear">Remove logo</button>
+        <p role="status" id="error"></p>
+      </div>
+      <div>
+        <p class="eyebrow"><span data-i18n="g_preview">Preview</span> · 1200 × 540</p>
+        <canvas id="image" aria-label="Famulus" width="1200" height="540" role="img"></canvas>
+        <button class="btn btn--primary" id="save" disabled data-i18n="g_save">Download PNG</button>
+        <p role="status" id="result"></p>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap actions">
+    <a href="../">Famulus</a>
+    <a href="../legal.html#privacy" data-i18n="ft_privacy">Privacy</a>
+    <a href="../legal.html#rights" data-i18n="ft_rights">Copyright &amp; trademarks</a>
+  </footer>
+  <script src="../i18n/en.js"></script>
+  <script src="../i18n/de.js"></script>
+  <script src="../i18n/es.js"></script>
+  <script src="../i18n/fr.js"></script>
+  <script src="../i18n/it.js"></script>
+  <script src="../pick.js"></script>
+  <script src="../banner.js"></script>
+  <script src="guilds.js"></script>
+</body>
+</html>

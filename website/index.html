@@ -161,6 +161,7 @@
       <a href="#exchange" data-i18n="nav_exchange">Exchange</a>
       <a href="#readiness" data-i18n="cf_tab_readiness">Readiness</a>
       <a href="#campfire" data-i18n="nav_campfire">Campfire</a>
+      <a href="guilds/" data-i18n="g_recommend">Share Famulus</a>
       <a href="#aliases" data-i18n="nav_aliases">Aliases</a>
     </div>
     <div class="nav__end">
@@ -220,6 +221,7 @@
           <li data-i18n="fact_version">v1.1.0</li>
           <li data-i18n="fact_game">WoW Forever 1.60</li>
           <li data-i18n="fact_lang">Addon in five languages</li>
+          <li class="guild-mobile"><a href="guilds/" data-i18n="g_recommend">Share Famulus</a></li>
           <li data-i18n="fact_free">Free download</li>
         </ul>
       </div>
@@ -643,6 +645,29 @@
       </div>
     </section>
 
+    <!-- Guild invitations ------------------------------------------------>
+    <section class="section guild-invite" id="recommend">
+      <div class="wrap">
+        <header class="section__head">
+          <p class="eyebrow reveal"><span class="eyebrow__mark"></span><span data-i18n="g_recommend">Share Famulus</span></p>
+          <h2 class="reveal" style="--i:1" data-i18n="g_invite_title">There’s room for your guild by the fire.</h2>
+          <p class="lead reveal" style="--i:2" data-i18n="g_invite_desc">Already playing with Famulus? Show your guild what you can do together. Write a Discord post or design a banner with your guild’s name and logo.</p>
+          <a class="btn btn--primary" href="guilds/" data-i18n="g_start">Create a post or banner</a>
+        </header>
+        <div class="guild-samples">
+          <div class="guild-samples__stack" aria-hidden="true">
+            <canvas width="1200" height="540"></canvas>
+            <canvas width="1200" height="540"></canvas>
+            <canvas width="1200" height="540"></canvas>
+          </div>
+          <div class="guild-samples__controls">
+            <span></span>
+            <button type="button" class="btn btn--small btn--ghost"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Help: the questions players ask most, and links to support for
          everything else. The campfire of the foot stands behind it. -------->
     <section class="section section--last" id="help">
@@ -795,6 +820,7 @@
               <li><a href="#campfire" data-i18n="nav_campfire">Campfire</a></li>
               <li><a href="#aliases" data-i18n="nav_aliases">Aliases</a></li>
               <li><a href="#shots" data-i18n="ft_shots">Screenshots</a></li>
+              <li><a href="guilds/" data-i18n="g_recommend">Share Famulus</a></li>
               <li><a href="#help" data-i18n="ft_help">Help &amp; FAQ</a></li>
             </ul>
           </div>
@@ -831,6 +857,7 @@
   <script src="i18n/it.js"></script>
   <script src="scene.js"></script>
   <script src="pick.js"></script>
+  <script src="banner.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

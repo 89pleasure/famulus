@@ -32,7 +32,7 @@
     if (missing.length) console.warn(`[famulus] ${code} lacks: ${missing.join(', ')}`);
   }
 
-  const pageLinks = $$('a[href^="index.html"]');
+  const pageLinks = $$('a[href^="index.html"], a[href="guilds/"]');
   function setLanguage(next, remember) {
     const lang = I18N[next] ? next : 'en';
     const t = key => (I18N[lang][key] != null ? I18N[lang][key] : I18N.en[key]);

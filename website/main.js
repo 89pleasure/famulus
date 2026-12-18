@@ -119,7 +119,7 @@
     return text.replace(/%[sd]/g, () => values[index++]);
   }
 
-  const pageLinks = $$('a[href^="legal.html"]');
+  const pageLinks = $$('a[href^="legal.html"], a[href="guilds/"]');
   function setLanguage(next, remember) {
     lang = I18N[next] ? next : 'en';
     root.lang = lang;
@@ -3160,6 +3160,7 @@
   function switchWorld(next) {
     if (next === world) return;
     world = next;
+    resetSamples();
     markWorld();
     const swap = () => {
       drawHero(world);
@@ -3180,6 +3181,64 @@
     switchWorld(chosenWorld || byChance(world));
     markWorld();
   });
+  // Paint examples with the editor's renderer only while the section is visible.
+  const samples = $('.guild-samples');
+  const [back, lower, upper] = $$('canvas', samples);
+  const control = $('button', samples);
+  const caption = $('.guild-samples__controls span', samples);
+  const emblem = $('.nav__brand img');
+  let sampleVisible = false, samplePaused = false, sampleTimer, sampleRevision = 0;
+  let sampleIndex = worldKeys.indexOf(world);
+
+  async function paintSample() {
+    clearTimeout(sampleTimer);
+    const revision = ++sampleRevision;
+    const running = !motion.matches && !samplePaused;
+    control.replaceChildren(icon(samplePaused ? 'play' : 'pause'));
+    describe(control, t(samplePaused ? 'g_resume' : 'g_pause'));
+    if (!sampleVisible || document.hidden) return;
+    const key = worldKeys[sampleIndex];
+    const background = new Image();
+    background.src = 'guilds/' + key + '.webp';
+    try {
+      await Promise.all([background.decode(), emblem.decode(), document.fonts.load('600 44px Commissioner')]);
+    } catch {
+      return;
+    }
+    if (revision !== sampleRevision) return;
+    const options = {
+      background, emblem, world: true, accent: '#f2d640', name: t('g_sample'),
+      label: 'WoW Forever', tag: t('g_tag'), motto: t('g_motto'),
+    };
+    const showUpper = samples.classList.contains('is-ready') && !upper.classList.contains('is-active');
+    window.FamulusBanner(showUpper ? upper : lower, options);
+    upper.classList.toggle('is-active', showUpper);
+    if (!samples.classList.contains('is-ready') || key === world) {
+      window.FamulusBanner(back, { ...options, accent: '#8de8d1' });
+    }
+    caption.textContent = t('world_' + key);
+    samples.classList.add('is-ready');
+    if (running) sampleTimer = setTimeout(() => {
+      sampleIndex = (sampleIndex + 1) % worldKeys.length;
+      paintSample();
+    }, 7500);
+  }
+  function resetSamples() {
+    sampleIndex = worldKeys.indexOf(world);
+    paintSample();
+  }
+  control.onclick = () => {
+    samplePaused = !samplePaused;
+    paintSample();
+  };
+  new IntersectionObserver(([entry]) => {
+    sampleVisible = entry.isIntersecting;
+    resetSamples();
+  }, { threshold: 0.2 }).observe(samples);
+  motion.addEventListener('change', resetSamples);
+  document.addEventListener('visibilitychange', paintSample);
+  renderers.push(paintSample);
+
   renderers.push(markWorld);
   markWorld();
   onScroll();
