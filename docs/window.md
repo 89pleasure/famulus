@@ -83,7 +83,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   `UI/Window/Areas/<Area>.lua`): it returns the page's views and its own Settings tab.
   The first page on opening is the first in the sidebar,
   so since 2026-11-24 the chronicle (before that the aliases).
-- **Settings (2026-12-15):** the sidebar Settings page contains General, Appearance
+- **Settings (2026-12-15):** the sidebar Settings page contains General, Widget, Appearance
   and Language & time. Each main area ends with its own Settings tab. Clicking
   the area in the sidebar returns to the last content tab. The settings list
   remembers its chosen entry separately for each area. The layout reserves
@@ -534,8 +534,8 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   detail"):** Trigger: the owner found the settings a plain list and wanted them clearer, with
   room for pictures of what an option does later. The owner's own idea was a narrow list with a
   fixed panel that follows the mouse (variant A, the assistant's recommendation); also rejected:
-  C (tiles, options in a drawer) and D (a list that unfolds, explanations as tooltips). Every tab
-  with settings (`tab.split`: each local Settings tab and all three global tabs) shows, instead of cards of rows (`Render` → `RenderSplit`):
+  C (tiles, options in a drawer) and D (a list that unfolds, explanations as tooltips). Settings tabs use
+  `RenderSplit`. Widget uses a single full-width detail pane. The other tabs show
   - **On the left the entries** (`LIST_W` 296 px, scrolls on its own): one per item that is no
     option of another (features, master switches, the addon's own options, tidying up), at least
     56 units tall. Titles wrap and summaries have room for two lines. Selectors,
@@ -560,14 +560,7 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
     `UI.Pill`), the whole text, then its options: plain ones as rows with their help text
     below "Options", or, for options that name a `heading` (since 2026-11-29, the
     owner's choice over sub-entries in the list on the left: no fourth level), one list per
-    heading (`o_<feature>_<heading>`, in the order the options come; `NewOptionsBox`; so far the
-    live feed's "Display" and "Whose events"); the options of a group (`option.group`) as chips (`UI.Chip`,
-    three per line, an icon in front, `option.icon`, lit while on) below the group's heading
-    (`o_<feature>_<group>`) with "8 of 9 on"; pointing at a chip explains it in the line below
-    them (`o_<feature>_<group>_desc` while nothing is pointed at). So far only the live feed's
-    kinds of events form a group ("kinds"; the kinds' own drawings, `ICONS` in `LiveFeed.lua`:
-    skull, swords, star, chest and so on, flag for level-ups and horseshoe for abilities, so that
-    they differ; reactions show `cheer`).
+    heading (`o_<feature>_<heading>`, in option order; `NewOptionsBox`). Grouped event types use chips with a preview on hover.
   - **Options of a switched-off feature** stay in full but greyed out, with "Switch on "…" to
     change its options." The folding of option rows (`compact`), their dot and recessed ground,
     `FeatureBlocks` and the accent mark on feature cards are gone.
@@ -862,3 +855,48 @@ layout, colours and font are the assistant's decisions and not yet confirmed.
   tab description say what the player finds there, no technical notes. Options of a feature
   (`child`) sat indented below it and folded while the feature was off; since 2026-11-25 they
   belong to its entry in a settings tab (see "Settings tabs"); the search shows them in full.
+
+## Famulus widget
+
+Since 2026-12-18, Settings › Widget follows General. The four entries are Famulus Widget
+(master switch, controls, instance pause and sound), Display (mode, duration, retention
+and count), Events (sources and bosses) and Event cards (event chips). The right panel
+shows the preview, description and options. Hovering over a chip previews that event
+and explains it below the chips. Leaving restores the two sample cards.
+The settings preview follows the display mode. It reuses the toolbar with sample
+counts, no mouse input and no subscriptions. Bar-only mode hides cards and captions. Widget and General reset independently.
+The overview lists card controls above the options. Each mouse gesture uses a
+non-interactive pill beside its action. Both columns remain searchable.
+Under Events, hover over the celebration switch for a silent level 40 preview
+or the pause exception for level 60. Both use simulated reactions.
+The existing liveFeed options keep their saved values. The general feature has its own switch and no area master.
+The widget is independent of the Chronicle switch. Readiness still needs
+Sharing to receive plans. No change to sharing permissions or saved keys.
+
+- UI/Widget.lua builds the 340 × 30 logo and shortcut bar on the feed anchor.
+  It uses the reaction picker's card surface without a shadow, the feed's
+  grain and standard control feedback. The modern skin reuses the window's top
+  trim without its corners. Artwork sits two units lower to clear the trim,
+  with full-height click targets. Four half-height dividers use one physical pixel and the frameMetal colour
+  at 60% opacity.
+  The bar rests at 80% opacity and becomes opaque on hover. Cards keep their
+  own opacity. Each icon and count stays centered in a fixed cell. Pause and Settings share
+  the final section. Settings sits in the middle when Pause is hidden.
+  Click the logo to toggle the window. Left-drag it to move the bar and cards
+  together, saving the same position as Edit Mode. The gear opens Settings › Widget directly.
+  The three counters
+  use the sidebar's data, icons and filters. Zero stays visible, disabled areas
+  show a dash and the tooltip gives the full count above 99. Increases briefly
+  highlight the count. Exchange updates share one deferred lookup per burst.
+- The default shows the bar and cards. Cards alone preserve the old position.
+  Bar alone silences cards and sounds. Edit Mode and /fam feed move both.
+- Left-click pauses notifications for 30 minutes or resumes early. Right-click
+  offers 15, 30 or 60 minutes, plus the rest of the instance while inside.
+  Only settings can disable the widget. Changing profiles or disabling the widget clears the pause.
+  Automatic instance pause is opt-in. The instance listener runs only when needed.
+  Pausing clears visible and waiting cards and suppresses chimes, including
+  Nearby and news. Counters stay current. No backlog plays on resume.
+  A silent four-second card confirms pause and resume, including automatic
+  changes. It shows the pause duration and never stays as a compact row.
+- Checked against the mock. In game, check queue clearance, hover feedback,
+  dragging at the bottom edge and a dungeon transition with manual resume.

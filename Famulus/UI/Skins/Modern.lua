@@ -13,13 +13,17 @@ local function Card(frame, fill, border)
 end
 
 -- Keep the trim above the sidebar and grain, clear of the mouse and controls.
-local function WindowTrim(frame)
+local function WindowTrim(frame, topOnly)
     local trim = CreateFrame("Frame", nil, frame)
     trim:SetAllPoints(frame)
     trim:EnableMouse(false)
     trim:SetFrameLevel(frame:GetFrameLevel() + 260)
     local pixel = UI.Pixel(frame)
     local function Rim(inset, top, bottom)
+        local upper = UI.Line(trim, top)
+        upper:SetPoint("TOPLEFT", inset, -inset)
+        upper:SetPoint("TOPRIGHT", -inset, -inset)
+        if topOnly then return end
         for _, right in ipairs({ false, true }) do
             local side = right and "RIGHT" or "LEFT"
             local x = right and -inset or inset
@@ -29,9 +33,6 @@ local function WindowTrim(frame)
             edge:SetPoint("BOTTOM" .. side, x, inset + pixel)
             UI.Shade(edge, "VERTICAL", top, bottom)
         end
-        local upper = UI.Line(trim, top)
-        upper:SetPoint("TOPLEFT", inset, -inset)
-        upper:SetPoint("TOPRIGHT", -inset, -inset)
         local lower = UI.Line(trim, bottom)
         lower:SetPoint("BOTTOMLEFT", inset, inset)
         lower:SetPoint("BOTTOMRIGHT", -inset, inset)
@@ -40,6 +41,7 @@ local function WindowTrim(frame)
     Rim(pixel, "frameLight", "frameMetal")
     Rim(2 * pixel, "frameShade", "windowBorder")
     Rim(3 * pixel, "frameMetal", "frameShade")
+    if topOnly then return trim end
     for _, point in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
         local u = point:find("RIGHT") and 1 or 0
         local v = point:find("BOTTOM") and 1 or 0
@@ -118,11 +120,16 @@ UI.skins.modern = {
                 return look
             end
             local look = Card(frame, "card", opts.border or "cardBorder")
-            local pixel = UI.Pixel(frame)
-            look.sheen = UI.Line(frame, "sheenSoft")
-            look.sheen:SetPoint("TOPLEFT", pixel, -pixel)
-            look.sheen:SetPoint("TOPRIGHT", -pixel, -pixel)
-            look.parts[3] = look.sheen
+            if opts.topTrim then
+                look.trim = WindowTrim(frame, true)
+                look.parts[3] = look.trim
+            else
+                local pixel = UI.Pixel(frame)
+                look.sheen = UI.Line(frame, "sheenSoft")
+                look.sheen:SetPoint("TOPLEFT", pixel, -pixel)
+                look.sheen:SetPoint("TOPRIGHT", -pixel, -pixel)
+                look.parts[3] = look.sheen
+            end
             look.rest = opts.border or "cardBorder"
             return look
         end,
@@ -131,6 +138,7 @@ UI.skins.modern = {
             look.border:SetShown(shown)
             look.fill:SetShown(shown)
             if look.sheen then look.sheen:SetShown(shown) end
+            if look.trim then look.trim:SetShown(shown) end
             look.border:SetColor(state == "chosen" and (look.active or "cardActive") or look.rest)
         end,
     },

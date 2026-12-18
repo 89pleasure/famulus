@@ -910,9 +910,9 @@ picture-book look are built and checked against the mock only.
 - **Rejected:** reading other players' statistics via the game's achievement comparison, as
   Guildy does. That only works for the targeted unit within sight and has led to disconnects
   with Guildy.
-- **Live feed (`liveFeed`, the owner's request, 2026-11-19):** What the chronicle is recording
+- **Live feed** (now part of the [Famulus widget](window.md#famulus-widget), `liveFeed`, originally requested on 2026-11-19). What the chronicle is recording
   right now appears as a card in the HUD, stays for a while and fades out
-  (`Modules/Chronicle/LiveFeed.lua`, display `UI/Feed.lua`). Tried out in game by the owner
+  (`Modules/General/LiveFeed.lua`, display `UI/Feed.lua`). Tried out in game by the owner
   (2026-11-19, "works perfectly", following the instructions: sample card, moving
   with `/fam feed`, Edit Mode, settings); which real events were triggered in the process is
   not recorded.
@@ -979,18 +979,27 @@ picture-book look are built and checked against the mock only.
     - The game only finds a file that was in the addon folder at login or the last `/reload`.
     Checked against the mock only, not yet heard in game.
   - The card uses the book's pictures (`UI.BookPictures`, `UI.FeedStory`): icon, number
-    or item icon. At most three cards one below the other, the newest on top. The cards do not
-    catch the mouse, so clicks go through to the world; only the reaction button does (see
-    "Reacting from the live feed"). While the mouse is on it the card stays past its time, a
-    card already fading (or resting, see below) comes back, and once the mouse has left it goes
-    1.5 seconds later (`LINGER`). After a reaction the card goes anyway (see there), unless the
+    or item icon. At most three cards one below the other, the newest on top. Live cards track
+    mouse motion across the entire band. Right-click a card to dismiss it.
+    Shift-right-click clears all visible and queued cards. Both actions leave
+    recorded events intact. Action buttons keep their own click behaviour,
+    including right-click for the reaction picker. Once compact, a card accepts left clicks to toggle
+    its full layout in place. Cards below it slide to make room. Multiple cards
+    can stay expanded independently. Toggling preserves timers, queue order and
+    action state. Reusing the frame resets the choice. The shared
+    overflow tooltip shows only visible labels the client reports as truncated. Hovering a
+    card restores its brightness and holds it past expiry, even without buttons.
+    New arrivals wait in the queue until the pointer leaves the card and its
+    reaction picker. Expired cards start fading or resting after another 1.5 seconds
+    (LINGER). Previews ignore the pointer. Checked in the mock only.
+    After a reaction the card goes anyway (see there), unless the
     cards are kept.
   - **Sliding in, waiting its turn, keeping the last three (since 2026-11-27, variant B
     "Groß, dann Zeile" on the page "Live-Feed: die letzten drei", claude.ai artifact
     `NG2VrKDsUdstcMhxs4orDQ`):** checked against the mock only, not yet seen in game.
-    - **Only the newest card is large.** A new card comes in at the top from a little above
+    - **Only the newest card starts large.** A new card comes in at the top from a little above
       (`ENTER_FROM`); the one before it shrinks to a slim row (`card.slim`, 34 px: a 24 px crest,
-      then whose it is, a dot, what happened, on one line; no line below, no glowing dot, no
+      then whose it is, a dot and what happened on one line in 11 px caption text; no line below, no glowing dot, no
       bundle badge; the reaction button 24 px), the others glide down (`SLIDE`, `UI.Tween` with
       keys of their own per card, `card.slide` and `card.resize` for the band's size), and a
       fourth sinks a little and fades at the bottom (`Drop`). Before, the fourth vanished at
@@ -1000,7 +1009,8 @@ picture-book look are built and checked against the mock only.
     - **Every card is seen:** the newest stays on top for a moment before the next comes
       (`STEP` 1.2 s; with three waiting 0.9), so each is on screen for at least
       three of them. What comes sooner waits (`Feed.Waiting()`) as a stack behind the top
-      card: up to two edges looking out above it and an accent badge "+4" at its top right
+      card: up to two edges above it and a softly tinted count inside the top right
+      corner. A held slim row reserves space for the count before its actions
       (`Deck`, `PaintDeck`; they hang on the top card and move with it). Before, ten cards in
       one second showed only the last three; the other seven flashed by. A timer runs only
       while something waits (`Pump`; a sooner one takes over when more join, the older one
@@ -1017,8 +1027,7 @@ picture-book look are built and checked against the mock only.
       line gone), never the card: a translucent band takes on the colour of what lies behind
       it. The first version faded the whole card to 0.72, and the owner found it took on too
       much of the accent (most likely the Edit Mode mark's, which the kept cards lie on).
-      Pointing at
-      the button of a resting card brings it up while the mouse is there. After a reaction the
+      Pointing anywhere on a resting card restores its brightness. After a reaction the
       card stays with its button lit. Switched off, the resting cards fade at once
       (`Feed.SetKeep`, set by `LiveFeed.lua` on enabling and in `OnOptionChanged`). The cards of
       "Who is nearby" stay too while the option is on, as they are cards of the same feed;
@@ -1064,10 +1073,13 @@ picture-book look are built and checked against the mock only.
     of the book: a head row with a glowing dot in the accent and whose it is, small (11 px
     semibold, `textDim`; `story.chip`, as in the book); the dot is the one on the book's line
     (6 px, `UI.GlowDot`), in place of the class icon of the first version, which
-    at 14 px was only a speck of colour in game (the owner's idea, 2026-11-27); the event without name and place (14 px
-    medium); below it the place first, then what else the line says (12 px, `textMuted`). With
-    all three rows the band is 76 px tall, else 64; it is 230 to 340 px wide and cuts off what is
-    longer. `UI.FeedStory` in `UI/ChronicleEntries.lua` reads an entry that way (`Placeless`, as the book).
+    at 14 px was only a speck of colour in game (the owner's idea, 2026-11-27); the event without name and place (12 px
+    medium); below it the place first, then what else the line says (11 px, `textMuted`). With
+    three single-line rows the band is 68 UI units tall, with a minimum height of 60.
+    A long title can wrap once, otherwise the detail can use that extra line.
+    Four rows take up to 84 units. Compact cards stay on one line. The 42-unit crest
+    and 28-unit buttons with 16-unit icons leave more space for text within the
+    fixed width of 340. Longer text is clipped. Checked against the mock only. `UI.FeedStory` in `UI/ChronicleEntries.lua` reads an entry that way (`Placeless`, as the book).
     A friend's reaction: the friend in the head, "Celebrates with you" (`c_reacted_<reaction>`,
     without the name since then), the event below. "Who is nearby": the names in the head,
     "Also in Tanaris" or "Now in Tanaris too"
@@ -1078,9 +1090,10 @@ picture-book look are built and checked against the mock only.
     sentence wrapping onto two lines), E (the name as a tag on the band's top edge). Checked
     against the mock only, not yet seen in game.
   - **Running-out line (since 2026-11-25):** along the card's foot (2 px, 10 px in from its
-    ends, accent gradient) a line shrinks to the left over the duration plus the fade-out, so it
+    ends, accent gradient, 60% opacity on slim rows) a line shrinks to the left over
+    the duration plus the fade-out, so it
     is gone when the card is (`card.bar`, a `Scale` animation of the client; hidden when it ends,
-    stopped when the card goes). A card the mouse holds on its reaction button stays past
+    stopped when the card goes). A card under the pointer stays past
     its line. The picture of the feed in its settings loops it. With it the accent mark at a
     milestone's left is gone; a milestone keeps the accent border (`cardActive`). Checked against
     the mock only, not yet seen in game.
@@ -1091,9 +1104,10 @@ picture-book look are built and checked against the mock only.
     the text, banner remains visible to the left of the crest, and the banner must not be too
     narrow compared with the crest. Rejected: medallion (round, text slides out from under it),
     banner (picture centred above centred text), a crest that only sticks out upwards (B2), and
-    the first crest with a 40 px tall banner without margin on the left. The banner is as wide as
-    its text needs (230 to 460 px, since 2026-11-27 to 340 px, see "Three rows"); the cards stand left-aligned one above the other (the owner's
-    requirement), not centred; milestones (`story.big`) carry an accent border (see
+    the first crest with a 40 px tall banner without margin on the left. Since 2026-12-18, the toolbar and all cards
+    share a fixed width of 340 UI units. Cards have no outer shadow. The gap below the
+    toolbar and between cards is 6 units, also used between cards in previews.
+    Previously the width followed the text. Milestones (`story.big`) carry an accent border (see
     below). The crest was seen in game (the owner then asked for left-aligned cards).
   - **Crest in the banner (the owner's decision, 2026-11-19, after looking in game):** The
     crest no longer sticks out beyond the banner but sits inside it (banner 64 px tall, crest
@@ -1113,9 +1127,23 @@ picture-book look are built and checked against the mock only.
     and the darkening towards the bottom (`dusk`). What "take cues from the options boxes" was
     meant to mean exactly was interpreted this way by the assistant; not yet seen in game by the
     owner.
-  - **The player's own level-up is not shown in the feed** (the owner's decision,
-    2026-11-19): the game shows it large itself. It still stands in the chronicle; the switch
-    "Level-ups" only applies to friends. That stays so, even when `own` is on.
+  - **Level celebrations** (2026-12-18, mock only). The game announces ordinary
+    personal level-ups. With `level` and `celebrate` on, fresh personal and friend
+    milestones at 40 and 60 get an eight-second celebration. Personal milestones
+    are independent of `own`. Existing group filters still apply. The toolbar
+    stays visible, the normal stack suspends its timers and new stories wait.
+    Right-click skips one celebration. A second milestone plays before the
+    normal stack returns. The opt-in `celebratePaused` exception leaves other
+    notifications muted. Bar-only mode never shows real celebrations.
+    The player's counter follows the distinct reactions on the chronicle entry.
+    Friends' cards offer the existing reaction picker when sharing permits it.
+    No new network messages are needed. Both milestones use native WoW
+    SoundKits on SFX and respect the widget sound switch. Neither plays the
+    feed click. Level 40 uses Ardenweald (171878), with silver motes gathering
+    at the horseshoes and rising after the swell. Level 60 uses Bastion
+    (171877), with a gold wave, rotating rays, a shower and a name highlight.
+    UI/Celebration.lua measures the accents from playback (+0.54 s and
+    +0.48 s respectively). Skipping stops the active sound handle.
   - **Open (2026-11-19):** On reaching level 20 the owner did not see a card
     ("I think"). The entry was correctly in the saved data, the feed was on,
     duration 4 seconds, position right of centre. Whether the card did not come or was overlooked

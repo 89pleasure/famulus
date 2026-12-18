@@ -52,14 +52,16 @@ local function AddPage(page)
     pageOrder[#pageOrder + 1] = page.id
 end
 
+O.counts = {
+    chronicle = ns.ChronicleService.UnreadCount,
+    readiness = O.ReadinessCount,
+    exchange = ns.ExchangeService.HelpCount,
+    aliases = ns.AliasService.Count,
+}
+
 local function BuildPages()
-    -- What an area's card in the sidebar counts.
-    local counts = {
-        chronicle = ns.ChronicleService.UnreadCount,
-        readiness = O.ReadinessCount,
-        exchange = ns.ExchangeService.HelpCount,
-        aliases = ns.AliasService.Count,
-    }
+    local shortcuts = {}
+    for _, spec in ipairs(O.shortcuts) do shortcuts[spec.id] = spec end
     for _, area in ipairs(ns.areas) do
         local views, settings = layouts[area.id]()
         views[#views + 1] = settings
@@ -67,8 +69,8 @@ local function BuildPages()
             id = area.id,
             area = area,
             icon = AREA_ICONS[area.id] or "sparkle",
-            count = counts[area.id],
-            shortcut = area.id == "chronicle" or area.id == "readiness" or area.id == "exchange",
+            count = O.counts[area.id],
+            shortcut = shortcuts[area.id],
             title = function()
                 return L["area_" .. area.id]
             end,
@@ -793,7 +795,7 @@ function SelectPage(id, action)
         window.search.edit:SetText("")
         window.search.edit:ClearFocus()
     end
-    if not searching then Render() end
+    if not searching and window:IsShown() then Render() end
 end
 
 -- The other files of the window call these once it is built.
@@ -1224,6 +1226,21 @@ local function Build()
         window.search:FlushSearch()
         window.search.edit:ClearFocus()
     end)
+end
+
+function O.OpenShortcut(id, action)
+    if not window then Build() end
+    welcoming, newsShown = false, false
+    selectedTabs[id] = id == "general" and action or id == "chronicle" and "friends" or id
+    SelectPage(id, action)
+    if window:IsShown() then
+        PlayEmbers()
+    else
+        -- OnShow renders the requested tab directly, without marking the previous one read.
+        holdWelcome = true
+        window:Show()
+        holdWelcome = false
+    end
 end
 
 function ns:ToggleOptions()

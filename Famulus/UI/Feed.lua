@@ -45,8 +45,9 @@
 -- rest: their content fainter, their band as it is; with a linger they fade
 -- out that much later.
 --
--- Only the button to react catches the mouse; the rest of a card lets clicks
--- through to the world. While the mouse is on it the card stays, and goes a
+-- Left-click an older or resting row to read it at full size in place.
+-- Right-click dismisses a card, Shift-right-click clears the queue as well.
+-- While the mouse is on a card it stays, and goes a
 -- moment after the mouse has left. A reaction closes the card shortly after,
 -- unless the last three stay; it is taken back in the chronicle, not here.
 -- The place is saved account-wide in FamulusDB.feed, like the window's.
@@ -67,6 +68,7 @@ local QUIET = 2 -- seconds; cards within this of the last sound bring none
 local sounded
 
 function Feed.Chime()
+    if Feed.blocked or Feed.celebrating then return end
     if not PlaySoundFile then
         return
     end
@@ -79,22 +81,22 @@ function Feed.Chime()
 end
 
 -- A card is a crest on a band: the picture stands inside the band, a little
--- in from its left end. Beside it up to three rows, as a card of the book
--- orders them: whose it is, what happened, where. The band is as wide as its
--- text needs, and a little taller when it holds all three rows.
-local WIDTH, HEIGHT = 320, 64 -- the band; WIDTH is that of the mark for moving
-local TALL = 76 -- the band with three rows
-local CREST = 48
+-- in from its left end. Beside it up to four rows, as a card of the book
+-- orders them: whose it is, what happened, where. The toolbar, mover and
+-- bands share one width. Only the height changes as cards become rows.
+local WIDTH, HEIGHT = 340, 60
+local TALL = 68 -- the band with three rows
+local CREST = UI.iconSize.boardCrest
 local CREST_LEFT = 14 -- band visible left of the crest
 local TEXT_LEFT = CREST_LEFT + CREST + 14
 local PAIR, PAIR_GAP = 40, 4 -- two people's crests side by side
 local TEXT_RIGHT = 22
-local MIN_WIDTH, MAX_WIDTH = 230, 340
-local HEAD_ROW, TITLE_ROW, DETAIL_ROW, ROW_GAP = 14, 17, 15, 3 -- the rows' heights
+local HEAD_ROW, TITLE_ROW, DETAIL_ROW, ROW_GAP = 14, 16, 14, 2 -- the rows' heights
 local HEAD_DOT, HEAD_DOT_GAP = 6, 7 -- the glowing dot before the name
 local GROUND_INSET = 3 -- keeps grain and dusk off the card's hairline
 local GRAIN_TEXELS = 128 -- size of grain.tga, as in UI.Grain
-local GAP = 10 -- between two bands
+local GAP = 6
+Feed.GAP = GAP -- also used by the settings preview
 local BAR_INSET = 10 -- the running-out line's distance from the band's ends
 local BADGE = 16 -- a bundle's number in the crest's corner, as in the book
 local MAX_CARDS = 3
@@ -116,26 +118,31 @@ local SLIM_CREST, SLIM_LEFT = 24, 6
 local SLIM_TEXT = SLIM_LEFT + SLIM_CREST + 9
 local SLIM_REACT, SLIM_REACT_ICON, SLIM_REACT_RIGHT = 24, 14, 5
 local SLIM_RIGHT = 14 -- from the text to the row's end, without a button
-local SLIM_GAP = 6 -- below a row
-local SLIM_MIN = 200
 local SEP_GAP = 5 -- around the dot between whose it is and what happened
 -- The last three, kept: past its time a card rests as a row, its content
 -- fainter and its line gone. The band stays opaque, so nothing behind it
 -- shows through.
 local REST = 0.6
+local TOOLBAR_HEIGHT = 30
+
+function Feed.CreateToolbar(parent, preview)
+    return UI.FamulusWidget(parent, WIDTH, TOOLBAR_HEIGHT, preview)
+end
+
+local TOOLBAR_SPACE = TOOLBAR_HEIGHT + GAP
 local MARK_HEAD = 34 -- the mark's label above the room for the kept cards
 -- What waits: the edges of cards stacked behind the top one, and their number.
 local DECK = 2
-local DECK_INSET, DECK_STEP, DECK_EDGE = 8, 5, 24
-local COUNT_W, COUNT_H, COUNT_RIGHT = 26, 18, 18
+local DECK_INSET, DECK_STEP, DECK_EDGE = 8, 2, 24
+local COUNT_W, COUNT_H = 22, 14
 -- The button to react, at the band's right end, in the middle.
-local REACT = 32
-local REACT_ICON = 18
+local REACT = UI.controlHeight
+local REACT_ICON = UI.iconSize.action
 local REACT_RIGHT = 16 -- from the band's right end
 local REACT_GAP = 12 -- between the text and the button
 local ACTION_GAP = 4 -- between the buttons of a card
 local ACTIONS = 2 -- buttons of the action slot
-local LINGER = 1.5 -- seconds a card stays once the mouse has left its button
+local LINGER = 1.5 -- seconds a card stays once the mouse has left
 local CLOSE = 1 -- seconds a card stays after a reaction, to see it lit
 
 local anchor
@@ -147,7 +154,7 @@ local lingerTurn = 0 -- a change of the option voids the timers of resting rows
 local lastEntry -- GetTime() when the newest card came
 local pumpAt, pumpTurn = nil, 0 -- when the next waiting card comes; its timer's turn
 local deck -- the stack behind the top card (Deck)
-local FadeOut, Due, Rest, Arrange -- (below)
+local FadeOut, Due, Rest, Arrange, Release -- (below)
 
 -- How tall the mark is: one card, or while cards are kept its label and the
 -- room they take (the newest large, the others rows).
@@ -155,14 +162,15 @@ local function MarkHeight()
     if not keep then
         return HEIGHT
     end
-    return MARK_HEAD + TALL + GAP + (keep - 1) * SLIM + math.max(0, keep - 2) * SLIM_GAP + GAP
+    return MARK_HEAD + TALL + (keep - 1) * (SLIM + GAP) + GAP
 end
 
 -- The anchor is one card tall, but the screen keeps the whole mark: kept
 -- cards hang below it, and the lowest would slip off a feed placed low.
 -- Only the clamped area grows, so a saved place does not move.
-local function Clamp()
-    anchor:SetClampRectInsets(0, 0, 0, HEIGHT - MarkHeight())
+local function Clamp(stackHeight)
+    local extra = Feed.toolbar and not moving and (TOOLBAR_SPACE - (keep and MARK_HEAD or 0)) or 0
+    anchor:SetClampRectInsets(0, 0, 0, HEIGHT - math.max(MarkHeight() + extra, stackHeight or 0))
 end
 
 local function Place()
@@ -197,7 +205,7 @@ end
 -- its mark, or below the mark's label when the mark holds room for the kept.
 local function Top()
     if not moving then
-        return 0
+        return Feed.toolbar and -TOOLBAR_SPACE or 0
     end
     return keep and -MARK_HEAD or -(HEIGHT + GAP)
 end
@@ -250,8 +258,8 @@ local function Deck()
     local count = CreateFrame("Frame", nil, anchor)
     count:SetSize(COUNT_W, COUNT_H)
     count:SetFrameLevel(anchor:GetFrameLevel() + 10)
-    UI.Rect(count, "accent")
-    count.text = UI.Text(count, UI.fontSize.caption, "onAccent", "medium")
+    UI.Rect(count, "accentSoft")
+    count.text = UI.Text(count, UI.fontSize.badge, "accent", "medium")
     count.text:SetPoint("CENTER")
     count.text:SetJustifyH("CENTER")
     count.text:SetJustifyV("MIDDLE")
@@ -263,6 +271,7 @@ end
 
 local function PaintDeck()
     local number, top = #waiting, shown[1]
+    if Feed.celebrating then top = nil end
     if number == 0 and not deck then
         return
     end
@@ -278,27 +287,50 @@ local function PaintDeck()
     end
     local count = deck.count
     count:SetShown(top ~= nil and number > 0)
-    if top and number > 0 then
+    if not top then return end
+    local width
+    if number > 0 then
         count.text:SetText("+" .. number)
-        count:SetWidth(math.max(COUNT_W, math.ceil(TextWidth(count.text) + 14)))
+        width = math.max(COUNT_W, math.ceil(TextWidth(count.text)) + 8)
+        count:SetWidth(width)
+    end
+    if top.queueWidth ~= width then
+        top.queueWidth = width
+        Arrange(top, true)
+    end
+    if width then
         count:ClearAllPoints()
-        count:SetPoint("CENTER", top, "TOPRIGHT", -COUNT_RIGHT, 1)
+        if top.slim then
+            -- A resting row can head the queue while the pointer holds it.
+            count:SetPoint("RIGHT", top, "RIGHT", -top.textRight, 0)
+        else
+            count:SetPoint("TOPRIGHT", top, "TOPRIGHT", -SLIM_REACT_RIGHT, -1)
+        end
     end
 end
 
--- The cards hang below each other, the newest on top and large, the older
--- ones as rows; so does the newest once it rests.
+-- Expanding changes the height in place. Only the cards below it slide.
 local function Layout()
-    local y = Top()
+    local y, expanded = Top(), false
+    if Feed.celebrating then
+        Feed.celebration:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, y)
+        Clamp(Feed.celebration:GetHeight() - y)
+        PaintDeck()
+        return
+    end
     for index, card in ipairs(shown) do
-        local slim = index > 1 or card.resting
-        if card.slim ~= slim then
+        if index > 1 or card.resting then card.canToggle = true end
+        local slim = card.canToggle and not card.expanded
+        expanded = expanded or card.expanded
+        if card.slim ~= slim or (index > 1 and card.queueWidth) then
+            if index > 1 then card.queueWidth = nil end
             card.slim = slim
             Arrange(card, true)
         end
         Slide(card, y)
-        y = y - card.height - (slim and SLIM_GAP or GAP)
+        y = y - card.height - GAP
     end
+    Clamp(expanded and -y - GAP or nil)
     PaintDeck()
 end
 
@@ -316,8 +348,51 @@ local function PaintReaction(button)
     end
 end
 
--- The button to react, without a tooltip: the click and the lit button say
--- enough. While the mouse is on it the card stays, and one that is fading
+-- The card, its buttons and the reaction picker share one hold.
+local Pump
+local function Reading()
+    if Feed.celebrating then return true end
+    for _, card in ipairs(shown) do
+        if card.held then return true end
+    end
+    return false
+end
+
+local function Hold(card)
+    if card.closing or not card.news then return end
+    card.held = true
+    if card.fading then
+        UI.CancelTween(card)
+        card.fading = false
+        card.due = true
+        card:SetAlpha(1)
+    end
+    if card.resting then
+        UI.CancelTween(card.body)
+        card.body:SetAlpha(1)
+    end
+end
+local function Leave(card)
+    if not card.held or card.over or card.react.over or UI.ReactionPicker.IsOpenFor(card.react) then return end
+    for _, button in ipairs(card.actionButtons) do
+        if button.over or UI.ReactionPicker.IsOpenFor(button) then return end
+    end
+    card.held = false
+    Pump()
+    card.leaves = card.leaves + 1
+    if card.resting and not card.fading and keep and not card.expired then
+        Rest(card)
+    elseif (card.due or card.expired) and not card.closing then
+        local turn, leave = card.turn, card.leaves
+        C_Timer.After(LINGER, function()
+            if card.turn == turn and card.leaves == leave and (card.due or card.expired) and not card.held then
+                Due(card)
+            end
+        end)
+    end
+end
+
+-- While the mouse is on the card it stays, and one that is fading
 -- or resting comes back; once the mouse has left, a card whose time is up
 -- goes (or rests) LINGER later. A click reacts with the kind's default;
 -- holding the button or a right-click opens the bar with the kind's set
@@ -333,32 +408,6 @@ local function NewReactButton(card, key)
     button:SetFrameLevel(card:GetFrameLevel() + 3)
     button:EnableMouse(true)
 
-    local function Hold()
-        card.held = true
-        if card.fading and not card.closing then
-            UI.CancelTween(card)
-            card.fading = false
-            card.due = true
-            card:SetAlpha(1)
-        elseif card.resting then
-            UI.CancelTween(card.body)
-            card.body:SetAlpha(1)
-        end
-    end
-    local function Release()
-        card.held = false
-        card.leaves = card.leaves + 1
-        if card.resting and not card.fading and keep and not card.expired then
-            Rest(card)
-        elseif (card.due or card.expired) and not card.closing then
-            local turn, leave = card.turn, card.leaves
-            C_Timer.After(LINGER, function()
-                if card.turn == turn and card.leaves == leave and (card.due or card.expired) and not card.held then
-                    Due(card)
-                end
-            end)
-        end
-    end
     -- Gives the reaction (nil: the kind's default); the card goes a moment later.
     local function Give(choice)
         local reaction = card[key]
@@ -390,7 +439,7 @@ local function NewReactButton(card, key)
 
     button:SetScript("OnEnter", function(self)
         self.over = true
-        Hold()
+        Hold(card)
         -- Once given there is nothing more to click.
         local reaction = card[key]
         if reaction and not reaction.given() then
@@ -409,10 +458,7 @@ local function NewReactButton(card, key)
         UI.HideTip(self)
         self.hover:Fade(false)
         PaintReaction(self)
-        -- While its bar is open the card stays; the bar lets go of it.
-        if not UI.ReactionPicker.IsOpenFor(self) then
-            Release()
-        end
+        Leave(card)
     end)
     UI.ReactionPicker.Attach(button, function()
         local reaction = card[key]
@@ -422,11 +468,9 @@ local function NewReactButton(card, key)
         return {
             choices = reaction.choices,
             pick = Give,
-            onOpen = Hold,
+            onOpen = function() Hold(card) end,
             onClose = function()
-                if not button:IsMouseOver() then
-                    Release()
-                end
+                Leave(card)
             end,
         }
     end)
@@ -442,9 +486,38 @@ local function NewReactButton(card, key)
 end
 
 local function NewCard(parent)
-    local card = CreateFrame("Frame", nil, parent)
+    local live = parent == anchor
+    local card = CreateFrame(live and "Button" or "Frame", nil, parent)
     card:SetSize(WIDTH, HEIGHT)
-    UI.Shadow(card, 22, 6)
+    if live then
+        card:EnableMouse(true)
+        card:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        card:SetScript("OnClick", function(self, mouse)
+            if not self.news or self.closing then return end
+            if mouse == "RightButton" then
+                local shift = IsShiftKeyDown()
+                if not ns.IsSecret(shift) and shift then
+                    Feed.Clear()
+                else
+                    Release(self)
+                end
+                return
+            end
+            if mouse ~= "LeftButton" or not self.canToggle then return end
+            UI.HideTip(self)
+            self.expanded = not self.expanded
+            Layout()
+            if self.over then self:CheckOverflow() end
+        end)
+        card:SetScript("OnEnter", function(self)
+            self.over = true
+            Hold(self)
+        end)
+        card:SetScript("OnLeave", function(self)
+            self.over = false
+            Leave(self)
+        end)
+    end
     -- The band is built like the card of an option in the window, and
     -- carries the window's ground: grain that thins out downwards, and a
     -- little dusk towards the bottom.
@@ -512,19 +585,20 @@ local function NewCard(parent)
     card.head:SetWordWrap(false)
     card.head:SetHeight(HEAD_ROW)
     card.head:SetJustifyV("MIDDLE")
-    card.sep = UI.Text(body, UI.fontSize.metadata, "textMuted")
+    card.sep = UI.Text(body, UI.fontSize.caption, "textMuted")
     card.sep:SetHeight(HEAD_ROW)
     card.sep:SetJustifyV("MIDDLE")
     card.sep:SetText("·")
     card.sep:Hide()
-    card.title = UI.Text(body, UI.fontSize.featuredTitle, "text", "medium")
+    card.title = UI.Text(body, UI.fontSize.cardTitle, "text", "medium")
     card.title:SetWordWrap(false)
     card.title:SetHeight(TITLE_ROW)
     card.title:SetJustifyV("MIDDLE")
-    card.detail = UI.Text(body, UI.fontSize.metadata, "textMuted")
+    card.detail = UI.Text(body, UI.fontSize.caption, "textMuted")
     card.detail:SetWordWrap(false)
     card.detail:SetHeight(DETAIL_ROW)
     card.detail:SetJustifyV("MIDDLE")
+    if live then card.CheckOverflow = UI.OverflowTip(card, card.head, card.title, card.detail) end
     card.react = NewReactButton(card, "reaction")
     card.actionButtons = {}
     for index = 1, ACTIONS do
@@ -533,7 +607,7 @@ local function NewCard(parent)
 
     -- How long it stays: a line along its foot that runs out by the time the
     -- card has faded. The client's animation shrinks it, no Lua per frame.
-    -- A card held by the mouse on its button stays past it.
+    -- A card under the pointer stays past it.
     card.bar = card:CreateTexture(nil, "OVERLAY")
     card.bar:SetHeight(2)
     card.bar:SetPoint("BOTTOMLEFT", BAR_INSET, 2)
@@ -588,19 +662,18 @@ local function FillPeople(card, people)
 end
 
 -- Places the content for the card's form and sizes the band: a large card of
--- up to three rows, or a slim row (card.slim): a small crest, then whose it is
--- and what happened on one line, without the line below. The band is as wide
--- as its text needs; text beyond the widest band is cut off. glide: the band
--- grows or shrinks to its new size instead of jumping.
+-- up to four rows, or a slim row (card.slim): a small crest, then whose it is
+-- and what happened on one line. Long text is clipped within the band.
+-- With glide, the height changes smoothly.
 function Arrange(card, glide)
     local slim = card.slim and true or false
+    card.bar:SetAlpha(slim and 0.60 or 1)
     local people = card.people
     local pair = people ~= nil and #people > 1
     local head, detail = card.hasHead, card.hasDetail
     if card.fontSlim ~= slim then
         card.fontSlim = slim
-        UI.SetFont(card.head, slim and UI.fontSize.metadata or UI.fontSize.caption, "medium")
-        UI.SetFont(card.title, slim and UI.fontSize.cardTitle or UI.fontSize.featuredTitle, "medium")
+        UI.SetFont(card.title, slim and UI.fontSize.caption or UI.fontSize.cardTitle, "medium")
     end
 
     -- The picture: the crest, or on a large card the people's crests.
@@ -613,7 +686,7 @@ function Arrange(card, glide)
     card.icon:SetSize(size * 0.5, size * 0.5)
     card.photo:SetSize(size - 6, size - 6)
     if card.number:IsShown() then
-        UI.SetDisplayFont(card.number, slim and UI.fontSize.metadata or UI.fontSize.feedNumber)
+        UI.SetDisplayFont(card.number, slim and UI.fontSize.caption or UI.fontSize.feedNumber)
     end
     card.badge:SetShown(card.counted and not slim)
     if card.solo then
@@ -662,14 +735,26 @@ function Arrange(card, glide)
     card.head:ClearAllPoints()
     card.title:ClearAllPoints()
     card.detail:ClearAllPoints()
-    local width, height
+    local height
+    local room = WIDTH - textLeft - right
+    -- Spend one extra line on the event first, otherwise on its details.
+    local wrapTitle = not slim and TextWidth(card.title) > room
+    local wrapDetail = not slim and not wrapTitle and detail and TextWidth(card.detail) > room
+    local titleHeight = wrapTitle and 2 * TITLE_ROW or TITLE_ROW
+    local detailHeight = wrapDetail and 2 * DETAIL_ROW or DETAIL_ROW
+    card.title:SetWordWrap(wrapTitle)
+    card.title:SetMaxLines(wrapTitle and 2 or 1)
+    card.title:SetHeight(titleHeight)
+    card.detail:SetWordWrap(wrapDetail)
+    card.detail:SetMaxLines(wrapDetail and 2 or 1)
+    card.detail:SetHeight(detailHeight)
     if slim then
         -- Whose it is takes at most half of the room, what happened the rest.
         height = SLIM
+        card.textRight = right
+        if card.queueWidth then room = room - card.queueWidth - ACTION_GAP end
         local name = head and TextWidth(card.head) or 0
         local between = head and SEP_GAP * 2 + TextWidth(card.sep) or 0
-        width = math.min(MAX_WIDTH, math.max(SLIM_MIN, math.ceil(textLeft + name + between + TextWidth(card.title) + right)))
-        local room = width - textLeft - right
         if head then
             name = math.min(math.ceil(name), math.floor(room / 2))
             card.head:SetPoint("LEFT", card, "LEFT", textLeft, 0)
@@ -680,11 +765,11 @@ function Arrange(card, glide)
         else
             card.title:SetPoint("LEFT", card, "LEFT", textLeft, 0)
         end
-        card.title:SetWidth(room - (head and name + between or 0))
+        card.title:SetWidth(math.max(1, room - (head and name + between or 0)))
     else
-        -- Up to three rows, centred on the band.
-        height = head and detail and TALL or HEIGHT
-        local block = (head and HEAD_ROW + ROW_GAP or 0) + TITLE_ROW + (detail and ROW_GAP + DETAIL_ROW or 0)
+        local block = (head and HEAD_ROW + ROW_GAP or 0) + titleHeight + (detail and ROW_GAP + detailHeight or 0)
+        local padding = TALL - (HEAD_ROW + TITLE_ROW + DETAIL_ROW + 2 * ROW_GAP)
+        height = math.max(HEIGHT, block + padding)
         local y = -math.floor((height - block) / 2)
         local headLeft = textLeft + HEAD_DOT + HEAD_DOT_GAP
         if head then
@@ -694,13 +779,10 @@ function Arrange(card, glide)
             y = y - HEAD_ROW - ROW_GAP
         end
         card.title:SetPoint("TOPLEFT", card, "TOPLEFT", textLeft, y)
-        y = y - TITLE_ROW - ROW_GAP
+        y = y - titleHeight - ROW_GAP
         card.detail:SetPoint("TOPLEFT", card, "TOPLEFT", textLeft, y)
-        local wanted = math.max(head and headLeft - textLeft + TextWidth(card.head) or 0, TextWidth(card.title),
-            detail and TextWidth(card.detail) or 0)
-        width = math.min(MAX_WIDTH, math.max(MIN_WIDTH, math.ceil(textLeft + wanted + right)))
-        local room = width - textLeft - right
-        card.head:SetWidth(room - (headLeft - textLeft))
+        local headRight = card.queueWidth and math.max(right, SLIM_REACT_RIGHT + card.queueWidth + ACTION_GAP) or right
+        card.head:SetWidth(WIDTH - headLeft - headRight)
         card.title:SetWidth(room)
         card.detail:SetWidth(room)
     end
@@ -708,15 +790,15 @@ function Arrange(card, glide)
     card.height = height
     -- The grain keeps one texel per pixel whatever the size.
     local tile = GRAIN_TEXELS * UI.ScreenPixel(card)
-    card.grain:SetTexCoord(0, (width - GROUND_INSET * 2) / tile, 0, (height - GROUND_INSET * 2) / tile)
-    local fromWidth, fromHeight = card:GetWidth(), card:GetHeight()
-    if glide and card:IsShown() and (fromWidth ~= width or fromHeight ~= height) then
+    card.grain:SetTexCoord(0, (WIDTH - GROUND_INSET * 2) / tile, 0, (height - GROUND_INSET * 2) / tile)
+    local fromHeight = card:GetHeight()
+    if glide and card:IsShown() and fromHeight ~= height then
         UI.Tween(card.resize, SLIDE, function(progress)
-            card:SetSize(fromWidth + (width - fromWidth) * progress, fromHeight + (height - fromHeight) * progress)
+            card:SetHeight(fromHeight + (height - fromHeight) * progress)
         end)
     else
         UI.CancelTween(card.resize)
-        card:SetSize(width, height)
+        card:SetHeight(height)
     end
 end
 
@@ -783,7 +865,9 @@ end
 
 -- Takes a card off the screen. inTween: called from the card's own fade,
 -- which must not be cancelled from inside itself.
-local function Release(card, inTween)
+function Release(card, inTween)
+    UI.CancelTween(card.badge)
+    card.badge:SetScale(1)
     for index, each in ipairs(shown) do
         if each == card then
             table.remove(shown, index)
@@ -798,6 +882,7 @@ local function Release(card, inTween)
     UI.CancelTween(card.resize)
     UI.CancelTween(card.body)
     card.body:SetAlpha(1)
+    card.over, card.queueWidth = false, nil
     card.y, card.slideTo, card.news = nil, nil, nil
     card.held, card.due, card.fading, card.closing, card.resting, card.expired = false, false, false, false, false, false
     card.reaction, card.action1, card.action2 = nil, nil, nil
@@ -809,6 +894,7 @@ local function Release(card, inTween)
     card:Hide()
     pool[#pool + 1] = card
     Layout()
+    Pump()
 end
 
 -- The card's time is up: it fades out and is gone.
@@ -835,12 +921,14 @@ end
 
 -- With a linger, a resting row goes that many seconds later; one the mouse is
 -- on goes once it leaves.
-local function Linger(card)
+local function Linger(card, remaining)
     if not linger then
         return
     end
     local turn, gen = card.turn, lingerTurn
-    C_Timer.After(linger, function()
+    local seconds = remaining or linger
+    card.deadline = GetTime() + seconds
+    C_Timer.After(seconds, function()
         if card.turn ~= turn or gen ~= lingerTurn or not card.resting or card.fading then
             return
         end
@@ -854,7 +942,7 @@ end
 -- Its time is up: kept, it rests as a row (until its linger is over); else it goes.
 function Due(card)
     card.due = false
-    if keep and not card.expired then
+    if keep and not card.news.pauseNotice and not card.expired then
         card.resting = true
         card.barGroup:Stop()
         card.bar:Hide()
@@ -896,7 +984,7 @@ end
 -- the time is up it goes or rests. A card that was taken off and used again
 -- must not be touched by the timer of its earlier life; one the mouse is on
 -- waits until it leaves.
-local function Run(card)
+local function Run(card, remaining)
     card.turn = card.turn + 1
     local turn = card.turn
     card.due, card.fading, card.closing, card.resting, card.expired = false, false, false, false, false
@@ -907,9 +995,10 @@ local function Run(card)
     if card.body:GetAlpha() < 1 then
         Rest(card, 1)
     end
-    local seconds = card.seconds
+    local seconds = remaining or card.seconds
+    card.deadline = GetTime() + seconds
     card.barGroup:Stop()
-    card.barRun:SetDuration(seconds + (keep and 0 or FADE_OUT))
+    card.barRun:SetDuration(seconds + (keep and not card.news.pauseNotice and 0 or FADE_OUT))
     card.bar:Show()
     card.barGroup:Play()
     C_Timer.After(seconds, function()
@@ -928,6 +1017,7 @@ end
 -- a fourth is pushed out at the bottom.
 local function Enter(story)
     local card = table.remove(pool) or NewCard(anchor)
+    card.canToggle, card.expanded = false, false
     card.news, card.seconds = story, story.seconds or DEFAULT_SECONDS
     Fill(card, story, false)
     table.insert(shown, 1, card)
@@ -936,7 +1026,7 @@ local function Enter(story)
         Drop(shown[#shown])
     end
     card.slideTo = nil
-    SetY(card, Top() + ENTER_FROM)
+    SetY(card, Top() + (Feed.toolbar and -ENTER_FROM or ENTER_FROM))
     card:SetAlpha(0)
     card:Show()
     Layout()
@@ -953,9 +1043,9 @@ end
 -- The next waiting story comes once the newest card has had its moment; as
 -- more join the stack that moment grows shorter, and a sooner timer takes
 -- over from the one already set (which then does nothing). A timer only
--- while something waits.
-local function Pump()
-    if #waiting == 0 then
+-- while something waits. Leave restarts the queue after the reader moves on.
+function Pump()
+    if #waiting == 0 or Reading() then
         return
     end
     local due = (lastEntry or 0) + Step(#waiting)
@@ -970,6 +1060,7 @@ local function Pump()
             return
         end
         pumpAt = nil
+        if Reading() then return end
         local story = table.remove(waiting, 1)
         if story then
             Enter(story)
@@ -988,11 +1079,16 @@ local function Join(story, now)
             return true
         end
     end
+    if Feed.celebrating then return false end
     for _, card in ipairs(shown) do
         local other = card.news
         if other and other.bundle == story.bundle and other.join and not card.fading and now - other.first < (other.within or BUNDLE) then
             other.join(other, story)
             Fill(card, other)
+            if other.celebrationReplies and card.counted then
+                card.badgeText:SetText(tostring(other.count - 1))
+                UI.PulseCount(card.badge, card.badgeText, other.count)
+            end
             Run(card)
             Layout()
             return true
@@ -1001,8 +1097,116 @@ local function Join(story, now)
     return false
 end
 
+-- Milestones temporarily own the space below the toolbar. Leave the regular
+-- queue intact and invalidate old card timers while the stack is hidden.
+local milestones = {}
+local function FreezeStack()
+    for i = #shown, 1, -1 do
+        local card = shown[i]
+        if card.closing or card.fading or card.news.pauseNotice then
+            Release(card)
+        else
+            if UI.ReactionPicker.IsOpenFor(card.react) then UI.ReactionPicker.Close() end
+            card.remaining = math.max(1, (card.deadline or GetTime()) - GetTime())
+            card.turn = card.turn + 1
+            card.held, card.over, card.due = false, false, false
+            card.barGroup:Stop()
+            UI.HideTip(card)
+            local alpha = card:GetAlpha()
+            UI.Tween(card, 0.3, function(t)
+                card:SetAlpha(alpha * (1 - t))
+                if t == 1 then card:Hide() end
+            end)
+        end
+    end
+end
+
+local function RestoreStack()
+    for _, card in ipairs(shown) do
+        card:Show()
+        if card.resting then
+            UI.Tween(card, FADE_IN, function(t) card:SetAlpha(t) end)
+            Rest(card)
+            Linger(card, card.remaining)
+        else
+            Run(card, card.remaining)
+        end
+        card.remaining = nil
+    end
+    Layout()
+    Pump()
+end
+
+local PlayNext
+local function FinishCelebration()
+    local frame = Feed.celebration
+    if not Feed.celebrating then return end
+    frame:Hide()
+    frame.reaction = nil
+    Feed.celebrating = nil
+    if #milestones > 0 then
+        PlayNext(table.remove(milestones, 1))
+    else
+        RestoreStack()
+    end
+end
+
+function Feed.StopCelebrations()
+    milestones = {}
+    FinishCelebration()
+end
+
+function Feed.RefreshCheers(entry)
+    local story = Feed.celebrating
+    if not story or not entry or entry.who then return end
+    if story.entry == entry then
+        local n = 0
+        if ns.features.liveFeed:Get("reaction") and type(entry.r) == "table" then
+            for _ in pairs(entry.r) do n = n + 1 end
+        end
+        Feed.celebration:SetCount(n)
+        return true
+    end
+    for _, pending in ipairs(milestones) do
+        if pending.entry == entry then return true end
+    end
+end
+
+function PlayNext(story)
+    local frame = Feed.celebration
+    Feed.celebrating = story
+    Layout()
+    C_Timer.After(0.3, function()
+        if Feed.celebrating ~= story then return end
+        frame:Play(story)
+        if story.entry and not story.entry.who then Feed.RefreshCheers(story.entry) end
+    end)
+    C_Timer.After(8, function()
+        if Feed.celebrating == story then FinishCelebration() end
+    end)
+end
+
+function Feed.Celebrate(story)
+    if Feed.celebrating then
+        milestones[#milestones + 1] = story
+        return
+    end
+    if not Feed.celebration then
+        Feed.celebration = UI.Celebration(Anchor(), WIDTH, FinishCelebration)
+    end
+    PlayNext(story)
+    FreezeStack()
+end
+
+-- Status feedback can enter while ordinary stories are blocked.
+function Feed.PauseNotice(title, detail, seconds)
+    Anchor()
+    Enter({ pauseNotice = true, icon = "bell", title = title, detail = detail, seconds = seconds })
+end
+
 -- Returns the card if it comes at once; else nil, and "waiting" or "joined".
 function Feed.Show(story, seconds)
+    if Feed.blocked then return nil, "paused" end
     Anchor()
     story.seconds = seconds or DEFAULT_SECONDS
     local now = GetTime()
@@ -1010,7 +1214,7 @@ function Feed.Show(story, seconds)
         return nil, "joined"
     end
     story.first = now
-    if #waiting == 0 and (#shown == 0 or not lastEntry or now - lastEntry >= STEP) then
+    if #waiting == 0 and not Reading() and (#shown == 0 or not lastEntry or now - lastEntry >= STEP) then
         return Enter(story)
     end
     waiting[#waiting + 1] = story
@@ -1021,7 +1225,7 @@ end
 
 -- A card as the feed draws it, on another frame and never on screen by
 -- itself: the picture of the live feed in its settings (UI/Previews/Chronicle.lua).
--- Feed.Fill(card, story) gives it an event; it is then as wide as its text.
+-- Feed.Fill(card, story) gives it an event and sets the height.
 function Feed.Card(parent)
     return NewCard(parent)
 end
@@ -1039,6 +1243,12 @@ function Feed.Waiting()
 end
 
 function Feed.Clear()
+    if Feed.celebrating then
+        Feed.celebration:Hide()
+        Feed.celebration.reaction = nil
+        Feed.celebrating = nil
+        milestones = {}
+    end
     for index = #waiting, 1, -1 do
         waiting[index] = nil
     end
@@ -1095,7 +1305,44 @@ function Feed.SetKeep(count, seconds)
         Mark()
     end
     if anchor then
-        Clamp()
+        Layout()
+    end
+end
+
+-- Both handles move the same anchor, including any cards already on screen.
+local function DragHandle(handle)
+    local dragging = false
+    local function Stop()
+        if not dragging then return end
+        dragging = false
+        anchor:StopMovingOrSizing()
+        local point, _, relativePoint, x, y = anchor:GetPoint(1)
+        if ns.global and point then
+            ns.global.feed = { point = point, relativePoint = relativePoint, x = x, y = y }
+        end
+    end
+    handle:RegisterForDrag("LeftButton")
+    handle:SetScript("OnDragStart", function(self)
+        dragging = true
+        self.dragged = true
+        UI.HideTip(self)
+        anchor:StartMoving()
+    end)
+    handle:SetScript("OnDragStop", Stop)
+    handle:HookScript("OnHide", Stop)
+end
+
+function Feed.SetToolbar(visible)
+    Feed.toolbar = visible
+    if visible then
+        local parent = Anchor()
+        if not Feed.widget then
+            Feed.widget = Feed.CreateToolbar(parent)
+            DragHandle(Feed.widget.logo)
+        end
+    end
+    if Feed.widget then Feed.widget:SetShown(visible and not moving) end
+    if anchor then
         Layout()
     end
 end
@@ -1113,6 +1360,7 @@ function Feed.SetMoving(on)
     end
     moving = on
     Anchor()
+    if Feed.widget then Feed.widget:SetShown(Feed.toolbar and not moving) end
     if on and not Feed.mover then
         local mover = CreateFrame("Frame", nil, anchor)
         mover:SetPoint("TOPLEFT", anchor, "TOPLEFT")
@@ -1124,17 +1372,7 @@ function Feed.SetMoving(on)
         mover.label:SetJustifyH("CENTER")
         mover.label:SetJustifyV("MIDDLE")
         mover:EnableMouse(true)
-        mover:RegisterForDrag("LeftButton")
-        mover:SetScript("OnDragStart", function()
-            anchor:StartMoving()
-        end)
-        mover:SetScript("OnDragStop", function()
-            anchor:StopMovingOrSizing()
-            local point, _, relativePoint, x, y = anchor:GetPoint(1)
-            if ns.global and point then
-                ns.global.feed = { point = point, relativePoint = relativePoint, x = x, y = y }
-            end
-        end)
+        DragHandle(mover)
         Feed.mover = mover
     end
     if Feed.mover then

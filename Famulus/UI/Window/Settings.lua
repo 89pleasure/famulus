@@ -323,6 +323,48 @@ local function NewChip(detail)
     return chip
 end
 
+-- Align the explanations after the widest mouse gesture in the current locale.
+local function LayoutControls(detail, keys, width, y)
+    local body = detail.scroll.content
+    if not keys then
+        if detail.controls then detail.controls:Hide() end
+        return y
+    end
+    if not detail.controls then
+        local group = CreateFrame("Frame", nil, body)
+        group.title = UI.Text(group, UI.fontSize.section, "listHeading", "semibold")
+        group.title:SetPoint("TOPLEFT")
+        group.rows = {}
+        for index = 1, #keys do
+            group.rows[index] = { key = UI.Pill(group), action = UI.Text(group, UI.fontSize.body, "textDim") }
+        end
+        detail.controls = group
+    end
+    local group = detail.controls
+    group:Show()
+    y = y + GROUP_GAP
+    group:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
+    group.title:SetText(L.ui_widget_controls)
+    local left = 0
+    for index, key in ipairs(keys) do
+        local row = group.rows[index]
+        row.key:Set(L[key], true)
+        left = math.max(left, row.key:GetWidth() + UI.space.card)
+    end
+    local height = math.max(ENTRY_TITLE, group.title:GetStringHeight() + UI.space.action)
+    for index, key in ipairs(keys) do
+        local row = group.rows[index]
+        row.action:SetWidth(width - left)
+        row.action:SetText(L[key .. "_desc"])
+        local h = math.max(row.key:GetHeight(), row.action:GetStringHeight())
+        row.key:SetPoint("LEFT", group, "TOPLEFT", 0, -height - h / 2)
+        row.action:SetPoint("LEFT", group, "TOPLEFT", left, -height - h / 2)
+        height = height + h + TEXT_GAP
+    end
+    group:SetSize(width, height - TEXT_GAP)
+    return y + group:GetHeight()
+end
+
 -- Lays out the right part of a settings tab for one entry: its picture
 -- (if it has one), name and control, whether it is on and its default, its
 -- text, then its options: rows with their help text, a group as chips.
@@ -382,6 +424,7 @@ local function ShowEntry(entry)
     detail.desc:SetText(note or (pending and not loading and L.ui_state_wait) or item.desc())
     UI.Ink(detail.desc, note and "warning" or "textDim")
     y = y + detail.desc:GetStringHeight()
+    y = LayoutControls(detail, item.controls, width, y)
 
     local plain, grouped = {}, {}
     for _, option in ipairs(entry.options) do
@@ -389,14 +432,15 @@ local function ShowEntry(entry)
         list[#list + 1] = option
     end
     -- Options of a switched-off feature stay visible, greyed, with a word why.
-    local off = #entry.options > 0 and item.kind == "toggle" and not item.get()
+    local switch = item.optionSwitch or item
+    local off = #entry.options > 0 and switch.kind == "toggle" and not switch.get()
     detail.off:SetShown(off)
     if off then
         y = y + 16
         detail.off:ClearAllPoints()
         detail.off:SetPoint("TOPLEFT", body, "TOPLEFT", DETAIL_PAD, -y)
         detail.off:SetWidth(width)
-        detail.off:SetText(L.ui_options_off:format(item.label()))
+        detail.off:SetText(L.ui_options_off:format(switch.label()))
         y = y + detail.off:GetStringHeight()
     end
 
@@ -611,6 +655,7 @@ function RenderSplit(page, tab, shown)
     end
     local list = SplitEntries(tab)
     local where = page.id .. ":" .. tab.id
+    if tab.startAtTop and O.listKey ~= where then chosenEntries[where] = nil end
     local chosen = list[1]
     for _, entry in ipairs(list) do
         if entry.item.id == chosenEntries[where] then

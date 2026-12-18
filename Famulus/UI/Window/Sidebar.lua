@@ -10,15 +10,22 @@ local pages, pageOrder, selectedTabs, navButtons, embers = O.pages, O.pageOrder,
 local AreaOn = O.AreaOn
 local TILE, CARD_HEIGHT, CARD_GAP = 26, 48, UI.space.action
 
+-- Shared by the sidebar and the compact widget, in display order.
+O.shortcuts = {
+    { id = "chronicle", icon = "sparkle", label = function(n) return ns.Plural("c_unread", n):format(n) end, note = "c_open_unread", action = "new" },
+    { id = "readiness", icon = "fire", label = function(n) return ns.Plural("ui_ready_count", n):format(n) end, note = "ui_ready_open_tab" },
+    { id = "exchange", icon = "backpack", label = function(n) return ns.Plural("ui_exchange_count_help", n):format(n) end, note = "ui_exchange_help", action = "help" },
+}
+
 -- The icon and count are one shortcut. The rest of the card remembers its tab.
 local function NavShortcut(button, page)
-    local chronicle, exchange = page.id == "chronicle", page.id == "exchange"
+    local spec = page.shortcut
     local badge = CreateFrame("Button", nil, button)
     badge:SetPoint("RIGHT", -8, 0)
     badge:SetHeight(32)
     badge.count = UI.Text(badge, UI.fontSize.metadata, "accent", "medium")
     badge.count:SetPoint("RIGHT", -6, 0)
-    badge.icon = UI.Icon(badge, chronicle and "sparkle" or exchange and "backpack" or "fire", UI.iconSize.action, "accent")
+    badge.icon = UI.Icon(badge, spec.icon, UI.iconSize.action, "accent")
     badge.icon:SetPoint("RIGHT", badge.count, "LEFT", -4, 0)
     local function hideTip(self)
         self.hovered = false
@@ -34,17 +41,16 @@ local function NavShortcut(button, page)
     badge:SetScript("OnHide", hideTip)
     badge:SetScript("OnClick", function(self)
         hideTip(self)
-        if chronicle then selectedTabs.chronicle = "friends" end
-        O.SelectPage(page.id, chronicle and "new" or exchange and "help" or nil)
+        if page.id == "chronicle" then selectedTabs.chronicle = "friends" end
+        O.SelectPage(page.id, spec.action)
     end)
     function badge:Refresh(count)
         self:SetShown(count > 0)
         self.count:SetText(count > 0 and tostring(count) or "")
         self:SetWidth(count > 0 and 32 + math.ceil(UI.TextWidth(self.count)) or 1)
         if count > 0 then
-            self.tip = (chronicle and ns.Plural("c_unread", count) or exchange and ns.Plural("ui_exchange_count_help", count)
-                or ns.Plural("ui_ready_count", count)):format(count)
-            self.note = chronicle and L.c_open_unread or exchange and L.ui_exchange_help or L.ui_ready_open_tab
+            self.tip = spec.label(count)
+            self.note = L[spec.note]
             if self.hovered then
                 UI.ShowTip(self, self.note)
             end

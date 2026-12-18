@@ -230,7 +230,7 @@ ns:On("DATABASE_READY", UI.ApplySkin)
 -- itself covers the middle. spread: how far it reaches beyond the edges.
 -- With an accent token instead of "shadow" it is a glow. Returns a shape, so
 -- it can be shown, hidden and faded.
-function UI.Shadow(frame, spread, drop, token)
+function UI.Shadow(frame, spread, drop, token, noTop)
     -- The corners reach `drop` inside, or a strip under the frame stays bare.
     local size = spread + (drop or 0)
     local pieces = {}
@@ -244,12 +244,14 @@ function UI.Shadow(frame, spread, drop, token)
     end
     local y = -(drop or 0)
 
+    -- With no upper edge, let the side shadows fade in from the top corners.
+    local upper = noTop and 0 or spread + y
     local tl = Piece(0, 0.5, 0, 0.5)
     tl:SetSize(size, size)
-    tl:SetPoint("TOPLEFT", frame, "TOPLEFT", -spread, spread + y)
+    tl:SetPoint("TOPLEFT", frame, "TOPLEFT", -spread, upper)
     local tr = Piece(0.5, 1, 0, 0.5)
     tr:SetSize(size, size)
-    tr:SetPoint("TOPRIGHT", frame, "TOPRIGHT", spread, spread + y)
+    tr:SetPoint("TOPRIGHT", frame, "TOPRIGHT", spread, upper)
     local bl = Piece(0, 0.5, 0.5, 1)
     bl:SetSize(size, size)
     bl:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -spread, -spread + y)
@@ -257,9 +259,11 @@ function UI.Shadow(frame, spread, drop, token)
     br:SetSize(size, size)
     br:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", spread, -spread + y)
 
-    local top = Piece(0.49, 0.51, 0, 0.5)
-    top:SetPoint("TOPLEFT", tl, "TOPRIGHT")
-    top:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT")
+    if not noTop then
+        local top = Piece(0.49, 0.51, 0, 0.5)
+        top:SetPoint("TOPLEFT", tl, "TOPRIGHT")
+        top:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT")
+    end
     local bottom = Piece(0.49, 0.51, 0.5, 1)
     bottom:SetPoint("TOPLEFT", bl, "TOPRIGHT")
     bottom:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT")
@@ -462,9 +466,12 @@ end
 
 local rules = setmetatable({}, { __mode = "k" })
 function UI.RefreshRules()
-    for line, vertical in pairs(rules) do
-        local pixel = UI.Pixel(line:GetParent())
-        if vertical then line:SetWidth(pixel) else line:SetHeight(pixel) end
+    for line, width in pairs(rules) do
+        if width then
+            line:SetWidth(width(line:GetParent()))
+        else
+            line:SetHeight(UI.Pixel(line:GetParent()))
+        end
     end
 end
 
@@ -493,11 +500,11 @@ function UI.FormDivider(frame)
     return line
 end
 
-function UI.VLine(frame, token)
+function UI.VLine(frame, token, width)
     local line = frame:CreateTexture(nil, "BORDER")
     UI.Paint(line, token or "divider")
-    rules[line] = true
-    line:SetWidth(UI.Pixel(frame))
+    rules[line] = width or UI.Pixel
+    line:SetWidth(rules[line](frame))
     return line
 end
 
@@ -849,7 +856,7 @@ end
 -- Check actual font metrics only on hover, including after a locale switch.
 function UI.OverflowTip(owner, ...)
     local labels = { ... }
-    owner:HookScript("OnEnter", function(self)
+    local function Check(self)
         if self.tip or pending == self or (tip and tip.owner == self) then return end
         local title, note
         for _, label in ipairs(labels) do
@@ -864,9 +871,11 @@ function UI.OverflowTip(owner, ...)
             end
         end
         if title then ShowTip(self, note, title, true) end
-    end)
+    end
+    owner:HookScript("OnEnter", Check)
     owner:HookScript("OnLeave", HideHelp)
     owner:HookScript("OnHide", HideHelp)
+    return Check -- Recheck after an in-place layout change under the pointer.
 end
 
 ---------------------------------------------------------------------------

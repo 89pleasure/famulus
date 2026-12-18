@@ -660,7 +660,7 @@ local function Take(kind, when, fields, who, via, key)
         return
     end
     -- Fresh news appears on screen through the live feed, which listens
-    -- to the chronicle (Modules/Chronicle/LiveFeed.lua).
+    -- to the chronicle (Modules/General/LiveFeed.lua).
     local added = Chronicle.Add(kind, entry)
     if added == false then
         Trace("entry not taken: known already, or its time is ahead of this clock")
