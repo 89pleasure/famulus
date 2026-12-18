@@ -105,7 +105,7 @@ local function ItemButton(parent, compact, qualityColor)
         elseif GameTooltip and GameTooltip.SetItemByID then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetItemByID(self.id)
-            if self.demoMail then exchange.DemoRecipeTooltip(GameTooltip, self.id) end
+            if self.demoMail then exchange.DemoItemTooltip(GameTooltip, self.id) end
             if self.recommendation then
                 local r, g, b = UI.Color("accent")
                 GameTooltip:AddLine(UI.RecommendationStar() .. L.ui_exchange_legend_recommended_desc, r, g, b, true)

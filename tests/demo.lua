@@ -76,7 +76,56 @@ return function(check)
         "demo uses a fictional character and professions")
     check(ready.CountOthers() == 5 and ready.Own() and ready.Own().dungeon == 34, "sample plan has a match")
     local data, people = exchange.View()
-    local winners = { [2881] = 6, [2882] = 1, [2408] = 3, [4299] = 4, [4301] = 4 }
+    local function hoverItem(bag, id, args)
+        id = id or 4306
+        local lines, add = {}, rawget(GameTooltip, "AddLine")
+        local info, indices = C_Container.GetContainerItemInfo, Enum.BagIndex
+        Enum.BagIndex = { CharacterBankTab_1 = 6, CharacterBankTab_9 = 14, AccountBankTab_1 = 15 }
+        C_Container.GetContainerItemInfo = function(container, slot)
+            assert(container == bag and slot == 1)
+            return { itemID = id, isBound = false }
+        end
+        GameTooltip.AddLine = function(_, line) lines[#lines + 1] = line end
+        client.state.tooltipInfo = { getterName = "GetBagItem", getterArgs = args or { bag, 1 } }
+        for _, hook in ipairs(TooltipDataProcessor.postCalls) do
+            if hook.dataType == Enum.TooltipDataType.Item then hook.fn(GameTooltip, { id = id }) end
+        end
+        client.state.tooltipInfo = nil
+        GameTooltip.AddLine, C_Container.GetContainerItemInfo, Enum.BagIndex = add, info, indices
+        return table.concat(lines, "\n")
+    end
+    local silkTip = hoverItem(0)
+    check(not silkTip:find(ns.L.tt_exchange_wanted, 1, true) and silkTip:find(ns.L.tt_exchange_offered, 1, true)
+        and silkTip:find(people[3].name, 1, true) and not silkTip:find("Private", 1, true),
+        "isolated demo bag tooltips only show fictional offers for requested cloth")
+    check(hoverItem(6) == silkTip and hoverItem(15) == "", "demo bank tooltips exclude account tabs")
+    local original = data.own
+    local wanted = ns.L.tt_exchange_wanted .. "\n" .. ns.UI.exchangeBullet .. people[2].name
+    check(hoverItem(0, 3575) == wanted, "only Borin appears before requesting iron bars")
+    check(exchange.Save({ { 2592, 4306, 3575 }, { 2450 }, recipes = { 197 } }, data),
+        "move iron bars from offers to requests in the isolated demo")
+    local iron = ns.L.tt_exchange_offered .. "\n" .. ns.UI.exchangeBullet .. people[5].name
+    check(hoverItem(0, 3575) == iron, "only Tomas appears immediately after saving")
+    ns:SetOption("exchange", "offersOnly", false)
+    check(hoverItem(0, 3575) == wanted .. "\n" .. iron, "disabling the filter restores Borin")
+    ns:SetOption("exchange", "offersOnly", true)
+    local packed, previous = newproxy(), SafeUnpack
+    SafeUnpack = function(args)
+        assert(args == packed)
+        return 0, 1
+    end
+    local tip = hoverItem(0, 3575, packed)
+    SafeUnpack = previous
+    check(tip == iron, "opaque bag arguments still show Tomas")
+    exchange.Save(original, data)
+    local recipe = hoverItem(6, 2598)
+    check(recipe == hoverItem(0, 2598) and recipe:find(ns.UI.media.star, 1, true)
+        and recipe:find(ns.L.tt_exchange_offered, 1, true),
+        "profession requests keep the recommendation and offer in both containers")
+    exchange.Save({ { 2598 }, {} }, data)
+    check(hoverItem(6, 2598) == recipe, "an exact pattern request retains the same recommendation")
+    exchange.Save(original, data)
+    local winners = { [2881] = 6, [2882] = 1, [2408] = 3, [4299] = 4, [4301] = 4, [2598] = 2 }
     client.state.itemNames, client.state.itemIcons = {}, {}
     for id, stock in pairs(data.stock) do
         if stock.skill then
@@ -97,6 +146,15 @@ return function(check)
         if frame.mockPoint and frame.mockPoint[2] == MailFrame then assistant = frame end
     end
     check(assistant and assistant:IsVisible(), "mail can be enabled in the isolated demo")
+    ns:SetOption("exchange", "tooltips", false)
+    client.Advance(0.1)
+    local previewLines = 0
+    exchange.DemoItemTooltip({ AddLine = function() previewLines = previewLines + 1 end }, 2598)
+    check(previewLines == 0 and hoverItem(0, 2598) == "" and hoverItem(6, 2598) == ""
+        and assistant:IsVisible() and exchange.events.MAIL_SHOW and #exchange.MailRows() > 0,
+        "turning off demo tooltip additions leaves the mail assistant and its recipients active")
+    ns:SetOption("exchange", "tooltips", true)
+    check(hoverItem(6, 2598) == recipe, "demo recipe recommendations return on the next hover")
     client.Fire("PLAYER_ENTERING_WORLD")
     client.Fire("GUILD_ROSTER_UPDATE")
     client.Fire("FRIENDLIST_UPDATE")
@@ -136,19 +194,29 @@ return function(check)
                 mailStars = mailStars + 1
             end
         end
-        check(stars == 5 and mailStars == 4, "only the board recommends the bank pattern in " .. code)
+        check(stars == 6 and mailStars == 5, "only the board recommends the bank pattern in " .. code)
         local item
         for _, row in ipairs(client.frames) do
-            if row.parent == assistant.scroll.content and row.index == 2 and row:IsVisible() then item = row.item end
+            if row.parent == assistant.scroll.content and row.index and row:IsVisible()
+                and assistant.rows[row.index].id == 2598 then item = row.item end
         end
-        local lines, setItem, add = {}, rawget(GameTooltip, "SetItemByID"), rawget(GameTooltip, "AddLine")
+        local lines, ink, setItem, add = {}, {}, rawget(GameTooltip, "SetItemByID"), rawget(GameTooltip, "AddLine")
         GameTooltip.SetItemByID = function() end
-        GameTooltip.AddLine = function(_, line) lines[#lines + 1] = line end
+        GameTooltip.AddLine = function(_, line, r, g, b)
+            lines[#lines + 1] = line
+            ink[#lines] = { r, g, b }
+        end
         item.scripts.OnEnter(item)
         item.scripts.OnLeave(item)
         GameTooltip.SetItemByID, GameTooltip.AddLine = setItem, add
-        check(#lines == 3 and lines[2]:find(":12:12:", 1, true)
-            and lines[3]:find("|T" .. ns.UI.media.bullet .. ":12:12|t ", 1, true) == 1,
+        check(#lines == 4 and lines[3] == ns.L.tt_exchange_offered
+            and lines[4]:find(localized[3].name, 1, true), "demo recipe offers follow the selected language in " .. code)
+        for channel = 1, 3 do
+            check(ink[1][channel] == ns.UI.colors.success[channel] and ink[3][channel] == ns.UI.colors.accent[channel],
+                "request and offer headings follow " .. ns.UI.accents[i])
+        end
+        check(lines[2]:find(":12:12:", 1, true)
+            and lines[4]:find("|T" .. ns.UI.media.bullet .. ":12:12|t ", 1, true) == 1,
             "mail shows equal marker widths without a second recommendation explanation in " .. code)
         item.star.scripts.OnEnter(item.star)
         client.Advance(0.2)
@@ -172,8 +240,12 @@ return function(check)
     check(not assistant:IsShown() and not exchange.events.MAIL_SHOW, "existing character profile keeps mail disabled")
     MailFrame = nil
     ns:SetOption("general", "language", "enUS")
+    local englishTip = hoverItem(0)
+    check(englishTip:find("Offered by:", 1, true) and englishTip ~= silkTip, "demo bag tooltips follow language changes")
     ns:SetOption("exchange", "enabled", false)
+    check(hoverItem(0) == "", "disabled demo exchange leaves tooltips alone")
     ns:SetOption("exchange", "enabled", true)
+    check(hoverItem(0) == englishTip and englishTip ~= "", "re-enabling the demo restores exactly one tooltip block")
     ready.End()
     ns.UI.Options.SelectPage("readiness")
     client.Advance(0.1)

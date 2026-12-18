@@ -59,7 +59,34 @@ The board tests exercise two different winners for the same profession,
 the category hover list, overlapping exact requests and legend visibility.
 The mail mock checks a rank change while the mailbox is open and recycling
 the starred row for an ordinary item. In game, compare the star on one
-carried recipe across all three views. A bank-only copy is board-only.
+carried recipe across all three views. A bank-only copy stays out of mail.
+
+## Exchange item tooltips
+
+Forever 1.60.1.71542 at [d3c9f5a](https://github.com/Gethe/wow-ui-source/tree/d3c9f5a2632e742b0314bd01ac547abf30d4b8f5/Interface/AddOns)
+loads the Camelot bank frame and Mainline bank templates through
+`Blizzard_UIPanels_Game.toc`. The item button in `Mainline/BankFrameTemplates.lua`
+uses `SetBagItem` with the bank tab ID and container slot. The generated
+`BagIndexConstantsDocumentation.lua` separates personal tabs from account tabs.
+The mock exercises the `GetBagItem` callback, both tab boundaries, restricted
+and bound slots, and a shared overflow hint. The owner confirmed the bag
+callback for Iron Bar in the isolated demo before the default filter was added.
+
+With `/fam exchange demo`, hover tradeable Silk Cloth in a bag and a personal
+bank tab. Expect only offers. Turn off the offer filter in Exchange settings
+and check that both sections appear with one overflow hint. Turn it back on.
+Check that pattern 2598 retains both sections and its recommendation star for
+a tailoring request and for an exact request. Remove Silk Cloth from your demo
+requests and save. Only the requesters should remain. Check that the account
+bank, merchant and auction house do not show either section. Demo mail also
+previews the filtered item tooltip without needing real items.
+Switch off item tooltips while the mail assistant is open. Check that the
+assistant keeps its recipients and only the Exchange lines disappear from
+item tooltips. The offer filter should be greyed out and remember its setting
+when item tooltips are turned back on.
+Repeat with `/fam demo` followed by `/reload`. The isolated session registers
+the same guarded tooltip callback. Only the hovered slot is read for item ID
+and binding. All posts, names and stock counts still come from the samples.
 
 ## Exchange binding checks
 
@@ -94,6 +121,7 @@ following results with both fonts and after a language or accent change.
 | 2408 | 50 | Lysa (50, online) |
 | 4299 | 150 | Kael (185, offline) |
 | 4301 | 175 | Kael, board only because the pattern is in the bank |
+| 2598 | 25 | Borin requests the pattern and Lysa offers it for your tailoring request |
 
 Check scrolling and reading a letter. Close the assistant and reopen the mailbox. End the sample
 view with `/fam exchange demo clear`. Verify that a real bag change updates

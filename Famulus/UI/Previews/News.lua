@@ -41,7 +41,7 @@ local function ShowSample(self)
     elseif self.stock then
         UI.ShowTip(self, nil, StockText("ui_exchange_bags", BAGS) .. "\n" .. StockText("ui_exchange_bank", BANK))
     else
-        local lines = { L.ui_exchange_wool, UI.Colored("accent", L.tt_exchange_wanted) }
+        local lines = { L.ui_exchange_wool, UI.Colored("success", L.tt_exchange_wanted) }
         for i = 1, #requesters do
             lines[#lines + 1] = UI.Colored(i == 3 and "tooltipOffline" or "tooltipGuild", SampleName(i))
         end
@@ -128,7 +128,7 @@ Scenes.stock = {
         tip:SetSize(268, 166)
         tip:SetPoint("CENTER", -96, 0)
         scene.item = ItemLabel(tip, 18, 18, 194)
-        scene.wanted = Label(tip, 18, 57, 230, "accent")
+        scene.wanted = Label(tip, 18, 57, 230, "success")
         scene.names = {}
         for i = 1, 3 do
             scene.names[i] = Label(tip, 18, 58 + i * 22, 234, i == 3 and "tooltipOffline" or "tooltipGuild")

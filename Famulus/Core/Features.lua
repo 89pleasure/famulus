@@ -245,7 +245,7 @@ end
 local function Enable(feature)
     feature.enabled = true
     feature.generation = feature.generation + 1
-    -- Demo views need their normal enabled state, but no live listeners or hooks.
+    -- Demo features opt into specific UI callbacks without starting live services.
     local start = feature.OnEnable
     if ns.demoMode then start = feature.OnDemoEnable end
     if start and not xpcall(start, geterrorhandler(), feature) then

@@ -3,7 +3,12 @@
 local _, ns = ...
 local L = ns:NewLocale("itIT")
 L.tt_exchange_wanted = "Richieste in gilda:"
+L.tt_exchange_offered = "Offerto da:"
 L.tt_exchange_more = "Trovi tutti i nomi nella scheda Scambi."
+L.o_exchange_offersOnly = "Mostra solo le offerte per ciò che cerchi"
+L.o_exchange_offersOnly_desc = "Per gli oggetti che cerchi, i suggerimenti nelle borse e in banca mostrano solo chi li offre. Per le ricette vedi anche chi le cerca."
+L.o_exchange_tooltips = "Mostra i suggerimenti degli oggetti"
+L.o_exchange_tooltips_desc = "Nelle borse e in banca puoi vedere chi nella tua gilda cerca un oggetto o può offrirtelo."
 L.o_exchange_mail = "Assistente postale"
 L.o_exchange_mail_desc = "Alla cassetta della posta, vedi quali oggetti nelle tue borse cercano i tuoi compagni di gilda. Clicca su un nome per inserire il destinatario o su un oggetto per allegarne una pila. Sarai tu a spedire la lettera."
 L.ui_mail_demo = "Posta · Demo"

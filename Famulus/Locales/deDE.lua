@@ -3,7 +3,12 @@
 local _, ns = ...
 local L = ns:NewLocale("deDE")
 L.tt_exchange_wanted = "Gesucht von:"
+L.tt_exchange_offered = "Angeboten von:"
 L.tt_exchange_more = "Alle Namen findest du in der Tauschbörse."
+L.o_exchange_offersOnly = "Bei eigenen Gesuchen nur Angebote zeigen"
+L.o_exchange_offersOnly_desc = "Wenn du einen Gegenstand suchst, siehst du im Tooltip in Taschen und Bank nur, wer ihn anbietet. Bei Rezepten siehst du auch, wer sie sucht."
+L.o_exchange_tooltips = "Gegenstands-Tooltips anzeigen"
+L.o_exchange_tooltips_desc = "In Taschen und Bank siehst du, wer in deiner Gilde einen Gegenstand sucht oder dir anbieten kann."
 L.o_exchange_mail = "Postassistent"
 L.o_exchange_mail_desc = "Zeigt am Briefkasten, welche Gegenstände in deinen Taschen deine Gildenmitglieder suchen. Klicke auf einen Namen, um den Empfänger einzutragen, oder auf einen Gegenstand, um einen Stapel anzuhängen. Du verschickst den Brief selbst."
 L.ui_mail_demo = "Postassistent · Demo"

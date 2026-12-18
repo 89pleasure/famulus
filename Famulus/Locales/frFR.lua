@@ -3,7 +3,12 @@
 local _, ns = ...
 local L = ns:NewLocale("frFR")
 L.tt_exchange_wanted = "Demande de la guilde :"
+L.tt_exchange_offered = "Proposé par :"
 L.tt_exchange_more = "Liste complète dans la Bourse d’échange."
+L.o_exchange_offersOnly = "Afficher uniquement les offres pour tes recherches"
+L.o_exchange_offersOnly_desc = "Pour les objets que tu recherches, les infobulles des sacs et de la banque indiquent seulement qui les propose. Pour les recettes, tu vois aussi qui les recherche."
+L.o_exchange_tooltips = "Afficher les infobulles des objets"
+L.o_exchange_tooltips_desc = "Dans tes sacs et ta banque, vois qui dans ta guilde recherche un objet ou peut te le proposer."
 L.o_exchange_mail = "Assistant postal"
 L.o_exchange_mail_desc = "À la boîte aux lettres, retrouvez les objets de vos sacs recherchés par les membres de votre guilde. Cliquez sur un nom pour saisir le destinataire ou sur un objet pour joindre une pile. Vous envoyez vous-même la lettre."
 L.ui_mail_demo = "Assistant postal · Démo"

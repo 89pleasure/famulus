@@ -3,6 +3,8 @@ local _, ns = ...
 local exchange = ns:NewFeature({
     id = "exchange", category = "exchange", default = true, icon = "chest", preview = "exchange",
     options = {
+        { key = "tooltips", type = "toggle", default = true },
+        { key = "offersOnly", type = "toggle", default = true, dependsOn = "tooltips" },
         { key = "mail", type = "toggle", default = false, standalone = true, icon = "backpack", preview = "mailAssistant" },
     },
     requires = { "C_ChatInfo.SendAddonMessage", "C_ChatInfo.RegisterAddonMessagePrefix",
@@ -218,11 +220,11 @@ end
 
 -- One set of buckets per requester list, shared across all minimum ranks.
 -- People arrive online first and in name order, also the tie-break within a rank.
-local function Ranked(people, skill)
-    if people.ranked and people.ranked.version == requests.version then return people.ranked end
-    local buckets, ordered = {}, { version = requests.version }
+local function Ranked(index, people, skill)
+    if people.ranked and people.ranked.version == index.version then return people.ranked end
+    local buckets, ordered = {}, { version = index.version }
     for _, member in ipairs(people) do
-        local value = requests.posts[member].professions or member.professions
+        local value = index.posts[member].professions or member.professions
         local rank = Service.ProfessionRank(value, skill) or 0
         if not buckets[rank] then
             buckets[rank] = { rank = rank > 0 and rank or nil }
@@ -237,7 +239,7 @@ local function Ranked(people, skill)
     return ordered
 end
 
-local function EachRequest(data, id, visit, onlyBest)
+local function Index(data)
     -- Sample names follow the selected language. Resolve them only when rebuilding.
     local demoLocale = demo and ns:GetLocaleCode()
     if not requests or requests.source ~= data or requests.demoLocale ~= demoLocale then
@@ -260,11 +262,15 @@ local function EachRequest(data, id, visit, onlyBest)
             end
         end
     end
-    local people, skill = requests[id]
-    if requests.categories or (people and ns.RecipeService.requiredRanks[id]) then
-        local sample = data.demo and ns.FellowService.DEMO_STOCK[id]
+    return requests
+end
+
+local function EachRequest(index, id, visit, onlyBest)
+    local people, skill = index[id]
+    if index.categories or (people and ns.RecipeService.requiredRanks[id]) then
+        local sample = index.source.demo and ns.FellowService.DEMO_STOCK[id]
         if sample then skill = sample.skill else skill = Service.RecipeSkill(id) end
-        local group = skill and requests[-skill]
+        local group = skill and index[-skill]
         if group and not people then
             people = group
         elseif group and not people.merged then
@@ -296,7 +302,7 @@ local function EachRequest(data, id, visit, onlyBest)
     local function Offer(list)
         local rank = list.rank
         for _, member in ipairs(list) do
-            local post = requests.posts[member]
+            local post = index.posts[member]
             local known = Sync.Known(post, skill, id, now)
             if (not known or (not onlyBest and Service.Contains(post[1], id)))
                 and (member.demo or not Social.Ignored(member.name)) then
@@ -312,7 +318,7 @@ local function EachRequest(data, id, visit, onlyBest)
         end
     end
     if not required then return Offer(people) end
-    local order = Ranked(people, skill)
+    local order = Ranked(index, people, skill)
     local first = 1
     while order[first] and order[first].rank < required do first = first + 1 end
     for i = first, #order do if Offer(order[i]) then return end end
@@ -327,49 +333,101 @@ end
 function exchange.Recommended(data, id)
     if not ns.RecipeService.requiredRanks[id] then return end
     local winner
-    EachRequest(data, id, function(member)
+    EachRequest(Index(data), id, function(member)
         winner = member
         return true
     end, true)
     return winner
 end
 
-local function AppendRequests(tooltip, data, id)
-    local shown = 0
-    EachRequest(data, id, function(member, _, best, rank, skill)
+-- Build the offer index only for tooltips and only with a saved request.
+local function Offers(index, id, exact)
+    local data = index.source
+    if not exact and #(data.own.recipes or empty) == 0 then return end
+    if not index.offers then
+        index.offers = {}
+        for member, post in pairs(index.posts) do
+            for _, item in ipairs(post[2]) do
+                local people = index.offers[item] or {}
+                people[#people + 1] = member
+                index.offers[item] = people
+            end
+        end
+    end
+    local people = index.offers[id]
+    if not people or (not exact and not Service.Requested(data, id)) then return end
+    if not people.sorted then
+        table.sort(people, OnlineFirst)
+        people.sorted = true
+    end
+    return people
+end
+
+local function AppendExchange(tooltip, data, id)
+    local index = Index(data)
+    local shown, more, offered = 0, false, false
+    local function Add(member, _, best, rank, skill)
         if shown == TOOLTIP_LIMIT then
-            local r, g, b = ns.UI.Color("text")
-            tooltip:AddLine(ns.L.tt_exchange_more, r, g, b, true)
+            more = true
             return true
         end
-        if shown == 0 then tooltip:AddLine(ns.L.tt_exchange_wanted, ns.UI.Color("accent")) end
+        if shown == 0 then
+            tooltip:AddLine(offered and ns.L.tt_exchange_offered or ns.L.tt_exchange_wanted,
+                ns.UI.Color(offered and "accent" or "success"))
+        end
         local r, g, b = ns.UI.Color(member.online and "tooltipGuild" or "tooltipOffline")
         local line = (best and ns.UI.RecommendationStar() or ns.UI.exchangeBullet) .. Service.DisplayName(member)
         if rank then line = line .. " · " .. ns.L["ui_exchange_job_" .. skill] .. " " .. rank end
         tooltip:AddLine(line, r, g, b, true)
         shown = shown + 1
-    end)
+    end
+    -- Category matches are always recipes. Only exact requests need classification.
+    local exact = Service.Contains(data.own[1], id)
+    if not exact or not exchange:Get("offersOnly") or Service.IsRecipe(data, id) then
+        EachRequest(index, id, Add)
+    end
+    shown, offered = 0, true
+    for _, member in ipairs(Offers(index, id, exact) or empty) do
+        if (member.demo or not Social.Ignored(member.name)) and Add(member) then break end
+    end
+    if more then
+        local r, g, b = ns.UI.Color("text")
+        tooltip:AddLine(ns.L.tt_exchange_more, r, g, b, true)
+    end
 end
 
 -- Preview the same lines without requiring an actual copy in the player's bag.
-function exchange.DemoRecipeTooltip(tooltip, id)
-    if demo and demo.stock[id] and demo.stock[id].skill then
-        AppendRequests(tooltip, demo, id)
+function exchange.DemoItemTooltip(tooltip, id)
+    if demo and demo.stock[id] and exchange:Get("tooltips") then
+        AppendExchange(tooltip, demo, id)
     end
 end
 
 local function BagTooltip(tooltip)
-    if tooltip ~= GameTooltip or not tooltip.GetProcessingTooltipInfo
+    if tooltip ~= GameTooltip or not exchange:Get("tooltips") or not tooltip.GetProcessingTooltipInfo
         or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
     local info = tooltip:GetProcessingTooltipInfo()
-    if not info or info.append or info.getterName ~= "GetBagItem" or not info.getterArgs then return end
-    local bag, slot = (SafeUnpack or unpack)(info.getterArgs)
-    if ns.IsSecret(bag) or ns.IsSecret(slot) or type(bag) ~= "number" or type(slot) ~= "number"
-        or bag < 0 or bag > Service.LastBag() or slot < 1 then return end
+    if ns.IsSecret(info) or not info or ns.IsSecret(info.append) or info.append
+        or ns.IsSecret(info.getterName) or info.getterName ~= "GetBagItem"
+        or ns.IsSecret(info.getterArgs) or not info.getterArgs then return end
+    -- Let the client unpack SafePack values without assuming a Lua table.
+    local args = info.getterArgs
+    local bag, slot
+    if type(args) == "table" then
+        bag, slot = (SafeUnpack or unpack)(args)
+    elseif SafeUnpack then
+        local ok
+        ok, bag, slot = pcall(SafeUnpack, args)
+        if not ok then return end
+    else
+        return
+    end
+    if not Service.TooltipBag(bag) or ns.IsSecret(slot) or type(slot) ~= "number"
+        or slot < 1 or slot % 1 ~= 0 then return end
     local data = demo or exchange.Data()
     if not data or not next(data.posts) then return end
     local id = Service.TradeableBagID(bag, slot)
-    if id then AppendRequests(tooltip, data, id) end
+    if id then AppendExchange(tooltip, data, id) end
 end
 
 -- A click can arrive before the queued refresh after a post or roster change.
@@ -379,7 +437,7 @@ function exchange.MailRecipient(member, id)
     local key = Social.Key(member.name)
     if not data or not members or members[key] ~= member or not data.posts[key] or Social.Ignored(member.name) then return end
     local found
-    EachRequest(data, id, function(person)
+    EachRequest(Index(data), id, function(person)
         if person == member then found = person.recipient return true end
     end)
     return found
@@ -408,7 +466,9 @@ function exchange.MailRows()
         end
         group[#group + 1] = items[id]
     end
-    for id in pairs(stock) do EachRequest(data, id, Add) end
+    if not next(stock) then return end
+    local index = Index(data)
+    for id in pairs(stock) do EachRequest(index, id, Add) end
     if #groups == 0 then return end
     table.sort(groups, function(a, b)
         if a.recommended ~= b.recommended then return a.recommended end
@@ -605,6 +665,12 @@ end
 local function WatchItems(self)
     self:RegisterEvent("ITEM_DATA_LOAD_RESULT", ItemLoaded)
     self:RegisterEvent("GET_ITEM_INFO_RECEIVED", ItemLoaded)
+    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType
+        and Enum.TooltipDataType.Item and C_Container and C_Container.GetContainerItemInfo then
+        self:Once("bagTooltip", function()
+            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, self:Guard(BagTooltip))
+        end)
+    end
 end
 
 exchange.OnDemoEnable = WatchItems
@@ -616,12 +682,6 @@ function exchange:OnDemoDisable()
 end
 
 function exchange:OnEnable()
-    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType
-        and Enum.TooltipDataType.Item and C_Container and C_Container.GetContainerItemInfo then
-        self:Once("bagTooltip", function()
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, self:Guard(BagTooltip))
-        end)
-    end
     self:Once("prefix", function() C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end)
     self:RegisterEvent("CHAT_MSG_ADDON")
     self:RegisterEvent("GUILD_ROSTER_UPDATE", Roster)

@@ -104,7 +104,8 @@ function Service.RecipeLoaded(id)
         return true
     end
 end
-function Service.RecipeSkill(id)
+-- Cache true for recipes outside the supported professions, false for other items.
+local function Classify(id)
     if classified[id] == nil then
         local found, _, _, _, _, class, sub = C_Item.GetItemInfoInstant(id)
         if ns.IsSecret(found) or ns.IsSecret(class) or ns.IsSecret(sub)
@@ -113,9 +114,20 @@ function Service.RecipeSkill(id)
             return
         end
         unresolved[id] = nil
-        classified[id] = class == 9 and Service.recipeSkills[sub] or false
+        classified[id] = class == 9 and (Service.recipeSkills[sub] or true) or false
     end
-    return classified[id] or nil
+    return classified[id]
+end
+
+function Service.RecipeSkill(id)
+    local skill = Classify(id)
+    if type(skill) == "number" then return skill end
+end
+
+function Service.IsRecipe(data, id)
+    local sample = data.demo and ns.FellowService.DEMO_STOCK[id]
+    if sample then return sample.skill ~= nil end
+    return ns.RecipeService.requiredRanks[id] ~= nil or not not Classify(id)
 end
 
 function Service.Suggestions(own, professions)
@@ -236,6 +248,17 @@ end
 function Service.LastBag()
     local index = Enum and Enum.BagIndex
     return NUM_TOTAL_EQUIPPED_BAG_SLOTS or (index and index.ReagentBag) or 5
+end
+
+-- Forever uses GetBagItem for both carried items and individual bank tabs.
+-- Negative bag buttons and account bank tabs are outside this allowlist.
+function Service.TooltipBag(bag)
+    if ns.IsSecret(bag) or type(bag) ~= "number" or bag < 0 or bag % 1 ~= 0 then return false end
+    local index = Enum and Enum.BagIndex
+    if index and index.AccountBankTab_1 and bag >= index.AccountBankTab_1 then return false end
+    if bag <= Service.LastBag() then return true end
+    return index and index.CharacterBankTab_1 and index.CharacterBankTab_9
+        and bag >= index.CharacterBankTab_1 and bag <= index.CharacterBankTab_9
 end
 
 -- Binding belongs to a particular copy, even when two slots share an item ID.
@@ -556,6 +579,23 @@ local function Recommend(card, Winner, categories)
     end
 end
 
+-- Explicit requests also cover a second copy of a known recipe. The board
+-- reuses the profession list within one render. A tooltip checks one item.
+function Service.Requested(data, id, professions)
+    local own = data.own
+    if Service.Contains(own[1], id) then return true, professions end
+    if own.recipes and #own.recipes > 0 then
+        local sample = data.demo and ns.FellowService.DEMO_STOCK[id]
+        local skill = sample and sample.skill or Service.RecipeSkill(id)
+        if skill and Service.Contains(own.recipes, skill) then
+            if data.demo then return true, professions end
+            professions = professions or ns.ProfessionService.List()
+            return not ns.RecipeService.Known(skill, id, professions), professions
+        end
+    end
+    return false, professions
+end
+
 function Service.Model(data, members, filter, search, updateBadge)
     local cards, Item = {}, Service.ItemResolver()
     local winners, categories = {}, {}
@@ -569,15 +609,7 @@ function Service.Model(data, members, filter, search, updateBadge)
     local wanted, professions = {}, nil
     local function Requested(id)
         if wanted[id] == nil then
-            local match = Service.Contains(data.own[1], id) ~= nil
-            if not match and data.own.recipes and #data.own.recipes > 0 then
-                local skill = Service.RecipeSkill(id)
-                if skill and Service.Contains(data.own.recipes, skill) then
-                    professions = professions or ns.ProfessionService.List()
-                    match = not ns.RecipeService.Known(skill, id, professions)
-                end
-            end
-            wanted[id] = match
+            wanted[id], professions = Service.Requested(data, id, professions)
         end
         return wanted[id]
     end
