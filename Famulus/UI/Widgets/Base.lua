@@ -466,20 +466,23 @@ end
 
 local rules = setmetatable({}, { __mode = "k" })
 function UI.RefreshRules()
-    for line, width in pairs(rules) do
-        if width then
-            line:SetWidth(width(line:GetParent()))
+    for line, size in pairs(rules) do
+        if type(size) == "function" then
+            line:SetWidth(size(line:GetParent()))
+        elseif size then
+            line:SetHeight(size * UI.ScreenPixel(line:GetParent()))
         else
             line:SetHeight(UI.Pixel(line:GetParent()))
         end
     end
 end
 
-function UI.Line(frame, token)
+-- Optional physical pixel count for thin rules independent of UI scale.
+function UI.Line(frame, token, pixels)
     local line = frame:CreateTexture(nil, "BORDER")
     UI.Paint(line, token or "divider")
-    rules[line] = false
-    line:SetHeight(UI.Pixel(frame))
+    rules[line] = pixels or false
+    line:SetHeight(pixels and pixels * UI.ScreenPixel(frame) or UI.Pixel(frame))
     return line
 end
 

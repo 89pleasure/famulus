@@ -1,4 +1,4 @@
--- One reusable milestone picture for the feed and its silent settings preview.
+-- One reusable milestone picture for the feed.
 local _, ns = ...
 local UI = ns.UI
 local HEIGHT = 148
@@ -205,7 +205,7 @@ function UI.Celebration(parent, width, skip)
     end
     frame:SetScript("OnHide", frame.Stop)
 
-    function frame:Play(story, preview)
+    function frame:Play(story)
         self:Stop()
         if self.react then
             self.reaction = story.reaction
@@ -255,10 +255,10 @@ function UI.Celebration(parent, width, skip)
             local t = now - started
             local rise = math.min(1, t / 0.5)
             face:SetScale(1 - 0.13 * (1 - rise)^3)
-            face:SetAlpha(math.min(1, rise * 2, preview and 1 or math.max(0, 7.7 - t)))
+            face:SetAlpha(math.min(1, rise * 2, math.max(0, 7.7 - t)))
             if t >= 0.5 and not musicStart then
                 musicStart = now
-                if not preview and ns.features.liveFeed:Get("sound") and PlaySound then
+                if ns.features.liveFeed:Get("sound") and PlaySound then
                     local played, handle = PlaySound(kits[story.level], "SFX")
                     if played then self.soundHandle = handle end
                 end

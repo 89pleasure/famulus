@@ -3,10 +3,36 @@
 Every release has a section `## <version>` (the tag without the `v`, for example `## 0.2.0-beta.1`).
 That section becomes the changelog of the file on CurseForge.
 
-## 1.0.1
+## 1.1.0
 
-Find items in **Exchange** even if you don't own them. Type part of a name
-in your game's language, such as **Tin** for **Tin Ore**. Requests and offers
+### The Famulus widget
+
+- Check new Chronicle events, see who's ready and find guildmates you can
+  help from one compact bar. Drag the Famulus logo to move it. Open
+  **Settings > Widget** to choose the bar, event cards or both.
+- Click pause to silence notifications for 30 minutes. Right-click to
+  choose the duration. Widget settings can also pause alerts in instances.
+- Hover over a card to keep it on screen. Left-click a compact card to
+  expand it or fold it back up. Right-click to dismiss one card or
+  Shift-right-click to dismiss them all.
+- Celebrate levels 40 and 60 with new animations, WoW sounds and a live
+  reaction count. Other cards wait their turn. You can let these
+  celebrations through even while notifications are paused.
+
+### Guild exchange
+
+- Turn on **Mail assistant** in **Exchange > Settings**. At the mailbox,
+  see which guildmates need items in your bags. Click a name to address
+  the letter or an item to attach a stack. Review the letter and send
+  it yourself.
+- Bag and personal bank tooltips now show guild offers for items you
+  need. Choose whether to show only offers for those items. Recipes
+  still show requests, with recommendations based on profession rank.
+
+### Find items you don't own
+
+In **Exchange**, type part of a name in your game's language, such as
+**Tin** for **Tin Ore**. Requests and offers
 now search a larger range of crafting materials, all 1,495 recipe items in
 Famulus, guild posts and items seen in your bags and personal bank.
 Search results skip items already on that list. A thin line separates

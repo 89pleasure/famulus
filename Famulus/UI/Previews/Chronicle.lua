@@ -191,7 +191,7 @@ SCENES.feed = {
     Build = function(scene, width, height)
         Shared.FeedCards(scene, width, height)
         local stage = scene:GetParent()
-        if not stage.news and not stage.setup then
+        if not stage.setup then
             scene.toolbar = UI.Feed.CreateToolbar(scene, true)
         end
     end,
@@ -200,19 +200,12 @@ SCENES.feed = {
         local feature = ns.features.liveFeed
         local enabled = Shared.On(scene, "liveFeed")
         if scene.toolbar then
-            if focus == "celebrate" or focus == "celebratePaused" then
-                scene.toolbar:Hide()
-                Shared.LayFeed(scene, {}, false, nil)
-                if not scene.celebration then
-                    scene.celebration = UI.Celebration(scene, scene.toolbar:GetWidth())
-                    scene.celebration:SetPoint("CENTER")
-                end
-                local sample = ns.ChronicleService.Sample("level")
-                scene.celebration:Play({ level = focus == "celebrate" and 40 or 60,
-                    name = ns.ChronicleService.Label(sample), class = "MAGE", sample = true }, true)
+            if scene:GetParent().news then
+                scene.toolbar:Show()
+                scene.toolbar:Refresh()
+                Shared.LayFeed(scene, { FeedStory("level") }, false, nil)
                 return
             end
-            if scene.celebration then scene.celebration:Hide() end
             local display = feature:Get("display")
             scene.toolbar:SetShown(display ~= "cards")
             if display ~= "cards" then scene.toolbar:Refresh(nil, not enabled and Shared.FAINT) end

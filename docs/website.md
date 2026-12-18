@@ -320,7 +320,7 @@ owner.
   Below the campfire, the preview opens on Chronicle. Five buttons in the sidebar
   (above the content on narrow screens) switch features manually. The selected panel
   links to that feature's demo. Language changes keep the selection and CSS applies
-  the world's colours. Exchange is marked as new in 1.0.0 in its section header.
+  the world's colours. The widget is marked as new in 1.1.0 in its section header.
   - **Data and motion:** each view uses the corresponding demo data. Chronicle uses
     the existing live feed entries, Readiness shares dungeon art and roles, Campfire
     draws bond rings and Aliases uses saved demo names. Exchange shares the demo's
@@ -607,7 +607,7 @@ owner.
   publishes `main`. Until 2026-11-25 it ran on the tag itself; that would have failed, because the
   environment `github-pages` lets only the branch `main` deploy (read from the repo settings).
   In the repo the texts carry the last release by hand
-  (`v1.0.0` for the 1.0.0 preview), only so that the local preview is right. A new text with the version must
+  (`v1.1.0` for the 1.1.0 preview), only so that the local preview is right. A new text with the version must
   keep the form "v<x>". The assistant's decision; the replacement ran on GitHub on
   2026-11-25 ("Version 0.1.0-alpha.2") and after the release of `v0.1.0` on 2026-11-27 (the page
   showed "Version 0.1.0").
@@ -707,24 +707,20 @@ owner.
   - **Groups:** the fourth Chronicle tab groups the last seven days of sample
     encounters by day, zone and start time. A run counts once for party time and boss
     kills. Each person keeps their own duration. Yesterday's Uldaman log starts open.
-  - **Live feed:** all six milestone examples use the same event objects as the
-    Chronicle. After reacting, the return button opens Friends and focuses the exact
-    reaction, including grouped levels. Switching language or motion settings clears
-    the queue. With reduced motion, manually triggered cards appear immediately.
-    The cards appear in three rows as `UI/Feed.lua` since #64: whose (with a glowing dot,
-    none for your own), what (without place), where and the rest; 64 or 76 px tall, 230 to
-    340 px wide, slots 84 px apart; a friend's card has the reaction button at its right end
-    (a click lights it and the card goes a second later); a line along the foot runs out over
-    the card's time; the mouse on the card holds it, leaving lets it go 1.5 s later.
-    **Rows as since #75 (2026-11-27, the next step after the gallery):** only the newest card is
-    large; the ones before it are slim rows below it (34 px, a 24 px crest, "whose · what" on one
-    line, your own under your character's name, the reaction at 24 px), the newest on top, a
-    fourth pushed out (`arrange` in `main.js`). Cards that come faster than 1.2 s apart (`STEP`,
-    as in `UI/Feed.lua`) wait, and the top card counts them in an accent badge ("+2"). Not
-    built: the edges of the waiting cards behind the top one, keeping the last three
-    (`SetKeep`), and the faster pace with three waiting. The feed's room is 170 px (a tall card
-    and two rows). Checked at 1056 px: four chips in a row count +3, +2, +1 and stack
-    the rows.
+  - **Famulus widget (1.1.0)**. Keep the #feed anchor for existing links.
+    The 340 × 30 bar uses the site accent and the local flame. Drag the logo
+    or use the arrow keys to move it. Clicking it returns to the addon preview.
+    Shortcuts open Friends, Readiness and the Exchange help filter. The latter
+    reflects the sample post. Pause lasts 30 minutes. The gear controls automatic
+    examples, celebrations during pauses and clearing the stack.
+    Up to three cards share the width with 6 px gaps. Older cards collapse
+    to 34 px. Click or press Enter to toggle. Hover or keyboard focus holds
+    the timer. Right-click or Delete dismisses a card, Shift clears all.
+    Touch users get a close button. Regular reactions can lead back to the
+    corresponding entry in the sample Chronicle.
+    The silent level 40 and 60 examples take over for eight seconds and
+    then restore the stack. Their local cheer counts never affect the book.
+    Reduced motion disables autoplay, particle effects and counting animation.
     **Actions (2026-12-01, after the addon's #173):** left of the reaction up to two buttons as
     `story.actions` (`ACTIONS` and `ACTION` in `main.js`; icons `i-help`, `i-wave`, `i-invite`
     in the sprite, as `help/wave/invite.tga`): a friend's death offers help beside the reaction
@@ -734,12 +730,17 @@ owner.
     on one says in the hint below the chips (`#feed-hint`) what the game would do, and every
     one but the whisper lights up and lets the card go. The section's autoplay shows the new cards too. Checked at 800 and 375 px, English and German, no
     horizontal scrolling, no console messages.
-  - **Exchange** (1.0.0): the hero links to #exchange. The local sample post toggles
+  - **Exchange** (1.1.0): the hero links to #exchange. The local sample post toggles
     requests, offers and blacksmithing plans. A learned plan only matches an explicit
     request. Arrows mark matches independently of text search. "For me" checks offers,
     "I can help" checks requests against offers and sample bag and bank counts. Editing
     preserves the open inventory details. Expand a count to see the breakdown and names,
     online first. Names follow the Aliases demo. Whispers only update a local hint.
+    The editor search filters sample choices and keeps selected items visible.
+    The board search remains independent. Stock details include matching offers.
+    The recipe example illustrates the recommended smith. The mail example lets
+    visitors pick a recipient and attach the five cloth in the sample bags.
+    It has no send action and stores no draft.
     The screenshots still show the previous interface pending new in-game captures.
   - **Campfire and Readiness** (1.0.0): The website opens on Fellows and offers Nearby second. The addon still opens on Nearby.
     Readiness has its own section (#readiness). Returning from a story restores the

@@ -13,18 +13,17 @@ local _, ns = ...
 local News = {}
 ns.NewsService = News
 
-News.RELEASE = "1.0.0"
+News.RELEASE = "1.1.0"
 -- One per piece of news: its kind (highlight, new, improved, fixed: ui_news_kind_<kind>),
 -- its icon (a name from UI.media) and the picture the news page shows for it
 -- (a scene of UI/Previews/, pointed at focus; without one the page shows only
 -- the text). Its texts: the title ui_news_<n>_t, a short line ui_news_<n>_s
 -- for the news page's rows, the whole text ui_news_<n>.
 News.ITEMS = {
-    { kind = "highlight", icon = "chest", preview = "guildBoard", target = "exchange" },
-    { kind = "highlight", icon = "tiles", preview = "palette", target = "appearance" },
-    { kind = "new", icon = "backpack", preview = "stock", target = "exchange", filter = "help" },
-    { kind = "improved", icon = "fire", preview = "setupPlans", target = "readiness" },
-    { kind = "improved", icon = "gear", preview = "areas", target = "chronicle" },
+    { kind = "highlight", icon = "bell", preview = "feed", target = "widget" },
+    { kind = "highlight", icon = "envelope", preview = "mailAssistant", target = "exchange", filter = "mail" },
+    { kind = "improved", icon = "backpack", preview = "stock", target = "exchange", filter = "help" },
+    { kind = "improved", icon = "chest", preview = "guildBoard", target = "exchange" },
 }
 News.COUNT = #News.ITEMS
 local DELAY = 8 -- seconds after login, so the card does not go under in the loading screen

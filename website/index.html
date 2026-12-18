@@ -108,6 +108,9 @@
     <symbol id="i-book" viewBox="0 0 32 32"><path d="M16 9Q10 5 3 6v19q7-1 13 3 6-4 13-3V6q-7-1-13 3v19M7 12l5 1m-5 4 5 1m8-5 5-1m-5 6 5-1"/></symbol>
     <symbol id="i-flag" viewBox="0 0 32 32"><path d="M9 5.5V27M9 7l15 4.5-15 5"/></symbol>
     <symbol id="i-people" viewBox="0 0 32 32"><path d="M2.4 28a8.6 8.6 0 0 1 17.2 0M20.67 18.11A6.8 6.8 0 0 1 29.8 24.5"/><circle cx="11" cy="12.5" r="4.4"/><circle cx="23" cy="10.5" r="3.4"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16" stroke-width="2.6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M5 17L2 6l6 5 4-8 4 8 6-5-3 11zM5 20h14" stroke-width="1.8"/></symbol>
     <symbol id="i-gear" viewBox="0 0 32 32"><circle cx="16" cy="16" r="6.85" stroke-width="5.3"/><path stroke-width="5" stroke-linecap="butt" d="M16 2.8v5M16 24.2v5M2.8 16h5M24.2 16h5M6.67 6.67l3.54 3.54M21.8 21.8l3.54 3.54M6.67 25.33l3.54-3.54M21.8 10.2l3.54-3.54"/></symbol>
     <symbol id="i-info" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M16 15v7.5M16 10.2v.2"/></symbol>
     <!-- CurseForge mark from Simple Icons (CC0). -->
@@ -214,7 +217,7 @@
           <a class="btn btn--ghost" href="#install" data-i18n="hero_cta2">Download</a>
         </div>
         <ul class="hero__facts reveal" style="--i:4">
-          <li data-i18n="fact_version">v1.0.0</li>
+          <li data-i18n="fact_version">v1.1.0</li>
           <li data-i18n="fact_game">WoW Forever 1.60</li>
           <li data-i18n="fact_lang">Addon in five languages</li>
           <li data-i18n="fact_free">Free download</li>
@@ -222,7 +225,7 @@
       </div>
       <div class="hero__examples reveal" style="--i:3">
         <a href="#feed"><span class="area__tile"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-bell"/></svg></span>
-          <span><small data-i18n="fd_eyebrow">Live feed</small><strong data-i18n="fd_title">Mira just learned to ride.</strong></span>
+          <span><small data-i18n="fd_eyebrow">Famulus widget</small><strong data-i18n="fd_title">Mira just learned to ride.</strong></span>
           <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg>
         </a>
         <a href="#exchange"><span class="area__tile"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chest"/></svg></span>
@@ -238,7 +241,7 @@
   </header>
 
   <main>
-    <figure class="shot reveal" style="--i:5">
+    <figure id="addon-preview" class="shot reveal" style="--i:5">
         <div class="showcase">
           <div class="showcase__side">
             <div class="showcase__brand">
@@ -347,22 +350,34 @@
       <section class="chronicle-feed" id="feed">
         <div class="wrap">
           <header class="section__head section__head--split">
-            <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-bell"/></svg></span><span data-i18n="fd_eyebrow">Live feed</span></p>
+            <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-bell"/></svg></span><span data-i18n="fd_eyebrow">Famulus widget</span><small class="feature-new" data-i18n="preview_new">New in 1.1.0</small></p>
             <h3 class="reveal" style="--i:1" data-i18n="fd_title">Mira just learned to ride.</h3>
-            <p class="lead reveal" style="--i:2" data-i18n="fd_lead">Try Riding and cheer Mira on. You can find your reaction in the Chronicle under <b>Friends</b>. Missed a milestone while offline? <strong>A mutual friend</strong> can pass it along when you return.</p>
+            <p class="lead reveal" style="--i:2" data-i18n="fd_lead">Drag the logo to move the bar. Try <strong>level 40 or 60</strong> and cheer a friend on. The counters take you to your Chronicle, group plans and guild requests you can fill.</p>
           </header>
 
           <div class="view view--wide" id="feed-view">
             <div class="view__scene" data-parallax="0.08" aria-hidden="true"><div class="scene scene--mini scene--dusk" id="scene-feed"></div></div>
             <span class="view__label" data-i18n="view_label">In the game</span>
             <div class="feedspot" id="feed-spot">
-              <div class="feedspot__mover" id="feed-mover" role="button" tabindex="0" aria-describedby="feed-mover-keys" hidden><span data-i18n="fd_mover">Drag the box where you want the cards to appear.</span><span class="sr-only" id="feed-mover-keys" data-i18n="fd_mover_keys">Use the arrow keys to move the box.</span></div>
+              <div class="widget-bar">
+                <button type="button" id="feed-mover" aria-describedby="feed-mover-keys"><img src="assets/logo.svg" width="16" height="16" alt="Famulus"></button>
+                <a href="#chronicle" id="widget-events"></a>
+                <a href="#readiness" id="widget-plans"></a>
+                <a href="#exchange" id="widget-help"></a>
+                <button type="button" id="widget-pause" aria-pressed="false"></button>
+                <button type="button" id="widget-settings" aria-expanded="false" aria-controls="widget-options"></button>
+              </div>
+              <span class="sr-only" id="feed-mover-keys" data-i18n="fd_mover_keys">Use the arrow keys to move the box.</span>
+              <div id="widget-options" hidden></div>
+              <div id="widget-stage" hidden></div>
               <div class="toasts" id="feed-toasts"></div>
             </div>
           </div>
 
           <div class="chips" id="feed-chips">
             <span class="chips__label" data-i18n="fd_try">Try an event</span>
+            <button type="button" class="chip" data-milestone="40"></button>
+            <button type="button" class="chip" data-milestone="60"></button>
             <button type="button" class="chip" data-feed="level" data-i18n="fd_c_level">Level-up</button>
             <button type="button" class="chip" data-feed="boss" data-i18n="fd_c_boss">Boss</button>
             <button type="button" class="chip" data-feed="death" data-i18n="fd_c_death">Death</button>
@@ -372,10 +387,10 @@
             <button type="button" class="chip" data-feed="helped" data-i18n="fd_c_helped">Help offered</button>
             <button type="button" class="chip" data-feed="nearby" data-i18n="fd_c_nearby">Friend nearby</button>
             <button type="button" class="chip" data-feed="offer" data-i18n="fd_c_offer">Group offer</button>
-            <button type="button" class="chip chip--ghost" id="feed-move" aria-pressed="false" data-i18n="fd_move">Move the live feed</button>
+            <button type="button" class="chip chip--ghost" id="feed-reset"></button>
             <p class="sr-only" id="feed-said" aria-live="polite"></p>
           </div>
-          <p class="hint" id="feed-hint" aria-live="polite" data-i18n="fd_hint">Try offering help after a death or inviting a friend nearby. These examples send no messages.</p>
+          <p class="hint" id="feed-hint" aria-live="polite" data-i18n="fd_hint">Click a card to expand or collapse it. Right-click to dismiss it or Shift-right-click to clear all. This demo sends nothing.</p>
           <button type="button" class="chip feed-return" id="feed-return" hidden data-i18n="fd_return">View in Chronicle</button>
         </div>
       </section>
@@ -385,7 +400,7 @@
       <div class="wrap">
         <header class="section__head feature-head">
           <svg class="feature-head__seal" viewBox="-80 -80 160 160" aria-hidden="true" focusable="false"><use href="#seal-ring"/><use href="#seal-exchange"/></svg>
-          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-chest"/></svg></span><span data-i18n="nav_exchange">Exchange</span><small class="feature-new" data-i18n="preview_new">New in 1.0.0</small></p>
+          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-chest"/></svg></span><span data-i18n="nav_exchange">Exchange</span></p>
           <h2 class="reveal" style="--i:1" data-i18n="ex_title">Who needs your spare Wool Cloth?</h2>
           <p class="lead reveal" style="--i:2" data-i18n="ex_lead"><strong>Who in your guild needs what you have?</strong> Pick items for your sample post and watch the matches change. Nothing is sent to the game.</p>
         </header>
@@ -393,6 +408,7 @@
         <div class="exchange" role="group" data-i18n-attr="aria-label:ex_demo" aria-label="Guild board demo">
           <div class="exchange__editor" id="exchange-editor">
             <h3 data-i18n="ex_board_demo">My posts · Demo</h3>
+            <input id="exchange-find" type="search" autocomplete="off">
             <div class="exchange__choices" role="group" aria-labelledby="exchange-seek" id="exchange-wanted">
               <strong id="exchange-seek" data-i18n="ex_board_seek">I need</strong>
             </div>
@@ -421,9 +437,10 @@
           <p class="hint" id="exchange-said" aria-live="polite" data-i18n="ex_hint">“I can help” checks your offers, bags and bank. Select a backpack count to see where the items are and who needs them.</p>
         </div>
         <ul class="points">
-          <li><h3 data-i18n="ex_post_t">Post a request or an offer</h3><p data-i18n="ex_post_d">In the game, drag items into your guild post or choose suggestions based on your professions and skill levels. No quantities required.</p></li>
-          <li><h3 data-i18n="ex_recipe_t">Looking for blacksmithing plans?</h3><p data-i18n="ex_recipe_d">Try requesting all blacksmithing plans, then mark the vest plan as learned. It stops matching unless you request that specific plan.</p></li>
-          <li><h3 data-i18n="ex_bag_t">Check your bags</h3><p data-i18n="ex_bag_d">Hover over an item in your bags to see up to three guildmates who need it, online players first. Whisper them or send it by mail. Only you see your stock counts.</p></li>
+          <li><h3 data-i18n="ex_post_t">Post a request or an offer</h3><p data-i18n="ex_post_d">Type part of an item name in your game’s language, even if you don’t own it. You can also paste a link or item ID in the game. Try searching the sample items above.</p></li>
+          <li><h3 data-i18n="ex_recipe_t">Looking for blacksmithing plans?</h3><div><p data-i18n="ex_recipe_d">Request all plans, then mark the vest plan as learned. It stops matching unless you ask for it separately. A star in the game suggests a recipient based on profession rank.</p><details id="exchange-recipe"></details></div></li>
+          <li><h3 data-i18n="ex_mail_t">Mail assistant</h3><div><p data-i18n="ex_mail_d">Enable the mail assistant in Exchange settings. At a mailbox, click a name to address your letter or an item to attach a stack. You send it yourself.</p><div id="exchange-mail"></div></div></li>
+          <li><h3 data-i18n="ex_bag_t">Check your bags</h3><p data-i18n="ex_bag_d">Hover over an item in your bags or bank to see who needs it or offers it to you. You can limit results to offers for requested items. Recipes still show requests.</p></li>
         </ul>
       </div>
     </section>
@@ -606,7 +623,7 @@
           <img src="assets/logo.svg" width="56" height="56" alt="">
           <div>
             <h3 data-i18n="in_rel_t">Download Famulus</h3>
-            <p data-i18n="in_rel_d">v1.0.0 for World of Warcraft: Forever</p>
+            <p data-i18n="in_rel_d">v1.1.0 for World of Warcraft: Forever</p>
           </div>
           <div class="release__btns">
             <a class="btn btn--primary" href="https://www.curseforge.com/wow/addons/famulus" target="_blank" rel="noopener"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-curseforge"/></svg><span data-i18n="in_rel_btn">Download from CurseForge</span></a>
@@ -714,8 +731,8 @@
               <h3 class="faq__topic" data-i18n="hp_t_game">In the game</h3>
               <div class="faq">
                 <details class="faq__item">
-                  <summary><span data-i18n="hp_q_feed">How do I move the live feed?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
-                  <div class="faq__a"><p data-i18n="hp_a_feed">Move the cards in WoW’s Edit Mode. You can also type <code>/fam feed</code> in chat and drag the marked box into place. Enter the command again to lock the position. Use <code>/fam feed reset</code> to restore the default position. Under Chronicle › Settings, choose the events to show and how long the cards stay.</p></div>
+                  <summary><span data-i18n="hp_q_feed">How do I move the widget and manage cards?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
+                  <div class="faq__a"><p data-i18n="hp_a_feed">Drag the Famulus logo. Use <code>/fam feed reset</code> to restore its position. Choose events and duration under <b>Settings › Widget</b>. Click pause for 30 minutes of quiet. Hover over a card to keep it visible. Left-click to expand or collapse it, right-click to dismiss it or Shift-right-click to dismiss all.</p></div>
                 </details>
                 <details class="faq__item">
                   <summary><span data-i18n="hp_q_perf">Will Famulus slow down my game?</span><i class="faq__icon" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-chevron"/></svg></i></summary>
@@ -762,7 +779,7 @@
           <p class="footer__blurb" data-i18n="ft_blurb">An addon for your adventures with friends and guildmates in WoW Forever.</p>
           <a class="footer__version" href="https://github.com/89pleasure/famulus/blob/main/CHANGELOG.md" target="_blank" rel="noopener">
             <span class="footer__dot" aria-hidden="true"></span>
-            <b>v1.0.0</b>
+            <b>v1.1.0</b>
             <span class="footer__sep" aria-hidden="true">·</span>
             <span data-i18n="ft_changes">What’s new</span>
             <svg class="icon" width="14" height="14"><use href="#i-out"/></svg>

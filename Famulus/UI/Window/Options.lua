@@ -437,11 +437,13 @@ local function ShowNewsPage()
                 PlayEmbers()
                 if target == "chronicle" then
                     O.OpenSetting(target, "sharing")
-                elseif target == "appearance" or target == "general" then
+                elseif target == "widget" or target == "appearance" or target == "general" then
                     selectedTabs.general = target
                     SelectPage("general")
                 elseif ns.features[target] and not ns.features[target].enabled then
                     O.OpenSetting(target, target)
+                elseif target == "exchange" and filter == "mail" then
+                    O.OpenSetting(target, "exchange.mail")
                 else
                     SelectPage(target, filter)
                 end

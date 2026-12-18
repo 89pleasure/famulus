@@ -144,14 +144,34 @@ UI.skins.modern = {
     },
 
     -- A pooled panel can switch between a note and a transparent list.
-    -- Only independent board posts need an edge.
+    -- The compact toolbar shares its flat panel with the website demo.
     panel = {
         Draw = function(frame, opts)
+            if opts.toolbar then
+                local fill = UI.Rect(frame, "sidebar")
+                local top = UI.Line(frame, "accentLine", 2)
+                local bottom = UI.Line(frame, "cardBorder", 1)
+                local left = UI.VLine(frame, "cardBorder", UI.ScreenPixel)
+                local right = UI.VLine(frame, "cardBorder", UI.ScreenPixel)
+                top:SetPoint("TOPLEFT")
+                top:SetPoint("TOPRIGHT")
+                bottom:SetPoint("BOTTOMLEFT")
+                bottom:SetPoint("BOTTOMRIGHT")
+                left:SetPoint("TOPLEFT", top, "BOTTOMLEFT")
+                left:SetPoint("BOTTOMLEFT", bottom, "TOPLEFT")
+                right:SetPoint("TOPRIGHT", top, "BOTTOMRIGHT")
+                right:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT")
+                return { parts = { fill, top, bottom, left, right }, fill = fill, accent = top }
+            end
             if opts.board then return Card(frame, "board", "boardBorder") end
             local fill = UI.Rect(frame, "infoPanel")
             return { parts = { fill }, fill = fill, chosen = opts.settings and "settingSelected" or "rowSelected" }
         end,
         Set = function(look, state)
+            if look.accent then
+                for _, part in ipairs(look.parts) do part:SetShown(state ~= "none") end
+                return
+            end
             look.fill:SetShown(state ~= "none")
             if look.border then
                 look.border:SetShown(state ~= "none")

@@ -27,9 +27,7 @@ function UI.FamulusWidget(parent, width, height, preview)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetSize(width, height)
     bar:SetPoint("TOPLEFT")
-    -- Use the reaction picker's floating card and the feed's grain.
-    bar.surface = UI.Surface(bar, "card", { tooltip = true, topTrim = true })
-    UI.Grain(bar, 3, 3, 3, 3, width, bar:GetHeight())
+    bar.surface = UI.Surface(bar, "panel", { toolbar = true })
 
     local restAlpha = 0.80
     local function EnterBar()
@@ -77,12 +75,12 @@ function UI.FamulusWidget(parent, width, height, preview)
         return button
     end
 
-    -- Center the artwork below the trim without moving the click targets.
-    local contentY = -2
+    -- Center the artwork below the accent without moving the click targets.
+    local contentY = -1
     local logoWidth, actionWidth = 40, 32
     local cell = (width - logoWidth - 2 * actionWidth) / #O.shortcuts
     for i = 0, #O.shortcuts do
-        local rule = UI.VLine(bar, "frameMetal", UI.ScreenPixel)
+        local rule = UI.VLine(bar, "controlBorder", UI.ScreenPixel)
         rule:SetAlpha(0.60)
         rule:SetHeight(bar:GetHeight() / 2)
         rule:SetPoint("LEFT", logoWidth + i * cell, contentY)
@@ -128,12 +126,13 @@ function UI.FamulusWidget(parent, width, height, preview)
         table.insert(pause.lines, line)
         line:SetSize(2, 10)
         line:SetPoint("CENTER", offset, contentY)
-        UI.Paint(line, "textMuted")
+        UI.Paint(line, "accent")
     end
     pause.active = UI.Icon(pause, "bell", UI.iconSize.inline, "accent")
     pause.active:SetPoint("CENTER", 0, contentY)
     bar.settings = Button(width - actionWidth, actionWidth, function() O.OpenShortcut("general", "widget") end)
-    UI.Icon(bar.settings, "gear", UI.iconSize.inline, "textMuted"):SetPoint("CENTER", 0, contentY)
+    bar.settings.icon = UI.Icon(bar.settings, "gear", UI.iconSize.inline, "accent")
+    bar.settings.icon:SetPoint("CENTER", 0, contentY)
 
     function bar:Refresh(only, dimAlpha)
         if preview then self:SetAlpha(dimAlpha or restAlpha) end
