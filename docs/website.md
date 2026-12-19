@@ -4,6 +4,22 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+## Rule for website demos
+
+**A demo may show fewer features. Every action it offers must follow the addon's rules
+and give the player the same result.** This applies to the hero, compact examples,
+full demos and interactive window preview. Use invented names, sample data, shorter
+lists and original illustrations where useful. Keep prerequisites, defaults, who
+can act, what others see and when changes take effect accurate. If a flow cannot
+be represented faithfully, leave it out or label it as a preview.
+
+Before changing a demo, check the current Lua service, UI and locale strings.
+Exercise both successful and unavailable actions, including offline players and
+empty results. Check that compact and expanded views agree after editing, and
+that every language works on narrow and wide screens.
+
+## Background
+
 The owner's request (2026-11-23): a website for the addon, modern, minimalist but stylish, dark
 with light text, showing the features as well as possible, with modern effects such as parallax;
 as background, artwork from WoW or generated artwork. The first version (2026-11-24) is in
@@ -109,41 +125,22 @@ owner.
   behind (Safari runs scroll-driven animations with the scroll since 26.3/26.4). Checked in
   Chromium: the same offsets as before at 375 and 1024 px; not yet seen on an iPhone. The embers
   are CSS animations. `prefers-reduced-motion` switches off all motion.
-- **Structure for 1.0.0 (2026-12-17):** The hero links to the live feed, Exchange and Readiness.
-  The interactive preview leads into #overview. Its five static links use the same
-  translated names and small SVG symbols as the feature sections. The larger
-  decorative engravings in the top right follow `header_atlas()` in
-  `tools/make_media.py`. They share the ring and quill in the inline SVG sprite.
-  CSS applies the current accent and increases opacity on hover or keyboard focus.
-  The overview has up to 96 px above, 56 px before the links and 140 px
-  below. The grid shows five
-  columns above 1040 px, two centred rows on tablets and a list up to 700 px.
-  Chronicle, Exchange, Readiness, Campfire and Aliases follow in that order.
-  Both navigation and the two footers follow this order. The interactive live feed keeps
-  its #feed anchor inside Chronicle, so the active navigation item stays on Chronicle.
-  Screenshots, sharing controls and privacy information, installation and help follow.
-  Each of the five main features starts with its own hairline and accent glow
-  (`.section--tinted`). The live feed stays inside Chronicle without a second
-  separator. Each feature head reuses its tile's SVG engraving at 8.5% opacity,
-  up to 320 px wide. Exchange and Campfire put it on the left, the others on
-  the right. Only the fade is mirrored. The engraving moves up by up to 40 px
-  and inward by up to 50 px. Copy stays left-aligned and demos use the full
-  container width. At 760 px and below the
-  engraving disappears and the text uses the full width. Screenshots and
-  Installation also use the tinted background.
-  Since 2026-11-30 (the
-  owner's idea, seen by the owner: "sieht richtig gut aus") only a tinted section has light: a
-  soft half circle of the accent hanging from its top edge, where the ground changes
-  (`.section--tinted::before`, 8 % accent, at most 560 px deep); the round glows that drifted
-  behind five sections (`.glow`, `data-parallax`) are gone from the main page, only
-  `legal.html` keeps one. The change from the hero to the first section has only the hairline,
-  across the page behind the preview (`.shot::after`, at the hero's foot, `--lift`
-  below the window's top); a half circle there was tried and taken back. Tried and rejected the
-  same day: the area's icon as a large engraved
-  relief and as an emblem plate beside the head, and a breathing two-light glow. The campfire of the foot (`section--last`,
-  `#scene-foot`) stands behind the last section, since 2026-11-27 the help instead of the
-  installation. The skip link leads to the overview. The hero demo button
-  leads directly to Chronicle.
+- **Home page structure (2026-12-18):** The hero leads with a download, a link
+  to the live feed and a local level 60 cheer. The skip link goes to the short
+  explanation of what works alone and what other players need Famulus for.
+  Live feed, Exchange and Readiness each show one interaction before the
+  detailed controls. The material picker uses the board's posts and sample
+  inventory. The dungeon picker shares the destination and interest state
+  with the full Readiness demo. Neither demo sends anything.
+  The shared history section shows a fellow with the current alias. Its
+  Chronicle and Campfire disclosures share a name so only one opens at a time.
+  Preserve the #chronicle and #campfire deep links. When a shortcut opens a
+  hidden demo, reveal it before scrolling or measuring chapter dots.
+  Aliases keeps its animated heading and expands into the editor.
+  The interactive addon window now opens below the screenshot gallery.
+  Privacy, installation, guild invitations and help follow.
+  In Chrome at 1280 × 950 in German the initial page measured about 10,660 px
+  versus 19,150 px before the change. The full demos remain on the same page.
   The decorative feed and alias landscapes are built once within 600 px of the
   viewport. Their containers reserve space before the observer runs.
   The feed preview has explicit 100% width so its minimum height cannot force
@@ -241,9 +238,9 @@ owner.
     the text (its own space, `padding-bottom` on the header) and is shifted so that the camp is
     centred (`FamulusScene.pan`). Otherwise it lay off to the right and the moon behind the
     buttons.
-  - **Examples above the moon:** Two static links in `.hero__examples` introduce Mira's
+  - **Examples above the moon:** A local cheer for Lina and two links in `.hero__examples` introduce Mira's
     request for wool and Lysa's dungeon plan. They move below the copy at 980 px.
-    Only the Chronicle demo runs the feed timer while visible.
+    Only the live feed demo runs the feed timer while visible.
   - Checked in the built-in browser and with headless Chrome at 375, 768, 1280, 1440 and
     1920 px width, German and English; no messages in the console. Not checked: Safari,
     Firefox, real mobile devices.
@@ -354,26 +351,11 @@ owner.
     free below it, so that the window never covers it. The owner did not want the background
     touched. Measured at 1440 × 900: in both languages the window starts at 702
     instead of 756 px, at 1920 × 1080 at 842 instead of 912 px. 60 to 95 px remain to the fire.
-  - **The title has two lines in every language** (the owner's requirement, 2026-11-24). The
-    line break is in the text (`<br>` in `hero_title`: "For everyone / you play with.", German
-    "Für alle, mit denen / du spielst."; before the `<br>` there is a space, otherwise screen
-    readers read "denendu"), and the font shrinks until the longer line fits into the
-    text column: `font-size: min(<as before>, var(--title-fit))`, with `--title-fit` per
-    language in container units (`cqi`, the text column is the container): English 15.5cqi
-    (never applies, the lines fit anyway), German 11.9cqi ("Für alle, mit denen" is 8.2 em
-    wide), Spanish 13.8cqi ("juegan contigo." 7.0 em), French 10.6cqi ("avec qui vous jouez."
-    9.1 em, so French is the smallest: 68 px at 1440 × 900), Italian 14.8cqi ("con cui
-    giochi." 6.5 em). A new title or a new language needs its own value, about 97 divided
-    by the width of the longer line in em. Before, the German title broke onto
-    three lines at 1440 px and stretched the header to 941 px. Checked from 320 to 1920 px width
-    in both languages: two lines, nothing overflows. German is smaller as a result (76 instead of
-    90 px at 1440 × 900, 40 instead of 43 px on a phone).
-  - **Hero lead (`hero_lead`, since 2026-11-27):** the core of Famulus, not its features: it
-    takes up what WoW Forever is about, spending time in Azeroth together. Since the copy pass of
-    2026-11-29 it tells a scene ("One quick dungeon, you said. Hours later, you're still talking
-    around the campfire. Famulus is for those nights in Azeroth."). The sections below show the
-    features; a copy pass should not turn the lead back into a feature list. The meta description
-    no longer repeats the lead; it names the three areas.
+  - **The title has two lines in every language** (the owner's requirement, 2026-11-24).
+    The translated tagline uses a space before the explicit break in `hero_title`.
+    The text column limits the font size to 12.5cqi. Checked in all five
+    languages from 320 to 1440 px. The hero lead and link preview describe
+    celebrating together, helping guildmates and finding a group.
   - **Copy pass (2026-11-29, the owner's request, with the skills `copy-editing` and
     `ux-writing`):** all five languages, `legal.html` included; shorter sentences, buttons and hints
     say what happens. The last fact chip (`fact_free`, before 2026-11-30 `fact_libs`, "Share with
@@ -723,14 +705,15 @@ owner.
     your own card shows the number and, on the mouse, who (`from` on an entry; the level 40 has
     three, a death yesterday one). Today's sample data gained your own death in Feralas at
     18:40, so the route has two stops.
-  - **Groups:** the fourth Chronicle tab groups the last seven days of sample
-    encounters by day, zone and start time. A run counts once for party time and boss
+  - **Groups:** the fourth Chronicle tab groups the full sample history by day, zone and start time.
+    Only the weekly summary uses the last seven days. It shows groups, people, time,
+    new acquaintances and bond milestones. A run counts once for party time and boss
     kills. Each person keeps their own duration. Yesterday's Uldaman log starts open.
   - **Famulus widget (1.1.0)**. Keep the #feed anchor for existing links.
     The 340 × 30 bar uses the site accent and the local flame. Drag the logo
     or use the arrow keys to move it. Clicking it returns to the addon preview.
     Shortcuts open Friends, Readiness and the Exchange help filter. The latter
-    reflects the sample post. Pause lasts 30 minutes. The gear controls automatic
+    reflects the sample post. Pause defaults to 30 minutes. Right-click or hold for 15, 30 or 60 minutes. The gear controls automatic
     examples, celebrations during pauses and clearing the stack.
     Up to three cards share the width with 6 px gaps. Older cards collapse
     to 34 px. Click or press Enter to toggle. Hover or keyboard focus holds
@@ -738,7 +721,11 @@ owner.
     Touch users get a close button. Regular reactions can lead back to the
     corresponding entry in the sample Chronicle.
     The silent level 40 and 60 examples take over for eight seconds and
-    then restore the stack. Their local cheer counts never affect the book.
+    then restore the stack. Friends' events accept one reaction. Only the player's own
+    celebration counts incoming reactions. Right-click or hold a reaction to choose
+    among the options for that event. Feed reactions mark the entry read immediately.
+    Friends marks displayed entries read on exit. The book supports event categories
+    and a filter for unread events on Friends.
     Reduced motion disables autoplay, particle effects and counting animation.
     **Actions (2026-12-01, after the addon's #173):** left of the reaction up to two buttons as
     `story.actions` (`ACTIONS` and `ACTION` in `main.js`; icons `i-help`, `i-wave`, `i-invite`
@@ -750,23 +737,24 @@ owner.
     one but the whisper lights up and lets the card go. The section's autoplay shows the new cards too. Checked at 800 and 375 px, English and German, no
     horizontal scrolling, no console messages.
   - **Exchange** (1.1.0): the hero links to #exchange. The local sample post toggles
-    requests, offers and blacksmithing plans. A learned plan only matches an explicit
+    requests, offers and blacksmithing plans. Save applies edits. A learned plan only matches an explicit
     request. Arrows mark matches independently of text search. "For me" checks offers,
     "I can help" checks requests against offers and sample bag and bank counts. Editing
     preserves the open inventory details. Expand a count to see the breakdown and names,
     online first. Names follow the Aliases demo. Whispers only update a local hint.
     The editor search filters sample choices and keeps selected items visible.
-    The board search remains independent. Stock details include matching offers.
+    The board combines the search and active filter per item. Counts refer to distinct
+    people with matching items. Offline characters offer mail in both views.
     The recipe example illustrates the recommended smith. The mail example lets
     visitors pick a recipient and attach the five cloth in the sample bags.
-    It has no send action and stores no draft.
+    Attaching a stack sets its recipient and locks the draft until reset.
     The screenshots still show the previous interface pending new in-game captures.
   - **Campfire and Readiness** (1.0.0): The website opens on Fellows and offers Nearby second. The addon still opens on Nearby.
     Readiness has its own section (#readiness). Returning from a story restores the
     originating demo. Readiness opens with the Dungeon filter selected. Choose Uldaman
-    or The Stockade and any combination of roles. The preview reflects your roles independently
-    of the role filter for other players. The selected destination comes first, with expandable
-    sample quests for matching plans. Changing destinations resets the filters. The two
+    or Scarlet Monastery and any combination of roles. The preview reflects your roles independently
+    of the role filter for other players. Saving prioritises the chosen destination. Cards have expandable
+    shared quests independent of the selected destination. Role filters match any selected role. Changing destinations resets the filters. The two
     original SVG panoramas load lazily and use no game assets. The grid fits three columns
     on desktop and drops to two or one as space narrows. Filtering leaves
     the column widths intact. Cards show the
@@ -806,10 +794,11 @@ owner.
     cards and dots measured), live feed (three cards), Nearby, the story's buttons, whisper;
     no horizontal scrolling, no console messages.
 - **Alias demo (1.0.0):** The compact editor and game preview replace the simulated
-  settings window. Pick a character or follow the tag button on a fellow's profile.
+  settings window. Pick a BattleTag or character or follow the tag button on a fellow's profile.
   Grimtusk and Balduk share one demo account, Kaelric and Thessa another. Character
   aliases take precedence over account aliases. Edits preview in chat and the tooltip.
-  Saving updates the other demos for the current page only. Nothing is sent or persisted.
+  Saving updates the other demos for the current page only. An empty alias cannot be
+  saved. Remove clears only the selected entry and preserves any other overrides.
 - **Animated title of the aliases (2026-11-27, the owner's request: a title that shows by example
   how you name your friends; wording, examples and timing the assistant's decisions, not yet seen
   by the owner):** "To you, Grimtusk is just Tom." / "Nenn Grimtusk einfach Tom." (`al_title`
@@ -831,7 +820,7 @@ owner.
   example once. Without scripts the HTML shows the first example. Checked at 1440 and 375 px,
   English and German: the four examples in turn, a steady height, no horizontal scrolling, no
   console messages. Not checked: reduced motion (cannot be switched on in the app's browser).
-- **Keep in step with changes to the addon:** the hero preview when Exchange or the sidebar
+- **Keep in step with changes to the addon:** the interactive addon preview when Exchange or the sidebar
   changes; the character and account examples in the alias editor, new main
   features as entries in the window's sidebar and as their own section with an entry in the
   navigation; the bond tiers (`TIERS` in `main.js`) like `FellowService.TIERS`; the answers of
