@@ -33,6 +33,7 @@
 local _, ns = ...
 local TextService = ns.ChronicleTextService
 local Library = ns.ChronicleLibraryService
+local Recording = ns.ChronicleRecordingService
 
 local ChronicleService = {
     Text = TextService.Text,
@@ -173,7 +174,7 @@ end
 -- An entry with `who` tells of a friend.
 -- Returns true if it was written, false if it is known already or its time
 -- cannot be (see below).
-function ChronicleService.Add(kind, entry)
+local function Insert(kind, entry, recorded, details, distinct)
     if not TextService.IsKind(kind) then
         return
     end
@@ -248,9 +249,8 @@ function ChronicleService.Add(kind, entry)
         if old.t < when then
             break
         end
-        if old.k == kind and old.who == entry.who and old.c == entry.c and old.skill == entry.skill
-            and old.rank == entry.rank and old.ability == entry.ability
-            and old.item == entry.item and old.milestone == entry.milestone
+        if not (distinct and old.factId and old.factId ~= entry.factId)
+            and old.k == kind and old.who == entry.who and old.c == entry.c and Recording.SameEvent(old, entry)
             and (entry.who or Library.MatchesPlayer(old)) then
             return ToldAgain(old, entry)
         end
@@ -261,15 +261,31 @@ function ChronicleService.Add(kind, entry)
     if entry.who and not entry.demo and (not replaced or replaced.unread) then
         entry.unread = true
     end
-    entry.factId = nil -- local links are assigned only by this client
+    if recorded then
+        if not Library.Publish(entry, details) then return false end
+    else
+        entry.factId = nil -- never trust a link from an external report
+        Library.Record(entry, now)
+    end
     table.insert(entries, index, entry)
     countedEntries = nil
-    Library.Record(entry, now)
     Trim(entries)
     -- What took the place of a level seen on the friends list is no news:
     -- the live feed, which listens for the entry, showed that one.
     ns:Fire("CHRONICLE_CHANGED", not replaced and entry or nil)
     return true
+end
+
+-- Existing feed producers, including friend reports and account onboarding.
+function ChronicleService.Add(kind, entry)
+    return Insert(kind, entry)
+end
+
+-- Publish only a surviving local observation. A delayed callback must
+-- never recreate a deleted memory or archive the same event twice.
+function ChronicleService.Publish(entry, details, distinct)
+    if not ns.features.ownJourney.enabled or not Library.MatchesPlayer(entry) then return false end
+    return Insert(entry.k, entry, true, details, distinct)
 end
 
 -- The player's own entries newer than `since`, oldest first: the oldest
@@ -423,10 +439,6 @@ end
 -- take it as the kind's default.
 ChronicleService.HELP = { death = true }
 
--- What tells two entries of one kind in one second apart, as for the same
--- event twice in Add: field -> "n" (number) or "s" (text).
-ChronicleService.MARKS = { skill = "n", rank = "n", ability = "s", item = "n", milestone = "s" }
-
 -- Whether reactions are given and shown: sharing is on, and so is its
 -- option (Modules/Chronicle/Sharing.lua). The book and the live feed ask.
 function ChronicleService.ReactionsOn()
@@ -523,46 +535,42 @@ function ChronicleService.ReactionTold(entry, reaction)
 end
 
 -- A friend's reaction (nil: taken back) to one of the playing character's
--- entries: the one of `kind` at `when`, told apart by `marks` (see MARKS).
+-- entries: the one of `kind` at `when`, told apart by the kind's marks.
 -- Returns the entry, or nil if there is none such.
 function ChronicleService.Receive(when, kind, marks, who, reaction)
     if type(when) ~= "number" or not IsPlainText(who) then
         return nil
     end
     local entries = ChronicleService.Entries()
+    local entry
     for i = #entries, 1, -1 do
-        local entry = entries[i]
-        if entry.t < when then
-            break
-        end
-        local same = entry.t == when and entry.k == kind and entry.who == nil and entry.c == character and not entry.demo
-            and Library.MatchesPlayer(entry)
-        for field in pairs(ChronicleService.MARKS) do
-            if same and marks[field] ~= nil and marks[field] ~= entry[field] then
-                same = false
-            end
-        end
-        if same then
-            local received = type(entry.r) == "table" and entry.r or {}
-            local before = received[who]
-            received[who] = reaction
-            entry.r = next(received) and received or nil
-            Library.UpdateReaction(entry, who, reaction)
-            if before ~= reaction then
-                ns:Fire("CHRONICLE_CHANGED")
-                -- News once per person and entry: a reaction changed, or
-                -- taken back and given again, is not announced again.
-                local heard = type(entry.heard) == "table" and entry.heard or {}
-                if reaction and not heard[who] then
-                    heard[who] = true
-                    entry.heard = heard
-                    ns:Fire("CHRONICLE_REACTION", entry, who, reaction)
-                end
-            end
-            return entry
+        local candidate = entries[i]
+        if candidate.t < when then break end
+        if not candidate.who and candidate.c == character and not candidate.demo
+            and Recording.Matches(candidate, when, kind, marks) and Library.MatchesPlayer(candidate) then
+            if entry then return nil end
+            entry = candidate
         end
     end
-    return Library.LateReaction(when, kind, marks, who, reaction)
+    local target = Library.LateReaction(when, kind, marks, who, reaction, entry)
+    if not entry or not target then return target end
+    local received = type(entry.r) == "table" and entry.r or {}
+    local before = received[who]
+    received[who] = reaction
+    entry.r = next(received) and received or nil
+    Library.UpdateReaction(entry, who, reaction)
+    if before ~= reaction then
+        ns:Fire("CHRONICLE_CHANGED")
+        -- News once per person and entry: a reaction changed, or
+        -- taken back and given again, is not announced again.
+        local heard = type(entry.heard) == "table" and entry.heard or {}
+        if reaction and not heard[who] then
+            heard[who] = true
+            entry.heard = heard
+            ns:Fire("CHRONICLE_REACTION", entry, who, reaction)
+        end
+    end
+    return entry
 end
 
 -- Who reacted to an own entry, by name, sorted.

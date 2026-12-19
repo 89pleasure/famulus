@@ -11,7 +11,7 @@
 -- Every way names a boss by one ID: the last encounter ID of its NPC, so a
 -- boss with a Classic Era and a Forever row is one boss.
 --
--- A feature hears the bosses by a method feature:OnBoss(encounterID, name).
+-- A feature hears bosses immediately via feature:OnBoss(encounterID, name, signal).
 -- The service listens only while such a feature is on, ways 2 and 3 only
 -- inside a dungeon or raid. In developer mode every boss writes a line BOSS
 -- with the way it came by into the devLog.
@@ -21,18 +21,19 @@ local _, ns = ...
 local BossService = {}
 ns.BossService = BossService
 
-local ECHO = 30 -- seconds; the ways tell one kill together, never the same boss again this soon
+local ECHO = 30 -- seconds to merge victory signals unless a new encounter has started
 -- shortcut: a second run of the same instance within the hour keeps the first run's kills, so a
 -- boss only its loot tells is not counted there; a reset cannot be seen (the copy's ID is secret).
 local RESUME = 3600 -- seconds outside after which an instance's kills are forgotten (a corpse run is no new run)
 
-local EVENTS = { "ENCOUNTER_END", "BOSS_KILL", "ZONE_CHANGED_NEW_AREA" }
+local EVENTS = { "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }
 local INSIDE = { "UNIT_DIED", "PARTY_KILL", "LOOT_OPENED" }
 local NAMED_UNITS = { "target", "mouseover", "focus" }
 
 local listening, inside = false, false
-local instance, leftAt
-local killed = {} -- [encounter ID] = time() it was told, in this run of the instance
+local instance, instanceMap, leftAt
+local attempt, startedAt
+local killed = {} -- [encounter ID] = first signal in this run, with any improved name
 
 -- [encounter ID] = the boss's row in BossService.creatures, built on first use.
 local byEncounter
@@ -73,29 +74,42 @@ local function NameOf(guid)
     return nil
 end
 
-local function Tell(way, id, name, late)
-    if not ns.IsSecret(id) and type(id) == "number" then
-        local row = Row(id)
-        id = row and row[#row] or id
-    else
-        id = nil
-    end
+local function EncounterID(id)
+    if ns.IsSecret(id) or type(id) ~= "number" or id <= 0 or id % 1 ~= 0 then return nil end
+    local row = Row(id)
+    return row and row[#row] or id
+end
+
+local function Tell(way, id, name, late, wait, result)
+    id = EncounterID(id)
     local key, now = id or 0, time()
-    local at = killed[key]
-    if at and (late or now - at < ECHO) then
+    name = ns.ChatService.IsPlainText(name) and name or nil
+    if not id and not name then return end
+    local previous = killed[key]
+    local distinct = not late and id and attempt == id
+    if distinct then attempt = nil end
+    if previous and not distinct and (late or now - previous.t < ECHO) then
+        if result and id and not previous.result then
+            previous.result = result
+            if previous.confirm then ns.safecall(previous.confirm, result) end
+        end
+        if previous.wait and name and (way == "ENCOUNTER_END" or way == "BOSS_KILL") then
+            previous.name = name
+        end
         return
     end
-    killed[key] = now
+    local signal = { source = way, t = now, name = name, wait = wait, result = result, distinct = distinct }
+    killed[key] = signal
     ns:DevLog("BOSS", way)
     for _, feature in ipairs(ns.featureList) do
         if feature.enabled and feature.OnBoss then
-            ns.safecall(feature.OnBoss, feature, id, name)
+            ns.safecall(feature.OnBoss, feature, id, name, signal)
         end
     end
 end
 
--- A dead creature: told if it is a boss. UNIT_DIED comes before ENCOUNTER_END,
--- which names the boss in the client's language; it gets a moment to come first.
+-- Capture the group and location immediately. The feed can wait briefly
+-- for ENCOUNTER_END to supply the localized name.
 local WAIT = 1 -- seconds
 local function Died(way, guid, late)
     local npc = NpcOf(guid)
@@ -107,9 +121,7 @@ local function Died(way, guid, late)
     if late then
         Tell(way, row[#row], name, true)
     else
-        C_Timer.After(WAIT, function()
-            Tell(way, row[#row], name)
-        end)
+        Tell(way, row[#row], name, false, WAIT)
     end
 end
 
@@ -122,11 +134,37 @@ end
 
 local handlers = {}
 
-function handlers.ENCOUNTER_END(_, _, id, name, _, _, success)
-    if not ns.IsSecret(success) and success == 1 then
-        Tell("ENCOUNTER_END", id, name)
+local function Integer(value)
+    if not ns.IsSecret(value) and type(value) == "number" and value >= 0 and value % 1 == 0 then return value end
+end
+
+-- A start is evidence of an attempt, not a result. Only success == 1
+-- enters the existing victory path. A missing result stays unknown.
+local function Encounter(_, event, id, name, difficulty, size, success)
+    id = EncounterID(id)
+    name = ns.ChatService.IsPlainText(name) and name or nil
+    if not id and not name then return end
+    local details = { id = id, name = name, difficulty = Integer(difficulty), size = Integer(size) }
+    if event == "ENCOUNTER_START" then
+        local now = time()
+        if id and attempt == id and startedAt == now then return end
+        attempt, startedAt = id, now
+    elseif not ns.IsSecret(success) and success == 1 then
+        details.success = true
+        Tell(event, id, name, false, nil, details)
+        return
+    else
+        if attempt == id then attempt = nil end
+        if not ns.IsSecret(success) and success == 0 then details.success = false end
+    end
+    for _, feature in ipairs(ns.featureList) do
+        if feature.enabled and feature.OnEncounter then
+            ns.safecall(feature.OnEncounter, feature, event, details)
+        end
     end
 end
+handlers.ENCOUNTER_START = Encounter
+handlers.ENCOUNTER_END = Encounter
 
 function handlers.BOSS_KILL(_, _, id, name)
     Tell("BOSS_KILL", id, name)
@@ -153,35 +191,37 @@ function handlers.LOOT_OPENED()
     end
 end
 
--- Inside a dungeon or a raid the other ways listen too. Entering another
--- instance, or the same one after a long time outside, starts a new run.
-function handlers.ZONE_CHANGED_NEW_AREA()
-    local now = false
-    if IsInInstance then
-        local isIn, kind = IsInInstance()
-        now = not ns.IsSecret(isIn) and isIn and ns.ChatService.IsPlainText(kind)
-            and (kind == "party" or kind == "raid") or false
-    end
-    if now == inside then
-        return
-    end
-    inside = now
-    if inside then
-        local zone = ns.Zone()
-        if zone ~= instance or (leftAt and time() - leftAt > RESUME) then
+-- This cache only suppresses repeat reports. It does not define a run.
+function BossService.Refresh()
+    if not listening then return end
+    local kind, map, zone = ns.InstanceStatus()
+    if not kind then return end
+    local now = kind == "party" or kind == "raid"
+    if now then
+        zone = zone or ns.Zone()
+        local changed = map and instanceMap and map ~= instanceMap
+            or (not map or not instanceMap) and zone and instance and zone ~= instance
+        if changed or (leftAt and time() - leftAt > RESUME) then
+            attempt = nil
             wipe(killed)
         end
-        instance = zone
+        instance, instanceMap, leftAt = zone, map, nil
+    end
+    if now == inside then return end
+    inside = now
+    if inside then
         for _, event in ipairs(INSIDE) do
             ns:RegisterEvent(event, BossService, handlers[event])
         end
     else
-        leftAt = time()
+        leftAt, attempt = time(), nil
         for _, event in ipairs(INSIDE) do
             ns:UnregisterEvent(event, BossService)
         end
     end
 end
+handlers.ZONE_CHANGED_NEW_AREA = BossService.Refresh
+handlers.PLAYER_ENTERING_WORLD = BossService.Refresh
 
 -- Listens while a feature with OnBoss is on.
 ns:On("FEATURE_STATE", function()
@@ -209,6 +249,6 @@ ns:On("FEATURE_STATE", function()
         for _, event in ipairs(INSIDE) do
             ns:UnregisterEvent(event, BossService)
         end
-        inside = false
+        inside, attempt = false, nil
     end
 end)

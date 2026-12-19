@@ -711,7 +711,7 @@ function handlers.X(key, when, kind, reaction, marks)
     elseif not Chronicle.IsReaction(reaction, kind) then
         reaction = own
     end
-    local at, fields = Codec.DecodeReaction(when, marks)
+    local at, fields = Codec.DecodeReaction(when, marks, kind)
     local entry = Chronicle.Receive(at, kind, fields, online[key], reaction)
     Trace("reaction from %s %s: %s", Tag(key), reaction and "given" or "taken back",
         entry and "to an own entry" or "no such own entry, not taken")

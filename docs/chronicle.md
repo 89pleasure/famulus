@@ -6,10 +6,11 @@ the index there says which file it is in.
 
 **Redesign (2026-12-19).** The [approved concept](superpowers/specs/2026-12-19-chronicle-concept.md) and [design system](design-system.md) define the future character books, navigation and presentation. This file describes the existing addon until those steps ship.
 
-## Private character library (Phase 1)
+## Private character library
 
 `ns.ChronicleLibraryService` owns `FamulusDB.library` across characters and
-profiles. Its schema starts at 1. Account data version 13 imports older records.
+profiles. Account version 13 imports older records into library schema 1.
+Account version 14 converts the observations to library schema 2.
 The existing feed, reader and sharing protocol still use the bounded
 `FamulusDB.chronicle`. The library is private and has no age or count limit.
 
@@ -25,9 +26,9 @@ The existing feed, reader and sharing protocol still use the bounded
   the fourth argument to `Identify`. Login never supplies that argument. A
   matching name alone leaves two separate books, one historical and one
   verified. Any later reconciliation needs independent evidence.
-- `AddFact(lib, bookId, entry)` accepts one personal observation after the
-  caller has selected the owner and checked for duplicates. Its return value
-  is the key in `lib.facts`. The original game identifier remains in
+- `AddFact(lib, bookId, entry, source, now)` accepts one personal observation
+  for the selected owner. A live source enables duplicate checks. It returns
+  the key in `lib.facts` and the observation. The game identifier remains in
   `fact.id`. A single increasing `nextId` reserves the event and any new
   participant references together. Day lists use local calendar dates
   (`YYYYMMDD`) and retain insertion order for equal timestamps. A name in
@@ -61,26 +62,274 @@ successful retry on a subsequent load. Demo sessions bypass real migration.
 - Migration runs independently of the current profile. It preserves
   recording, sharing, feed and category choices and emits no events.
 
-### Ongoing recording and retention
+### Compact observations (Phase 2.1)
 
-`ChronicleService.Add` archives accepted personal events after duplicate
-checks and before trimming, while `ownJourney` is enabled. `arrived` stores
-the observed arrival time. A missing identity leaves an unresolved record.
-The feed keeps a local `factId`. Neither the ID nor the private archive
-enters the wire format. A delayed party death observation updates the same
-fact. Reactions are detached maps of observed names to reactions keyed by
-fact ID. An edit or withdrawal updates the saved map. After eviction a
-reaction requires the active GUID and one unique event on the corresponding
-local day matching timestamp, kind and supplied marks. It is silent.
+`ChronicleFactCodecService` encodes each fact under its original ID.
+The header contains the time, book ID and kind reference. Tagged values
+preserve numbers, strings, booleans and absent fields. The private
+`library.dictionary` holds strings and ordered lists of participant IDs
+once per account. The reverse lookup exists only in memory and is built
+on the first write. Deletion prunes unused strings without renumbering.
+
+Use `ReadFact(lib, id)` for a detached observation or `Time(lib, id)` for
+the timestamp alone. Publication and delayed death updates rewrite just
+the affected row. The feed and sharing protocol never read the encoding.
+
+Migration 14 builds separate rows and a dictionary, then decodes and
+compares every field in both directions. An unknown field, error or mismatch
+leaves the original library at version 13 for retry. Books, day order,
+participants, reactions, unresolved records, Campfire history and feed
+links stay in place. Subsequent logins skip the conversion.
+
+### Observation recording (Phase 2.1, mock only)
+
+`ownJourney` calls `ChronicleRecordingService.Capture(kind, values, source,
+observedAt)` at observation time. The service accepts personal kinds
+independently of the formatter. Only known fields and detached participant
+references enter the library. It rejects foreign authors, demo records and
+caller-supplied book links. A missing identity leaves an unresolved record.
+Existing account onboarding and external reports still use `ChronicleService.Add`.
+
+- `t` identifies the observed second, `arrived` the local recording time.
+  `source` names the first event or observation method. `place` is the
+  optional `ns.ZoneKey()` at capture. These additive fields require no new
+  migration. Older records keep their original evidence.
+- `Capture` returns the pending entry and archived fact without firing a
+  feed event. `ChronicleService.Publish` links the surviving observation
+  exactly once via `factId`. `Recording.Add` performs both steps immediately.
+  Unpublished observations stay private and cannot receive late reactions.
+  The archive itself always stays local.
+- A boss is recorded on the first recognized signal with the original
+  location and group evidence. The feed may wait for a localized name
+  and a statistic. The same fact can gain `killCount` and `statisticAt`.
+  The legacy feed still evaluates firsts. A death follow-up also updates
+  the original fact. Disabling recording cancels delayed publication.
+- Reactions are detached maps keyed by fact ID. Matching checks timestamp,
+  kind and game identifiers across both stores. An ambiguous legacy reaction
+  changes nothing. A unique reaction after eviction requires the active
+  GUID and updates silently. The calendar index always uses the actual
+  event day, even when a future summary groups it with another day.
+
+### Progress, presence and own guild (Phase 2.2, mock only)
+
+The existing `ownJourney` observers record level gains, profession milestones,
+abilities, mounts, challenges, PvP ranks and discoveries through the compact
+recording path. A profession rank seen at activation is a baseline. No
+milestone is backdated across disabled recording. Zone discoveries keep
+the map key when available. Flying over a zone does not establish a visit.
+
+`ChronicleRecordingService.Observe` adds private signals only to a verified
+book. These have no feed, sharing, reaction or notification path. The
+recording and Chronicle switches govern all of them.
+
+- `login` and `reload` use the two explicit `PLAYER_ENTERING_WORLD` flags.
+  Ordinary transfers and conflicting or unreadable flags do not qualify.
+  The current level and guild, if readable, describe that moment.
+- `logout` means the client sent `PLAYER_LOGOUT`. This can precede a UI
+  reload. No reason, time away or session boundary is stored. A new login
+  without a preceding exit cannot establish the length of a break.
+- `guild` records a distinct own membership observation. A name is a
+  label, `false` is explicit non-membership and an absent field is unknown.
+  Ignore hidden or conflicting data and updates for other units. Keep
+  same-second transitions in order. A first observation or a different
+  name alone cannot date a join or distinguish a rename from a transfer.
+
+### Groups and presence (Phase 2.3, mock only)
+
+With both personal and Campfire fellow recording enabled, private `group`
+observations capture changes in the character's party or raid. The Campfire
+raid and friends-only filters apply. The feed, legacy party labels on personal
+events and Campfire counters continue to work independently. No roster or
+group signal travels over sharing.
+
+- `ChroniclePresenceService` sorts observations by character GUID. Changing
+  slots, repeating a signal or seeing the same roster on a new scan adds no
+  duplicate. A first observation after reload is a fresh sample. `scope` is
+  `party`, `raid`, `solo` or `unknown`. Only a confirmed empty group after
+  a recorded group produces `solo`. A partial or excluded roster cannot
+  establish a departure. No polling, session timer or expiry is involved.
+- `roster` holds local person references with explicit online, offline or
+  unknown status. GUID plus observed name identifies a reference in
+  `library.people`. Two labels can share a GUID. Equal names alone never
+  link identities. Legacy `with` and `fell` remain name-only references.
+  The dictionary stores identical ordered rosters once. A same-second
+  change can reuse an earlier roster without erasing the intermediate one.
+- An outdoor place key comes from that unit's map. In an instance the
+  player's place and a positive visibility observation are separate evidence.
+  No coordinates, character aliases, BattleTags or unit tokens are saved.
+  Presence alone proves neither shared travel nor participation in a kill.
+- Live level, zone, instance discovery, boss and death events sample their
+  own roster at observation time. Deferred publication keeps that snapshot.
+  Explicit Campfire cleanup removes matching GUID references across books
+  and marks affected observations partial. Ordinary expiry does nothing to
+  these records. The group log remains separate from the permanent book.
+
+### Instance visits and encounter evidence (Phase 2.4, mock only)
+
+`ChronicleInstanceService` checks the instance type and map on area changes
+and world entry. A missing map or conflicting reports allow one deferred
+check after one second. A newer signal supersedes the pending check. If the
+reports still conflict, the previous state stays open. With only an outdoor
+label after the retry, the ordinary zone discovery path still applies.
+Developer mode logs the trigger, observed type and map under `INSTANCE`.
+
+- A first discovery uses the existing `instance` card once. A return to a
+  known instance uses a private `visit`. A confirmed exit records the old
+  instance in `exit.map` and the current location in `exit.place`. Changing
+  instances directly can yield an exit and an entry in the same second.
+  Login or reload inside gives `instanceSeen`, without claiming an arrival.
+  A map ID identifies the location. A return does not prove a new copy,
+  reset, clear or abandonment. Keep short returns for later interpretation.
+- `encounterStart` and non-winning `encounterEnd` are private. Preserve
+  available identity, name, difficulty, reported size and roster separately.
+  A zero result is `success = false`. An unreadable result stays absent.
+  A win uses the existing `boss` fact, including intermediate bosses.
+  A matching success can enrich the original observation before or after
+  publication. Never add a second kill in Campfire for that confirmation.
+- A personal death has no inferred cause or group outcome. A confirmed
+  revival permits another death within the five-second echo window. The
+  15-second follow-up checks original party GUIDs only. `fell` describes
+  observed dead or ghost states, without establishing simultaneous deaths.
+
+### Sessions and adventures (Phase 2.5)
+
+`ChronicleAdventureService.Read(library, bookId, fromDay, toDay)` interprets
+one compact book on demand. The optional bounds are inclusive local
+`YYYYMMDD` numbers. The reader sorts the book's day keys, follows the
+stored order within each day and reads adjacent evidence as needed.
+It saves no results. A long uninterrupted outing can require more than
+the requested week. There is no fixed history cutoff.
+
+- `sessions` contains the window's observations in order. Only a paired
+  logout and login at least 1,800 seconds apart establishes a new session.
+  An earlier party scan during loading bounds that gap. A reload, missing
+  exit or long silence cannot establish time away. The first observation
+  of a window need not be the beginning of a session.
+- `adventures` contains outings starting in the window, including details
+  after midnight or a week boundary. Each activity keeps the original
+  fact IDs, days and decoded facts. Use `standalone` for independent
+  personal events and unlinked imports. Session events are a separate
+  view of the evidence and must not be added again to the daily account.
+- Adjacent groups need an overlapping online GUID to connect activities.
+  A continuing instance visit can survive a party change. Member counts
+  describe roster samples only. Compare a member's `samples` with the
+  outing total and check `partial` before describing the observed core.
+  Use the roster on each event for individual presence.
+- Outdoor activity starts as `contact`. Matching map keys establish
+  `presence`. Seeing the same online companion in multiple shared areas
+  during one stretch of group membership supports a `journey`. A break
+  in that companion's membership separates their routes. These labels
+  establish neither participation in a quest nor credit for a victory.
+- An `instance` activity keeps explicit entry and exit IDs when known.
+  Returns remain separate visits within a continuing outing. The reader
+  retains progress, attempts, deaths and individual victories. `finals`
+  identifies matches in the existing final-boss list, without inferring
+  a reset, a full raid clear or the outcome of an unfinished visit.
+
+### Character relationships (Phase 2.6, mock only)
+
+`ChronicleRelationshipService.Read(library, bookId, throughDay, recentFromDay)`
+returns a private GUID map for one verified character. It reuses the 2.5
+grouping rules for a single chronological pass through the cutoff day.
+Events after that date cannot qualify a pair retroactively. The default
+recent period is the last 30 calendar days including the cutoff. Callers
+can supply a different starting day. Lifetime history never decays.
+
+For long books use `Begin` with the same arguments. Call the returned
+function with a positive row budget. It returns `false` while more work
+remains, a completed map on success or `nil` for an invalidated read.
+Discard interrupted work. The reader schedules nothing and saves no
+counters, relationships or milestones. Unverified names never link to a
+pair. Earlier Campfire totals span characters and cannot fill gaps.
+
+- A contact needs online group evidence. Count one contact per outing
+  and one shared day per owning calendar day, even for brief encounters.
+  A shared journey through several areas or positive instance proximity
+  qualifies as an outing. First contact and first outing have separate
+  fact IDs. GUIDs survive a change of name.
+- Group time runs between roster observations, including quiet play up
+  to a reported disconnect or departure. Unknown slots, missing snapshots,
+  opt-out and login boundaries interrupt the clock. Never extend an open
+  interval to the query time. Outdoor time uses matching zone keys until
+  a change. Instance proximity requires visibility at both ends on the
+  same map. Both are subsets of group time. They never add to it.
+- When both recording features allow it, login, reload, logout and item
+  observations also sample the roster. A fresh sample after suspension
+  uses `resumed` to prevent credit for the gap. These details use the
+  existing compact fields. Older records cannot supply missing endpoints.
+- Keep evidence of proximity at levels, inventory checks, instance visits,
+  attempts and victories. Count one observed dungeon final per visit,
+  distinct maps separately and one raid day even without a victory.
+  Visibility does not establish kill credit, a complete raid clear or
+  who helped acquire an item. A known transition from guildless to
+  membership can anchor a later outing without identifying anyone else's
+  guild. Unknown firsts stay unknown.
+- `Data/RelationshipMilestones.lua` lists the thresholds from 05.3.2.
+  Time milestones link to the closing observation and carry the computed
+  crossing time. Calendar anniversaries clamp to the last available day
+  of a shorter month and require qualifying days or hours by that date.
+  No notices or narrative choices are made here.
+
+### Daily records (Phase 2.7, mock only)
+
+`ChronicleDailyService.Read(library, bookId, fromDay, toDay)` returns a
+detached projection of an inclusive local date range. Omit the last day
+for one page. `Week(library, bookId, day)` returns the Monday through
+Sunday containing that date. Empty pages retain their place. There is
+no minimum event count, saved summary, narrative or new UI.
+
+- `days` holds ordered pages. Each page has chronological `entries` and
+  separate `context` IDs for technical evidence such as login, reload,
+  logout, a group boundary or an unmatched exit. Read the adventure and
+  standalone results once. Session lists overlap these and are not an
+  additional source of daily entries.
+- Entries contain a language-independent kind, counts and ordered
+  `details` IDs. Adjacent level gains, discoveries and deaths can share
+  a heading. Adjacent visits to one map can share a heading while
+  retaining separate outings, rosters and activities. Each activity's
+  `from` and `to` are inclusive positions in the entry's detail list.
+  An item or level during a visit stays in its original sequence.
+- A lone instance baseline remains context. As an initial interpretation
+  of “immediately” in 04.5.2, keep a return as context only when a named,
+  mapped `visit` is followed by its exit within ten seconds and the
+  activity has no other observations. Discoveries, attempts, deaths and
+  unclosed visits remain available as entries. No raw fact is removed.
+- `details[id]` exposes the detached fact, original day, owning day,
+  current entry and activity IDs where applicable, and received reactions.
+  `people[ref]` holds only referenced character labels and known GUIDs.
+  Use the original time in each fact. Labels are evidence, never grouping
+  keys. Refreshing a page can show a late reaction without changing a
+  frozen chapter.
+- Store book and fact IDs for links. `Locate(library, bookId, id)` returns
+  the owning day under the current rules, including a previous week.
+  A heading's first ID or position can change after deletion or a late
+  observation. Missing or foreign facts do not resolve. Reading never
+  rewrites the calendar index.
+
+### Phase 2.8 acceptance and cost
+
+The feed checks ownership by timestamp, book and kind in the compact
+header. Restoring known places from the feed no longer expands whole
+rosters. A solo entry with no group snapshot bounds the backwards search
+for an outing unless a group scan may have preceded it in the same second.
+Long continuous adventures still read as far as the evidence requires.
 
 `DeleteFact` and `ResetBook` remove linked feed entries, reactions and unused
-participant references without recycling IDs or rerunning the import. These
-are internal storage operations for later confirmed reader actions. There
-is no new reader or destructive command in Phase 1. Daily grouping across
-midnight, new adventure and relationship tracking belong to Phase 2.
+participant references without recycling IDs or rerunning the import.
+They remain internal operations for later confirmed reader actions.
+Before deleting one fact, check the calendar and validate the surviving
+rows in the affected book with the normal parser. Collect dictionary
+references across books in the same pass. Equal rows after the timestamp
+have identical references. Compare up to 1,024 distinct payloads at a
+time and expand each participant list once per list format. Discard all
+temporary sets after deletion. A damaged survivor cancels the operation
+before the book or feed changes. No query cache or saved index is needed.
+Unique rows still require a full scan, so keep deletion outside critical play.
+
 The [client check](testing.md#chronicle-library) confirmed the version 13
-import and reload on Forever 1.60.1.71542. Live recording and late reaction
-handling have been tested against the mock.
+import, version 14 conversion, reload and a new zone discovery on Forever
+1.60.1.71542. See the [acceptance checklist](testing.md#phase-28-acceptance)
+for the remaining client checks.
 
 ## Existing Chronicle
 
@@ -667,12 +916,12 @@ picture-book look are built and checked against the mock only.
     Scarlet Monastery's Graveyard, Library and Armory, Dire Maul East and West, Stratholme's
     living side, five of Forever's own dungeons and every raid but Onyxia; Hyjal Summit and
     Barrow Deeps have statistics but no row yet. `ownJourney` reads the count two seconds after
-    the kill (`KILLS_DELAY`; the entry waits for it) by category and position, as Forever's
+    the kill (`KILLS_DELAY`, only the feed waits for it) by category and position, as Forever's
     window does (`GetStatistic(category, index)` returns quantity, skip and ID;
-    `ChronicleService.BossKills`; "--" counts as none). A count of at most one sets
+    `ChronicleService.BossKills`, "--" counts as none). A count of exactly one sets
     `firstEver = 1`: "Uldaman cleared for the first time" (`c_cleared_first`), in the book and in
-    the party chat. Not shared, so friends see the plain clear. Known limit (a `shortcut`
-    comment): should the server count the kill later than two seconds, a second clear passes for
+    the party chat. Not shared, so friends see the plain clear. If
+    the server counts the kill later than two seconds, a second clear can pass for
     the first. `/fam test` (group `chronicle`, "boss kill counts") says whether the client finds
     every statistic. Not checked in game.
     **`BOSS_KILL` does not come in Forever's dungeons** (in game, 2026-11-29: the Deadmines
@@ -684,7 +933,7 @@ picture-book look are built and checked against the mock only.
     **Bosses come from `ns.BossService`** (`Core/BossService.lua`, the idea from OneForAll's run
     tracker, no code taken; OneForAll is GPL-3): it listens while a feature with `OnBoss` is on
     (`ownJourney`, `rememberFellows`) and tells each boss once, by `feature:OnBoss(encounterID,
-    name)`. Ways: a won `ENCOUNTER_END` (`success == 1`) or `BOSS_KILL`; inside a dungeon or raid
+    name, signal)`. Ways: a won `ENCOUNTER_END` (`success == 1`) or `BOSS_KILL`; inside a dungeon or raid
     also `UNIT_DIED` and `PARTY_KILL` by the NPC ID in the dead unit's GUID, and looting a boss
     (`LOOT_OPENED`, `GetLootSourceInfo`, every corpse of a slot from area loot). The NPC IDs are in `Core/Data/BossCreatures.lua`
     (`BossService.creatures`, 240 bosses of all dungeons and Onyxia, with their encounter rows
@@ -694,10 +943,11 @@ picture-book look are built and checked against the mock only.
     or the first to fall would end the fight and clear Zul'Farrak with Ukorz alive. A boss with several
     encounter rows (Classic Era's and Forever's) is named by its last ID on every way, so it is
     one boss (`FinalBosses.lua` has Thermaplugg's 2940 for that). The ways tell one kill together:
-    the same boss again within 30 seconds is the same kill (`ECHO`); a looted boss counts only if
-    no way told it in this run of the instance, which lasts until another instance or an hour
-    outside (`RESUME`; so a second run within the hour does not count a boss only its loot
-    tells: a reset cannot be seen, the copy's ID is secret). A boss by its GUID is told a second later (`WAIT`): `UNIT_DIED` comes
+    signals within 30 seconds (`ECHO`) merge unless a fresh encounter start separates them.
+    Loot alone counts only once per boss until a different instance or an hour outside
+    (`RESUME`). This conservative filter can miss a repeat known only through loot.
+    It does not determine run boundaries. A GUID signal is recorded
+    immediately. The feed waits at least a second (`WAIT`) because `UNIT_DIED` comes
     before `ENCOUNTER_END`, and the encounter's name is in the client's language. Without the
     encounter and without a unit of that boss in sight at its death (`target`, `mouseover`,
     `focus`) the name is the English one from the data. Left out: the XP line in the chat and a boss
@@ -793,8 +1043,9 @@ picture-book look are built and checked against the mock only.
       for zones too; before `INV_Misc_Map_01`); weight medium; reactions
       `clap cheer heart`; a switch in the live feed (on). Shared with friends. Checked against
       the mock only.
-  - Two entries of the same kind in the same second count as a duplicate, unless they differ
-    in `skill`, `rank`, `ability`, `item` or `milestone`. A friend's entry keeps the time the friend wrote
+  - The kind-specific identifiers in `ChronicleRecordingService.marks` distinguish
+    same-second observations, including different bosses and challenges.
+    A friend's entry keeps the time the friend wrote
     (see "Numbers and times that come in" in [sharing.md](sharing.md)).
 - **Sample entries (2026-11-19):** `/fam chronicle demo` writes 21 made-up entries over three
   days (own ones and from two made-up friends, every kind at least once; since 2026-11-23 also

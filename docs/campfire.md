@@ -35,9 +35,29 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
   been absent the longest drops out (never anyone from the current group). In addition, since
   2026-11-24, the groups in `FamulusDB.groups` (see "Groups").
 - **Counting (the assistant's decisions):**
+  - **Chronicle 2.3 (mock only).** `GroupService.Roster` applies the same
+    filters to one group read. Campfire counts online members. With personal
+    recording also enabled, the [private book](chronicle.md#groups-and-presence-phase-23-mock-only)
+    can retain explicit offline and unknown states separately. Connection
+    and name changes refresh the group. A unit area update refreshes only
+    private presence. Confirmed forgetting also removes verified GUIDs
+    from permanent rosters. Normal expiry keeps those observations intact.
+    Phase 2.8 stages roster edits and dictionary changes before removing
+    the Campfire records. An unreadable roster stops both single and bulk
+    removal. Cleaning up an unrelated contact preserves the current group
+    baseline so its next disband can close the recorded interval.
+  - **Chronicle 2.6 (mock only).** The [relationship reader](chronicle.md#character-relationships-phase-26-mock-only)
+    derives one character's past from private roster observations. It
+    honours the same filters and distinguishes recorded time from recent
+    activity. The existing account-wide Campfire counters, bond display
+    and retention rules remain independent. They cannot establish which
+    character shared a historical encounter.
   - Events: `GROUP_ROSTER_UPDATE` and `PLAYER_ENTERING_WORLD` sync the list with the group,
     a boss from `ns.BossService` counts for everyone present (`OnBoss`; Forever's dungeons send
-    no `BOSS_KILL`, see "First victory and instance cleared" in docs/chronicle.md),
+    no `BOSS_KILL`, see "First victory and instance cleared" in docs/chronicle.md).
+    Since Chronicle 2.1 the first signal counts for the original group.
+    A localized encounter name can update the same party kill after a
+    roster change without counting another victory (mock only).
     `PLAYER_LOGOUT` ends all times
     (the saved data is written afterwards, also on `/reload`). No timer: the time
     is added up on every sync and on logout; only the part since the last sync

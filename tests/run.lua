@@ -552,7 +552,7 @@ end
 check(next(FamulusDB.profile) == nil, "nothing is saved while everything is on default")
 check(mock.ActiveTimers() == 0 and mock.CountOnUpdateFrames() == 0, "default sharing settles without polling")
 do
-    local expected = { ENCOUNTER_END = true, BOSS_KILL = true }
+    local expected = { ENCOUNTER_START = true, ENCOUNTER_END = true, BOSS_KILL = true }
     for _, id in ipairs({ "ownJourney", "sharing", "readiness", "exchange" }) do
         for event in pairs(ns.features[id].events) do expected[event] = true end
     end
@@ -565,7 +565,7 @@ for _, id in ipairs({ "sharing", "readiness", "exchange" }) do
     ns:SetOption(id, "enabled", false)
     check(FamulusDB.profile[id].enabled == false and not ns.features[id].enabled, id .. " opt-out is saved")
 end
-local journeyEvents = 2
+local journeyEvents = 3
 for _ in pairs(ns.features.ownJourney.events) do
     journeyEvents = journeyEvents + 1
 end
@@ -2681,14 +2681,13 @@ Chronicle.Entries()[2] = nil
 FamulusCharDB.zones["Westfall"] = nil
 mock.Fire("ZONE_CHANGED_NEW_AREA")
 mock.Fire("ZONE_CHANGED_NEW_AREA")
+mock.Advance(1.1) -- no map key yet, let the single location retry settle
 check(#Chronicle.Entries() == 2 and Chronicle.Text(Chronicle.Entries()[2]) == "Discovered Westfall", "a new zone is an arrival, once")
 do -- an inn has a name of its own for GetRealZoneText; the map names the zone around it
     setState({ zone = "Lakeshire Inn", mapZone = "Redridge Mountains", level = 13 })
     check(ns.Zone() == "Redridge Mountains", "the player's zone is the map's zone, not the inn: " .. tostring(ns.Zone()))
     local known = FamulusCharDB.zones["Redridge Mountains"]
     FamulusCharDB.zones["Redridge Mountains"] = nil
-    local westfall = Chronicle.Entries()[2]
-    westfall.t = westfall.t - 5 -- two zones in one second would count as one entry
     mock.Fire("ZONE_CHANGED_NEW_AREA")
     check(#Chronicle.Entries() == 3 and Chronicle.Entries()[3].zone == "Redridge Mountains" and not FamulusCharDB.zones["Lakeshire Inn"],
         "entering an inn in a new zone discovers the zone, not the inn")
@@ -2696,7 +2695,6 @@ do -- an inn has a name of its own for GetRealZoneText; the map names the zone a
     check(ns.Zone() == "The Deadmines", "inside an instance the zone is the instance's name")
     Chronicle.Entries()[3] = nil
     FamulusCharDB.zones["Redridge Mountains"] = known
-    westfall.t = westfall.t + 5
     setState({ zone = "Westfall", level = 13 })
 end
 mock.Fire("PLAYER_DEAD")
@@ -2828,6 +2826,7 @@ do -- bosses no encounter event tells: by the dead unit's GUID, by looting it
     mock.state.units, mock.state.loot = nil, nil
     setState({ zone = "Westfall", level = 13 })
     mock.Fire("ZONE_CHANGED_NEW_AREA")
+    mock.Advance(1.1)
     check(ns:CountRegisteredEvents() == eventsOutside, "outside again, it stops listening for them")
     local entries = Chronicle.Entries()
     for i = #entries, 1, -1 do
@@ -2846,7 +2845,7 @@ do -- who was there when a boss fell
         { name = "Mira", surname = "Sturmfeder", guid = "Player-1-MIRA", level = 20, class = "MAGE" },
         { name = "Tom", surname = "Hartwig", guid = "Player-1-TOM", level = 21, class = "PRIEST" },
     } }
-    -- Two entries of a kind in one second are one event; these lie apart.
+    -- Keep these examples in separate seconds for the card detail checks.
     time = function()
         return realTime() + 10
     end
@@ -2876,7 +2875,7 @@ end
 do -- who was there when the player died
     local count, realTime = #Chronicle.Entries(), time
     mock.state.group = { members = { { name = "Ori", surname = "Nachtwind", guid = "Player-1-ORI", level = 20, class = "ROGUE" } } }
-    -- Two entries of a kind in one second are one event; the first death lies apart.
+    -- The first death lies in a different second.
     time = function()
         return realTime() + 30
     end
@@ -4440,12 +4439,12 @@ do
     mock.Advance(1)
     check(#Feed.Shown() == 0 and not card:IsShown(), "then it closes, though the mouse is still on it")
     mock.Advance(1.5)
-    check(#mock.sent == 1 and mock.sent[1].text == "1~X~" .. at .. "~boss~strong~" and boss.told == "strong",
+    check(#mock.sent == 1 and mock.sent[1].text == "1~X~" .. at .. "~boss~strong~id=7" and boss.told == "strong",
         "and the reaction goes to the friend as from the chronicle: " .. sent())
     mock.sent = {}
     Chronicle.React(boss, false) -- as a second click on the card in the chronicle
     mock.Advance(3)
-    check(#mock.sent == 1 and mock.sent[1].text == "1~X~" .. at .. "~boss~~", "taken back in the chronicle, she is told so: " .. sent())
+    check(#mock.sent == 1 and mock.sent[1].text == "1~X~" .. at .. "~boss~~id=7", "taken back in the chronicle, she is told so: " .. sent())
 
     -- While the mouse is on the button the card stays.
     mock.sent = {}
@@ -4464,10 +4463,8 @@ do
     mock.Advance(1.2)
     check(#Feed.Shown() == 0 and not card:IsShown() and not button.over, "then it goes")
 
-    -- A card that is already fading comes back under the mouse. (Another
-    -- second: two level-ups of one person in one second count as one. One
-    -- before the last, not by the clock: time() is the real one, and a new
-    -- second between the two could make both the same.)
+    -- Keep timestamps distinct for find(kind, at) in the card checks.
+    -- A card that is already fading comes back under the mouse.
     at = at - 1
     mock.Fire("CHAT_MSG_ADDON", "Famulus", "1~E~" .. at .. "~level~level=22;zone=Duskwood", "WHISPER", "Jaina Proudmoore")
     card = Feed.Shown()[1]
@@ -4511,7 +4508,7 @@ do
         mock.Advance(1.8)
         check(not card:IsShown(), "and the card goes as after a click")
         mock.Advance(3)
-        check(#mock.sent == 1 and mock.sent[1].text == "1~X~" .. at .. "~level~strong~", "it goes to her: " .. sent())
+        check(#mock.sent == 1 and mock.sent[1].text == "1~X~" .. at .. "~level~strong~level=23", "it goes to her: " .. sent())
         mock.sent = {}
         -- Closed without a choice, a card past its time goes a moment later.
         at = at - 1

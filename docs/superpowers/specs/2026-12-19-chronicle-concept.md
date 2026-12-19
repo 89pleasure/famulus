@@ -1214,6 +1214,73 @@ changes, Forever client limits, large guilds, multiple characters and five
 years of simulated play. Measure save size, loading and reading performance.
 Keep the existing feed and reactions working throughout the transition.
 
+### Observation archive and on-demand analysis — agreed for Phase 2
+
+1. **Record observations.** Keep the private Phase 1 library, stable local
+   references, verified character ownership and existing history. Store each
+   observation once with its original time, kind and available evidence.
+   Distinguish later receipt and enrichment from the event itself. Record
+   changes in presence, membership and place where observable. Missing data
+   stays unknown. Keep the feed, sharing and reactions working independently.
+2. **Interpret on demand.** Derive sessions, adventures, activities, shared
+   time, relationships and daily summaries when needed. Start with the
+   relevant days and enough context across boundaries. Batch historical
+   questions about companions and progress in one pass. Keep the original
+   calendar index for lookup and late reactions. Assign a continuous
+   adventure to its starting day when reading. Preserve the underlying
+   evidence without expiry so corrected rules can reinterpret it.
+3. **Keep the book.** Phase 3 selects and tells the story. Freeze it on first
+   opening and retain links to the facts. Recalculation must never silently
+   rewrite a read chapter. An explicit retelling and volumes are possible
+   extensions. There is no fixed history cutoff. Volumes alone would not
+   reduce the cost of loading SavedVariables.
+
+Start without persistent derived summaries, extra indices or caches. Measure
+before adding them. If needed, make them disposable and rebuildable from
+the evidence. Test both a typical chapter and years of callbacks. A local
+LuaJIT experiment with JIT disabled grouped seven days and looked up ten
+companions and prior boss victories in about 3 ms for 36,540 synthetic facts
+and 26–31 ms for 182,700. This measured selected queries only. Verify actual
+grouping and frame cost in the client before choosing a processing budget.
+
+### Compact event storage — agreed for 2.1
+
+Library schema 2 stores each personal fact as one text row under its existing
+local ID. Share a private dictionary of repeated strings and ordered
+participant lists. A list records the people observed at that moment and
+implies no lasting group or relationship. Keep the calendar index, books,
+people and reactions by reference. Decode requested observations into
+ordinary Lua tables on demand. Never expand the entire archive at login
+for routine use or send the archive format to another player.
+
+The five-year prototype reduced simulated library size by 68–72% with
+slower full-history scans. The implemented format uses explicit field tags
+to preserve optional values and their types. It saved 66.4% on the same
+36,540 observations stored in both formats. Keep timestamp lookups cheap
+and remeasure full scans before relying on them for chapters.
+
+Account migration 14 verifies every decoded fact against the source before
+switching formats. Preserve absent values, original times, historical flags
+and same-second events. If validation fails, keep the old library and
+version for retry. Deletion must release unreferenced dictionary contents.
+
+### Phase 2 work packages
+
+Replace the old logic incrementally. Reuse proven client observations,
+data tables and privacy checks. Compare both paths in tests without writing
+or broadcasting an event twice. Test each step against the mock.
+
+| Step | Scope | Acceptance |
+|---|---|---|
+| 2.1 | Event format and recording path | Store compact text rows with a dictionary and verify lossless upgrades. Preserve time, source, context and stable identity independently of feed display. Distinguish simultaneous events, echoes and delayed details. |
+| 2.2 | Personal events and progress | Cover observed progress, discoveries, own guild changes, login, logout and return signals. Never infer absence from silence. |
+| 2.3 | Groups, companions and presence | Capture historical line-up changes and reliable online and location evidence. Verify delivery, secret values and raid coverage in Forever. Keep Campfire controls effective. |
+| 2.4 | Dungeons, raids, victories and setbacks | Observe repeat entries, individual encounters, deaths and supported outcomes. Keep uncertain run boundaries and missing results explicit. |
+| 2.5 | Sessions, journeys and adventures | Apply the 30-minute rule to known absence. Group related activities across midnight and weeks while preserving each activity. |
+| 2.6 | Historical relationships and context | Derive time, distinct days, encounters, firsts and joint progress per verified character pair. Keep recent activity separate. |
+| 2.7 | Daily records | Produce language-independent groups with timestamped details and stable links for Phase 3 and Phase 4. Show each fact once. |
+| 2.8 | Performance, retention and acceptance | Verify upgrades, deletion, privacy, settings, multiple characters, large raids, five-year histories, language changes and client behaviour. |
+
 ### Delivery order
 
 0. Review the book, reveal, navigation, contents and daily pages in a

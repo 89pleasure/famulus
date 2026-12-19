@@ -27,10 +27,10 @@ return function(check, login, copy)
     local service, ns, mock, lib = login(db, guid, "Ada")
     local report = lib.import
     local first, second = boss.factId, db.chronicle.entries[2].factId
-    local fact = lib.facts[first]
+    local fact = service.ReadFact(lib, first)
     local past, current = fact.book, service.CurrentBook()
     local ids = lib.books[past].days[tonumber(date("%Y%m%d", boss.t))]
-    check(db.dataVersion == 13 and report.done and report.fromVersion == 12 and report.seen == 5
+    check(db.dataVersion == ns.DATA_VERSION and report.done and report.fromVersion == 12 and report.seen == 5
         and report.personal == 3 and report.external == 1 and report.demo == 1 and report.unresolved == 0,
         "upgrade reconciles every row before login")
     check(current ~= past and not lib.books[past].guid and lib.books[current].guid == guid
@@ -38,13 +38,17 @@ return function(check, login, copy)
         "an unverified book cannot block the active GUID or be claimed by name")
     check(ids[1] == first and ids[2] == second and first ~= second and fact.id == 20
         and fact.historical and not fact.arrived and fact.map == 33 and fact.first == 1
-        and lib.people[fact.fell[1]].name == "Cai" and lib.facts[db.chronicle.entries[3].factId].scope == "accountOnboarding",
+        and lib.people[fact.fell[1]].name == "Cai" and service.ReadFact(lib, db.chronicle.entries[3].factId).scope == "accountOnboarding",
         "equal legacy observations remain distinct with their original values, people and day order")
     check(not other.factId and other.unread and other.mine == "clap" and other.told == "fire"
         and boss.heard.Bea and lib.reactions[first].Bea == "strong" and lib.reactions[first] ~= boss.r
         and not ns.features.sharing.enabled and not ns:GetOption("liveFeed", "sound"),
         "relay echoes, opt-outs, read flags, deliveries and received reactions survive unchanged")
     local evidence = lib.accountHistory
+    local daily = ns.ChronicleDailyService.Read(lib, past, tonumber(date("%Y%m%d", boss.t)))
+    check(#daily.days[1].entries == 2 and daily.details[first].reactions.Bea == "strong"
+        and daily.details[second].fact.historical and not daily.details[first].activity,
+        "daily records retain migrated duplicate cards and reactions without inferring an instance visit")
     ns.FellowService.Sync({ { guid = "C", name = "Cai" } }, now, "Forest", 17)
     check(#db.groups == 1 and db.groups[1].f == now and evidence.groups[1].f == ago
         and evidence.fellows.B.seconds == 2 and not evidence.fellows.B.tag and evidence.fellows.B ~= db.fellows.B,
@@ -75,7 +79,7 @@ return function(check, login, copy)
     local entries = { row("death", "Ada") }
     for i = 1, 2001 do entries[i + 1] = { k = "level", t = now, c = "Kay", level = 2 } end
     local large = saved(entries)
-    local seed = service.New()
+    local seed = service.New(1)
     local keep = service.Identify(seed, "Player-2", "Original")
     seed.books[keep].anchor = { page = 5 }
     large.library = seed
@@ -91,7 +95,7 @@ return function(check, login, copy)
     local retry = login(fail, guid, "Ada")
     local imported = retry.Get()
     check(imported.import.personal == 2002 and count(imported.facts) == 2002
-        and #fail.chronicle.entries == 2000 and imported.facts[savedRows[1].factId].k == "death"
+        and #fail.chronicle.entries == 2000 and retry.ReadFact(imported, savedRows[1].factId).k == "death"
         and imported.books[keep].anchor.page == 5, "retry preserves existing IDs and imports before trimming")
     local newer = saved({ row("death", "Ada") })
     newer.library = { schema = 55 }
@@ -112,7 +116,7 @@ return function(check, login, copy)
     local original = ns.SharingCodecService.EncodeEntry({ k = "milestone", t = now, milestone = "one", count = 5 })
     check(feed.Add("milestone", a) and feed.Add("milestone", b)
         and not feed.Add("milestone", { t = now, milestone = "one", count = 5 })
-        and count(lib.facts) == 5 and lib.facts[a.factId].book == current and lib.facts[b.factId].arrived,
+        and count(lib.facts) == 5 and service.ReadFact(lib, a.factId).book == current and service.ReadFact(lib, b.factId).arrived,
         "only accepted personal events are archived and marks distinguish simultaneous events")
     check(ns.SharingCodecService.EncodeEntry(a) == original,
         "a stable local fact link never changes the wire payload")
@@ -145,10 +149,10 @@ return function(check, login, copy)
     mock.state.playerGUID = guid
     local death = { t = now - 2, with = { "Bea", "New" } }
     feed.Add("death", death)
-    local new = lib.facts[death.factId].with[2]
+    local new = service.ReadFact(lib, death.factId).with[2]
     death.fell = { "New" }
     service.UpdateFallen(death)
-    check(lib.facts[death.factId].fell[1] == new, "a later death observation updates the same archived fact")
+    check(service.ReadFact(lib, death.factId).fell[1] == new, "a later death observation updates the same archived fact")
     local day = lib.books[current].days
     ns:SetOption("general", "language", "deDE")
     check(lib.books[current].days == day and lib.people[new].name == "New", "language changes preserve the archive")
@@ -195,7 +199,7 @@ return function(check, login, copy)
     local own = ns.ChronicleService.Entries()[1]
     mock.state.group.members[1].dead = true
     mock.Advance(15)
-    local recorded = fresh.library.facts[own.factId]
+    local recorded = service.ReadFact(fresh.library, own.factId)
     check(recorded.fell[1] == recorded.with[1] and count(fresh.library.facts) == 1 and not mock.errors,
         "the delayed party check adds the fallen companion without recording another death")
 end

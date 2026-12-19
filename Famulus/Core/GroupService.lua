@@ -21,31 +21,28 @@ ns.GroupService = GroupService
 
 local IsPlainText = ns.ChatService.IsPlainText
 
--- True in a battleground or an arena.
-local function InPvP()
+-- Unreadable instance types cannot safely exclude a PvP group.
+local function ExcludedGroup()
     if not IsInInstance then
         return false
     end
     local inInstance, instanceType = IsInInstance()
-    if ns.IsSecret(inInstance) or not inInstance or not IsPlainText(instanceType) then
-        return false
-    end
+    if ns.IsSecret(inInstance) or type(inInstance) ~= "boolean" then return true end
+    if not inInstance then return false end
+    if not IsPlainText(instanceType) then return true end
     return instanceType == "pvp" or instanceType == "arena"
 end
 
-local function Member(unit, own)
+local function Member(unit, own, includeOffline)
     local guid = UnitGUID(unit)
     if not IsPlainText(guid) or guid == own then
         return nil
     end
-    if UnitIsConnected then
-        local online = UnitIsConnected(unit)
-        if ns.IsSecret(online) or not online then
-            return nil
-        end
-    end
+    local online = UnitIsConnected and UnitIsConnected(unit)
+    if ns.IsSecret(online) or type(online) ~= "boolean" then online = nil end
+    if not includeOffline and UnitIsConnected and not online then return nil end
     local name, surname = UnitName(unit)
-    if not IsPlainText(name) or name == UNKNOWNOBJECT then
+    if not IsPlainText(name) or name == UNKNOWNOBJECT or ns.IsSecret(surname) then
         return nil
     end
     name = ns.SocialService.FullName(name, surname)
@@ -58,35 +55,75 @@ local function Member(unit, own)
         local _, file = UnitClass(unit)
         class = IsPlainText(file) and file or nil
     end
-    return { guid = guid, name = name, level = level, class = class, unit = unit }
+    return { guid = guid, name = name, level = level, class = class, unit = unit, online = online }
 end
 
 -- Everyone else in the group, or an empty list outside a group, in PvP, and
 -- in a raid unless withRaid is set.
-function GroupService.Members(withRaid)
+local function Members(withRaid, includeOffline)
     if ns.demoMode then return {} end
     local members = {}
-    local count = GetNumGroupMembers and GetNumGroupMembers() or 0
-    if ns.IsSecret(count) or type(count) ~= "number" or count < 2 or InPvP() then
-        return members
+    local count = GetNumGroupMembers and GetNumGroupMembers()
+    if ns.IsSecret(count) or type(count) ~= "number" or count < 0 or count % 1 ~= 0
+        or count > 40 or ExcludedGroup() then
+        return members, "unknown"
+    end
+    if count < 2 then
+        local grouped = IsInGroup and IsInGroup()
+        if ns.IsSecret(grouped) or grouped ~= false then return members, "unknown" end
+        return members, "solo"
     end
     local raid = IsInRaid and IsInRaid()
-    raid = not ns.IsSecret(raid) and raid and true or false
-    if raid and not withRaid then
-        return members
+    if ns.IsSecret(raid) or type(raid) ~= "boolean" or (raid and not withRaid)
+        or (not raid and count > 5) or not UnitGUID then
+        return members, "unknown"
     end
     local own = UnitGUID("player")
+    if not IsPlainText(own) then return members, "unknown" end
     local prefix, last = "party", count - 1
     if raid then
         prefix, last = "raid", count
     end
+    local seen = {}
     for i = 1, last do
-        local member = Member(prefix .. i, own)
-        if member then
+        local member = Member(prefix .. i, own, includeOffline)
+        if member and not seen[member.guid] then
+            seen[member.guid] = true
             members[#members + 1] = member
         end
     end
+    return members, raid and "raid" or "party", #members ~= count - 1
+end
+
+-- One filtered group read for Campfire and private Chronicle observations.
+-- The live list keeps its original online-only semantics.
+function GroupService.Roster(withRaid, friendsOnly, historyOnly)
+    local all, scope, partial = Members(withRaid, true)
+    local live, roster = {}, {}
+    for _, member in ipairs(all) do
+        local known = true
+        if friendsOnly then
+            known, member.tag = ns.SocialService.Unit(member.unit, member.guid)
+        elseif not historyOnly and (member.online or not UnitIsConnected) then
+            member.tag = ns.SocialService.BattleTag(member.guid)
+        end
+        if known then
+            roster[#roster + 1] = member
+            if member.online or not UnitIsConnected then live[#live + 1] = member end
+        else
+            partial = true
+        end
+    end
+    return live, roster, scope, partial
+end
+
+function GroupService.Members(withRaid)
+    local members = Members(withRaid)
     return members
+end
+
+function GroupService.IsGroupUnit(unit)
+    return IsPlainText(unit) and (unit:match("^party%d+$") or unit:match("^raid%d+$")) ~= nil
 end
 
 -- A delayed party line may only go to the original recipients. Include

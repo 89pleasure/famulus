@@ -147,6 +147,7 @@ function Migration.Import(db)
     if previous ~= nil then
         if not Library.Valid(previous) then return false end
         if previous.import ~= nil then return previous.import.done == true end
+        if previous.schema ~= 1 then return false end
     end
     local source = db.chronicle
     local entries
@@ -156,7 +157,7 @@ function Migration.Import(db)
     if not evidence and not next(entries or {}) then return true end
     local rows, names = Inventory(entries or {})
     if not rows then return false end
-    local lib = previous and Copy(previous) or Library.New()
+    local lib = previous and Copy(previous) or Library.New(1)
     local report = { fromVersion = db.dataVersion or 0, seen = #rows, personal = 0,
         external = 0, demo = 0, unresolved = 0, invalid = 0, unsupported = 0 }
     local links, recovery, feed, unresolved, books = {}, {}, {}, {}, {}
@@ -206,5 +207,52 @@ function Migration.Import(db)
         for entry, id in pairs(unresolved) do entry.factId = id end
     end
     db.library = lib
+    return true
+end
+
+local function Equal(original, restored)
+    if original == restored then return true end
+    if type(original) ~= "table" or type(restored) ~= "table" then return false end
+    for key, value in pairs(original) do
+        if not Equal(value, restored[key]) then return false end
+    end
+    for key in pairs(restored) do
+        if original[key] == nil then return false end
+    end
+    return true
+end
+
+-- Step 14 only replaces the fact store. All other tables stay untouched,
+-- including day order, unresolved evidence, reactions, anchors and feed links.
+function Migration.Compact(db)
+    if ns.demoMode then return false end
+    local old = db.library
+    if old == nil then return true end
+    if not Library.Valid(old) then return false end
+    if old.schema == 2 then
+        for id in pairs(old.facts) do
+            if not Library.ReadFact(old, id) then return false end
+        end
+        return true
+    end
+    if old.dictionary ~= nil then return false end
+    local candidate = Library.New()
+    for key, value in pairs(old) do
+        if key ~= "schema" and key ~= "facts" then candidate[key] = value end
+    end
+    local codec = ns.ChronicleFactCodecService
+    for id, fact in pairs(old.facts) do
+        if type(fact) ~= "table" or not old.books[fact.book] or not Name(fact.k)
+            or type(fact.t) ~= "number" or fact.t <= 0 or fact.t % 1 ~= 0 then return false end
+        local row = codec.Encode(candidate.dictionary, fact)
+        if not row then return false end
+        candidate.facts[id] = row
+    end
+    -- Read with the normal reader against the final dictionary. Check both
+    -- directions so false, absent and empty fields cannot silently change.
+    for id, fact in pairs(old.facts) do
+        if not Equal(fact, Library.ReadFact(candidate, id)) then return false end
+    end
+    db.library = candidate
     return true
 end

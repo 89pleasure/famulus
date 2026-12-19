@@ -259,6 +259,7 @@ end
 -- Explicit forgetting also covers account evidence imported before the
 -- old groups expired. Normal feed and group expiry never takes this path.
 local function LeaveGroups(gone)
+    if not ns.ChronicleLibraryService.ForgetFellows(gone) then return false end
     RemoveFromGroups(GroupStore(), gone)
     local lib = ns.ChronicleLibraryService.Get()
     local history = lib and lib.accountHistory
@@ -266,6 +267,7 @@ local function LeaveGroups(gone)
         for guid in pairs(gone) do history.fellows[guid] = nil end
         RemoveFromGroups(history.groups, gone)
     end
+    return true
 end
 
 -- Brings the list in line with the group: members: GroupService.Members();
@@ -371,8 +373,10 @@ function FellowService.Boss(name, zone, raid)
         return
     end
     local now = time()
-    local named = not raid and IsPlainText(name)
     zone = IsPlainText(zone) and zone or nil
+    -- One observation for this line-up. The encounter may still supply a
+    -- localized name after the group has changed.
+    local detail = not raid and IsPlainText(name) and { t = now, n = name, z = zone } or nil
     if openRun then
         openRun.b = (openRun.b or 0) + 1
     end
@@ -382,15 +386,16 @@ function FellowService.Boss(name, zone, raid)
             person.bosses = (person.bosses or 0) + 1
             local day = Today(person, now)
             day.b = day.b + 1
-            if named then
+            if detail then
                 day.k = day.k or {}
                 if #day.k < MAX_KILLS then
-                    day.k[#day.k + 1] = { t = now, n = name, z = zone }
+                    day.k[#day.k + 1] = detail
                 end
             end
         end
     end
     ns:Fire("FELLOWS_CHANGED")
+    return detail
 end
 
 -- Removes a person from the list; returns their name, or nil.
@@ -400,9 +405,8 @@ function FellowService.Forget(guid)
     if not person then
         return nil
     end
-    fellows[guid] = nil
-    together[guid] = nil
-    LeaveGroups({ [guid] = true })
+    if not LeaveGroups({ [guid] = true }) then return nil end
+    fellows[guid], together[guid] = nil, nil
     ns:Fire("FELLOWS_CHANGED")
     return person.name
 end
@@ -468,13 +472,13 @@ function FellowService.RemoveOutsiders(check, only)
     local fellows, removed, gone = Store(), 0, {}
     for _, each in ipairs(FellowService.Outsiders(check)) do
         if not only or only[each.guid] then
-            fellows[each.guid] = nil
             gone[each.guid] = true
             removed = removed + 1
         end
     end
     if removed > 0 then
-        LeaveGroups(gone)
+        if not LeaveGroups(gone) then return 0 end
+        for guid in pairs(gone) do fellows[guid] = nil end
         ns:Fire("FELLOWS_CHANGED")
     end
     return removed
