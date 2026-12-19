@@ -4,6 +4,8 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+**Redesign (2026-12-19).** The [approved concept](superpowers/specs/2026-12-19-chronicle-concept.md) and [design system](design-system.md) define the future character books, navigation and presentation. This file describes the existing addon until those steps ship.
+
 The owner's idea (2026-11-19): record the journey of the player and their friends
 (level-ups, deaths, achievements and more), presented graphically "like a picture book", ideally
 with live notifications. Status: recording, sharing between players, the notification and the

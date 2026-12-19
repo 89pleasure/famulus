@@ -4,6 +4,8 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+**Approved target (2026-12-19).** The [Famulus design system 1.0](design-system.md) governs new and revised views. The Chronicle opens inside the existing window with compact navigation. The notes below describe the current implementation and its history, including the older layout and colour schemes.
+
 **Design principle (owner, 2026-12-18).** Keep even the busiest views calm and easy to scan.
 Keep essential actions and consequences visible. Put secondary details where players need
 them, such as in a tooltip or an expanded row. Before adding an icon, label or colour, check

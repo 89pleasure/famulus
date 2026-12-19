@@ -61,6 +61,7 @@ in `docs/`; read the matching file before you work in that area, and only then.
 
 | File | Content | Read when … |
 |---|---|---|
+| [docs/design-system.md](docs/design-system.md) | Owner-approved Famulus design system 1.0, tokens, artwork, layout, interaction and client acceptance | you plan or change a Famulus view, navigation, illustration or visual component |
 | [docs/window.md](docs/window.md) | The window: layout (header, sidebar, tabs), areas, master switches, reset, search, colours and colour schemes, no light mode, accents and effects, background (grain, embers), cards, shape, fonts (Commissioner, Friz Quadrata for headings, how the client loads them) | you work on the window, widgets, colours, effects or fonts |
 | [docs/chronicle.md](docs/chronicle.md) | Chronicle: book with rail, chapter as a play session (route), picture book, weighting and layout of the cards, pictures, `ownJourney` (zones, professions, abilities, special items), sample entries, `friends`, live feed (`liveFeed`), class and name, what the client offers | you work on the chronicle, the books (`UI.ZigzagBook`, `UI.SingleRowBook`) or the live feed |
 | [docs/sharing.md](docs/sharing.md) | Sharing between players: protocol, guild, relaying, statistics, queue and throttling, catching up in rounds, analysis "Many users" | you work on addon messages or `Sharing.lua` |

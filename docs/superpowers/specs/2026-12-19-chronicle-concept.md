@@ -1,13 +1,16 @@
 # Chronicle redesign
 
 The owner approved all 20 points and completed the checkpoint review.
-The next step is phase 0, a standalone interactive visual prototype for
-joint review before any addon implementation. Start with points 17 and 20,
-the reveal in 03.4 and the editorial trial after point 05. Compare the
-same German chapter in single-page, two-page and continuous reading views.
-Keep the established illustration style. Test returning from a linked day
-to the reading position and finding older memories across years.
-Leave reversible technical details for implementation.
+
+**Phase 0 review (2026-12-19).** The owner approved the
+[Famulus design system 1.0](../../design-system.md) after reviewing the
+interactive prototype. The book opens inside Famulus. The sidebar folds
+to icons and restores its previous width on exit. Today opens the active
+character's day in one click. The chapter timeline sits below the book.
+Keep the single page, spread and continuous views, the skippable reveal
+and the approved illustrations. These are design decisions for point 17.
+Point 20 still governs delivery. Addon implementation and client acceptance
+of this redesign are pending.
 
 ## Agreed direction
 
@@ -1213,8 +1216,9 @@ Keep the existing feed and reactions working throughout the transition.
 
 ### Delivery order
 
-0. Review a standalone interactive prototype together. Include the book,
-   reveal, navigation, contents and daily pages. Leave addon code untouched.
+0. Review the book, reveal, navigation, contents and daily pages in a
+   separate prototype. The approved in-game design embeds the book in
+   Famulus. See the Phase 0 review above.
 1. Establish storage, character books, migration and retention.
 2. Record and group events, adventures and companions.
 3. Build narrative selection, localised phrases, world notes and chapters.
