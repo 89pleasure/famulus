@@ -189,19 +189,19 @@ These points are design decisions; `tests/run.lua` checks most of them.
   saved. The check sits in `ns:SyncFeature`; a feature needs to do nothing for it.
 - **`requires`:** Give every client API needed as a path (`"C_FriendList.GetNumFriends"`). If it
   is missing, the feature stays off and shows as "not available".
-- **Defaults:** Anything that acts on the player's behalf, sends messages to other players or
-  listens to game events is `default = false`. Only harmless things are on. Exceptions:
-  `accountAliases` listens only once the player has created an alias for a Battle.net account
-  (see "Aliases"); `ownJourney` is on from the start (the owner's decision, 2026-11-27: the
-  journey is the core of the addon, and it stays with the player); `groupChat` posts to party
-  chat from the start (the owner's decision, 2026-11-29: on, with a switch to turn it off).
+- **Defaults (owner's decision, 2026-12-19):** Use opt-out across Famulus. Enable the
+  intended experience from first use, including recording and social features. Keep
+  controls few, explain what is shared and with whom, and make it easy to switch off.
+  Respect saved choices and category switches. Keep personal books private and feed
+  defaults quiet. See points 13, 18 and 19 of the Chronicle concept. This is the
+  design target. Audit existing defaults and migration behaviour during implementation.
 - **Chat:** Feedback via `ns:Notify` (can be switched off), at most one line per action.
 - **Global names:** only `FamulusDB`, `FamulusCharDB`, `SLASH_FAMULUS1/2`,
   `Famulus_OnAddonCompartmentClick` and the named frames `FamulusOptionsFrame` and
   `FamulusMinimapButton`.
-- **Cost while idle**, fixed by the test: loading creates two frames; after login with defaults
-  only `ownJourney`'s events and the boss service's for it (`ENCOUNTER_END`, `BOSS_KILL`) are
-  registered, no `OnUpdate`, no timer.
+- **Cost while idle:** Keep loading and idle costs covered by tests. Loading creates
+  two frames. Register only events needed by enabled features. Keep the no-idle-update
+  and timer checks when reviewing the event baseline for changed defaults.
 - **Texts:** Every key of `Locales/enUS.lua` in **every** other locale file, with the same
   placeholders in the same order. Scheme: `area_<area>`, `cat_<category>`, `f_<feature>`, `o_<feature>_<option>`,
   `g_<general>`, `msg_<chat>`, `c_<chronicle>`, `ui_<window>` (tabs: `ui_tab_<id>`); help text
