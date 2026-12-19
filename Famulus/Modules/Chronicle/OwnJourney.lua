@@ -292,6 +292,7 @@ local function MarkFallen(entry)
         end
     end
     entry.fell = #fell > 0 and fell or nil
+    ns.ChronicleLibraryService.UpdateFallen(entry)
 end
 
 function journey:PLAYER_DEAD()

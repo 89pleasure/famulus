@@ -239,8 +239,7 @@ end
 
 -- Takes people out of the groups (forgotten, tidied away); a group left
 -- with nobody in it goes too. gone: guid -> true.
-local function LeaveGroups(gone)
-    local runs = GroupStore()
+local function RemoveFromGroups(runs, gone)
     if not runs then
         return
     end
@@ -254,6 +253,18 @@ local function LeaveGroups(gone)
                 table.remove(runs, index)
             end
         end
+    end
+end
+
+-- Explicit forgetting also covers account evidence imported before the
+-- old groups expired. Normal feed and group expiry never takes this path.
+local function LeaveGroups(gone)
+    RemoveFromGroups(GroupStore(), gone)
+    local lib = ns.ChronicleLibraryService.Get()
+    local history = lib and lib.accountHistory
+    if history then
+        for guid in pairs(gone) do history.fellows[guid] = nil end
+        RemoveFromGroups(history.groups, gone)
     end
 end
 

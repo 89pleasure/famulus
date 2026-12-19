@@ -32,6 +32,7 @@
 
 local _, ns = ...
 local TextService = ns.ChronicleTextService
+local Library = ns.ChronicleLibraryService
 
 local ChronicleService = {
     Text = TextService.Text,
@@ -111,7 +112,9 @@ end
 local countedEntries, unreadCount
 local function Store(create)
     local global = ns.global
-    if not global then
+    -- A failed import must retry against the untouched source. Do not
+    -- sanitize, trim or replace a file from a different data version.
+    if not global or global.dataVersion ~= ns.DATA_VERSION then
         return nil
     end
     local chronicle = global.chronicle
@@ -179,6 +182,8 @@ function ChronicleService.Add(kind, entry)
         return
     end
     entry = entry or {}
+    if ns.IsSecret(entry.who) or ns.IsSecret(entry.via) or ns.IsSecret(entry.demo)
+        or (entry.who ~= nil and not IsPlainText(entry.who)) then return false end
     for key, value in pairs(entry) do
         if ns.IsSecret(value) or value == "" then
             entry[key] = nil
@@ -200,6 +205,10 @@ function ChronicleService.Add(kind, entry)
     end
     entry.t = when
     if not entry.who then
+        if not character then
+            local first, last = UnitName("player")
+            if not ns.IsSecret(last) then character = ns.SocialService.FullName(first, last) end
+        end
         entry.c = character
         -- The class of the character beside its events in the book.
         if character and characterClass then
@@ -241,7 +250,8 @@ function ChronicleService.Add(kind, entry)
         end
         if old.k == kind and old.who == entry.who and old.c == entry.c and old.skill == entry.skill
             and old.rank == entry.rank and old.ability == entry.ability
-            and old.item == entry.item and old.milestone == entry.milestone then
+            and old.item == entry.item and old.milestone == entry.milestone
+            and (entry.who or Library.MatchesPlayer(old)) then
             return ToldAgain(old, entry)
         end
     end
@@ -251,8 +261,10 @@ function ChronicleService.Add(kind, entry)
     if entry.who and not entry.demo and (not replaced or replaced.unread) then
         entry.unread = true
     end
+    entry.factId = nil -- local links are assigned only by this client
     table.insert(entries, index, entry)
     countedEntries = nil
+    Library.Record(entry, now)
     Trim(entries)
     -- What took the place of a level seen on the friends list is no news:
     -- the live feed, which listens for the entry, showed that one.
@@ -275,7 +287,7 @@ function ChronicleService.OwnSince(since, limit)
         if #found >= limit and entry.t > found[#found].t then
             break
         end
-        if entry.who == nil and entry.c == character and not entry.demo then
+        if entry.who == nil and entry.c == character and not entry.demo and Library.MatchesPlayer(entry) then
             found[#found + 1] = entry
         end
     end
@@ -290,7 +302,7 @@ function ChronicleService.OwnBefore(entry)
     local found = false
     for i = #entries, 1, -1 do
         local each = entries[i]
-        if found and each.who == nil and each.c == character and not each.demo then
+        if found and each.who == nil and each.c == character and not each.demo and Library.MatchesPlayer(each) then
             return each.t
         end
         found = found or each == entry
@@ -524,6 +536,7 @@ function ChronicleService.Receive(when, kind, marks, who, reaction)
             break
         end
         local same = entry.t == when and entry.k == kind and entry.who == nil and entry.c == character and not entry.demo
+            and Library.MatchesPlayer(entry)
         for field in pairs(ChronicleService.MARKS) do
             if same and marks[field] ~= nil and marks[field] ~= entry[field] then
                 same = false
@@ -534,6 +547,7 @@ function ChronicleService.Receive(when, kind, marks, who, reaction)
             local before = received[who]
             received[who] = reaction
             entry.r = next(received) and received or nil
+            Library.UpdateReaction(entry, who, reaction)
             if before ~= reaction then
                 ns:Fire("CHRONICLE_CHANGED")
                 -- News once per person and entry: a reaction changed, or
@@ -548,7 +562,7 @@ function ChronicleService.Receive(when, kind, marks, who, reaction)
             return entry
         end
     end
-    return nil
+    return Library.LateReaction(when, kind, marks, who, reaction)
 end
 
 -- Who reacted to an own entry, by name, sorted.
@@ -910,7 +924,7 @@ local function PlacesBefore()
     local me = character or ns.SocialService.FullName(UnitName("player"))
     local seen = {}
     for _, entry in ipairs(ChronicleService.Entries()) do
-        if me and entry.c == me and not entry.demo then
+        if me and entry.c == me and not entry.demo and Library.MatchesPlayer(entry) then
             if IsPlainText(entry.zone) then
                 seen[entry.zone] = true
             end
@@ -979,7 +993,8 @@ function ChronicleService.SeeBoss(id)
     if type(seen) ~= "table" then
         seen = {}
         for _, entry in ipairs(ChronicleService.Entries()) do
-            if entry.k == "boss" and entry.c == character and not entry.demo and type(entry.id) == "number" then
+            if entry.k == "boss" and entry.c == character and not entry.demo and type(entry.id) == "number"
+                and Library.MatchesPlayer(entry) then
                 seen[entry.id] = true
             end
         end
@@ -1311,7 +1326,8 @@ ns:On("LOGIN", function()
         character, characterClass = "Rowan Oakheart", "PALADIN"
         return
     end
-    character = ns.SocialService.FullName(UnitName("player")) or character
+    local first, last = UnitName("player")
+    if not ns.IsSecret(last) then character = ns.SocialService.FullName(first, last) or character end
     local _, classFile = UnitClass("player")
     characterClass = ClassFile(classFile)
     -- Only where the chronicle has begun: logging in writes nothing new.

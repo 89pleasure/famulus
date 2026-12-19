@@ -13071,6 +13071,9 @@ print("Mega celebrations")
     option("sound", true)
 end)()
 
+print("Chronicle library")
+dofile("tests/chronicle_library.lua")(check)
+
 print("Isolated demo session")
 dofile("tests/demo.lua")(check)
 print("")
