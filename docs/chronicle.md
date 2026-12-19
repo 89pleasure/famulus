@@ -6,6 +6,84 @@ the index there says which file it is in.
 
 **Redesign (2026-12-19).** The [approved concept](superpowers/specs/2026-12-19-chronicle-concept.md) and [design system](design-system.md) define the future character books, navigation and presentation. This file describes the existing addon until those steps ship.
 
+## Private character library (Phase 1)
+
+`ns.ChronicleLibraryService` owns `FamulusDB.library` across characters and
+profiles. Its schema starts at 1. Account data version 13 imports older records.
+The existing feed, reader and sharing protocol still use the bounded
+`FamulusDB.chronicle`. The library is private and has no age or count limit.
+
+- `Get()` reads the current library. `CurrentBook()` returns a local book ID
+  and can create the library and book when personal recording is enabled.
+  Activation tries once. A later call can retry if the client's identity was
+  unavailable. Demo sessions and incompatible versions leave the store alone.
+- `Identify(lib, guid, name)` uses the player's GUID. A rename updates the
+  display name in place. Two GUIDs with the same display name keep separate
+  books. `ProvisionalBook(lib, name)` groups unverified historical entries by
+  exact spelling. A normalized name conflict stays unresolved. Binding a
+  provisional book requires independent evidence and its explicit ID as
+  the fourth argument to `Identify`. Login never supplies that argument. A
+  matching name alone leaves two separate books, one historical and one
+  verified. Any later reconciliation needs independent evidence.
+- `AddFact(lib, bookId, entry)` accepts one personal observation after the
+  caller has selected the owner and checked for duplicates. Its return value
+  is the key in `lib.facts`. The original game identifier remains in
+  `fact.id`. A single increasing `nextId` reserves the event and any new
+  participant references together. Day lists use local calendar dates
+  (`YYYYMMDD`) and retain insertion order for equal timestamps. A name in
+  `people` records an observation and carries no proof of identity.
+  `joined` records account onboarding. Local IDs stay out of sharing messages.
+
+### Import before pruning
+
+Account migration 13 calls `ChronicleMigrationService.Import` before
+`DATABASE_READY`. It builds a separate candidate, preserving Phase 1.2
+books, facts, IDs and anchors. It checks each new fact against its source,
+day, participant names and reactions. Only a verified candidate gets
+published with `library.import.done` and the aggregate counts. Fresh files
+skip the step. An incompatible library or a failed write leaves the old
+version and source in place. The Chronicle store stays closed until a
+successful retry on a subsequent load. Demo sessions bypass real migration.
+
+- Each personal row with a usable `c` gets its own fact, including identical
+  rows in the same second. `historical` marks a date reconstructed from the
+  timestamp. Do not infer a session, a guild membership or a chapter.
+- Reports with `who` stay in the feed, including relayed copies of the
+  player's events. Keep unread, delivery and notification state there.
+  Demo rows never enter the archive. Missing or conflicting owners and
+  conflicting normalized spellings go to `unresolved` with a reason and
+  source position. Malformed, unsupported and unsafe mixed-author rows
+  remain available in `chronicle.recovery` outside the active list.
+- `library.accountHistory` is a one-time snapshot of historical Campfire
+  totals, daily evidence and groups. No aliases, BattleTags, demo records
+  or assumed owner. A confirmed Campfire removal also removes that GUID
+  from this snapshot. Ordinary expiry does not affect it.
+- Migration runs independently of the current profile. It preserves
+  recording, sharing, feed and category choices and emits no events.
+
+### Ongoing recording and retention
+
+`ChronicleService.Add` archives accepted personal events after duplicate
+checks and before trimming, while `ownJourney` is enabled. `arrived` stores
+the observed arrival time. A missing identity leaves an unresolved record.
+The feed keeps a local `factId`. Neither the ID nor the private archive
+enters the wire format. A delayed party death observation updates the same
+fact. Reactions are detached maps of observed names to reactions keyed by
+fact ID. An edit or withdrawal updates the saved map. After eviction a
+reaction requires the active GUID and one unique event on the corresponding
+local day matching timestamp, kind and supplied marks. It is silent.
+
+`DeleteFact` and `ResetBook` remove linked feed entries, reactions and unused
+participant references without recycling IDs or rerunning the import. These
+are internal storage operations for later confirmed reader actions. There
+is no new reader or destructive command in Phase 1. Daily grouping across
+midnight, new adventure and relationship tracking belong to Phase 2.
+The [client check](testing.md#chronicle-library) confirmed the version 13
+import and reload on Forever 1.60.1.71542. Live recording and late reaction
+handling have been tested against the mock.
+
+## Existing Chronicle
+
 The owner's idea (2026-11-19): record the journey of the player and their friends
 (level-ups, deaths, achievements and more), presented graphically "like a picture book", ideally
 with live notifications. Status: recording, sharing between players, the notification and the
@@ -907,7 +985,8 @@ picture-book look are built and checked against the mock only.
   - **Data:** on a friend's entry `mine` (the player's reaction) and `told` (what the friend was
     last told); on an own entry `r = { [<name>] = <reaction> }` and `heard = { [<name>] = true }`
     (whose reaction the live feed showed). Never sent with the entry
-    (`FIELDS` in `Sharing.lua` leaves them out); they go with the entry when `Trim` drops it.
+    (`FIELDS` in `SharingCodecService.lua` leaves them out). When `Trim` drops
+    the entry, the private archive retains received reactions on saved facts.
     Sample entries (`/fam chronicle demo`) bring a few: three friends cheered the level 40, Borin
     mourned a death, the player reacted to Borin's boss.
   - **Open:** who else sees reactions (see "Who sees what" in sharing.md). The website shows
@@ -1240,8 +1319,11 @@ picture-book look are built and checked against the mock only.
     since the update nor been online while the window was open, still shows the letter.
   - The website's book names people by name alone, as the addon since #69; its rail keeps
     initials in the class colour (no graphics from Blizzard on the page).
-- **Defaults of the recording features:** `ownJourney` is on from the start (see "Defaults" in
-  AGENTS.md); `friends` and `sharing` are off.
+- **Defaults audit (Phase 1):** `ownJourney`, `sharing` and its reactions are
+  on by default. The separate friends-list observer `friends` is still off.
+  Sharing currently covers friends and guild together. Version 13 leaves
+  these choices intact. Separate audience controls and the quiet event
+  selection remain part of the feed and sharing redesign.
 - **What the client provides (researched 2026-11-19 in the UI source code, branch `forever`, and
   in the wiki; none of it checked in game):**
   - Without the friend's involvement only level, zone and online status are visible (friends

@@ -4,6 +4,57 @@ Part of the project notes; requirements, rules and the index of all files are in
 [AGENTS.md](../AGENTS.md). References of the form "see X" point to a heading or a bold entry;
 the index there says which file it is in.
 
+## Chronicle library
+
+`luajit tests/run.lua` includes `tests/chronicle_library.lua` and
+`tests/chronicle_migration.lua`. Isolated clients
+use synthetic data and reload a deep copy to exercise saved references.
+Coverage includes renames, identical names, provisional ownership, missing
+and restricted identities, disabled recording, demo isolation, same-second
+events, late arrivals and ID collisions during a multi-record write. The
+upgrade checks failure and retry before pruning, both feed caps, recovery
+of invalid input, unchanged sharing payloads, expired groups, explicit
+removal, delayed deaths, reaction edits and withdrawal, deletion and reset.
+
+Run `luajit tests/chronicle_retention.lua` separately for the synthetic
+five-year benchmark. It writes 20 personal observations per day from 2020
+through 2024 and reloads a serialized copy. All 36,540 facts on 1,827 days
+survived with 2,000 feed entries. One local LuaJIT run measured 6,215,097
+bytes and 57 ms to load the library, about 16.9 MiB of heap, plus 337,312
+bytes and 7 ms for the feed. Reading all 20 timestamps on 100,000 selected
+days took 25 ms. These are sample measurements using synthetic Lua tables,
+not client file sizes, launch times or UI timings.
+
+The version 12 comparison on 2026-12-19 parsed a private in-memory copy as
+data, ran the addon migration, serialized the result and verified it after
+reload. All personal rows, participant observations and received reactions
+matched. External reports stayed separate. No original file changed.
+
+**Client check on 2026-12-19, Forever 1.60.1.71542, deDE.** The owner
+confirmed that the existing Chronicle displayed normally after upgrading.
+The saved self-test passed all 166 checks with no warnings. BugGrabber
+contained no Famulus errors. Comparing the version 12 backup with the
+client's version 13 file confirmed all personal observations, named party
+members and received reactions, separate external reports, intact profile
+settings and one day reference per fact. A second save preserved the fact
+IDs, book bindings and contents. The active GUID had its own book alongside
+the provisional historical books. No new personal event occurred in the
+verified snapshot.
+
+For a repeat check use a test account with a backup and personal recording
+enabled. Compare the original event
+counts with the import report before recording new events. Check for no
+historical alerts. Log in, record a new event, reload and switch characters.
+After logout, check that each available player GUID has one book under
+`FamulusDB.library.books`, that returning to the first character reuses its
+key and that the event appears once. Historical books without a GUID remain
+separate. Repeat on a fresh profile with recording disabled before login.
+No new verified book should be created for that player. New events,
+character switches, disabled recording, reaction edits with two clients and
+long-term client performance still need in-game verification.
+The [pinned unit API declarations](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua)
+describe the identity restrictions on `UnitGUID` and `UnitName`.
+
 ## Sound browser
 
 In developer mode (`/fam dev`), use `/fam sounds` to open or close the

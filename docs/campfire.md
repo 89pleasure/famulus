@@ -316,7 +316,10 @@ Allies, see "WoW Forever: what you need to know" in AGENTS.md), and the feature 
     nothing included ("Tanaris: Gahz'rilla", `ui_group_bosses_in`, bullets between the names). With "Record my journey" off only the number of bosses stays. No
     levels; friends' shared deaths are left out. The group log's instances (`i`) are kept but
     not shown yet: the places in the head name them. Checked against the mock only. "Forget" and "Tidy up" also
-    take the person out of the groups; a group without people then drops out. The search finds
+    take the person out of the groups; a group without people then drops out.
+    Both confirmed actions also remove the person and their group memberships
+    from the [Phase 1 account snapshot](chronicle.md#import-before-pruning).
+    Ordinary expiry only affects the working Campfire lists. The search finds
     nothing here; it finds the people in the overview. Without a group the tab shows how to get
     started.
   - Whoever already had fellows before this state sees under "Groups" only the groups

@@ -54,6 +54,8 @@ Modules\Aliases\AliasMenu.lua
 Modules\Aliases\AccountAliases.lua
 Modules\Aliases\GuildyAliases.lua
 Modules\Chronicle\ChronicleTextService.lua
+Modules\Chronicle\ChronicleLibraryService.lua
+Modules\Chronicle\ChronicleMigrationService.lua
 Modules\Chronicle\ChronicleService.lua
 Modules\Chronicle\Data\Abilities.lua
 Modules\Chronicle\Data\Items.lua

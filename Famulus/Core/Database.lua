@@ -300,6 +300,11 @@ local MIGRATIONS = {
     { account = RemoveProfessionOption, character = RemoveProfessionOption },
     -- 12: milestone celebrations follow the level event setting.
     { account = RemoveCelebrationOption, character = RemoveCelebrationOption },
+    -- 13: archive personal history before the feed drops old entries.
+    { account = function(db)
+        local ok, imported = pcall(ns.ChronicleMigrationService.Import, db)
+        return ok and imported == true
+    end },
 }
 ns.MIGRATIONS = MIGRATIONS
 ns.DATA_VERSION = #MIGRATIONS
@@ -314,8 +319,8 @@ function ns.MigrateSaved(saved, part)
     local version = tonumber(saved.dataVersion) or 0
     for step = version + 1, ns.DATA_VERSION do
         local migrate = MIGRATIONS[step][part]
-        if migrate then
-            migrate(saved)
+        if migrate and migrate(saved) == false then
+            break -- keep the previous version so a later load can retry
         end
         saved.dataVersion = step -- a step that fails leaves the file at the last one that ran
     end
