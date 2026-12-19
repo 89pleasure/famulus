@@ -172,7 +172,7 @@ end
 -- The zone around the player as the world map names it, and its map ID, or
 -- nil inside an instance or when the map does not tell: the first map of type
 -- Zone from the player's map upwards.
-local function MapZone()
+local function MapZone(unit, maps)
     local map = C_Map
     if not (map and map.GetBestMapForUnit and map.GetMapInfo) then
         return nil
@@ -184,12 +184,14 @@ local function MapZone()
         end
     end
     local zoneType = Enum and Enum.UIMapType and Enum.UIMapType.Zone or ZONE_MAP
-    local id = map.GetBestMapForUnit("player")
+    local id = map.GetBestMapForUnit(unit or "player")
     for _ = 1, 8 do
-        if ns.IsSecret(id) or type(id) ~= "number" or id == 0 then
+        if ns.IsSecret(id) or type(id) ~= "number" or id <= 0 or id % 1 ~= 0 then
             return nil
         end
-        local info = map.GetMapInfo(id)
+        local info = maps and maps[id] or map.GetMapInfo(id)
+        if ns.IsSecret(info) then return nil end
+        if maps then maps[id] = info end
         local kind = info and info.mapType
         if ns.IsSecret(kind) or type(kind) ~= "number" or kind < zoneType then
             return nil
@@ -201,6 +203,12 @@ local function MapZone()
         id = info.parentMapID
     end
     return nil
+end
+
+-- No local fallback for another unit. A missing map stays unknown.
+function ns.UnitZoneKey(unit, maps)
+    local ok, _, id = pcall(MapZone, unit, maps)
+    if ok then return ns.PlaceKey(id) end
 end
 
 -- The zone the player is in, or nil while the client does not say or the
@@ -231,6 +239,31 @@ function ns.InstanceMap()
     end
     local map = select(8, GetInstanceInfo())
     return not ns.IsSecret(map) and type(map) == "number" and map > 0 and map or nil
+end
+
+-- A loading screen can leave the two client reports out of sync. Do not
+-- infer an exit from a restricted flag or use an outdoor continent ID.
+function ns.InstanceStatus()
+    if not IsInInstance then return end
+    local inside, kind = IsInInstance()
+    if ns.IsSecret(inside) or type(inside) ~= "boolean" or ns.IsSecret(kind) then return end
+    local name, reported, map
+    if GetInstanceInfo then
+        local title, category, _, _, _, _, _, id = GetInstanceInfo()
+        if not ns.IsSecret(title) and type(title) == "string" and title ~= "" then name = title end
+        if not ns.IsSecret(category) then reported = category end
+        if not ns.IsSecret(id) and type(id) == "number" and id > 0 and id % 1 == 0 then map = id end
+    end
+    if not inside then
+        if reported == "party" or reported == "raid" then return end
+        return "none"
+    end
+    if kind ~= "party" and kind ~= "raid" then
+        if kind == "pvp" or kind == "arena" then return "other" end
+        return
+    end
+    if reported and reported ~= kind then return end
+    return kind, map, name
 end
 
 -- A place's key, the same in every language: "i<map ID>" for an instance

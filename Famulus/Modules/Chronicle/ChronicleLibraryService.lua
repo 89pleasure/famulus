@@ -1,30 +1,48 @@
 -- Private, account-wide Chronicle storage. The existing feed owns its own
 -- entries. No table in a book points into that list or depends on its order.
 local _, ns = ...
+local Recording = ns.ChronicleRecordingService
+local Codec = ns.ChronicleFactCodecService
 local Library = {}
 ns.ChronicleLibraryService = Library
 
-local SCHEMA = 1
+local SCHEMA = 2
 local MAX_ID = 2 ^ 53 - 1 -- last consecutive integer in a Lua number
 local IsPlainText = ns.ChatService.IsPlainText
 
--- Also used to build a detached candidate before publishing an import.
-function Library.New()
+-- Step 13 still builds the original shape. Step 14 converts it separately.
+function Library.New(schema)
+    schema = schema or SCHEMA
     return {
-        schema = SCHEMA, nextId = 1,
+        schema = schema, nextId = 1, dictionary = schema == SCHEMA and {} or nil,
         books = {}, facts = {}, people = {}, reactions = {},
         guildMoments = {}, unresolved = {},
     }
 end
 
 local function Valid(lib)
-    return type(lib) == "table" and lib.schema == SCHEMA
+    return type(lib) == "table" and (lib.schema == 1
+        or (lib.schema == SCHEMA and type(lib.dictionary) == "table"))
         and type(lib.nextId) == "number" and lib.nextId >= 1 and lib.nextId % 1 == 0
         and type(lib.books) == "table" and type(lib.facts) == "table"
         and type(lib.people) == "table" and type(lib.reactions) == "table"
         and type(lib.guildMoments) == "table" and type(lib.unresolved) == "table"
 end
 Library.Valid = Valid
+
+-- A decoded observation is a snapshot. Mutating it cannot alter the save.
+function Library.ReadFact(lib, id)
+    local row = lib.facts[id]
+    if lib.schema == 1 then return row end
+    return Codec.Decode(lib.dictionary, row)
+end
+
+-- The timestamp prefix lets day and reaction lookups skip unrelated facts.
+function Library.Time(lib, id)
+    local row = lib.facts[id]
+    if lib.schema == 1 then return row and row.t end
+    if type(row) == "string" then return tonumber(row:match("^(%d+),")) end
+end
 
 -- Reserve the entire write before changing any table. Never reconstruct
 -- the counter from a list length, even after the last record was deleted.
@@ -113,7 +131,7 @@ end
 function Library.Get()
     local db = ns.global
     if ns.demoMode or not db or db.dataVersion ~= ns.DATA_VERSION then return nil end
-    if Valid(db.library) then return db.library end
+    if Valid(db.library) and db.library.schema == SCHEMA then return db.library end
 end
 
 -- Called on login and when recording is enabled again. Retry on demand if
@@ -131,6 +149,7 @@ function Library.CurrentBook()
 
     local lib = db.library
     if lib == nil then lib = Library.New() end
+    if not Valid(lib) or lib.schema ~= SCHEMA then return nil end
     -- Unverified history must neither claim a GUID nor block new observations.
     local id = Identify(lib, guid, name, nil, true)
     if id then db.library = lib end
@@ -150,23 +169,35 @@ local fields = {
 }
 Library.fields = fields
 
--- Participant IDs denote exact name observations, never a current roster
--- membership or a verified character. Rebuild the reverse index on demand.
+-- Never promote historical names to GUIDs. A rename retains both labels
+-- under separate references with the same verified GUID.
 local indexes = setmetatable({}, { __mode = "k" })
 local participantFields = { "with", "fell" }
-local function Participants(lib, entry)
-    if entry.with == nil and entry.fell == nil then return {} end
+local function PersonKey(name, guid)
+    return guid and (guid .. "\0" .. name) or name
+end
+local function Participants(lib, entry, group)
+    if entry.with == nil and entry.fell == nil and not group then return {} end
     local names = indexes[lib]
     if not names then
         names = {}
         for id, person in pairs(lib.people) do
             if type(id) ~= "number" or type(person) ~= "table" or not Name(person.name)
-                or names[person.name] then return nil end
-            names[person.name] = id
+                or (person.guid ~= nil and not Name(person.guid)) then return nil end
+            local key = PersonKey(person.name, person.guid)
+            if names[key] then return nil end
+            names[key] = id
         end
         indexes[lib] = names
     end
     local pending = {}
+    local function Include(name, guid)
+        local key = PersonKey(name, guid)
+        if not names[key] and not pending[key] then
+            pending[#pending + 1] = { name = name, guid = guid }
+            pending[key] = true
+        end
+    end
     for _, field in ipairs(participantFields) do
         local group = entry[field]
         if group ~= nil then
@@ -179,20 +210,31 @@ local function Participants(lib, entry)
             for i = 1, count do
                 local name = group[i]
                 if not name then return nil end
-                if not names[name] and not pending[name] then
-                    pending[#pending + 1] = name
-                    pending[name] = true
-                end
+                Include(name)
             end
+        end
+    end
+    if group then
+        for _, member in ipairs(group.roster) do
+            if not Name(member.name) or not Name(member.guid) then return nil end
+            Include(member.name, member.guid)
         end
     end
     return pending, names
 end
 
-local function Attach(lib, book, fact, entry, first, pending, byName)
-    for i, name in ipairs(pending) do
-        lib.people[first + i - 1] = { name = name }
-        byName[name] = first + i - 1
+local function Attach(lib, book, fact, entry, first, pending, byName, group)
+    for i, person in ipairs(pending) do
+        lib.people[first + i - 1] = person
+        byName[PersonKey(person.name, person.guid)] = first + i - 1
+    end
+    if group then
+        fact.scope, fact.partial, fact.roster = group.scope, group.partial or nil, {}
+        for i, member in ipairs(group.roster) do
+            local ref = byName[PersonKey(member.name, member.guid)]
+            book.companions[ref] = true
+            fact.roster[i] = { ref = ref, online = member.online, place = member.place, visible = member.visible }
+        end
     end
     for _, field in ipairs(participantFields) do
         if entry[field] then
@@ -218,10 +260,9 @@ local function Reactions(entry)
     return copy
 end
 
--- Append one already accepted personal observation. The caller decides
--- whether a source event is new. Equal timestamps never imply equal facts.
--- This primitive neither imports entries nor subscribes to the live feed.
-function Library.AddFact(lib, bookId, entry)
+-- Append one personal observation. Live sources check for echoes using
+-- game identifiers. Historical imports preserve even identical rows.
+function Library.AddFact(lib, bookId, entry, source, now, group, context)
     if not Valid(lib) or ns.IsSecret(bookId) or ns.IsSecret(entry) or type(entry) ~= "table" then return nil end
     if type(bookId) ~= "number" or bookId % 1 ~= 0 then return nil end
     local book = lib.books[bookId]
@@ -229,8 +270,10 @@ function Library.AddFact(lib, bookId, entry)
     for _, field in ipairs({ "c", "who", "via", "demo", "k", "t", "with", "fell" }) do
         if ns.IsSecret(entry[field]) then return nil end
     end
+    local signal = Recording.signals[entry.k]
     if entry.who ~= nil or entry.via ~= nil or entry.demo or not Name(entry.c) or entry.c ~= book.name
-        or entry.k == "friendLevel" or not ns.ChronicleTextService.IsKind(entry.k)
+        or not (Recording.marks[entry.k] or (signal and book.guid and Name(source)
+            and (signal == source or signal == true)))
         or type(entry.t) ~= "number" or entry.t <= 0 or entry.t % 1 ~= 0 then return nil end
     local ok, key = pcall(date, "%Y%m%d", entry.t)
     local day = ok and tonumber(key)
@@ -240,13 +283,26 @@ function Library.AddFact(lib, bookId, entry)
     if type(ids) ~= "table" then return nil end
     local slot = #ids + 1
     while slot > 1 do
-        local previous = lib.facts[ids[slot - 1]]
+        local previous = Library.ReadFact(lib, ids[slot - 1])
         if type(previous) ~= "table" or previous.book ~= bookId or type(previous.t) ~= "number" then return nil end
         if previous.t <= entry.t then break end
         slot = slot - 1
     end
 
     local fact = { book = bookId, k = entry.k, t = entry.t }
+    if context then
+        if ns.IsSecret(context.instanceType) or ns.IsSecret(context.success) or ns.IsSecret(context.distinct)
+            or (context.instanceType ~= nil and context.instanceType ~= "party" and context.instanceType ~= "raid")
+            or (context.success ~= nil and type(context.success) ~= "boolean") then return nil end
+        for _, key in ipairs({ "map", "difficulty", "size" }) do
+            local value = context[key]
+            if ns.IsSecret(value) or (value ~= nil and (type(value) ~= "number" or value < 0 or value % 1 ~= 0)) then
+                return nil
+            end
+        end
+        fact.instanceType, fact.map = context.instanceType, context.map
+        fact.difficulty, fact.size, fact.success = context.difficulty, context.size, context.success
+    end
     if entry.k == "joined" then fact.scope = "accountOnboarding" end
     for _, field in ipairs(fields) do
         local value = entry[field]
@@ -260,17 +316,44 @@ function Library.AddFact(lib, bookId, entry)
             fact[field] = value
         end
     end
-    local pending, byName = Participants(lib, entry)
+    -- Legacy final-boss cards may use the zone as their display label.
+    -- A zone alone does not establish that the player was inside.
+    if context and entry.k == "boss" and not fact.instanceType then fact.instance = nil end
+    -- Signal handlers suppress repeated notifications. Distinct changes
+    -- can legitimately return to the same state within a single second.
+    if signal then
+        if ns.IsSecret(entry.guild) or (entry.guild ~= nil and entry.guild ~= false
+            and not Name(entry.guild)) then return nil end
+        if entry.k == "guild" and entry.guild == nil then return nil end
+        fact.guild = entry.guild
+    elseif source and not (context and context.distinct) then
+        for i = slot - 1, 1, -1 do
+            if Library.Time(lib, ids[i]) ~= entry.t then break end
+            local previous = Library.ReadFact(lib, ids[i])
+            if not previous then return nil end
+            if previous.k == fact.k and Recording.SameEvent(previous, fact) then return nil end
+        end
+    end
+    if source then
+        fact.source, fact.private = source, true
+        if group then fact.place = group.place else fact.place = ns.ZoneKey() end
+    end
+    fact.arrived = now
+    local pending, byName = Participants(lib, entry, group)
     local reactions = Reactions(entry)
     if not pending or reactions == false then return nil end
     local id = Reserve(lib, 1 + #pending)
     if not id then return nil end
-    Attach(lib, book, fact, entry, id + 1, pending, byName)
+    Attach(lib, book, fact, entry, id + 1, pending, byName, group)
     lib.reactions[id] = reactions
-    lib.facts[id] = fact
+    if lib.schema == 1 then
+        lib.facts[id] = fact
+    else
+        lib.facts[id] = assert(Codec.Encode(lib.dictionary, fact))
+    end
     table.insert(ids, slot, id)
     book.days[day] = ids
-    return id
+    return id, fact
 end
 
 -- Do not infer the owner from the active character or a nearby event.
@@ -308,9 +391,9 @@ end
 -- client cannot provide a permanent character identity at that moment.
 local sessionEntries = setmetatable({}, { __mode = "k" })
 
--- Only accepted personal entries reach this point. The feed can evict
--- even the newly inserted row, so archive before applying either cap.
-function Library.Record(entry, now)
+-- A live observation starts private. Legacy callers already accepted by
+-- the bounded feed have no source and keep their original behaviour.
+function Library.Record(entry, now, source, context)
     if ns.demoMode or entry.demo or entry.who ~= nil or entry.via ~= nil
         or entry.k == "friendLevel" or not ns.features.ownJourney.enabled then return end
     local book = Library.CurrentBook()
@@ -320,16 +403,53 @@ function Library.Record(entry, now)
         ns.global.library = lib
     end
     if not lib then return end
+    if source and book then entry.c = lib.books[book].name end
     if book and lib.books[book].name == entry.c then
-        local id = Library.AddFact(lib, book, entry)
-        if id then
-            lib.facts[id].arrived = now
-            entry.factId = id
-        end
-    else
-        entry.factId = Library.KeepUnresolved(lib, entry, "identity")
-        sessionEntries[entry] = true
+        local group = source and entry.t == now and ns.ChroniclePresenceService.ForEvent(entry.k)
+        local id, fact = Library.AddFact(lib, book, entry, source, now, group, context)
+        entry.factId = id
+        return fact
     end
+    entry.factId = Library.KeepUnresolved(lib, entry, "identity")
+    sessionEntries[entry] = true
+    local fact = lib.unresolved[entry.factId]
+    if fact then
+        fact.arrived = now
+        if source then
+            fact.source, fact.place, fact.private = source, ns.ZoneKey(), true
+        end
+    end
+    return fact
+end
+
+-- The encounter can report success before or after feed publication.
+-- Keep the original time, source, party and location either way.
+function Library.ConfirmBoss(id, book, result)
+    local lib = Library.Get()
+    local fact = lib and Library.ReadFact(lib, id)
+    if not fact or fact.k ~= "boss" or fact.book ~= book or fact.id ~= result.id then return end
+    fact.difficulty, fact.size, fact.success = result.difficulty, result.size, true
+    lib.facts[id] = assert(Codec.Encode(lib.dictionary, fact))
+end
+
+-- Publish only after the updated observation is durable. A pending
+-- notification cannot recreate a deleted record or change its identity.
+function Library.Publish(entry, details)
+    local lib = Library.Get()
+    local id = entry.factId
+    if not lib or not id or Recording.signals[entry.k] then return false end
+    local fact = Library.ReadFact(lib, id) or lib.unresolved[id]
+    if not fact or not fact.private or fact.k ~= entry.k or fact.t ~= entry.t then return false end
+    if details and fact.k == "boss" then
+        fact.name, fact.killCount, fact.statisticAt = details.name, details.killCount, details.statisticAt
+    end
+    fact.private = nil
+    if lib.facts[id] then
+        local row = Codec.Encode(lib.dictionary, fact)
+        if not row then return false end
+        lib.facts[id] = row
+    end
+    return true
 end
 
 -- A verified binding can disprove a name match after character replacement.
@@ -337,9 +457,10 @@ end
 function Library.MatchesPlayer(entry)
     if not entry.factId or sessionEntries[entry] then return true end
     local lib = Library.Get()
-    local fact = lib and lib.facts[entry.factId]
-    local book = fact and lib.books[fact.book]
-    if not book or fact.k ~= entry.k or fact.t ~= entry.t then return false end
+    if not lib then return false end
+    local t, owner, kind = Codec.Header(lib.dictionary, lib.facts[entry.factId])
+    local book = owner and lib.books[owner]
+    if not book or kind ~= entry.k or t ~= entry.t then return false end
     if not book.guid then return true end
     local guid = UnitGUID and UnitGUID("player")
     return Name(guid) and guid == book.guid
@@ -349,12 +470,15 @@ end
 function Library.UpdateFallen(entry)
     local lib = Library.Get()
     if not lib or not entry.factId or not entry.fell then return end
-    local fact = lib.facts[entry.factId]
+    local fact = Library.ReadFact(lib, entry.factId)
     if fact and fact.k == "death" and fact.t == entry.t then
         local group = { fell = entry.fell }
         local pending, names = Participants(lib, group)
         local first = pending and Reserve(lib, #pending)
-        if first then Attach(lib, lib.books[fact.book], fact, group, first, pending, names) end
+        if first then
+            Attach(lib, lib.books[fact.book], fact, group, first, pending, names)
+            lib.facts[entry.factId] = assert(Codec.Encode(lib.dictionary, fact))
+        end
     elseif lib.unresolved[entry.factId] then
         lib.unresolved[entry.factId].fell = { unpack(entry.fell) }
     end
@@ -369,16 +493,14 @@ end
 function Library.UpdateReaction(entry, who, reaction)
     local lib = Library.Get()
     local id = entry.factId
-    local fact = lib and (lib.facts[id] or lib.unresolved[id])
+    local fact = lib and (Library.ReadFact(lib, id) or lib.unresolved[id])
     if fact and fact.k == entry.k and fact.t == entry.t then
         SetReaction(lib, id, who, reaction)
     end
 end
 
--- An evicted event has no remaining feed reference. Only a verified
--- character and a unique match within its day can accept a late reaction.
--- This never recreates a card, sends an update or plays a notification.
-function Library.LateReaction(when, kind, marks, who, reaction)
+-- Return false for ambiguous evidence, nil for no archived candidate.
+local function ReactionTarget(when, kind, marks)
     local lib = Library.Get()
     if not lib or not UnitGUID or when <= 0 or when % 1 ~= 0 then return end
     local guid = UnitGUID("player")
@@ -389,41 +511,112 @@ function Library.LateReaction(when, kind, marks, who, reaction)
     for _, book in pairs(lib.books) do
         if book.guid == guid then
             for _, id in ipairs(book.days[tonumber(key)] or {}) do
-                local fact = lib.facts[id]
-                local same = fact and fact.t == when and fact.k == kind
-                for field in pairs(ns.ChronicleService.MARKS) do
-                    if same and marks[field] ~= nil and marks[field] ~= fact[field] then same = false end
-                end
-                if same then
-                    if match then return end
+                local fact = Library.Time(lib, id) == when and Library.ReadFact(lib, id)
+                if fact and not fact.private and Recording.Matches(fact, when, kind, marks) then
+                    if match then return false end
                     match = id
                 end
             end
         end
     end
-    if match then
-        SetReaction(lib, match, who, reaction)
-        return lib.facts[match]
+    return match
+end
+
+-- Check live matches against the whole day in case a second candidate
+-- left the feed. A uniquely matched evicted fact receives reactions silently.
+function Library.LateReaction(when, kind, marks, who, reaction, live)
+    local id = ReactionTarget(when, kind, marks)
+    if id == false or (id and live and id ~= live.factId) then return nil end
+    if live then return live end
+    if id then
+        local lib = Library.Get()
+        SetReaction(lib, id, who, reaction)
+        return Library.ReadFact(lib, id)
     end
+end
+
+-- Explicit Campfire cleanup reaches every verified reference, even after
+-- renames. Never assign an older name-only observation to a GUID.
+function Library.ForgetFellows(gone)
+    local lib = Library.Get()
+    if not lib then return ns.demoMode or not ns.global or ns.global.library == nil end
+    local refs = {}
+    for ref, person in pairs(lib.people) do
+        if person.guid and gone[person.guid] then refs[ref] = true end
+    end
+    if not next(refs) then return true end
+    -- Encoding a shortened roster can intern a new string. Keep even
+    -- those additions private until every affected row is readable.
+    local updates, dictionary = {}, {}
+    for key, text in pairs(lib.dictionary) do dictionary[key] = text end
+    for id, row in pairs(lib.facts) do
+        if Codec.HasRoster(row) then
+            local fact = Library.ReadFact(lib, id)
+            if not fact or not fact.roster then return false end
+            local roster = fact.roster
+            local count = #roster
+            for i = count, 1, -1 do
+                if refs[roster[i].ref] then table.remove(roster, i) end
+            end
+            if count ~= #roster then
+                fact.partial = true
+                updates[id] = Codec.Encode(dictionary, fact)
+                if not updates[id] then return false end
+            end
+        elseif not Codec.Header(lib.dictionary, row) then
+            return false
+        end
+    end
+    lib.dictionary = dictionary
+    for id, row in pairs(updates) do lib.facts[id] = row end
+    for ref in pairs(refs) do
+        lib.people[ref] = nil
+        for _, book in pairs(lib.books) do book.companions[ref] = nil end
+    end
+    indexes[lib] = nil
+    ns.ChroniclePresenceService.Forget(gone)
+    Codec.Prune(lib)
+    return true
 end
 
 -- Storage primitives for confirmed reader actions. Remove the bounded
 -- source too, and only release participant names no other book references.
 local function Remove(lib, bookId, factId)
     local book = lib.books[bookId]
-    local removed = {}
-    for day, ids in pairs(book.days) do
-        for i = #ids, 1, -1 do
-            local id = ids[i]
-            if not factId or id == factId then
-                removed[id] = true
-                lib.facts[id], lib.reactions[id] = nil, nil
-                table.remove(ids, i)
+    if not ValidBook(bookId, book) then return false end
+    -- If another row is unreadable, its participants may still be needed.
+    -- Resolve survivors before removing any evidence or feed links.
+    local companions, removed, used = {}, {}
+    if factId then
+        local indexed, day, slot = {}
+        for key, ids in pairs(book.days) do
+            if type(ids) ~= "table" then return false end
+            for i, id in ipairs(ids) do
+                if type(id) ~= "number" or indexed[id] or not lib.facts[id] then return false end
+                if id == factId then day, slot = key, i end
+                indexed[id] = true
             end
         end
-        if #ids == 0 then book.days[day] = nil end
+        if not slot then return false end
+        indexed[factId] = nil
+        used, companions = Codec.Survivors(lib, bookId, indexed, factId)
+        if not used then return false end
+        removed[factId] = true
+        lib.facts[factId], lib.reactions[factId] = nil, nil
+        table.remove(book.days[day], slot)
+        if #book.days[day] == 0 then book.days[day] = nil end
+    else
+        for day, ids in pairs(book.days) do
+            for i = #ids, 1, -1 do
+                local id = ids[i]
+                removed[id] = true
+                lib.facts[id], lib.reactions[id], ids[i] = nil, nil, nil
+            end
+            book.days[day] = nil
+        end
     end
     if not next(removed) then return false end
+    Codec.Prune(lib, used)
     local entries = ns.ChronicleService.Entries()
     for i = #entries, 1, -1 do
         if removed[entries[i].factId] then table.remove(entries, i) end
@@ -431,14 +624,7 @@ local function Remove(lib, bookId, factId)
     if not factId or (book.anchor and removed[book.anchor.fact]) then book.anchor = nil end
     if not factId then book.chapters, book.adventures = {}, {} end
     local previous = book.companions
-    book.companions = {}
-    for _, ids in pairs(book.days) do
-        for _, id in ipairs(ids) do
-            for _, field in ipairs(participantFields) do
-                for _, ref in ipairs(lib.facts[id][field] or {}) do book.companions[ref] = true end
-            end
-        end
-    end
+    book.companions = companions
     for _, other in pairs(lib.books) do
         for ref in pairs(other.companions) do previous[ref] = nil end
     end
@@ -450,7 +636,7 @@ end
 
 function Library.DeleteFact(id)
     local lib = Library.Get()
-    local fact = lib and lib.facts[id]
+    local fact = lib and Library.ReadFact(lib, id)
     if fact then return Remove(lib, fact.book, id) end
     return false
 end

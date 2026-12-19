@@ -26,7 +26,7 @@
 --   1~I                   interest: the sender would come along
 
 local _, ns = ...
-local Chronicle = ns.ChronicleService
+local Recording = ns.ChronicleRecordingService
 
 local VERSION = "1"
 local MAX_TEXT = 60 -- bytes of a name or place in a message
@@ -92,15 +92,19 @@ local function EncodeFields(entry, fields)
     return table.concat(parts, ";")
 end
 
+-- Only feed cards belong on the wire. A private observation can have
+-- the same kind as a public card, with additional local evidence.
+local function Shareable(entry)
+    return FIELDS[entry.k] and not entry.book and not entry.private and not entry.reason and not entry.roster
+end
+
 -- An entry as "1~E~..." or, with who, as "1~R~<who>~...". before: for an
 -- own entry the time of the one before it (ChronicleService.OwnBefore), sent
 -- along as "p" (see handlers.E); left out where the message would grow too
 -- long. Older versions drop the value as one they do not know.
 function Codec.EncodeEntry(entry, who, before)
+    if not Shareable(entry) then return nil end
     local fields = FIELDS[entry.k]
-    if not fields then
-        return nil
-    end
     local head = who and (VERSION .. "~R~" .. Clean(who)) or (VERSION .. "~E")
     local values = EncodeFields(entry, fields)
     local text = table.concat({ head, string.format("%d", entry.t), entry.k, values }, "~")
@@ -115,8 +119,9 @@ end
 
 -- The player's reaction to a friend's entry, as it is now, as "1~X~...".
 function Codec.EncodeReaction(entry)
+    if not Shareable(entry) then return nil end
     return table.concat({ VERSION, "X", string.format("%d", entry.t), entry.k, entry.mine or "",
-        EncodeFields(entry, Chronicle.MARKS) }, "~")
+        EncodeFields(entry, Recording.marks[entry.k] or {}) }, "~")
 end
 
 -- A whole number as a message writes it: digits only, and no more of them
@@ -271,8 +276,8 @@ function Codec.PreviousEntryTime(fields)
     return DecodeFields(fields, PREVIOUS).p
 end
 
-function Codec.DecodeReaction(when, marks)
-    return Codec.Int(when), DecodeFields(marks, Chronicle.MARKS)
+function Codec.DecodeReaction(when, marks, kind)
+    return Codec.Int(when), DecodeFields(marks, Recording.marks[kind] or {})
 end
 
 function Codec.DecodeStatistics(level, fields)

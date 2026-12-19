@@ -304,7 +304,7 @@ local kinds = {
 -- Seen on the friends list rather than told by the friend: a level-up.
 kinds.friendLevel = kinds.level
 
--- Recording and loading share the formatter's list of event kinds.
+-- Kinds the existing feed and reader can display.
 function ChronicleTextService.IsKind(kind)
     return kinds[kind] ~= nil
 end

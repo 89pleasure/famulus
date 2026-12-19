@@ -956,7 +956,10 @@ end
 
 -- Map
 C_Map = {
-    GetBestMapForUnit = function()
+    GetBestMapForUnit = function(unit)
+        if unit and unit ~= "player" then
+            return mock.state.unitMaps and mock.state.unitMaps[unit]
+        end
         return 1
     end,
     -- mock.state.mapZone = "Redridge Mountains": the player's map is a small

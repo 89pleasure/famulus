@@ -16,14 +16,12 @@ upgrade checks failure and retry before pruning, both feed caps, recovery
 of invalid input, unchanged sharing payloads, expired groups, explicit
 removal, delayed deaths, reaction edits and withdrawal, deletion and reset.
 
-Run `luajit tests/chronicle_retention.lua` separately for the synthetic
+Run `luajit -joff tests/chronicle_retention.lua` separately for the synthetic
 five-year benchmark. It writes 20 personal observations per day from 2020
-through 2024 and reloads a serialized copy. All 36,540 facts on 1,827 days
-survived with 2,000 feed entries. One local LuaJIT run measured 6,215,097
-bytes and 57 ms to load the library, about 16.9 MiB of heap, plus 337,312
-bytes and 7 ms for the feed. Reading all 20 timestamps on 100,000 selected
-days took 25 ms. These are sample measurements using synthetic Lua tables,
-not client file sizes, launch times or UI timings.
+through 2024 and reloads a serialized copy. It compares both library
+formats using identical events and metadata, then runs the full account
+upgrade. The serializer approximates SavedVariables. Client file sizes,
+startup times and UI timings require separate measurements.
 
 The version 12 comparison on 2026-12-19 parsed a private in-memory copy as
 data, ran the addon migration, serialized the result and verified it after
@@ -54,6 +52,249 @@ character switches, disabled recording, reaction edits with two clients and
 long-term client performance still need in-game verification.
 The [pinned unit API declarations](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua)
 describe the identity restrictions on `UnitGUID` and `UnitName`.
+
+### Phase 2.1 recording checks
+
+`tests/chronicle_compact.lua` checks migration 14, including ordered groups,
+localized text, identical timestamps, missing values, false, zero and empty
+lists. It forces a field loss, verifies rollback and retry, and checks
+deletion, dictionary cleanup and reuse after reload.
+
+A version 13 client save was parsed as data in memory, migrated, serialized
+and reloaded outside the game. All 313 facts and 212 reactions matched.
+The rest of the account, including settings and feed links, was unchanged.
+The original file was never written during that comparison.
+
+**Client check on 2026-12-19, Forever 1.60.1.71542, deDE.** After two
+reloads, the client had saved account version 14 and library schema 2.
+Decoding that save matched the entire version 13 library in both backups,
+including all 313 facts and 212 reactions. The 1,313 feed entries matched
+the save immediately before migration. The self-test passed all 166 checks
+without warnings and BugGrabber contained no Famulus errors. The saved
+library table shrank from 207,388 to 167,786 bytes. A second version 14
+save preserved the entire library unchanged. Campfire recorded a new
+two-person group and its duration. An incoming level-up appeared in the
+feed without creating a personal fact.
+
+**New personal fact, Forever 1.60.1.71542.** A solo visit to Razorfen Kraul
+was stored once as a zone discovery and linked to one feed entry. All 313
+previous facts and 212 reactions still matched. Neither an instance ID nor
+a map key was present. This confirms compact writes. It does not confirm
+instance detection. In 2.4 compare area change and world entry against
+the instance type and map before and after the loading screen. Do not
+reclassify historical observations from a localized name.
+
+`tests/chronicle_recording.lua` runs through the library tests. It checks
+private capture, opt-out, invalid sources, deletion before publication,
+simultaneous victories and challenges, duplicate signals, and reactions
+with one of two cards evicted. A Sunday kill at 23:59:59 keeps its original
+group, location and day when the name and statistic arrive on Monday.
+Reload uses a detached copy. These are mock results only.
+
+One local LuaJIT run kept 36,540 facts across 1,827 days and 2,000 feed
+entries through the live recording and publication path. The library shrank
+from 7,201,677 to 2,417,922 serialized bytes (66.4%). The feed used 337,312
+bytes separately. Verified conversion took 126 ms once. Reloading the compact
+library took 14 ms and about 4.6 MiB of heap. Reading 20 timestamps on each
+of 100,000 selected days took 170 ms. The fixture has no reliable zone key.
+
+In Forever, compare the earliest boss signal with the saved time, original
+group, localized name and delayed count. Check one Campfire count and one
+feed card per victory, a late reaction from a second client, reload during
+the delay and recording disabled. Do not expect a missing signal to prove
+anything about a boss, attempt or participant.
+
+### Phase 2.2 personal observations
+
+`tests/chronicle_progress.lua` checks private world entry and exit, ordinary
+transfers, silence, identity restrictions, guild changes and missing data,
+opt-out, same-second level gains, discoveries, profession baselines and
+reload across midnight. The tests use the mock.
+
+The pinned Forever 1.60.1.71037
+[system declarations](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/SystemDocumentation.lua)
+give `PLAYER_ENTERING_WORLD` two booleans in order, initial login and UI
+reload. `PLAYER_LOGOUT` has no reason. The
+[guild declaration](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/GuildInfoDocumentation.lua#L649)
+identifies the unit for `PLAYER_GUILD_UPDATE`. Confirm delivery and readable
+membership in the running client.
+
+Load the updated addon, then save again to inspect the new private signals.
+Compare a reload with a character switch and a normal login. Check a real
+gain or new zone against its feed card and saved fact ID. Confirm membership
+changes when they occur naturally. A missing logout stays unknown.
+
+### Phase 2.3 group and presence checks
+
+`tests/chronicle_presence.lua` checks slot changes, simultaneous transitions,
+same-name players, renames, incomplete and hidden units, online and offline
+status, map changes, visibility, private progress context, filters, PvP
+exclusion, a 40-player raid, reload, forgetting and book reset. The delayed
+boss test also verifies the original roster after disbanding.
+
+`tests/chronicle_retention.lua` runs a separate five-year group fixture with
+200 recurring characters, one party or raid each day, a disconnect, a
+reconnect, a boss event and a group end. Every seventh group is a 40-player
+raid. All 9,135 observations survived serialization and reload across 1,827
+days. One local run measured 671,965 bytes for this synthetic library.
+
+The Forever 1.60.1.71037
+[unit declarations](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua)
+cover `UNIT_CONNECTION`, `UNIT_NAME_UPDATE`, `UNIT_AREA_CHANGED`,
+`UnitIsConnected` and `UnitIsVisible`. The
+[map declarations](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/MapDocumentation.lua)
+allow a unit token for `C_Map.GetBestMapForUnit` and an absent result.
+Verify event delivery and data availability in Forever. With both recording
+switches enabled, join a party, change zones separately and together, then
+leave and save. Check the book against Campfire, including a disconnect,
+unavailable map data, instance visibility, a raid and a restricted roster
+when available. Do not assume one character's zone applies to everyone.
+
+### Phase 2.4 instance and encounter checks
+
+`tests/chronicle_instances.lua` simulates delayed instance data, a solo
+first visit, repeated returns, direct raid transfers, conflicting reports,
+reload, silent exits, interrupted attempts, repeated victories across
+midnight, restricted outcomes, revival and replacement party members.
+The recording tests cover multiple reports of a single kill, a localized
+name and a delayed statistic after disbanding.
+
+The Forever 1.60.1.71037
+[instance declarations](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/InstanceDocumentation.lua)
+give type and map separately. The
+[encounter declarations](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/EncounterInfoDocumentation.lua)
+include start, end with numeric success and boss kill. The
+[death declarations](https://github.com/Gethe/wow-ui-source/blob/734f065329cff4992835b01a84f210a297db91b6/Interface/AddOns/Blizzard_APIDocumentationGenerated/DeathInfoDocumentation.lua)
+list death, alive and unghost without a cause. Check event delivery in game.
+
+In Forever, compare a first entry with leaving and returning to the same
+map. Check `INSTANCE` and `BOSS` in the developer log if enabled. Reload
+inside, then save again. Verify one private visit per observed return,
+no repeat discovery card, one victory per boss in each applicable store,
+and no claims about missing outcomes. Check solo, party and raid evidence
+as available. The original Razorfen observation stays unchanged.
+
+### Phase 2.5 session and adventure checks
+
+`tests/chronicle_adventures.lua` checks 1,799 and 1,800 seconds away,
+character switches, a group scan before world entry, reload, missing
+signals and quiet play. It reads a Sunday outing from each side of the
+week boundary and compares a multi-day visit with narrower windows.
+Fixtures cover changes of name and party, interrupted journeys, repeat
+visits, progress during a run and historical labels. The instance tests
+also read the actual mock observer sequence through the new service.
+
+Run `luajit -joff tests/chronicle_retention.lua` for 30 seven-day queries
+per five-year fixture. The timings include calendar lookup, decoding and
+grouping. They exclude later relationship queries, narration and display.
+The benchmark runs outside Forever.
+
+The Forever save at 22:25 on 2026-12-19 contained a reload and logout
+marker alongside the solo discovery. The original 313 observations still
+matched and there were 212 reactions. Campfire's last group observation
+was at 22:25:08. The new observer loaded on reload at 22:25:20.
+Reading the 22:31 save offline kept both reloads in one session and
+found no Chronicle roster. The Campfire record alone produced no outing.
+For the next check, join a group with recording enabled and reload or
+log out after the outing. Verify GUID references, places and event order.
+Read the saved book offline and compare the result with what happened
+in game. Phase 2.5 adds no recording hook or visible client output.
+
+### Phase 2.6 relationship checks
+
+`tests/chronicle_relationships.lua` checks GUID identity, renames, alts,
+distinct days across midnight, independent recent windows, quiet time,
+opt-out, missing endpoints and a reload with an active party. It covers
+untimed contacts, multi-threshold intervals, month ends, leap years,
+repeat finals, distant raid members, attempts without a victory and
+deletion while a read is suspended. The retention simulation compares
+the results of one pass and batches of 32 rows for all 200 companions.
+An archive with only unverified names must yield no pairs.
+
+One local LuaJIT run with JIT disabled took 117 ms to read all 9,135
+group observations across five years. The slowest of 286 batches took
+3 ms. This measures the synthetic workload outside Forever. The row
+budget is a test parameter, not a guaranteed frame-time bound.
+
+In Forever, load the current build before grouping. Note the approximate
+start, a shared zone change and any time apart. If convenient, reload
+in the group. Leave and save again. Compare timestamps, online status,
+map keys and visibility with the readout from a copy of the book.
+Check that neither load time nor an unobserved tail adds to the total.
+Repeat on an alt with the same companion when available. No in-game
+relationship view or new notification is expected.
+
+### Phase 2.7 daily record checks
+
+`tests/chronicle_daily.lua` checks seven local pages across New Year,
+leap day and clock changes, plus both sides of a Sunday outing. It
+reconciles daily references against the original book, including private
+context, same-second changes, open visits and short returns. It checks
+language changes, separate characters, detached participants, late
+reactions, deletion and a link whose owning day changes after late
+evidence. The migration tests also project duplicate historical cards.
+
+The retention simulation reads 30 calendar weeks from each five-year
+fixture and checks each original observation against its single daily
+reference. This includes reaction copies, participant lookup and groups
+of 40. Run with `luajit -joff tests/chronicle_retention.lua`.
+
+On 2026-12-19 an offline check parsed the original version 13 backup
+as data, migrated it in memory and read all 28 populated days across
+seven books. All 313 facts matched field by field and appeared exactly
+once. All 313 links resolved to their original days, all 212 reactions
+matched and no historical adventure was inferred. The live save was
+untouched. This does not verify group event delivery in Forever.
+
+For the client check, project a saved copy of the active book offline.
+Compare actual times, participants, visits and reactions with the play
+session. Check that the corresponding feed entries are unchanged. No
+reload is required specifically for the daily projection.
+
+### Phase 2.8 acceptance
+
+`tests/chronicle_acceptance.lua` runs in the main suite. A synthetic
+version 12 account upgrades to 14 and records a 40-person raid spanning
+Sunday and Monday. The test checks the feed, Campfire, private rosters,
+reaction edits after eviction, two verified characters sharing a
+companion, all five available languages, disabled sharing, interrupted
+reads and cleanup. An unreadable roster must leave both stores available
+for retry. An unrelated cleanup must preserve an active party's end.
+
+The tests workflow also runs the five-year simulation with JIT disabled.
+It checks results and work counts independently of machine speed. A late
+week of 28 observations in a book of 1,827 solo visits previously needed
+14,572 full row decodes. It now needs at most 36. A fresh mock login with
+2,000 feed cards checks compact links without decoding any of the 36,540
+full observations. The simulation also edits an evicted reaction, deletes
+the oldest fact and resets the synthetic book. It checks the number of
+header reads and full decodes during deletion, then repeats deletion with
+a distinct statistic timestamp in every row and with raid rosters.
+Never run destructive checks against a player's save.
+
+One Windows LuaJIT run on 2026-12-19 measured 0.80 ms per personal
+week and 0.67 ms per group week over 30 windows each. Reading all
+200 relationships took 117 ms in one pass. The slowest of 286 batches
+of up to 32 rows took 3 ms.
+
+With JIT disabled, deleting the oldest of 36,540 observations originally
+took 103 ms in the full simulation. After the change one run took 6 ms
+with 202 header reads and one full decode. Resetting the remaining book
+took 5 ms. Deleting from the distinct variant took 55 ms and deleting a
+raid event from 9,135 observations took 15 ms. These are local timings.
+Check frame cost on Forever before exposing deletion in the reader.
+
+| Forever check | Evidence still needed |
+|---|---|
+| Group and travel | Compare a real roster, online changes, shared map keys and disband with a saved copy. |
+| Instance and raid | Compare entry, return, visibility, attempt, genuine victories, death and exit with the original event sequence. Check restricted values and duplicate signals. |
+| Reload and alt | Check group time across a reload and distinct character books on returning to the same group. |
+| Privacy and reactions | Check recording switches, filters and a second client's reaction edit or withdrawal. Keep private details off the wire. |
+| Cost | Measure loading and reading in Forever before choosing an interactive frame budget. Local timings are not client measurements. |
+
+Use the [previously verified client save](#chronicle-library) as the
+baseline. Phase 2 has no new visible reader. Project the saved data
+offline and compare it with the original session.
 
 ## Sound browser
 

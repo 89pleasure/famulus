@@ -305,6 +305,11 @@ local MIGRATIONS = {
         local ok, imported = pcall(ns.ChronicleMigrationService.Import, db)
         return ok and imported == true
     end },
+    -- 14: publish compact observations only after a lossless round trip.
+    { account = function(db)
+        local ok, converted = pcall(ns.ChronicleMigrationService.Compact, db)
+        return ok and converted == true
+    end },
 }
 ns.MIGRATIONS = MIGRATIONS
 ns.DATA_VERSION = #MIGRATIONS

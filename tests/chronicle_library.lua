@@ -43,7 +43,7 @@ return function(check)
         with = { "Bea", "Cai" }, fell = { "Bea" }, firstEver = 1, tag = "Private#0000",
         heard = { Bea = true }, alias = "Private", unread = true }
     local one = service.AddFact(lib, a, original)
-    local first = lib.facts[one]
+    local first = service.ReadFact(lib, one)
     local bea = first.with[1]
     check(one ~= a and first.id == 42 and first.firstEver == 1 and first.book == a and first.name == "Test boss",
         "the local fact ID is distinct from the original boss ID")
@@ -65,7 +65,7 @@ return function(check)
     local late1 = service.AddFact(lib, a, { c = "Ada Oak", k = "death", t = earlier, with = { "Bea" } })
     local late2 = service.AddFact(lib, a, { c = "Ada Oak", k = "level", level = 5, t = earlier - 8 })
     local list = lib.books[a].days[lateDay]
-    check(list[1] == late2 and list[2] == late1 and late2 > late1 and late1 > three and lib.facts[late1].with[1] == bea,
+    check(list[1] == late2 and list[2] == late1 and late2 > late1 and late1 > three and service.ReadFact(lib, late1).with[1] == bea,
         "late arrivals change chronological order without renumbering or losing companions")
     local nextId = lib.nextId
     for _, changes in ipairs({
@@ -88,14 +88,14 @@ return function(check)
         and not service.ProvisionalBook(detached, "Former-Name") and not detached.books[past].guid,
         "a repeated historical spelling resolves, a normalized collision stays unassigned")
     local pastEvent = service.AddFact(detached, past, { c = "Former Name", k = "joined", t = now })
-    check(detached.facts[pastEvent].scope == "accountOnboarding" and lib.nextId == nextId,
+    check(service.ReadFact(detached, pastEvent).scope == "accountOnboarding" and lib.nextId == nextId,
         "detached candidates distinguish joining Famulus from joining a guild")
     check(not service.Identify(detached, guid, "Former Name")
         and not service.Identify(detached, guid, "Different", past)
         and not service.Identify(detached, guid, "Former Name", 77) and not detached.books[past].guid,
         "a login or mismatched confirmation cannot claim a provisional book")
     check(service.Identify(detached, guid, "Former Name", past) == past
-        and detached.books[past].guid == guid and detached.facts[pastEvent].book == past,
+        and detached.books[past].guid == guid and service.ReadFact(detached, pastEvent).book == past,
         "independent confirmation retains the provisional ID and its facts")
     check(not service.ProvisionalBook(detached, "Former Name"),
         "an unverified historical observation cannot claim a verified book")
@@ -104,14 +104,14 @@ return function(check)
     local again = login(db, guid, "Renamed")
     lib = again.Get()
     check(again.CurrentBook() == a and lib.books[a].name == "Renamed" and lib.nextId == nextId
-        and lib.books[a].anchor.fact == one and lib.facts[one].id == 42,
+        and lib.books[a].anchor.fact == one and service.ReadFact(lib, one).id == 42,
         "reload and rename preserve the original book, anchor, counter and observations")
     local second = login(db, "Player-1-TWO", "Renamed")
     local b = second.CurrentBook()
     check(b == nextId and b ~= a and not lib.books[b].anchor and lib.books[a].guid == guid,
         "characters with the same name and different GUIDs have separate books")
     local later = second.AddFact(lib, b, { c = "Renamed", k = "death", t = now, with = { "Bea" } })
-    check(later > b and lib.facts[later].with[1] == bea and lib.books[b].days[day][1] == later
+    check(later > b and service.ReadFact(lib, later).with[1] == bea and lib.books[b].days[day][1] == later
         and #lib.books[a].days[day] == 3, "participant lookup survives reload and each book has its own day")
     lib.facts[later], lib.books[b].days[day] = nil, nil
     local after = second.AddFact(lib, b, { c = "Renamed", k = "level", level = 17, t = now })
@@ -164,4 +164,13 @@ return function(check)
     check(not unknown.Get() and not future.library, "never add a library to a future saved file")
 
     dofile("tests/chronicle_migration.lua")(check, login, copy)
+    dofile("tests/chronicle_recording.lua")(check, login, copy)
+    dofile("tests/chronicle_compact.lua")(check, login, copy)
+    dofile("tests/chronicle_progress.lua")(check, login, copy)
+    dofile("tests/chronicle_presence.lua")(check, login, copy)
+    dofile("tests/chronicle_instances.lua")(check, login, copy)
+    dofile("tests/chronicle_adventures.lua")(check, login, copy)
+    dofile("tests/chronicle_relationships.lua")(check, login, copy)
+    dofile("tests/chronicle_daily.lua")(check, login, copy)
+    dofile("tests/chronicle_acceptance.lua")(check, login, copy)
 end

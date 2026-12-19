@@ -24,3 +24,6 @@ jobs:
 
       - name: Run the tests
         run: luajit tests/run.lua
+
+      - name: Verify five years of Chronicle history
+        run: luajit -joff tests/chronicle_retention.lua

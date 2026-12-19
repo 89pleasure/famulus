@@ -8,6 +8,7 @@
 
 local _, ns = ...
 local Fellows = ns.FellowService
+local Presence = ns.ChroniclePresenceService
 
 local rememberFellows = ns:NewFeature({
     id = "rememberFellows",
@@ -30,7 +31,7 @@ local function Inside()
         return false
     end
     local inside, kind = IsInInstance()
-    return not ns.IsSecret(inside) and inside and (kind == "party" or kind == "raid") or false
+    return not ns.IsSecret(inside) and inside and not ns.IsSecret(kind) and (kind == "party" or kind == "raid") or false
 end
 
 -- Where the player is, and whether it is a dungeon or a raid. Outside an
@@ -46,37 +47,33 @@ local function Place()
     return nil, false
 end
 
-function rememberFellows:Scan()
-    local friendsOnly = self:Get("friendsOnly")
-    local members = {}
-    for _, member in ipairs(ns.GroupService.Members(self:Get("raids"))) do
-        -- A Battle.net friend's BattleTag is kept either way: tidying up
-        -- needs it to know them again while they are offline. Whether
-        -- someone is a friend at all is only asked with the option.
-        if friendsOnly then
-            local known, tag = ns.SocialService.Unit(member.unit, member.guid)
-            member.tag = tag
-            if known then
-                members[#members + 1] = member
-            end
-        else
-            member.tag = ns.SocialService.BattleTag(member.guid)
-            members[#members + 1] = member
-        end
-    end
+function rememberFellows:Scan(event)
+    local members, roster, scope, partial = ns.GroupService.Roster(self:Get("raids"), self:Get("friendsOnly"))
     local zone, inside = Place()
-    Fellows.Sync(members, time(), zone, UnitLevel and UnitLevel("player"), ns.GroupService.InRaid(), inside)
+    Fellows.Sync(members, time(), zone, ns.PlayerLevel(), scope == "raid", inside)
+    Presence.Observe(event, roster, scope, partial)
+end
+
+function rememberFellows:GroupUnitChanged(event, unit)
+    if not ns.GroupService.IsGroupUnit(unit) then return end
+    if event == "UNIT_AREA_CHANGED" then
+        Presence.Observe(event)
+    else
+        self:Scan(event)
+    end
 end
 
 -- The group's run keeps where it went; if the map cannot tell yet, a moment later.
 local MAP_WAIT = 2
 function rememberFellows:ZONE_CHANGED_NEW_AREA()
+    Presence.Observe("ZONE_CHANGED_NEW_AREA")
     local zone, inside = Place()
     if zone then
         Fellows.Move(zone, inside)
     else
         self:After(MAP_WAIT, function()
             Fellows.Move(Place())
+            Presence.Observe("mapReady")
         end)
     end
 end
@@ -101,15 +98,19 @@ end
 
 function rememberFellows:OnEnable()
     self:RegisterEvent("GROUP_ROSTER_UPDATE", "Scan")
+    self:RegisterEvent("UNIT_CONNECTION", "GroupUnitChanged")
+    self:RegisterEvent("UNIT_NAME_UPDATE", "GroupUnitChanged")
+    self:RegisterEvent("UNIT_AREA_CHANGED", "GroupUnitChanged")
     -- Entering a battleground ends the stretch; leaving it starts it again.
     self:RegisterEvent("PLAYER_ENTERING_WORLD", "Scan")
     self:RegisterEvent("PLAYER_LOGOUT")
     self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
     self:ListenToFriends()
-    self:Scan()
+    self:Scan("enabled")
 end
 
 function rememberFellows:OnDisable()
+    Presence.Clear()
     Fellows.PartAll(time(), Zone())
 end
 
@@ -123,9 +124,17 @@ function rememberFellows:OnOptionChanged(key)
 end
 
 -- ns.BossService tells each boss once.
-function rememberFellows:OnBoss(_, name)
+function rememberFellows:OnBoss(_, name, signal)
     self:Scan()
-    Fellows.Boss(name, Zone(), ns.GroupService.InRaid())
+    local detail = Fellows.Boss(name, Zone(), ns.GroupService.InRaid())
+    if detail and signal.wait then
+        self:After(signal.wait, function()
+            if signal.name and signal.name ~= detail.n then
+                detail.n = signal.name
+                ns:Fire("FELLOWS_CHANGED")
+            end
+        end)
+    end
 end
 
 -- The saved data is written after this event, so the stretches end here.

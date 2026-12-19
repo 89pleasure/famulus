@@ -102,6 +102,10 @@ guild channel), only known fields; `|` and control characters are removed.
 
 `Modules/Chronicle/SharingCodecService.lua` encodes and decodes the chronicle's wire format.
 `Sharing.lua` handles contacts, message acceptance, the send queue and synchronization.
+Both event and reaction encoders reject book rows, unresolved observations,
+private facts and roster snapshots. The local fact ID on a feed card
+remains outside the list of transmitted fields. Phase 2.8 checks this
+against the public card and private record of the same raid victory.
 
 - **Numbers and times that come in (since 2026-11-28; checked against the mock only):**
   - A number is plain digits, ten at most (`Int` in `SharingCodecService.lua`). `tonumber` alone also reads
@@ -252,9 +256,14 @@ guild channel), only known fields; `|` and control characters are removed.
   game):** A click on a friend's card in the chronicle, or on the button of their card in the
   live feed, reacts to it (see "Reactions" under "Chronicle"). The message `1~X~<time>~<kind>~<reaction>~k=v` goes by whisper to the person
   whose entry it is; `<reaction>` is one of the kind's set (`cheer`, `strong`, `sad`, `clap`, since 2026-11-27 also `heart` and `fire`; see "A set per kind" under "Chronicle"), since 2026-11-30 `help` for a death (see "Offer help" under "Chronicle"; a death carries `inside=1` inside an instance, where none is offered), empty when taken back.
-  The entry is found by time and kind; `k=v` carries `skill`, `rank`, `ability` and `item`
-  where the entry has them (`ChronicleService.MARKS`), the same fields that tell two entries
-  of one second apart in `Add`. No new version: older versions ignore the unknown letter.
+  Time, kind and the optional fields in `ChronicleRecordingService.marks`
+  identify the entry. Phase 2.1 adds game IDs for bosses and challenges,
+  instance maps, mount IDs and levels to the relevant reaction kinds.
+  These values are already in the corresponding event packet. Local fact
+  IDs, observation sources and private context never travel. Version 1 peers
+  ignore unknown fields. Missing marks are accepted only for a unique match
+  across the feed and archive. Older clients may still collapse simultaneous
+  reports before sending a reaction.
   - **When it goes:** two seconds after the click (`REACT_DELAY`), so that on and off again
     sends nothing; then at once if the person is linked (first lane), otherwise at their next
     greeting `H` (`TellReactions`, the owner's requirement: "if both are online, it should go

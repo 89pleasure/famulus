@@ -54,7 +54,10 @@ Modules\Aliases\AliasMenu.lua
 Modules\Aliases\AccountAliases.lua
 Modules\Aliases\GuildyAliases.lua
 Modules\Chronicle\ChronicleTextService.lua
+Modules\Chronicle\ChronicleRecordingService.lua
+Modules\Chronicle\ChronicleFactCodecService.lua
 Modules\Chronicle\ChronicleLibraryService.lua
+Modules\Chronicle\ChroniclePresenceService.lua
 Modules\Chronicle\ChronicleMigrationService.lua
 Modules\Chronicle\ChronicleService.lua
 Modules\Chronicle\Data\Abilities.lua
@@ -65,6 +68,11 @@ Modules\Chronicle\Data\InstanceIcons.lua
 Modules\Chronicle\Data\InstanceKills.lua
 Modules\Chronicle\Data\MapBaseline.lua
 Modules\Chronicle\Data\Samples.lua
+Modules\Chronicle\ChronicleInstanceService.lua
+Modules\Chronicle\ChronicleAdventureService.lua
+Modules\Chronicle\ChronicleRelationshipService.lua
+Modules\Chronicle\Data\RelationshipMilestones.lua
+Modules\Chronicle\ChronicleDailyService.lua
 Modules\Chronicle\OwnJourney.lua
 Modules\Chronicle\SharingCodecService.lua
 Modules\Chronicle\Sharing.lua

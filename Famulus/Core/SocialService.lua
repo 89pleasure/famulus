@@ -186,6 +186,18 @@ function SocialService.GuildName()
     if IsPlainText(name) then return name end
 end
 
+-- A missing guild name alone cannot establish that the player is guildless.
+-- Return false for explicit non-membership and nil for conflicting or hidden data.
+function SocialService.OwnGuild()
+    if ns.demoMode or not IsInGuild or not GetGuildInfo then return end
+    local member = IsInGuild()
+    if ns.IsSecret(member) or type(member) ~= "boolean" then return end
+    local name = GetGuildInfo("player")
+    if ns.IsSecret(name) then return end
+    if member and IsPlainText(name) then return name end
+    if not member and name == nil then return false end
+end
+
 -- Release stale names, zones and GUIDs when a buffer is reused for a smaller guild.
 local function TrimRoster(roster, n)
     for i = n + 1, roster.n do
