@@ -245,8 +245,8 @@
   // A character alias takes priority over an account alias.
   const characterNames = new Map([[MIRA, 'Lena'], [BORIN, 'Jonas']]);
   const accounts = [
-    { chars: [TANK, ALT], alias: 'Tom' },
-    { chars: [KAELRIC, THESSA], alias: 'Papa' },
+    { tag: 'Tom#1234', chars: [TANK, ALT], alias: 'Tom' },
+    { tag: 'Papa#5678', chars: [KAELRIC, THESSA], alias: 'Papa' },
   ];
   const accountOf = name => accounts.find(account => account.chars.includes(name));
   const initial = name => ([...name.trim()][0] || '?').toUpperCase();
@@ -257,19 +257,27 @@
   const form = $('#alias-form');
   const nameField = $('#alias-name');
   const aliasField = $('#alias-alias');
-  const accountField = $('#alias-account');
+  const removeAlias = $('#alias-remove');
   const saved = $('#alias-saved');
-  const draft = () => aliasField.value.replace(/\|/g, '').trim();
+  const selectedAccount = () => accounts.find(account => account.tag === nameField.value);
+  const exampleCharacter = () => selectedAccount()?.chars[0] || nameField.value;
+  const storedAlias = () => selectedAccount()?.alias || characterNames.get(nameField.value) || '';
+  function draft() {
+    const encoder = new TextEncoder();
+    let value = '';
+    for (const char of aliasField.value.replace(/\|/g, '').trim()) {
+      if (encoder.encode(value + char).length > 48) break;
+      value += char;
+    }
+    return value;
+  }
   let tipWho = TANK;
-  for (const who of Object.keys(PEOPLE)) nameField.append(make('option', '', who));
+  for (const who of [...accounts.map(account => account.tag), ...Object.keys(PEOPLE)]) nameField.append(make('option', '', who));
 
   function previewName(who) {
     const selected = nameField.value;
-    const account = accountOf(selected);
-    if (accountField.checked && account?.chars.includes(who)) {
-      return (who !== selected && characterNames.get(who)) || draft() || who;
-    }
-    if (who === selected) return draft() || account?.alias || who;
+    if (selectedAccount()?.chars.includes(who)) return characterNames.get(who) || draft() || who;
+    if (who === selected) return draft() || accountOf(who)?.alias || who;
     return nameOf(who);
   }
 
@@ -292,12 +300,12 @@
     for (const button of $$('.chat__name', $('#chat'))) {
       button.textContent = previewName(button.dataset.who);
     }
-    tipWho = nameField.value;
+    tipWho = exampleCharacter();
     renderTip();
   }
 
   function renderChat() {
-    const who = nameField.value;
+    const who = exampleCharacter();
     const account = accountOf(who);
     const alt = account?.chars.find(char => char !== who);
     const box = $('#chat');
@@ -326,40 +334,54 @@
   }
 
   function selectCharacter(who) {
-    nameField.value = tipWho = who;
-    aliasField.value = aliasOf(who) || '';
-    const account = accountOf(who);
-    accountField.checked = Boolean(account && !characterNames.has(who));
-    accountField.parentElement.hidden = !account;
-    $('#alias-pair').textContent = account ? account.chars.join(' · ') : '';
+    nameField.value = who;
+    tipWho = exampleCharacter();
+    aliasField.value = storedAlias();
+    removeAlias.disabled = !storedAlias();
+    const account = selectedAccount() || accountOf(who);
+    $('#alias-pair').textContent = account ? [account.tag, ...account.chars].join(' · ') : '';
     saved.textContent = '';
     renderChat();
   }
 
   nameField.addEventListener('change', () => selectCharacter(nameField.value));
   aliasField.addEventListener('input', updatePreview);
-  accountField.addEventListener('change', updatePreview);
-  form.addEventListener('submit', event => {
-    event.preventDefault();
+  function changeAlias(alias) {
     const who = nameField.value;
-    const alias = draft();
-    if (accountField.checked) {
-      accountOf(who).alias = alias;
-      characterNames.delete(who);
-    } else if (alias) characterNames.set(who, alias);
+    const before = storedAlias();
+    if (before === alias) {
+      saved.textContent = t('ui_feedback_unchanged');
+      return;
+    }
+    if (selectedAccount()) selectedAccount().alias = alias;
+    else if (alias) characterNames.set(who, alias);
     else characterNames.delete(who);
     selectCharacter(who);
-    if (who !== TANK && who !== ALT) refreshFriends();
-    if (feature[0] === 'aliases' || feature[0] === 'campfire') selectPreview(feature);
-    saved.textContent = t('al_saved');
+    refreshFriends();
+    renderPreview();
+    saved.textContent = alias ? t('al_saved') : t('ui_feedback_alias_removed', before);
+  }
+  removeAlias.onclick = () => changeAlias('');
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const alias = draft();
+    if (!alias) {
+      saved.textContent = t('ui_alias_need_alias');
+      aliasField.focus();
+    } else changeAlias(alias);
   });
-  selectCharacter(TANK);
+  selectCharacter(accounts[0].tag);
 
   function refreshFriends() {
     renderBook();
     renderCampfire();
     renderReadiness();
     renderExchange();
+    for (const name of $$('#exchange-mail [data-who]')) name.textContent = labelOf(name.dataset.who);
+    recipeExample();
+    quickExchange();
+    quickPlans();
+    memory();
   }
 
   // The section's title names a friend by example: the character's name in
@@ -531,8 +553,73 @@
   const WEIGHT = { death: 'low', zone: 'low', boss: 'high', level: 'high' };
   const weightOf = event => (event.big ? 'high' : WEIGHT[event.kind] || 'medium');
 
-  // One reaction per kind, as ChronicleService.REACTIONS; a new zone has none.
-  const REACTIONS = { death: 'sad', boss: 'strong', level: 'cheer', skill: 'clap', ability: 'cheer', item: 'cheer', achievement: 'cheer' };
+  // ChronicleService reaction sets, with the default first.
+  const typical = ['cheer', 'clap', 'fire'];
+  const REACTIONS = {
+    death: ['sad', 'strong', 'heart'], boss: ['strong', 'cheer', 'clap', 'fire'],
+    level: ['cheer', 'clap', 'strong'], skill: ['clap', 'cheer'],
+    ability: typical, item: typical, achievement: typical,
+  };
+
+  function alternatives(button, choices, choose) {
+    let timer;
+    function open() {
+      clearTimeout(timer);
+      if (button.disabled || !button.isConnected || $('dialog[open]')) return;
+      const menu = make('dialog', 'demo-menu');
+      menu.setAttribute('aria-label', button.id === 'widget-pause' ? t('ui_widget_pause') : button.title);
+      const close = make('button', 'chip', '×');
+      describe(close, t('fd_dismiss'));
+      close.onclick = () => menu.close();
+      for (const [value, label, symbol] of choices()) {
+        const option = make('button', 'chip', label);
+        if (symbol) option.prepend(icon(symbol));
+        option.onclick = () => {
+          menu.close();
+          if (button.isConnected) choose(value);
+        };
+        menu.append(option);
+      }
+      menu.append(close);
+      menu.onclick = event => { if (event.target === menu) menu.close(); };
+      const toast = button.closest('.toast');
+      if (toast) {
+        toast.picking = true;
+        syncCard(toast);
+      }
+      menu.onclose = () => {
+        menu.remove();
+        if (toast?.isConnected) {
+          toast.picking = false;
+          syncCard(toast);
+        }
+      };
+      document.body.append(menu);
+      menu.showModal();
+    }
+    button.oncontextmenu = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      open();
+    };
+    button.onkeydown = event => {
+      if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+        event.preventDefault();
+        open();
+      }
+    };
+    button.onpointerdown = event => {
+      if (event.button === 0) timer = setTimeout(open, 480);
+    };
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
+      button.addEventListener(type, () => clearTimeout(timer));
+    }
+  }
+
+  function reactionPicker(button, kind, choose) {
+    describe(button, t('c_react') + ' · ' + t('c_react_more'));
+    alternatives(button, () => REACTIONS[kind].map(id => [id, t('c_reaction_' + id), id]), choose);
+  }
 
   // Newest first. Yesterday holds three deaths in a row and two levels of a
   // friend, so the book shows how it bundles them. A chapter is a session of
@@ -662,7 +749,7 @@
   // reacted, and who on the mouse; there is no reaction to yourself.
   function reaction(run, size = 16) {
     const event = run[0];
-    const kind = REACTIONS[event.kind];
+    const kind = REACTIONS[event.kind]?.[0];
     if (!kind) return null;
     if (!event.who) {
       const from = [...new Set(run.flatMap(each => each.from || []))];
@@ -676,20 +763,21 @@
     }
     const button = make('button', 'react');
     button.type = 'button';
-    button.append(icon(kind, size));
+    const current = () => run.find(each => each.mine)?.mine;
     const paint = () => {
-      const lit = run.some(each => each.mine);
-      button.classList.toggle('is-lit', lit);
-      button.setAttribute('aria-pressed', String(lit));
-      button.title = t(lit ? 'c_react_given' : 'c_react');
-      button.setAttribute('aria-label', button.title);
+      const selected = current();
+      button.replaceChildren(icon(selected || kind, size));
+      button.classList.toggle('is-lit', !!selected);
+      button.setAttribute('aria-pressed', String(!!selected));
+      describe(button, t(selected ? 'c_react_given' : 'c_react') + ' · ' + t('c_react_more'));
     };
-    button.addEventListener('click', () => {
-      const lit = run.some(each => each.mine);
-      for (const each of run) each.mine = false;
-      if (!lit) event.mine = true;
+    const set = value => {
+      for (const each of run) each.mine = null;
+      event.mine = value;
       paint();
-    });
+    };
+    button.onclick = () => set(current() ? null : kind);
+    reactionPicker(button, event.kind, set);
     for (const each of run) visibleReactions.set(each, { paint, button });
     paint();
     return button;
@@ -699,8 +787,34 @@
   let bookTab = 'all';
   let bookWho = null; // a friend picked in the rail: the book shows only them
 
+  const unread = new Set(CHAPTERS[0].events.filter(event => event.who));
+  const kindFilter = $('#book-kind');
+  const kinds = { progress: ['level', 'ability', 'skill', 'achievement'], dungeons: ['boss'], deaths: ['death'], travel: ['zone'], items: ['item'] };
+  let bookKind = 'all';
+  kindFilter.onchange = () => {
+    bookKind = kindFilter.value;
+    renderBook();
+  };
+  function markRead(events) {
+    for (const event of events) unread.delete(event);
+    counter('events', 'sparkle', 'fd_unread', unread.size);
+  }
+  const presented = new Set();
+  function leaveFriends() {
+    if (bookTab === 'theirs') markRead(presented);
+    presented.clear();
+  }
+  $('#chronicle').addEventListener('toggle', event => {
+    if (event.target.open) renderBook();
+    else {
+      leaveFriends();
+      if (bookKind === 'new') bookKind = 'all';
+      renderBook();
+    }
+  });
   const wanted = event => (bookTab === 'all' || (bookTab === 'mine') === !event.who)
-    && (!bookWho || event.who === bookWho);
+    && (!bookWho || event.who === bookWho)
+    && (bookKind === 'all' || (bookKind === 'new' ? unread.has(event) : kinds[bookKind].includes(event.kind)));
 
   // A day some days back, the way the reader's language writes a date.
   const dateOf = ago => new Date(Date.now() - ago * 86400000)
@@ -748,6 +862,12 @@
 
   function renderBook() {
     const book = $('#book');
+    const options = ['all', ...Object.keys(kinds)];
+    if (bookTab === 'theirs' && (unread.size || bookKind === 'new')) options.splice(1, 0, 'new');
+    kindFilter.hidden = bookTab === 'groups';
+    kindFilter.setAttribute('aria-label', t('c_kind_all'));
+    kindFilter.replaceChildren(...options.map(id => new Option(t('c_kind_' + id), id)));
+    kindFilter.value = bookKind;
     visibleReactions.clear();
     book.textContent = '';
     // One person's events (My journey, one friend) read top to bottom: one column, as in the addon.
@@ -759,6 +879,7 @@
     }
     for (const chapter of CHAPTERS) {
       const events = chapter.events.filter(wanted);
+      if (bookTab === 'theirs' && $('#chronicle').open) events.forEach(event => presented.add(event));
       if (!events.length) continue;
 
       // The head in one line: from when to when, the session in the book's
@@ -823,6 +944,7 @@
       section.append(trail);
       book.append(section);
     }
+    if (!book.children.length) book.append(make('p', 'hint', t('c_empty_kind')));
     renderFilter();
     renderRail();
     spaceDots();
@@ -981,6 +1103,7 @@
 
   function spaceDots() {
     for (const trail of $$('.chapter__events')) {
+      if (!trail.offsetWidth) continue;
       let last = -Infinity;
       for (const story of trail.children) {
         story.style.marginTop = '';
@@ -994,6 +1117,8 @@
 
   for (const tab of $$('#book-tabs button')) {
     tab.addEventListener('click', () => {
+      if (bookTab !== tab.dataset.book) leaveFriends();
+      bookKind = 'all';
       bookTab = tab.dataset.book;
       bookWho = null; // another tab forgets the pick, as in the addon
       for (const other of $$('#book-tabs button')) chooseTab(other, other === tab);
@@ -1086,20 +1211,21 @@
     const together = new Map();
     for (const { who, days } of FELLOWS) {
       for (const day of days) {
-        if (day.ago >= 7) continue;
         const id = [day.ago, day.zone, day.from].join('/');
         if (!runs.has(id)) runs.set(id, { ...day, id, members: [] });
         const run = runs.get(id);
         run.minutes = Math.max(run.minutes, day.minutes);
         run.members.push(who);
-        together.set(who, (together.get(who) || 0) + day.minutes);
+        if (day.ago < 7) together.set(who, (together.get(who) || 0) + day.minutes);
       }
     }
-    let minutes = 0, bosses = 0;
+    let minutes = 0, groups = 0;
     for (const run of [...runs.values()].sort((a, b) => a.ago - b.ago || b.from.localeCompare(a.from))) {
       const count = run.kills?.length || run.more || 0;
-      minutes += run.minutes;
-      bosses += count;
+      if (run.ago < 7) {
+        minutes += run.minutes;
+        groups++;
+      }
       const card = make('article', 'rcard group-run');
       const end = clock(minutesOf(run.from) + run.minutes);
       const head = make('header', 'rcard__head');
@@ -1131,8 +1257,10 @@
     }
     const week = railCard(t('c_week'));
     week.classList.add('group-week');
-    week.append(statGrid([[t('ch_group_groups'), runs.size], [t('ch_group_people'), together.size],
-      [t('ch_group_time'), duration(minutes)], [t('cf_stat_bosses'), bosses]]));
+    const met = FELLOWS.filter(fellow => fellow.met.ago < 7).length;
+    const tiers = FELLOWS.flatMap(fellow => Object.keys(tierDays(fellow))).filter(day => day < 7).length;
+    week.append(statGrid([[t('ch_group_groups'), groups], [t('ch_group_people'), together.size],
+      [t('ch_group_time'), duration(minutes)], [t('ui_group_week_met'), met], [t('ui_group_week_tiers'), tiers]]));
     const people = railCard(t('cf_col_time'));
     for (const [who, time] of [...together].sort((a, b) => b[1] - a[1])) {
       const row = make('p', 'group-time');
@@ -1201,8 +1329,9 @@
     button.setAttribute('aria-label', button.title);
     button.append(icon('chat', big ? 20 : 16));
     button.addEventListener('click', () => {
-      const status = button.closest('#readiness') ? '#ready-said' : button.closest('#exchange') ? '#exchange-said' : '#cf-said';
-      $(status).textContent = t('cf_whisper_said', who);
+      const feedback = button.closest('.mini')?.querySelector('.mini__feedback')
+        || $(button.closest('#readiness') ? '#ready-said' : button.closest('#exchange') ? '#exchange-said' : '#cf-said');
+      feedback.textContent = t('cf_whisper_said', who);
     });
     return button;
   }
@@ -1331,7 +1460,7 @@
   // where you were on the road, the bosses that fell, the day the bond
   // reached a new tier, and the day you met. The day log knows one stretch a
   // day, so a day is one session here, as in the addon.
-  function storyChapters(fellow) {
+  function tierDays(fellow) {
     // The days a new tier was reached (FellowService.Milestones): the walk
     // starts from the time before the log.
     const reached = {};
@@ -1343,6 +1472,11 @@
       if (now > tier) reached[day.ago] = tier = now;
     }
 
+    return reached;
+  }
+
+  function storyChapters(fellow) {
+    const reached = tierDays(fellow);
     const met = { kind: 'bond', big: true, title: t('cf_met'), detail: t('c_at_level', fellow.met.level), time: fellow.met.at, order: -1 };
     let metShown = false;
     const chapters = fellow.days.map(day => {
@@ -1441,7 +1575,7 @@
     { who: MIRA, zone: 'Tanaris', from: 'friend' },
     { who: LYSA, zone: 'Tanaris', from: 'guild' },
     { who: YORICK, zone: 'Feralas', from: 'friend' },
-    { who: ENA, zone: 'Desolace', from: 'bnet' },
+    { who: ENA, zone: 'Desolace', from: 'guild' },
     { who: GARRICK, zone: 'Westfall', from: 'guild' },
   ];
   const apart = person => Math.abs(PEOPLE[person.who].level - HERE.level);
@@ -1498,20 +1632,23 @@
     }
   }
 
-  // Invented plans and quests. No character data leaves the page.
-  const dungeons = { uldaman: '41–51', stockade: '24–32' };
+  // Quest lists contain the intersection of open quests, independent of the selected destination.
+  const dungeons = { uldaman: '41–51', monastery: '34–45' };
   const roleIcons = { t: 'shield', h: 'help', d: 'swords' };
   const plans = [
     { who: LYSA, kinds: ['dungeon'], hours: 1, dungeon: 'uldaman', roles: ['h', 'd'], quests: [1, 2] },
     { who: MIRA, kinds: ['dungeon', 'quests', 'company'], hours: 0, dungeon: 'uldaman', roles: ['d'], quests: [1, 2, 3] },
-    { who: YORICK, kinds: ['quests'], hours: 2 },
-    { who: GARRICK, kinds: ['dungeon', 'company'], dungeon: 'stockade', roles: ['t', 'd'], quests: [1, 2] },
+    { who: YORICK, kinds: ['quests', 'level', 'craft'], hours: 2 },
+    { who: ENA, kinds: ['dungeon', 'company', 'pvp'], dungeon: 'monastery', roles: ['t', 'd'], quests: [1, 2] },
   ];
   const ownRoles = new Set(['t']);
   let destination = 'uldaman';
+  let savedDestination = destination;
+  let savedRoles = new Set(ownRoles);
   const interests = new Set();
   let readyFilter = 'dungeon';
-  let readyRole = '';
+  const readyRoles = new Set();
+  const activity = kind => t((['level', 'craft', 'pvp'].includes(kind) ? 'ui_ready_kind_' : 'cf_ready_') + kind);
 
   const dungeonName = id => t('cf_ready_' + id) + ' (' + dungeons[id] + ')';
   function panorama(id) {
@@ -1519,7 +1656,8 @@
     const art = make('img');
     art.alt = '';
     art.loading = 'lazy';
-    art.src = 'assets/' + id + '.svg';
+    art.src = 'assets/' + (id === 'monastery' ? 'stockade' : id) + '.svg';
+    if (id === 'monastery') art.className = 'monastery';
     frame.append(art, make('strong', '', dungeonName(id)));
     return frame;
   }
@@ -1531,6 +1669,13 @@
       row.append(name);
     }
     return row;
+  }
+
+  function comparePlans(a, b) {
+    const priority = plan => plan.dungeon === savedDestination ? 0 : 1;
+    const distance = plan => Math.abs(PEOPLE[plan.who].level - HERE.level);
+    return priority(a) - priority(b) || distance(a) - distance(b)
+      || (a.hours ?? Infinity) - (b.hours ?? Infinity) || a.who.localeCompare(b.who);
   }
 
   function readinessView(host) {
@@ -1559,7 +1704,22 @@
     const destinations = group(t('cf_ready_dungeon'));
     const myRoles = group(t('rd_my_roles'));
     const controls = make('div', 'ready-controls');
-    controls.append(make('h3', '', t('cf_ready_own')), destinations, myRoles);
+    const save = make('button', 'chip', t('ui_action_save'));
+    save.id = 'plan-save';
+    function updateSave() {
+      save.disabled = destination === savedDestination && ownRoles.size === savedRoles.size
+        && [...ownRoles].every(role => savedRoles.has(role));
+    }
+    save.onclick = () => {
+      savedDestination = destination;
+      savedRoles = new Set(ownRoles);
+      updateSave();
+      showPlans();
+      $('#ready-said').textContent = t('ui_feedback_plan_updated');
+      if (feature[0] === 'readiness') selectPreview(feature);
+    };
+    updateSave();
+    controls.append(make('h3', '', t('cf_ready_own')), destinations, myRoles, save);
     own.setAttribute('aria-live', 'polite');
     own.append(panorama(destination), roleList(ownRoles));
     editor.append(controls, own);
@@ -1567,10 +1727,13 @@
       choice(destinations, id, t('cf_ready_' + id), 'flag', id === destination, button => {
         if (destination === id) return;
         destination = id;
+        updateSave();
+        $('#ready-said').textContent = t('cf_ready_hint');
+        quickPlans();
         for (const other of $$('button', destinations)) other.setAttribute('aria-pressed', String(other === button));
         own.firstChild.replaceWith(panorama(id));
         readyFilter = 'dungeon';
-        readyRole = '';
+        readyRoles.clear();
         showPlans();
       });
     }
@@ -1581,9 +1744,12 @@
         else ownRoles.add(role);
         button.setAttribute('aria-pressed', String(ownRoles.has(role)));
         own.lastChild.replaceWith(roleList(ownRoles));
+        $('#ready-said').textContent = t('cf_ready_hint');
+        updateSave();
       });
-      choice(roles, role, label, roleIcons[role], readyRole === role, () => {
-        readyRole = readyRole === role ? '' : role;
+      const count = plans.filter(plan => plan.roles?.includes(role)).length;
+      choice(roles, role, label + ' · ' + count, roleIcons[role], readyRoles.has(role), () => {
+        if (!readyRoles.delete(role)) readyRoles.add(role);
         applyFilters();
       });
     }
@@ -1592,35 +1758,34 @@
     roles.prepend(make('strong', '', t('rd_filter')));
     function applyFilters() {
       roles.hidden = readyFilter !== 'dungeon';
-      for (const button of $$('button', roles)) button.setAttribute('aria-pressed', String(button.value === readyRole));
+      for (const button of $$('button', roles)) button.setAttribute('aria-pressed', String(readyRoles.has(button.value)));
       for (const button of filters.children) button.setAttribute('aria-pressed', String(button.value === readyFilter));
       for (const { card, plan } of cards) {
         card.hidden = (readyFilter !== 'all' && !plan.kinds.includes(readyFilter))
-          || (readyRole !== '' && !plan.roles?.includes(readyRole));
+          || (readyRoles.size && !plan.roles?.some(role => readyRoles.has(role)));
       }
     }
     function showPlans() {
       // Keep keyboard order in sync with the cards, even when the destination changes.
-      const priority = plan => plan.dungeon === destination ? 0 : plan.dungeon ? 1 : 2;
-      cards.sort(({ plan: a }, { plan: b }) => priority(a) - priority(b)
-        || distance(a.who) - distance(b.who) || (a.hours ?? Infinity) - (b.hours ?? Infinity));
+      cards.sort((a, b) => comparePlans(a.plan, b.plan));
       for (const { card, plan, common, link } of cards) {
         if (plan.dungeon) {
-          const shared = plan.dungeon === destination;
-          common.hidden = link.hidden = !shared;
+          const shared = plan.dungeon === savedDestination;
+          link.hidden = !shared;
+          common.hidden = !plan.quests.length;
           card.classList.toggle('ready-match', shared);
         }
         list.append(card);
       }
       applyFilters();
     }
-    const symbols = { all: 'people', dungeon: 'shield', quests: 'flag', company: 'chat' };
+    const symbols = { all: 'people', dungeon: 'shield', quests: 'flag', level: 'star', craft: 'hammer', pvp: 'swords', company: 'chat' };
     for (const kind of Object.keys(symbols)) {
       const count = plans.filter(({ kinds }) => kind === 'all' || kinds.includes(kind)).length;
       if (kind !== 'all' && (!count || count === plans.length)) continue;
-      choice(filters, kind, t('cf_ready_' + kind) + ' · ' + count, symbols[kind], kind === readyFilter, () => {
+      choice(filters, kind, activity(kind) + ' · ' + count, symbols[kind], kind === readyFilter, () => {
         readyFilter = kind;
-        readyRole = '';
+        readyRoles.clear();
         applyFilters();
       });
     }
@@ -1682,7 +1847,7 @@
       const activities = make('ul', 'ready-activities');
       for (const kind of kinds) {
         if (kind === 'dungeon') continue;
-        const item = make('li', '', t('cf_ready_' + kind));
+        const item = make('li', '', activity(kind));
         item.prepend(icon(symbols[kind], 16));
         activities.append(item);
       }
@@ -1700,6 +1865,7 @@
         interest.disabled = true;
         interest.firstChild.replaceWith(icon('check'));
         interest.setAttribute('aria-pressed', 'true');
+        quickPlans();
         $('#ready-said').textContent = t('cf_ready_interest_said', name);
       });
       actions.append(interest, whisperButton(who));
@@ -1732,8 +1898,28 @@
   const helpPosts = $('#exchange-help');
   const minePosts = $('#exchange-mine');
   const knownPlan = $('#exchange-known');
-  const filters = [allPosts, minePosts, helpPosts];
+  const wantedPosts = $('#exchange-seeking');
+  const offeredPosts = $('#exchange-giving');
+  const filters = [allPosts, wantedPosts, offeredPosts, minePosts, helpPosts];
   const choices = { wanted: new Set(['plans']), offered: new Set(['wool']) };
+  const postDraft = { wanted: new Set(choices.wanted), offered: new Set(choices.offered) };
+  const postSave = $('#exchange-save');
+  function postChanged() {
+    return Object.keys(choices).some(kind => choices[kind].size !== postDraft[kind].size
+      || [...choices[kind]].some(key => !postDraft[kind].has(key)));
+  }
+  function updatePostSave() {
+    const empty = !postDraft.wanted.size && !postDraft.offered.size;
+    postSave.disabled = empty || !postChanged();
+    $('#post-status').textContent = empty ? t('ui_exchange_preview_empty') : '';
+  }
+  postSave.onclick = () => {
+    for (const kind of Object.keys(choices)) choices[kind] = new Set(postDraft[kind]);
+    updateMatches();
+    renderPreviewPosts();
+    updatePostSave();
+    $('#post-status').textContent = t('ui_feedback_post_saved');
+  };
   const online = who => ONLINE.some(player => player.who === who);
   const fold = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   let activeFilter = allPosts;
@@ -1819,7 +2005,7 @@
     ['exchange', 'chest', 'nav_exchange', 'preview_overview', previewExchange],
     ['readiness', 'fire', 'cf_tab_readiness', 'cf_ready_dungeon', previewPlans],
     ['campfire', 'people', 'nav_campfire', 'cf_tab_fellows', previewFellows],
-    ['aliases', 'tag', 'nav_aliases', 'al_character', previewAliases],
+    ['aliases', 'tag', 'nav_aliases', 'ui_alias_name', previewAliases],
   ];
   let feature = features[0];
 
@@ -1835,10 +2021,10 @@
     renderPreviewPosts();
   }
 
-  function previewPerson(who) {
+  function previewPerson(who, showAlias = false) {
     const { colour, cls, level } = PEOPLE[who];
     const row = make('div', 'sample-person');
-    const text = make('div', 'cls--' + cls, who);
+    const text = make('div', 'cls--' + cls, showAlias ? labelOf(who) : who);
     const line = make('small');
     line.append(...levelClass(level, cls));
     text.append(line);
@@ -1868,7 +2054,7 @@
   }
 
   function previewPlans() {
-    for (const plan of plans.filter(plan => plan.dungeon)) {
+    for (const plan of plans.filter(plan => plan.dungeon).sort(comparePlans)) {
       const card = make('div', 'sample-plan');
       card.append(previewPerson(plan.who), panorama(plan.dungeon), roleList(plan.roles),
         make('small', '', t('rd_common')));
@@ -1962,25 +2148,24 @@
       const label = make('span');
       label.dataset.i18n = 'ex_' + key;
       button.append(icon('check', 14), label);
-      const selected = kind === 'recipes' ? choices.wanted : choices[kind];
+      const selected = kind === 'recipes' ? postDraft.wanted : postDraft[kind];
       button.setAttribute('aria-pressed', String(selected.has(key)));
       button.addEventListener('click', () => {
         if (selected.has(key)) selected.delete(key);
         else selected.add(key);
         button.setAttribute('aria-pressed', String(selected.has(key)));
-        updateMatches();
+        updatePostSave();
         filterChoices();
-        renderPreviewPosts();
       });
       $('#exchange-' + kind).append(button);
     }
   }
 
   function updateMatches() {
-    let mine = 0, help = 0;
+    let help = 0;
     for (const [index, post] of posts.entries()) {
       const card = board.children[index];
-      if (card.classList.toggle('for-me', forMe(post))) mine++;
+      card.classList.toggle('for-me', forMe(post));
       if (card.classList.toggle('can-help', canHelp(post))) help++;
       for (const item of $$('.exchange__item', card)) {
         const { key, kind } = item.dataset;
@@ -1994,32 +2179,52 @@
         marker.setAttribute('aria-label', t(want ? 'ex_board_legend_want' : 'ex_board_legend_offer'));
       }
     }
-    minePosts.replaceChildren(icon('chest'), t('ex_board_mine') + ' · ' + mine);
     counter('help', 'bag', 'ex_help', help);
     for (const offers of $$('.exchange__offers', board)) offers.hidden = !need(offers.dataset.key);
-    helpPosts.replaceChildren(icon('bag'), t('ex_help') + ' · ' + help);
     filterPosts();
   }
 
   function filterPosts() {
     $('#exchange-said').textContent = t('ex_hint');
     const term = fold(query.value.trim());
-    let visible = 0;
+    const counts = new Map(filters.map(button => [button, 0]));
     for (const card of board.children) {
-      let found = !term;
-      for (const label of $$('.exchange__item', card)) {
-        const match = !!term && label.dataset.search.includes(term);
-        found ||= match;
-        label.classList.toggle('is-match', match);
+      const matches = new Set();
+      for (const group of $$('.exchange__group', card)) {
+        let visible = false;
+        for (const item of $$('.exchange__item', group)) {
+          const { key, kind, search } = item.dataset;
+          const hits = [];
+          if (search.includes(term)) {
+            hits.push(allPosts, kind === 'wanted' ? wantedPosts : offeredPosts);
+            if (kind === 'wanted' && (stock[key] || choices.offered.has(key))) hits.push(helpPosts);
+            if (kind === 'offered' && need(key)) hits.push(minePosts);
+          }
+          hits.forEach(hit => matches.add(hit));
+          const show = hits.includes(activeFilter);
+          (item.closest('details.exchange__stock') || item).hidden = !show;
+          item.classList.toggle('is-match', show && !!term);
+          visible ||= show;
+        }
+        group.hidden = !visible;
       }
-      card.hidden = !found || (activeFilter === helpPosts && !card.classList.contains('can-help'))
-        || (activeFilter === minePosts && !card.classList.contains('for-me'));
-      if (!card.hidden) visible++;
+      card.hidden = !matches.has(activeFilter);
+      const mail = $('.ready-actions', card);
+      if (!mail.querySelector('button')) {
+        mail.textContent = t($('.exchange__group', card).hidden ? 'ui_exchange_ask_mail' : 'ex_mail');
+      }
+      for (const hit of matches) counts.set(hit, counts.get(hit) + 1);
     }
     const empty = $('#exchange-empty');
-    empty.hidden = visible > 0;
-    empty.textContent = visible ? '' : term ? t('ex_empty', query.value.trim()) : t('ex_board_no_mine');
-    for (const button of filters) button.setAttribute('aria-pressed', String(button === activeFilter));
+    empty.hidden = counts.get(activeFilter) > 0;
+    empty.textContent = empty.hidden ? '' : term ? t('ex_empty', query.value.trim())
+      : t(activeFilter === helpPosts ? 'ui_exchange_no_help' : 'ex_board_no_mine');
+    const labels = ['ex_all', 'ex_wanted', 'ex_offered', 'ex_board_mine', 'ex_help'];
+    const icons = ['people', 'search', 'bag', 'chest', 'bag'];
+    filters.forEach((button, index) => {
+      button.replaceChildren(icon(icons[index]), t(labels[index]) + ' · ' + counts.get(button));
+      button.setAttribute('aria-pressed', String(button === activeFilter));
+    });
   }
 
   function boardItem(kind, key) {
@@ -2056,33 +2261,29 @@
     const mail = $('#exchange-mail');
     const draft = make('output');
     const stack = stock.wool[0] + ' × ' + t('ex_wool');
-    let recipient = '', attached = false;
-    const paint = () => {
-      draft.textContent = t('ex_to') + ' · ' + (recipient || '—') + (attached ? '   /   ' + t('ex_attached') + ' · ' + stack : '');
-    };
+    const clear = make('button', 'chip chip--ghost', t('ui_reset_page'));
+    function address(who, attach) {
+      draft.textContent = t('ex_to') + ' · ' + (who || '—') + (attach ? '   /   ' + t('ex_attached') + ' · ' + stack : '');
+      for (const button of $$('button', mail)) button.disabled = attach && button !== clear;
+      clear.disabled = !who;
+    }
     mail.replaceChildren();
     for (const { who, wanted } of posts) {
       if (!wanted.includes('wool')) continue;
-      const button = make('button', 'chip', labelOf(who));
-      button.onclick = () => {
-        recipient = labelOf(who);
-        for (const choice of $$('button', mail)) {
-          if (choice !== item) choice.setAttribute('aria-pressed', String(choice === button));
-        }
-        paint();
-      };
-      mail.append(button);
+      const row = make('div', 'chips');
+      const name = make('button', 'chip', labelOf(who));
+      name.dataset.who = who;
+      name.onclick = () => address(who, false);
+      const item = make('button', 'chip', stack);
+      item.prepend(icon('bag'));
+      describe(item, t('ex_attach') + ' · ' + stack + ' · ' + who);
+      item.onclick = () => address(who, true);
+      row.append(name, item);
+      mail.append(row);
     }
-    const item = make('button', 'chip', stack);
-    item.prepend(icon('bag'));
-    describe(item, t('ex_attach') + ' · ' + stack);
-    item.onclick = () => {
-      attached = !attached;
-      item.setAttribute('aria-pressed', String(attached));
-      paint();
-    };
-    mail.append(item, draft);
-    paint();
+    clear.onclick = () => address('', false);
+    mail.append(clear, draft);
+    address('', false);
   }
   // The example plan goes to the first smith who can learn it.
   function recipeExample() {
@@ -2138,8 +2339,8 @@
   }
 
   function renderExchange() {
+    updatePostSave();
     board.replaceChildren();
-    allPosts.replaceChildren(icon('people'), t('ex_all') + ' · ' + posts.length);
     for (const post of posts) {
       const { who } = post;
       const { colour, cls, level } = PEOPLE[who];
@@ -2186,6 +2387,131 @@
     });
   }
   query.addEventListener('input', filterPosts);
+
+  // The short examples use the same people, stock and plans as the full demos.
+  const cheer = $('#hero-cheer');
+  cheer.onclick = () => {
+    cheer.disabled = true;
+    $('span', cheer).textContent = t('home_cheered');
+    if (!motion.matches) {
+      $('.hero-event .icon').animate([
+        { transform: 'scale(1)' }, { transform: 'scale(1.45) rotate(-12deg)' }, { transform: 'scale(1)' },
+      ], 550);
+    }
+  };
+  renderers.push(() => {
+    if (cheer.disabled) $('span', cheer).textContent = t('home_cheered');
+  });
+
+  function quickChoices(host, items, selected, label, change) {
+    const buttons = $('.mini__choices', host);
+    buttons.replaceChildren();
+    for (const id of items) {
+      const button = make('button', 'chip', label(id));
+      button.setAttribute('aria-pressed', String(id === selected));
+      button.onclick = () => {
+        for (const other of buttons.children) other.setAttribute('aria-pressed', String(other === button));
+        change(id);
+      };
+      buttons.append(button);
+    }
+  }
+
+  let material = 'wool';
+  function quickExchange() {
+    const host = $('#mini-exchange');
+    const result = $('.mini__result', host);
+    quickChoices(host, Object.keys(stock), material, id => t('ex_' + id), id => {
+      material = id;
+      paint();
+    });
+    function paint() {
+      const [bags, bank] = stock[material];
+      const totals = joined(make('div', 'mini__stock'), [t('ex_bags', bags), t('ex_bank', bank)]);
+      totals.prepend(icon('bag', 22));
+      result.replaceChildren(totals, make('strong', '', t('home_seek')));
+      const feedback = make('p', 'mini__feedback');
+      for (const post of posts.filter(post => post.wanted.includes(material))) {
+        const row = previewPerson(post.who, true);
+        row.append(online(post.who) ? whisperButton(post.who) : make('small', '', t('ex_mail')));
+        result.append(row);
+      }
+      result.append(feedback);
+    }
+    paint();
+  }
+
+  function quickPlans() {
+    quickChoices($('#mini-plans'), Object.keys(dungeons), destination, id => t('cf_ready_' + id), id => {
+      destination = id;
+      readyRoles.clear();
+      readyFilter = 'dungeon';
+      readyOpen = null;
+      renderReadiness();
+      paintPlans();
+    });
+    paintPlans();
+  }
+
+  function paintPlans() {
+    const result = $('#mini-plans .mini__result');
+    result.replaceChildren(panorama(destination));
+    const feedback = make('p', 'mini__feedback');
+    for (const plan of plans.filter(plan => plan.dungeon === destination).sort(comparePlans)) {
+      const who = plan.who;
+      const row = previewPerson(who, true);
+      const join = make('button', 'chip', t('cf_ready_interest'));
+      describe(join, t('cf_ready_interest_for', nameOf(who)));
+      join.disabled = interests.has(who);
+      join.prepend(icon(join.disabled ? 'check' : 'wave'));
+      join.onclick = () => {
+        interests.add(who);
+        join.disabled = true;
+        join.firstChild.replaceWith(icon('check'));
+        feedback.textContent = t('cf_ready_interest_said', nameOf(who));
+        renderReadiness();
+      };
+      row.append(roleList(plan.roles), join);
+      result.append(row);
+    }
+    result.append(feedback);
+  }
+
+  function memory() {
+    const fellow = fellowOf(FELLOWS[0]);
+    const host = $('#memory');
+    const head = make('div', 'memory__head');
+    head.append(crest(fellow, 'big'), make('strong', '', labelOf(fellow.who)), badge(fellow.tier));
+    host.replaceChildren(head, make('p', '', fellow.firstText), make('p', '', fellow.statsText));
+  }
+
+  // Open the right demo before following shortcuts, even from a closed section.
+  function openDemo(id) {
+    const section = document.getElementById(id);
+    const panel = section.matches('details') ? section : $('.more', section);
+    if (panel) panel.open = true;
+    return panel || section;
+  }
+  for (const link of [$('#widget-events'), $('#widget-help'), $('#widget-plans'), $('.showcase__main')]) {
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const target = openDemo(link.hash.slice(1));
+      target.scrollIntoView({ block: 'start' });
+      $('summary', target)?.focus({ preventScroll: true });
+    });
+  }
+  function followHistoryLink() {
+    if (location.hash === '#chronicle' || location.hash === '#campfire') {
+      openDemo(location.hash.slice(1)).scrollIntoView({ block: 'start' });
+    }
+  }
+  window.addEventListener('hashchange', followHistoryLink);
+  for (const panel of $$('.more')) {
+    panel.addEventListener('toggle', () => {
+      if (panel.open) spaceDots();
+    });
+  }
 
   let readyOpen = null;
 
@@ -2238,6 +2564,7 @@
 
   // Keep the link from a fellow's story to the compact editor.
   function editAlias(who) {
+    openDemo('aliases');
     selectCharacter(who);
     form.scrollIntoView({ behavior: motion.matches ? 'auto' : 'smooth', block: 'center' });
     aliasField.focus({ preventScroll: true });
@@ -2246,6 +2573,8 @@
 
   // "In the chronicle": their own events, on the chronicle's Friends tab.
   function showChronicleOf(who, event) {
+    openDemo('chronicle');
+    bookKind = 'all';
     bookTab = 'theirs';
     bookWho = who;
     focusWho = who;
@@ -2258,7 +2587,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 04 Live feed: cards that appear for a few seconds. At most three, the
+  // Live feed: cards that appear for a few seconds. At most three, the
   // newest on top, as in Famulus/UI/Feed.lua.
   // -------------------------------------------------------------------------
 
@@ -2318,7 +2647,7 @@
   // card, or a milestone temporarily takes the whole stack's place.
   function syncCard(card) {
     if (card.remaining == null || card.classList.contains('is-leaving')) return;
-    const held = feedCards.hidden || card.querySelector(':focus-visible') ||
+    const held = card.picking || feedCards.hidden || card.querySelector(':focus-visible') ||
       (matchMedia('(hover: hover)').matches && card.matches(':hover'));
     card.style.setProperty('--running', held ? 'paused' : 'running');
     if (held && card.timer) {
@@ -2379,7 +2708,7 @@
     }
     const cards = $$('.toast:not(.is-leaving)', feedCards);
     if (cards.length >= MAX_CARDS) {
-      const old = cards.reverse().find(card => !card.matches(':hover, :focus-within'));
+      const old = cards.reverse().find(card => !card.picking && !card.matches(':hover, :focus-within'));
       if (!old) return;
       leave(old);
     }
@@ -2445,25 +2774,28 @@
       button.title = tip;
       button.setAttribute('aria-label', tip);
       button.append(icon(name, 18));
-      button.addEventListener('click', () => {
-        if (card.given) return; // the feed only gives
+      const act = selected => {
+        if (gives && (card.given || card.classList.contains('is-leaving'))) return;
         feedReturn.hidden = true;
-        if (said) feedHint.textContent = said;
-        else {
-          event.mine = true;
+        feedHint.textContent = said || t('fd_reacted', labelOf(event.who));
+        if (!gives) return;
+        if (!said || name === 'help') {
+          event.mine = selected;
+          markRead([event]);
           visibleReactions.get(event)?.paint();
-          feedHint.textContent = t('fd_reacted', labelOf(event.who));
           feedReturn.hidden = false;
           feedReturn.onclick = () => showChronicleOf(event.who, event);
         }
-        if (!gives) return;
+        button.replaceChildren(icon(selected, 18));
         button.classList.add('is-lit');
         clearTimeout(card.timer);
         card.timer = 0;
         card.remaining = 1000;
         syncCard(card);
         card.given = true;
-      });
+      };
+      button.onclick = () => act(name);
+      if (!said) reactionPicker(button, event.kind, act);
       card.append(button);
     };
     if (event.who) {
@@ -2471,7 +2803,7 @@
         const { tip, said } = ACTION[name];
         addButton(name, t(tip, nameOf(event.who)), t(said, nameOf(event.who)), name !== 'chat');
       }
-      const kind = REACTIONS[event.kind];
+      const kind = REACTIONS[event.kind]?.[0];
       if (kind) addButton(kind, t('c_react'), null, true);
     }
     controls(card, () => {
@@ -2593,7 +2925,6 @@
   }
   $('#widget-events').addEventListener('click', () => {
     $('#book-tab-theirs').click();
-    counter('events', 'sparkle', 'fd_unread', 0);
   });
   $('#widget-help').addEventListener('click', () => {
     query.value = '';
@@ -2602,7 +2933,7 @@
   });
   function paintPause() {
     pause.replaceChildren(icon(paused ? 'play' : 'pause'));
-    describe(pause, t(paused ? 'fd_resume' : 'fd_pause'));
+    describe(pause, t(paused ? 'fd_resume' : 'fd_pause') + ' · ' + t('ui_widget_duration'));
     pause.setAttribute('aria-pressed', String(paused));
     for (const chip of $$('[data-feed]')) chip.disabled = paused;
     for (const chip of $$('[data-milestone]')) chip.disabled = paused && !celebratePaused;
@@ -2624,16 +2955,16 @@
     }
   }
 
-  function celebrate(level) {
+  function celebrate({ level, own }) {
     if (paused && !celebratePaused) return;
     if (!stage.hidden) {
-      milestones.push(level);
+      milestones.push({ level, own });
       return;
     }
     toggleSettings(false);
     stackVisible(false);
     const high = level === 60;
-    const person = labelOf(high ? BORIN : MIRA);
+    const person = own ? ME : high ? 'Lina' : labelOf(MIRA);
     const card = make('div', 'milestone ' + (high ? 'is-gold' : 'is-silver'));
     const art = make('div', 'milestone-art');
     art.setAttribute('aria-hidden', 'true');
@@ -2651,31 +2982,35 @@
     }
     const title = make('strong', '', t('c_level', level));
     const name = make('span', 'milestone-name', person);
-    const count = make('b');
-    const total = make('div', 'milestone-total');
-    total.append(icon('cheer'), count);
-    const cheer = make('button', 'react');
-    describe(cheer, t('c_react'));
-    cheer.append(icon('cheer'));
-    let n = 0;
-    const update = () => {
-      count.textContent = String(n + Number(cheer.disabled));
-    };
-    cheer.onclick = () => {
-      cheer.disabled = true;
-      cheer.classList.add('is-lit');
-      feedHint.textContent = t('fd_reacted', person);
-      update();
-      if (!motion.matches) total.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.38)' }, { transform: 'scale(1)' }], 440);
-    };
-    const cap = high ? 42 : 16;
-    if (motion.matches) n = cap;
-    else applause = setInterval(() => {
-      if (++n >= cap) clearInterval(applause);
-      update();
-    }, high ? 145 : 345);
-    update();
-    card.append(art, title, name, total, cheer);
+    card.append(art, title, name);
+    if (own) {
+      const total = make('div', 'milestone-total');
+      const count = make('b');
+      const guests = [MIRA, LYSA, ENA, YORICK];
+      let n = 0;
+      const receive = () => {
+        n++;
+        count.textContent = String(n);
+        total.title = t('c_reactions_from') + ' · ' + guests.slice(0, n).map(nameOf).join(', ');
+        if (n === guests.length) clearInterval(applause);
+      };
+      total.append(icon('cheer'), count);
+      card.append(total);
+      if (motion.matches) guests.forEach(receive);
+      else applause = setInterval(receive, 1100);
+    } else {
+      const cheer = make('button', 'react');
+      const give = id => {
+        cheer.disabled = true;
+        cheer.classList.add('is-lit');
+        cheer.replaceChildren(icon(id));
+        feedHint.textContent = t('fd_reacted', person);
+      };
+      cheer.append(icon('cheer'));
+      cheer.onclick = () => give('cheer');
+      reactionPicker(cheer, 'level', give);
+      card.append(cheer);
+    }
     controls(card, null, finishMilestone);
     stage.append(card);
     stage.hidden = false;
@@ -2690,12 +3025,12 @@
     if (!open) pumpCards();
   }
 
-  function setPaused(on) {
+  function setPaused(on, minutes = 30) {
     clearTimeout(resumeTimer);
     paused = on;
     if (paused) {
       finishMilestone(true);
-      resumeTimer = setTimeout(() => setPaused(false), 30 * 60000);
+      resumeTimer = setTimeout(() => setPaused(false), minutes * 60000);
     }
     toggleSettings(false);
     paintPause();
@@ -2709,6 +3044,7 @@
     }
   }
 
+  alternatives(pause, () => [15, 30, 60].map(n => [n, t('ui_widget_' + n)]), n => setPaused(true, n));
   pause.onclick = () => setPaused(!paused);
   gear.onclick = () => toggleSettings(options.hidden);
   options.addEventListener('keydown', event => {
@@ -2732,7 +3068,7 @@
     describe(mover, t('fd_move'));
     describe(gear, t('fd_eyebrow') + ' · ' + t('preview_settings'));
     gear.replaceChildren(icon('gear', 14));
-    counter('events', 'sparkle', 'fd_unread', bookTab === 'theirs' ? 0 : 3);
+    counter('events', 'sparkle', 'fd_unread', unread.size);
     counter('plans', 'fire', 'cf_tab_readiness', plans.length);
     counter('help', 'bag', 'ex_help', posts.filter(canHelp).length);
     paintPause();
@@ -2749,13 +3085,13 @@
       chip.onclick = () => {
         feedReturn.hidden = true;
         feedHint.textContent = t('fd_hint');
-        celebrate(level);
+        celebrate({ level, own: $('#own-level').checked });
       };
     }
   });
   $('#feed-reset').onclick = () => spot.removeAttribute('style');
   mover.onclick = event => {
-    if (!dragged || !event.detail) $('#addon-preview').scrollIntoView({ block: 'center' });
+    if (!dragged || !event.detail) openDemo('shots').scrollIntoView({ block: 'start' });
   };
 
   // Keep the entire stack inside the scene, even with three expanded cards.
@@ -3241,6 +3577,7 @@
 
   renderers.push(markWorld);
   markWorld();
+  followHistoryLink();
   onScroll();
   // The book's cards change height once the font has loaded; the dots follow.
   if (document.fonts) document.fonts.ready.then(spaceDots);

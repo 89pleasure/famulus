@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Famulus – a WoW Forever addon for playing together</title>
-  <meta name="description" content="Your friends’ milestones appear as you play. Keep them in your Chronicle, trade materials and plan dungeon runs with Famulus for WoW Forever.">
+  <meta name="description" content="Celebrate milestones with friends, share supplies with your guild and find a dungeon group in WoW Forever.">
   <meta name="theme-color" content="#0a0f10">
   <meta name="color-scheme" content="dark">
   <!-- The page in English is the canonical one; ?lang=de, es, fr or it shows it in that language (main.js). -->
@@ -21,7 +21,7 @@
   <meta property="og:site_name" content="Famulus">
   <meta property="og:url" content="https://famulus.camp/">
   <meta property="og:title" content="Famulus – a WoW Forever addon for playing together">
-  <meta property="og:description" content="Your friends’ milestones appear as you play. Keep them in your Chronicle, trade materials and plan dungeon runs with Famulus for WoW Forever.">
+  <meta property="og:description" content="Celebrate milestones with friends, share supplies with your guild and find a dungeon group in WoW Forever.">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="de_DE">
   <meta property="og:locale:alternate" content="es_ES">
@@ -138,6 +138,7 @@
     <symbol id="i-shield" viewBox="0 0 32 32"><path d="M16 4.5 26 8v7.5L22.5 22 16 27.5 9.5 22 6 15.5V8z"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21 3 12C-3 4 7 0 12 7c5-7 15-3 9 5Z"/></symbol>
     <symbol id="i-fire" viewBox="0 0 24 24"><path d="M13 2c1 5-2 7-3 10L6 8c0 3-3 5-2 9a8.5 8.5 0 0 0 16-2c0-5-3-9-7-13Z"/></symbol>
     <symbol id="i-chat" viewBox="0 0 32 32"><path d="M5.5 7h21v14H14l-5.5 5 1-5h-4zM10 12h12M10 16h8"/></symbol>
     <!-- The feed's actions, as help/wave/invite.tga: the first-aid cross as tools/make_media.py draws it, then Phosphor Icons, Bold (MIT). -->
@@ -157,10 +158,10 @@
       <span>Famulus</span>
     </a>
     <div class="nav__links">
-      <a href="#chronicle" data-i18n="nav_chronicle">Chronicle</a>
+      <a href="#feed" data-i18n="home_feed">Live feed</a>
       <a href="#exchange" data-i18n="nav_exchange">Exchange</a>
       <a href="#readiness" data-i18n="cf_tab_readiness">Readiness</a>
-      <a href="#campfire" data-i18n="nav_campfire">Campfire</a>
+      <a href="#history" data-i18n="home_story">Your story</a>
       <a href="guilds/" data-i18n="g_recommend">Share Famulus</a>
       <a href="#aliases" data-i18n="nav_aliases">Aliases</a>
     </div>
@@ -211,25 +212,29 @@
     <div class="hero__inner wrap">
       <div class="hero__copy">
         <p class="eyebrow reveal" style="--i:0"><span class="eyebrow__mark"></span><span data-i18n="hero_eyebrow">An addon for World of Warcraft: Forever</span></p>
-        <h1 class="reveal" style="--i:1" data-i18n="hero_title">For everyone <br>you <em>play with.</em></h1>
-        <p class="lead reveal" style="--i:2" data-i18n="hero_lead">See your friends level up and defeat bosses as it happens. Relive those moments in your Chronicle, share supplies and plan your next adventure.</p>
+        <h1 class="reveal" style="--i:1" data-i18n="hero_title">Together <br>through <em>Azeroth.</em></h1>
+        <p class="lead reveal" style="--i:2" data-i18n="hero_lead">Celebrate a friend’s level-up, share supplies with your guild and find a group for tonight. Famulus brings you together in WoW Forever.</p>
         <div class="hero__cta reveal" style="--i:3">
-          <a class="btn btn--primary" href="#chronicle"><span data-i18n="hero_cta">Try the demos</span><svg class="icon" width="18" height="18"><use href="#i-arrow"/></svg></a>
-          <a class="btn btn--ghost" href="#install" data-i18n="hero_cta2">Download</a>
+          <a class="btn btn--primary" href="#install" data-i18n="hero_cta2">Free download</a>
+          <a class="btn btn--ghost" href="#feed"><span data-i18n="hero_cta">Try Famulus</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
         </div>
         <ul class="hero__facts reveal" style="--i:4">
           <li data-i18n="fact_version">v1.1.0</li>
           <li data-i18n="fact_game">WoW Forever 1.60</li>
           <li data-i18n="fact_lang">Addon in five languages</li>
           <li class="guild-mobile"><a href="guilds/" data-i18n="g_recommend">Share Famulus</a></li>
-          <li data-i18n="fact_free">Free download</li>
         </ul>
       </div>
       <div class="hero__examples reveal" style="--i:3">
-        <a href="#feed"><span class="area__tile"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-bell"/></svg></span>
-          <span><small data-i18n="fd_eyebrow">Famulus widget</small><strong data-i18n="fd_title">Mira just learned to ride.</strong></span>
-          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg>
-        </a>
+        <div class="hero-event">
+          <div><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-crown"/></svg>
+            <span><small data-i18n="home_feed">Live feed</small><strong data-i18n="home_level">Lina reached level 60!</strong></span>
+          </div>
+          <button type="button" class="btn btn--small btn--primary" id="hero-cheer">
+            <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-cheer"/></svg>
+            <span aria-live="polite" data-i18n="home_cheer">Celebrate with Lina</span>
+          </button>
+        </div>
         <a href="#exchange"><span class="area__tile"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chest"/></svg></span>
           <span><small data-i18n="nav_exchange">Exchange</small><strong data-i18n="hero_request">Mira needs Wool Cloth</strong></span>
           <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg>
@@ -243,249 +248,221 @@
   </header>
 
   <main>
-    <figure id="addon-preview" class="shot reveal" style="--i:5">
-        <div class="showcase">
-          <div class="showcase__side">
-            <div class="showcase__brand">
-              <img src="assets/logo.svg" width="36" height="42" alt="">
-              <div>Famulus<small data-i18n="tagline">Together through Azeroth</small></div>
-            </div>
-            <div class="showcase__nav"></div>
-          </div>
-          <a class="showcase__main" href="#chronicle">
-            <div class="showcase__header" aria-hidden="true">
-              <svg class="showcase__seal" viewBox="-80 -80 160 160"><use href="#seal-ring"/><use href="#seal-chronicle"/></svg>
-              <div><strong>Chronicle</strong><small></small></div>
-              <svg class="icon" width="15" height="15"><use href="#i-arrow"/></svg>
-            </div>
-            <div class="showcase__tabs" aria-hidden="true"></div>
-            <div class="showcase__body"></div>
-            <noscript>Explore the Chronicle</noscript>
-          </a>
-        </div>
-    </figure>
-
     <section class="overview wrap" id="overview" aria-labelledby="overview-title">
-      <header class="section__head">
-        <h2 id="overview-title" data-i18n="tagline">Together through Azeroth</h2>
-        <p class="lead" data-i18n="overview_lead">Famulus is a WoW Forever addon for <strong>friends and guilds</strong>. See what you’ve achieved together, who needs help and who’s up for another adventure.</p>
-      </header>
-      <ul class="overview__links">
-        <li>
-          <a href="#chronicle">
-            <svg class="icon" width="26" height="26" aria-hidden="true"><use href="#i-flag"/></svg>
-            <strong data-i18n="nav_chronicle">Chronicle</strong>
-            <span data-i18n="overview_chronicle">Relive the milestones you reached together.</span>
-            <svg class="overview__seal" viewBox="-80 -80 160 160" aria-hidden="true" focusable="false"><use href="#seal-ring"/><use href="#seal-chronicle"/></svg>
-          </a>
-        </li>
-        <li>
-          <a href="#exchange">
-            <svg class="icon" width="26" height="26" aria-hidden="true"><use href="#i-chest"/></svg>
-            <strong data-i18n="nav_exchange">Exchange</strong>
-            <span data-i18n="overview_exchange">See who in your guild needs what you have.</span>
-            <svg class="overview__seal" viewBox="-80 -80 160 160" aria-hidden="true" focusable="false"><use href="#seal-ring"/><use href="#seal-exchange"/></svg>
-          </a>
-        </li>
-        <li>
-          <a href="#readiness">
-            <svg class="icon" width="26" height="26" aria-hidden="true"><use href="#i-fire"/></svg>
-            <strong data-i18n="cf_tab_readiness">Readiness</strong>
-            <span data-i18n="overview_readiness">Find people for your next dungeon or quest.</span>
-            <svg class="overview__seal" viewBox="-80 -80 160 160" aria-hidden="true" focusable="false"><use href="#seal-ring"/><use href="#seal-readiness"/></svg>
-          </a>
-        </li>
-        <li>
-          <a href="#campfire">
-            <svg class="icon" width="26" height="26" aria-hidden="true"><use href="#i-people"/></svg>
-            <strong data-i18n="nav_campfire">Campfire</strong>
-            <span data-i18n="overview_campfire">See who is nearby and who you often play with.</span>
-            <svg class="overview__seal" viewBox="-80 -80 160 160" aria-hidden="true" focusable="false"><use href="#seal-ring"/><use href="#seal-campfire"/></svg>
-          </a>
-        </li>
-        <li>
-          <a href="#aliases">
-            <svg class="icon" width="26" height="26" aria-hidden="true"><use href="#i-tag"/></svg>
-            <strong data-i18n="nav_aliases">Aliases</strong>
-            <span data-i18n="overview_aliases">Recognise friends even when they switch characters.</span>
-            <svg class="overview__seal" viewBox="-80 -80 160 160" aria-hidden="true" focusable="false"><use href="#seal-ring"/><use href="#seal-aliases"/></svg>
-          </a>
-        </li>
-      </ul>
+      <h2 id="overview-title" data-i18n="home_solo">Start on your own. Share more together.</h2>
+      <p class="lead" data-i18n="overview_lead">Your <strong>Chronicle, Campfire history and aliases</strong> work even if you’re the first to install Famulus. When friends and guildmates join, you can celebrate live, share plans and trade with your guild.</p>
     </section>
 
-    <section class="section section--tinted" id="chronicle">
+    <section class="section section--tinted moment" id="feed">
       <div class="wrap">
-        <header class="section__head feature-head">
-          <svg class="feature-head__seal" viewBox="-80 -80 160 160" aria-hidden="true" focusable="false"><use href="#seal-ring"/><use href="#seal-chronicle"/></svg>
-          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-flag"/></svg></span><span data-i18n="ch_eyebrow">Chronicle</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="ch_title">Who was there when Archaedas fell?</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="ch_lead">Follow your journey from level 39 to <strong>your first ride</strong>. See what your friends achieved, then open <b>Groups</b> to find out who fought beside you in Uldaman yesterday.</p>
-        </header>
-
-        <!-- As in the addon: the book, and beside it a rail with the week in
-             numbers and the friends. A click on one shows only their events. -->
-        <div class="journal">
-          <div class="journal__book">
-            <div class="booktabs" role="tablist" id="book-tabs" aria-label="Chronicle views" data-i18n-attr="aria-label:ch_tabs">
-              <button type="button" role="tab" id="book-tab-all" aria-controls="book" aria-selected="true" data-book="all" data-i18n="ch_tab_all">Everyone</button>
-              <button type="button" role="tab" id="book-tab-mine" aria-controls="book" aria-selected="false" tabindex="-1" data-book="mine" data-i18n="ch_tab_mine">My journey</button>
-              <button type="button" role="tab" id="book-tab-theirs" aria-controls="book" aria-selected="false" tabindex="-1" data-book="theirs" data-i18n="ch_tab_theirs">Friends</button>
-              <button type="button" role="tab" id="book-tab-groups" aria-controls="book" aria-selected="false" tabindex="-1" data-book="groups" data-i18n="ch_tab_groups">Groups</button>
-            </div>
-            <div class="bookfilter" id="book-filter" hidden>
-              <span id="book-filter-text"></span>
-              <button type="button" class="btn btn--small btn--ghost" id="book-filter-clear" data-i18n="c_show_all">Show all</button>
-            </div>
-            <div class="book" id="book" role="tabpanel" aria-labelledby="book-tab-all"></div>
-          </div>
-          <aside class="rail" id="rail" aria-label="This week and your friends" data-i18n-attr="aria-label:ch_rail"></aside>
-        </div>
-
-        <ul class="points">
-          <li><h3 data-i18n="ch_p1_t">Your journey, chapter by chapter</h3><p data-i18n="ch_p1_d">Each session gets its own chapter. Follow your route through Azeroth, revisit a hard-earned level and see who cheered you on.</p></li>
-          <li><h3 data-i18n="ch_p2_t">Your party in Uldaman</h3><p data-i18n="ch_p2_d">Turn on “Record my fellows” in Campfire to remember who joined you, how long you played and which bosses you defeated. Your group history stays on your computer.</p></li>
-          <li><h3 data-i18n="ch_p3_t">Your shared milestones</h3><p data-i18n="ch_p3_d">By default, Famulus shares past and new milestones and selected character stats with guildmates and mutual WoW friends who also share events. Turn this off under Chronicle › Settings › Share events.</p></li>
-        </ul>
-      </div>
-
-      <section class="chronicle-feed" id="feed">
-        <div class="wrap">
-          <header class="section__head section__head--split">
-            <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-bell"/></svg></span><span data-i18n="fd_eyebrow">Famulus widget</span><small class="feature-new" data-i18n="preview_new">New in 1.1.0</small></p>
-            <h3 class="reveal" style="--i:1" data-i18n="fd_title">Mira just learned to ride.</h3>
-            <p class="lead reveal" style="--i:2" data-i18n="fd_lead">Drag the logo to move the bar. Try <strong>level 40 or 60</strong> and cheer a friend on. The counters take you to your Chronicle, group plans and guild requests you can fill.</p>
+        <div class="moment__grid">
+          <header class="section__head">
+            <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-bell"/></svg></span><span data-i18n="home_feed">Live feed</span></p>
+            <h2 class="reveal" style="--i:1" data-i18n="home_feed_title">Your friend hits 60. You’re there.</h2>
+            <p class="lead reveal" style="--i:2" data-i18n="home_feed_desc">Even a continent away, you see the moment it happens. <strong>Celebrate with one click</strong> and your friend sees who’s cheering.</p>
           </header>
-
-          <div class="view view--wide" id="feed-view">
-            <div class="view__scene" data-parallax="0.08" aria-hidden="true"><div class="scene scene--mini scene--dusk" id="scene-feed"></div></div>
-            <span class="view__label" data-i18n="view_label">In the game</span>
-            <div class="feedspot" id="feed-spot">
-              <div class="widget-bar">
-                <button type="button" id="feed-mover" aria-describedby="feed-mover-keys"><img src="assets/logo.svg" width="16" height="16" alt="Famulus"></button>
-                <a href="#chronicle" id="widget-events"></a>
-                <a href="#readiness" id="widget-plans"></a>
-                <a href="#exchange" id="widget-help"></a>
-                <button type="button" id="widget-pause" aria-pressed="false"></button>
-                <button type="button" id="widget-settings" aria-expanded="false" aria-controls="widget-options"></button>
+          <div>
+            <div class="view view--wide" id="feed-view">
+              <div class="view__scene" data-parallax="0.08" aria-hidden="true"><div class="scene scene--mini scene--dusk" id="scene-feed"></div></div>
+              <span class="view__label" data-i18n="view_label">In the game</span>
+              <div class="feedspot" id="feed-spot">
+                <div class="widget-bar">
+                  <button type="button" id="feed-mover" aria-describedby="feed-mover-keys"><img src="assets/logo.svg" width="16" height="16" alt="Famulus"></button>
+                  <a href="#chronicle" id="widget-events"></a>
+                  <a href="#readiness" id="widget-plans"></a>
+                  <a href="#exchange" id="widget-help"></a>
+                  <button type="button" id="widget-pause" aria-pressed="false"></button>
+                  <button type="button" id="widget-settings" aria-expanded="false" aria-controls="widget-options"></button>
+                </div>
+                <span class="sr-only" id="feed-mover-keys" data-i18n="fd_mover_keys">Use the arrow keys to move the box.</span>
+                <div id="widget-options" hidden></div>
+                <div id="widget-stage" hidden></div>
+                <div class="toasts" id="feed-toasts"></div>
               </div>
-              <span class="sr-only" id="feed-mover-keys" data-i18n="fd_mover_keys">Use the arrow keys to move the box.</span>
-              <div id="widget-options" hidden></div>
-              <div id="widget-stage" hidden></div>
-              <div class="toasts" id="feed-toasts"></div>
             </div>
-          </div>
-
-          <div class="chips" id="feed-chips">
-            <span class="chips__label" data-i18n="fd_try">Try an event</span>
-            <button type="button" class="chip" data-milestone="40"></button>
-            <button type="button" class="chip" data-milestone="60"></button>
-            <button type="button" class="chip" data-feed="level" data-i18n="fd_c_level">Level-up</button>
-            <button type="button" class="chip" data-feed="boss" data-i18n="fd_c_boss">Boss</button>
-            <button type="button" class="chip" data-feed="death" data-i18n="fd_c_death">Death</button>
-            <button type="button" class="chip" data-feed="ability" data-i18n="fd_c_ability">Riding</button>
-            <button type="button" class="chip" data-feed="skill" data-i18n="fd_c_skill">Profession</button>
-            <button type="button" class="chip" data-feed="item" data-i18n="fd_c_item">Item</button>
-            <button type="button" class="chip" data-feed="helped" data-i18n="fd_c_helped">Help offered</button>
-            <button type="button" class="chip" data-feed="nearby" data-i18n="fd_c_nearby">Friend nearby</button>
-            <button type="button" class="chip" data-feed="offer" data-i18n="fd_c_offer">Group offer</button>
-            <button type="button" class="chip chip--ghost" id="feed-reset"></button>
+            <div class="chips milestones">
+              <label class="own-level"><input type="checkbox" id="own-level"><span data-i18n="fd_own_level">My level up</span></label>
+              <button type="button" class="chip" data-milestone="40"></button>
+              <button type="button" class="chip" data-milestone="60"></button>
+            </div>
             <p class="sr-only" id="feed-said" aria-live="polite"></p>
+            <p class="hint" id="feed-hint" aria-live="polite" data-i18n="fd_hint">Choose a level. Hold the reaction button or right-click for more options.</p>
+            <button type="button" class="chip feed-return" id="feed-return" hidden data-i18n="fd_return">View in Chronicle</button>
           </div>
-          <p class="hint" id="feed-hint" aria-live="polite" data-i18n="fd_hint">Click a card to expand or collapse it. Right-click to dismiss it or Shift-right-click to clear all. This demo sends nothing.</p>
-          <button type="button" class="chip feed-return" id="feed-return" hidden data-i18n="fd_return">View in Chronicle</button>
         </div>
-      </section>
-    </section>
-
-    <section class="section section--tinted" id="exchange">
-      <div class="wrap">
-        <header class="section__head feature-head">
-          <svg class="feature-head__seal" viewBox="-80 -80 160 160" aria-hidden="true" focusable="false"><use href="#seal-ring"/><use href="#seal-exchange"/></svg>
-          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-chest"/></svg></span><span data-i18n="nav_exchange">Exchange</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="ex_title">Who needs your spare Wool Cloth?</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="ex_lead"><strong>Who in your guild needs what you have?</strong> Pick items for your sample post and watch the matches change. Nothing is sent to the game.</p>
-        </header>
-
-        <div class="exchange" role="group" data-i18n-attr="aria-label:ex_demo" aria-label="Guild board demo">
-          <div class="exchange__editor" id="exchange-editor">
-            <h3 data-i18n="ex_board_demo">My posts · Demo</h3>
-            <input id="exchange-find" type="search" autocomplete="off">
-            <div class="exchange__choices" role="group" aria-labelledby="exchange-seek" id="exchange-wanted">
-              <strong id="exchange-seek" data-i18n="ex_board_seek">I need</strong>
-            </div>
-            <div class="exchange__choices" role="group" aria-labelledby="exchange-give" id="exchange-offered">
-              <strong id="exchange-give" data-i18n="ex_board_give">I can spare</strong>
-            </div>
-            <div class="exchange__choices" role="group" aria-labelledby="exchange-profession" id="exchange-recipes">
-              <strong id="exchange-profession" data-i18n="ex_profession">Blacksmithing</strong>
-            </div>
-            <label class="exchange__known"><input type="checkbox" id="exchange-known"><span data-i18n="ex_known">I already know the vest plan</span></label>
+        <details class="more">
+          <summary><span data-i18n="home_events">Try more events</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="more__body">
+            <p class="lead" data-i18n="fd_lead">Drag the logo to move the bar. Try <strong>level 40 or 60</strong> and cheer a friend on. The counters take you to your Chronicle, group plans and guild requests you can fill.</p>
+              <div class="chips" id="feed-chips">
+                <span class="chips__label" data-i18n="fd_try">Try an event</span>
+                <button type="button" class="chip" data-feed="level" data-i18n="fd_c_level">Level-up</button>
+                <button type="button" class="chip" data-feed="boss" data-i18n="fd_c_boss">Boss</button>
+                <button type="button" class="chip" data-feed="death" data-i18n="fd_c_death">Death</button>
+                <button type="button" class="chip" data-feed="ability" data-i18n="fd_c_ability">Riding</button>
+                <button type="button" class="chip" data-feed="skill" data-i18n="fd_c_skill">Profession</button>
+                <button type="button" class="chip" data-feed="item" data-i18n="fd_c_item">Item</button>
+                <button type="button" class="chip" data-feed="helped" data-i18n="fd_c_helped">Help offered</button>
+                <button type="button" class="chip" data-feed="nearby" data-i18n="fd_c_nearby">Friend nearby</button>
+                <button type="button" class="chip" data-feed="offer" data-i18n="fd_c_offer">Group offer</button>
+                <button type="button" class="chip chip--ghost" id="feed-reset"></button>
+              </div>
           </div>
-          <div class="ready-filters">
-            <button type="button" class="chip chip--ghost" id="exchange-all" aria-pressed="true"></button>
-            <button type="button" class="chip chip--ghost" id="exchange-mine" aria-pressed="false"></button>
-            <button type="button" class="chip chip--ghost" id="exchange-help" aria-pressed="false"></button>
-            <label class="exchange__search"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg><input id="exchange-query" type="search" autocomplete="off" placeholder="Search items" aria-label="Search items" data-i18n-attr="placeholder:ex_search;aria-label:ex_search"></label>
-          </div>
-          <div class="exchange__board" id="exchange-board"></div>
-          <p class="hint" id="exchange-empty" role="status" hidden></p>
-          <ul class="exchange__legend">
-            <li><b aria-hidden="true">←</b><span data-i18n="ex_board_legend_want">I need this</span></li>
-            <li><b aria-hidden="true">→</b><span data-i18n="ex_board_legend_offer">I offer this</span></li>
-            <li><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-bag"/></svg><span data-i18n="ex_board_legend_stock">In stock</span></li>
-            <li><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg><span data-i18n="ex_board_legend_search">Search result</span></li>
-          </ul>
-          <p class="hint" id="exchange-said" aria-live="polite" data-i18n="ex_hint">“I can help” checks your offers, bags and bank. Select a backpack count to see where the items are and who needs them.</p>
-        </div>
-        <ul class="points">
-          <li><h3 data-i18n="ex_post_t">Post a request or an offer</h3><p data-i18n="ex_post_d">Type part of an item name in your game’s language, even if you don’t own it. You can also paste a link or item ID in the game. Try searching the sample items above.</p></li>
-          <li><h3 data-i18n="ex_recipe_t">Looking for blacksmithing plans?</h3><div><p data-i18n="ex_recipe_d">Request all plans, then mark the vest plan as learned. It stops matching unless you ask for it separately. A star in the game suggests a recipient based on profession rank.</p><details id="exchange-recipe"></details></div></li>
-          <li><h3 data-i18n="ex_mail_t">Mail assistant</h3><div><p data-i18n="ex_mail_d">Enable the mail assistant in Exchange settings. At a mailbox, click a name to address your letter or an item to attach a stack. You send it yourself.</p><div id="exchange-mail"></div></div></li>
-          <li><h3 data-i18n="ex_bag_t">Check your bags</h3><p data-i18n="ex_bag_d">Hover over an item in your bags or bank to see who needs it or offers it to you. You can limit results to offers for requested items. Recipes still show requests.</p></li>
-        </ul>
+        </details>
       </div>
     </section>
 
-    <section class="section section--tinted" id="readiness">
+    <section class="section section--tinted moment" id="exchange">
       <div class="wrap">
-        <header class="section__head feature-head">
-          <svg class="feature-head__seal" viewBox="-80 -80 160 160" aria-hidden="true" focusable="false"><use href="#seal-ring"/><use href="#seal-readiness"/></svg>
-          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-fire"/></svg></span><span data-i18n="cf_tab_readiness">Readiness</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="rd_title">Who’s up for another dungeon?</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="rd_lead">Choose a dungeon and the roles you can play. Matching plans come first. Open the <strong>shared quests</strong> or try “<b>I’m interested</b>” without sending a message.</p>
-        </header>
-
-        <div class="campfire" id="readiness-demo"></div>
-        <p class="hint" id="ready-said" aria-live="polite"></p>
-        <ul class="points">
-          <li><h3 data-i18n="rd_common">Quests in common</h3><p data-i18n="rd_quests">Save a zone or dungeon in the game to compare open quests for that destination. You can whisper someone or invite them to your group.</p></li>
-          <li><h3 data-i18n="rd_roles_t">One dungeon, several roles</h3><p data-i18n="rd_roles_d">Choose any combination of tank, healer and damage. In the game, a panorama and level range help you spot the right dungeon.</p></li>
-          <li><h3 data-i18n="rd_switch_t">Switching characters?</h3><p data-i18n="rd_switch_d">Reloading the interface keeps your plan. Switching characters pauses it. Return to the original character within 10 minutes to resume the plan.</p></li>
-        </ul>
+        <div class="moment__grid">
+          <header class="section__head">
+            <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-chest"/></svg></span><span data-i18n="nav_exchange">Exchange</span></p>
+            <h2 class="reveal" style="--i:1" data-i18n="home_exchange">Before you sell that Wool Cloth …</h2>
+            <p class="lead reveal" style="--i:2" data-i18n="home_exchange_desc">Mira needs it for her next recipe. Pick a material to see <strong>who in your guild needs it</strong> and how much you have in your bags and bank.</p>
+          </header>
+          <div class="mini" id="mini-exchange">
+            <div class="mini__choices"></div>
+            <div class="mini__result" aria-live="polite"></div>
+          </div>
+        </div>
+        <details class="more">
+          <summary><span data-i18n="home_more">Explore the full demo</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="more__body">
+            <p class="lead" data-i18n="ex_lead"><strong>Who in your guild needs what you have?</strong> Pick items and save your sample post to see who needs them.</p>
+            <div class="exchange" role="group" data-i18n-attr="aria-label:ex_demo" aria-label="Guild board demo">
+              <div class="exchange__editor" id="exchange-editor">
+                <h3 data-i18n="ex_board_demo">My posts · Demo</h3>
+                <input id="exchange-find" type="search" autocomplete="off">
+                <div class="exchange__choices" role="group" aria-labelledby="exchange-seek" id="exchange-wanted">
+                  <strong id="exchange-seek" data-i18n="ex_board_seek">I need</strong>
+                </div>
+                <div class="exchange__choices" role="group" aria-labelledby="exchange-give" id="exchange-offered">
+                  <strong id="exchange-give" data-i18n="ex_board_give">I can spare</strong>
+                </div>
+                <div class="exchange__choices" role="group" aria-labelledby="exchange-profession" id="exchange-recipes">
+                  <strong id="exchange-profession" data-i18n="ex_profession">Blacksmithing</strong>
+                </div>
+                <div class="chips"><button class="chip" type="button" id="exchange-save" data-i18n="ui_action_save">Save</button><span id="post-status" role="status"></span></div>
+                <label class="exchange__known"><input type="checkbox" id="exchange-known"><span data-i18n="ex_known">I already know the vest plan</span></label>
+              </div>
+              <div class="ready-filters">
+                <button type="button" class="chip chip--ghost" id="exchange-all" aria-pressed="true"></button>
+                <button type="button" class="chip chip--ghost" id="exchange-seeking"></button>
+                <button type="button" class="chip chip--ghost" id="exchange-giving"></button>
+                <button type="button" class="chip chip--ghost" id="exchange-mine" aria-pressed="false"></button>
+                <button type="button" class="chip chip--ghost" id="exchange-help" aria-pressed="false"></button>
+                <label class="exchange__search"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg><input id="exchange-query" type="search" autocomplete="off" placeholder="Search items" aria-label="Search items" data-i18n-attr="placeholder:ex_search;aria-label:ex_search"></label>
+              </div>
+              <div class="exchange__board" id="exchange-board"></div>
+              <p class="hint" id="exchange-empty" role="status" hidden></p>
+              <ul class="exchange__legend">
+                <li><b aria-hidden="true">←</b><span data-i18n="ex_board_legend_want">I need this</span></li>
+                <li><b aria-hidden="true">→</b><span data-i18n="ex_board_legend_offer">I offer this</span></li>
+                <li><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-bag"/></svg><span data-i18n="ex_board_legend_stock">In stock</span></li>
+                <li><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg><span data-i18n="ex_board_legend_search">Search result</span></li>
+              </ul>
+              <p class="hint" id="exchange-said" aria-live="polite" data-i18n="ex_hint">“I can help” checks your offers, bags and bank. Select a backpack count to see where the items are and who needs them.</p>
+            </div>
+            <ul class="points">
+              <li><h3 data-i18n="ex_post_t">Post a request or an offer</h3><p data-i18n="ex_post_d">Type part of an item name in your game’s language, even if you don’t own it. You can also paste a link or item ID in the game. Try searching the sample items above.</p></li>
+              <li><h3 data-i18n="ex_recipe_t">Looking for blacksmithing plans?</h3><div><p data-i18n="ex_recipe_d">Request all plans, then mark the vest plan as learned. It stops matching unless you ask for it separately. A star in the game suggests a recipient based on profession rank.</p><details id="exchange-recipe"></details></div></li>
+              <li><h3 data-i18n="ex_mail_t">Mail assistant</h3><div><p data-i18n="ex_mail_d">Enable the mail assistant in Exchange settings. At a mailbox, click a name to address your letter or an item to attach a stack. You send it yourself.</p><div id="exchange-mail"></div></div></li>
+              <li><h3 data-i18n="ex_bag_t">Check your bags</h3><p data-i18n="ex_bag_d">Hover over an item in your bags or bank to see who needs it or offers it to you. You can limit results to offers for requested items. Recipes still show requests.</p></li>
+            </ul>
+          </div>
+        </details>
       </div>
     </section>
 
-    <section class="section section--tinted" id="campfire">
+    <section class="section section--tinted moment" id="readiness">
       <div class="wrap">
-        <header class="section__head feature-head">
-          <svg class="feature-head__seal" viewBox="-80 -80 160 160" aria-hidden="true" focusable="false"><use href="#seal-ring"/><use href="#seal-campfire"/></svg>
-          <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-people"/></svg></span><span data-i18n="cf_eyebrow">Campfire</span></p>
-          <h2 class="reveal" style="--i:1" data-i18n="cf_title">Who keeps showing up for your adventures?</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="cf_lead">Pick a fellow to revisit your first meeting, <strong>the time you’ve spent together</strong> and the bosses you defeated. The ring around each crest shows how close you are to the next bond tier.</p>
-        </header>
-
-        <div class="booktabs campfire__tabs" role="tablist" id="campfire-tabs" aria-label="Campfire" data-i18n-attr="aria-label:cf_tabs">
-          <button type="button" role="tab" id="campfire-tab-fellows" aria-controls="campfire-demo" aria-selected="true" data-view="fellows" data-i18n="cf_tab_fellows">Fellows</button>
-          <button type="button" role="tab" id="campfire-tab-nearby" aria-controls="campfire-demo" aria-selected="false" tabindex="-1" data-view="nearby" data-i18n="cf_tab_nearby">Nearby</button>
+        <div class="moment__grid">
+          <header class="section__head">
+            <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-fire"/></svg></span><span data-i18n="cf_tab_readiness">Readiness</span></p>
+            <h2 class="reveal" style="--i:1" data-i18n="home_ready">Who’s coming along tonight?</h2>
+            <p class="lead reveal" style="--i:2" data-i18n="home_ready_desc">Pick a dungeon and see <strong>who wants to go</strong>. Let them know you’re interested while everyone finishes their quests.</p>
+          </header>
+          <div class="mini" id="mini-plans">
+            <div class="mini__choices"></div>
+            <div class="mini__result" aria-live="polite"></div>
+          </div>
         </div>
-        <div class="campfire" id="campfire-demo" role="tabpanel" aria-labelledby="campfire-tab-fellows"></div>
-        <p class="hint" id="cf-said" aria-live="polite" data-i18n="cf_hint">Open a card to explore your story together. The speech bubble lets you try a whisper.</p>
+        <details class="more">
+          <summary><span data-i18n="home_more">Explore the full demo</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="more__body">
+            <p class="lead" data-i18n="rd_lead">Choose a dungeon and your roles. Save your plan to see matches first. Open the <strong>shared quests</strong> or try “<b>I’m interested</b>”.</p>
+            <div class="campfire" id="readiness-demo"></div>
+            <p class="hint" id="ready-said" aria-live="polite"></p>
+            <ul class="points">
+              <li><h3 data-i18n="rd_common">Quests in common</h3><p data-i18n="rd_quests">Save a zone or dungeon in the game to compare open quests for that destination. You can whisper someone or invite them to your group.</p></li>
+              <li><h3 data-i18n="rd_roles_t">One dungeon, several roles</h3><p data-i18n="rd_roles_d">Choose any combination of tank, healer and damage. In the game, a panorama and level range help you spot the right dungeon.</p></li>
+              <li><h3 data-i18n="rd_switch_t">Switching characters?</h3><p data-i18n="rd_switch_d">Reloading the interface keeps your plan. Switching characters pauses it. Return to the original character within 10 minutes to resume the plan.</p></li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </section>
 
-        <ul class="points">
-          <li><h3 data-i18n="cf_p2_t">Who’s nearby?</h3><p data-i18n="cf_p2_d">Open Nearby to find friends and guildmates in your zone. Whisper them or look back on the last time you played together.</p></li>
-          <li><h3 data-i18n="cf_p3_t">Your group history stays on your computer</h3><p data-i18n="cf_p3_d">Famulus starts recording groups once you turn on “Record my fellows”. Battlegrounds and arenas don’t count. Find past groups under Chronicle › Groups.</p></li>
-        </ul>
+    <section class="section section--tinted moment" id="history">
+      <div class="wrap">
+        <div class="moment__grid">
+          <header class="section__head">
+            <p class="area reveal"><span class="area__tile"><svg class="icon" width="16" height="16"><use href="#i-people"/></svg></span><span data-i18n="home_story">Your story</span></p>
+            <h2 class="reveal" style="--i:1" data-i18n="home_memories">Every friendship starts somewhere.</h2>
+            <p class="lead reveal" style="--i:2" data-i18n="home_memories_desc">Remember your first dungeon together? Your Chronicle keeps the adventures. At the Campfire, see <strong>where you met</strong> and how much time you’ve spent together.</p>
+          </header>
+          <div class="mini memory" id="memory"></div>
+        </div>
+        <details class="more" id="chronicle" name="history">
+          <summary><span data-i18n="nav_chronicle">Chronicle</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="more__body">
+            <h3 data-i18n="ch_title">Who was there when Archaedas fell?</h3>
+            <p class="lead" data-i18n="ch_lead">Follow your journey from level 39 to <strong>your first ride</strong>. See what your friends achieved, then open <b>Groups</b> to find out who fought beside you in Uldaman yesterday.</p>
+            <!-- As in the addon: the book, and beside it a rail with the week in
+                 numbers and the friends. A click on one shows only their events. -->
+            <div class="journal">
+              <div class="journal__book">
+                <div class="booktabs" role="tablist" id="book-tabs" aria-label="Chronicle views" data-i18n-attr="aria-label:ch_tabs">
+                  <button type="button" role="tab" id="book-tab-all" aria-controls="book" aria-selected="true" data-book="all" data-i18n="ch_tab_all">Everyone</button>
+                  <button type="button" role="tab" id="book-tab-mine" aria-controls="book" aria-selected="false" tabindex="-1" data-book="mine" data-i18n="ch_tab_mine">My journey</button>
+                  <button type="button" role="tab" id="book-tab-theirs" aria-controls="book" aria-selected="false" tabindex="-1" data-book="theirs" data-i18n="ch_tab_theirs">Friends</button>
+                  <button type="button" role="tab" id="book-tab-groups" aria-controls="book" aria-selected="false" tabindex="-1" data-book="groups" data-i18n="ch_tab_groups">Groups</button>
+                </div>
+                <select id="book-kind"></select>
+                <div class="bookfilter" id="book-filter" hidden>
+                  <span id="book-filter-text"></span>
+                  <button type="button" class="btn btn--small btn--ghost" id="book-filter-clear" data-i18n="c_show_all">Show all</button>
+                </div>
+                <div class="book" id="book" role="tabpanel" aria-labelledby="book-tab-all"></div>
+              </div>
+              <aside class="rail" id="rail" aria-label="This week and your friends" data-i18n-attr="aria-label:ch_rail"></aside>
+            </div>
+
+            <ul class="points">
+              <li><h3 data-i18n="ch_p1_t">Your journey, chapter by chapter</h3><p data-i18n="ch_p1_d">Each session gets its own chapter. Follow your route through Azeroth, revisit a hard-earned level and see who cheered you on.</p></li>
+              <li><h3 data-i18n="ch_p2_t">Your party in Uldaman</h3><p data-i18n="ch_p2_d">Turn on “Record my fellows” in Campfire to remember who joined you, how long you played and which bosses you defeated. Your group history stays on your computer.</p></li>
+              <li><h3 data-i18n="ch_p3_t">Your shared milestones</h3><p data-i18n="ch_p3_d">By default, Famulus shares past and new milestones and selected character stats with guildmates and mutual WoW friends who also share events. Turn this off under Chronicle › Settings › Share events.</p></li>
+            </ul>
+          </div>
+        </details>
+        <details class="more" id="campfire" name="history">
+          <summary><span data-i18n="nav_campfire">Campfire</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="more__body">
+            <h3 data-i18n="cf_title">Who keeps showing up for your adventures?</h3>
+            <p class="lead" data-i18n="cf_lead">Pick a fellow to revisit your first meeting, <strong>the time you’ve spent together</strong> and the bosses you defeated. The ring around each crest shows how close you are to the next bond tier.</p>
+            <div class="booktabs campfire__tabs" role="tablist" id="campfire-tabs" aria-label="Campfire" data-i18n-attr="aria-label:cf_tabs">
+              <button type="button" role="tab" id="campfire-tab-fellows" aria-controls="campfire-demo" aria-selected="true" data-view="fellows" data-i18n="cf_tab_fellows">Fellows</button>
+              <button type="button" role="tab" id="campfire-tab-nearby" aria-controls="campfire-demo" aria-selected="false" tabindex="-1" data-view="nearby" data-i18n="cf_tab_nearby">Nearby</button>
+            </div>
+            <div class="campfire" id="campfire-demo" role="tabpanel" aria-labelledby="campfire-tab-fellows"></div>
+            <p class="hint" id="cf-said" aria-live="polite" data-i18n="cf_hint">Open a card to explore your story together. The speech bubble lets you try a whisper.</p>
+
+            <ul class="points">
+              <li><h3 data-i18n="cf_p2_t">Who’s nearby?</h3><p data-i18n="cf_p2_d">Enable Nearby in Campfire settings to find friends and guildmates in your zone. Whisper them or look back on the last time you played together.</p></li>
+              <li><h3 data-i18n="cf_p3_t">Your group history stays on your computer</h3><p data-i18n="cf_p3_d">Famulus starts recording groups once you turn on “Record my fellows”. Battlegrounds and arenas don’t count. Find past groups under Chronicle › Groups.</p></li>
+            </ul>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -498,36 +475,40 @@
           <!-- Names a friend by example: main.js types one alias after another
                behind the character's name. Without scripts the first one stands. -->
           <h2 class="reveal aka" style="--i:1" id="alias-title">To you, <span class="cls cls--warrior">Grimtusk</span> is just <span class="aka__alias">Tom</span>.</h2>
-          <p class="lead reveal" style="--i:2" data-i18n="al_lead">Your tank is Grimtusk. You know him as <i>Tom</i>. Try a different name in chat and in his tooltip. <strong>Only you see your aliases</strong>.</p>
+          <p class="lead reveal" style="--i:2" data-i18n="al_lead">Use one name for a friend across characters, in chat and in tooltips. <strong>Only you see your aliases.</strong></p>
         </header>
+        <details class="more">
+          <summary><span data-i18n="home_more">Explore the full demo</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="more__body">
+            <div class="duo">
+              <form id="alias-form" class="aliasform" autocomplete="off">
+                <label><span data-i18n="ui_alias_name">Character or BattleTag#1234</span><select id="alias-name"></select></label>
+                <label><span data-i18n="tt_alias">Alias</span><input type="text" id="alias-alias" dir="auto"></label>
+                <button type="submit" class="btn btn--primary btn--small" data-i18n="w_save">Save</button>
+                <div class="aliasform__account"><button type="button" class="chip chip--ghost" id="alias-remove" data-i18n="menu_alias_remove">Remove alias</button><span id="alias-pair"></span></div>
+                <span id="alias-saved" role="status"></span>
+              </form>
 
-        <div class="duo">
-          <form id="alias-form" class="aliasform" autocomplete="off">
-            <label><span data-i18n="al_character">Character</span><select id="alias-name"></select></label>
-            <label><span data-i18n="tt_alias">Alias</span><input type="text" id="alias-alias" maxlength="24" dir="auto"></label>
-            <button type="submit" class="btn btn--primary btn--small" data-i18n="w_save">Save</button>
-            <label class="aliasform__account"><input type="checkbox" id="alias-account"><span data-i18n="al_account">Use the same alias for both characters</span><span id="alias-pair"></span></label>
-            <span id="alias-saved" role="status"></span>
-          </form>
+              <!-- What the game shows -->
+              <div class="view view--band" id="alias-view">
+                <div class="view__scene" data-parallax="0.06" aria-hidden="true"><div class="scene scene--mini" id="scene-alias"><i class="moon"></i></div></div>
+                <span class="view__label" data-i18n="view_label">In the game</span>
 
-          <!-- What the game shows -->
-          <div class="view view--band" id="alias-view">
-            <div class="view__scene" data-parallax="0.06" aria-hidden="true"><div class="scene scene--mini" id="scene-alias"><i class="moon"></i></div></div>
-            <span class="view__label" data-i18n="view_label">In the game</span>
+                <div class="tip" id="tip"></div>
 
-            <div class="tip" id="tip"></div>
-
-            <div class="chat">
-              <div class="chat__tabs" aria-hidden="true"><span class="is-active" data-i18n="chat_tab">General</span><span data-i18n="chat_tab2">Combat log</span></div>
-              <div class="chat__lines" id="chat"></div>
+                <div class="chat">
+                  <div class="chat__tabs" aria-hidden="true"><span class="is-active" data-i18n="chat_tab">General</span><span data-i18n="chat_tab2">Combat log</span></div>
+                  <div class="chat__lines" id="chat"></div>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-        <p class="hint" data-i18n="al_hint">Select a name in chat to see the character behind it. Save to use your alias in the other demos.</p>
+            <p class="hint" data-i18n="al_hint">Select a name in chat to see the character behind it. Save to use your alias in the other demos.</p>
 
-        <ul class="points">
-          <li><h3 data-i18n="al_p1_t">One alias for the whole account</h3><p data-i18n="al_p1_d">Enter a friend’s BattleTag to set one alias for their whole account. Famulus picks up each character when your friend logs in on it.</p></li>
-        </ul>
+            <ul class="points">
+              <li><h3 data-i18n="al_p1_t">One alias for the whole account</h3><p data-i18n="al_p1_d">Enter a friend’s BattleTag to set one alias for their whole account. Famulus picks up each character when your friend logs in on it.</p></li>
+            </ul>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -569,6 +550,32 @@
           <div><h3 data-i18n="lk_title">Appearance</h3>
             <p data-i18n="lk_lead">Under Settings › Appearance, choose Modern with one of five colour schemes or Forever Bronze. Switch between Open Sans and Inter at any time.</p></div>
         </div>
+        <details class="more">
+          <summary><span data-i18n="home_preview">Explore the addon window</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="more__body">
+            <figure id="addon-preview" class="shot reveal" style="--i:5">
+                <div class="showcase">
+                  <div class="showcase__side">
+                    <div class="showcase__brand">
+                      <img src="assets/logo.svg" width="36" height="42" alt="">
+                      <div>Famulus<small data-i18n="tagline">Together through Azeroth</small></div>
+                    </div>
+                    <div class="showcase__nav"></div>
+                  </div>
+                  <a class="showcase__main" href="#chronicle">
+                    <div class="showcase__header" aria-hidden="true">
+                      <svg class="showcase__seal" viewBox="-80 -80 160 160"><use href="#seal-ring"/><use href="#seal-chronicle"/></svg>
+                      <div><strong>Chronicle</strong><small></small></div>
+                      <svg class="icon" width="15" height="15"><use href="#i-arrow"/></svg>
+                    </div>
+                    <div class="showcase__tabs" aria-hidden="true"></div>
+                    <div class="showcase__body"></div>
+                    <noscript>Explore the Chronicle</noscript>
+                  </a>
+                </div>
+            </figure>
+          </div>
+        </details>
         <dialog class="viewer" aria-labelledby="viewer-title">
           <div class="viewer__bar">
             <h3 id="viewer-title"></h3>
@@ -814,9 +821,10 @@
           <div class="footer__col">
             <h2 class="footer__head" data-i18n="ft_h_explore">Explore</h2>
             <ul>
-              <li><a href="#chronicle" data-i18n="nav_chronicle">Chronicle</a></li>
+              <li><a href="#feed" data-i18n="home_feed">Live feed</a></li>
               <li><a href="#exchange" data-i18n="nav_exchange">Exchange</a></li>
               <li><a href="#readiness" data-i18n="cf_tab_readiness">Readiness</a></li>
+              <li><a href="#chronicle" data-i18n="nav_chronicle">Chronicle</a></li>
               <li><a href="#campfire" data-i18n="nav_campfire">Campfire</a></li>
               <li><a href="#aliases" data-i18n="nav_aliases">Aliases</a></li>
               <li><a href="#shots" data-i18n="ft_shots">Screenshots</a></li>

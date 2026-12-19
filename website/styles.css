@@ -461,13 +461,11 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 
 /* ---------- Hero ---------- */
 
-/* How far the addon's window rises into the hero (.shot); the text keeps that
-   much and a gap free below it, so the window never covers it. */
-:root { --lift: clamp(150px, 22svh, 240px); }
+/* Leave room beneath the copy for the camp. */
 .hero { position: relative; isolation: isolate; min-height: max(100svh, 700px); display: flex; align-items: flex-start; overflow: clip; }
 .hero > .scene { z-index: -2; }
-.hero__shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, hsl(var(--h) calc(var(--s) * 1.6) 4% / 0.66), transparent 58%); pointer-events: none; }
-.hero__inner { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); align-items: center; gap: 48px; padding: 140px 0 calc(var(--lift) + 40px); }
+.hero__shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, hsl(var(--h) calc(var(--s) * 1.6) 4% / 0.72) 0%, hsl(var(--h) var(--s) 4% / 0.54) 36%, transparent 64%); pointer-events: none; }
+.hero__inner { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); align-items: center; gap: 48px; padding: 140px 0 clamp(190px, 26svh, 280px); }
 .hero__copy { will-change: transform, opacity; }
 /* The scroll part of the hero's depth, run by the browser with the scroll
    itself: driven from scroll events (scene.js, the fallback) it lagged behind
@@ -488,16 +486,8 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
   to { translate: 0 calc(var(--hero-h, 100svh) * 0.2); opacity: 0; }
 }
 .hero h1 { margin: 22px 0 26px; }
-/* Two lines in every language: the break stands in the text, and the font
-   shrinks until the longer line fits the column (it is that many em wide:
-   "you play with." 6.2, "Für alle, mit denen" 8.2). */
 .hero__copy { container-type: inline-size; }
-.hero h1 { font-size: min(clamp(2.7rem, 7vw, 5.6rem), var(--title-fit, 100cqi)); }
-:lang(en) .hero h1 { --title-fit: 15.5cqi; }
-:lang(de) .hero h1 { --title-fit: 11.9cqi; }
-:lang(es) .hero h1 { --title-fit: 13.8cqi; }
-:lang(fr) .hero h1 { --title-fit: 10.6cqi; }
-:lang(it) .hero h1 { --title-fit: 14.8cqi; }
+.hero h1 { font-size: min(clamp(2.7rem, 7vw, 5.6rem), 12.5cqi); text-wrap: balance; }
 .hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.06em; }
 .hero .lead { max-width: 52ch; color: hsl(var(--h) calc(var(--s) * 0.6) 82%); }
 .hero__cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
@@ -525,7 +515,7 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 .hero__examples small { display: block; color: var(--accent); font-size: 13px; }
 .hero__examples strong { font-weight: 500; }
 .hero__examples a > .icon { color: var(--text-dim); }
-.chronicle-feed { margin-top: clamp(56px, 7vw, 96px); }
+
 #sharing { padding-top: 0; }
 #sharing .wrap { max-width: 960px; }
 #sharing .section__head, #install .section__head { margin-bottom: clamp(32px, 4vw, 48px); }
@@ -542,13 +532,8 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
   .sharing-controls { flex-direction: column; align-items: flex-start; gap: 16px; }
 }
 
-/* The addon preview rises into the foot of the hero. */
-.shot { position: relative; z-index: 1; width: min(1062px, 100% - 48px); margin: calc(-1 * var(--lift)) auto 0; }
-.shot::before { content: ""; position: absolute; inset: -14% 4% 40%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 13%, transparent), transparent); pointer-events: none; }
-/* Where the hero ends (var(--lift) below the window's top), the hairline of a
-   tinted section, across the page behind the window. */
-.shot::after { content: ""; position: absolute; top: var(--lift); left: 50%; z-index: -1; width: 100vw; translate: -50% 0; border-top: 1px solid var(--hairline); pointer-events: none; }
-.shot__frame { display: block; }
+/* Interactive addon preview below the screenshots. */
+.shot { position: relative; margin: 0 auto; width: 100%; }
 :root:not(.js) .showcase { min-height: 0; padding-bottom: 20px; }
 .showcase {
   display: grid; grid-template-columns: 19% minmax(0, 1fr);
@@ -629,7 +614,6 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 }
 
 /* Manual feature preview. The full demo remains a separate link. */
-.feature-new { font-size: 12px; color: var(--accent2); border: 1px solid var(--accent-line); padding: 3px 7px; background: var(--accent-soft); }
 .showcase__nav button { text-align: left; min-height: 44px; }
 .showcase__nav button:is(:hover, :focus-visible) { border-color: var(--accent); color: var(--accent2); }
 .showcase__main:hover .showcase__header > .icon:last-child { color: var(--accent); }
@@ -700,58 +684,90 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 }
 
 /* Feature illustrations share one engraving. */
-.overview { padding-block: clamp(48px, 7vw, 96px) clamp(80px, 10vw, 140px); }
-.overview .section__head { margin: 0 auto clamp(32px, 4vw, 56px); text-align: center; }
-.overview .lead { max-width: 68ch; margin-inline: auto; text-wrap: balance; }
-.overview__links { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.overview__links a {
-  position: relative; isolation: isolate; overflow: hidden;
-  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr;
-  align-items: start; height: 100%; padding: 20px; gap: 6px 12px;
-  color: var(--text); background: var(--card); border: 1px solid var(--card-border);
-  box-shadow: var(--sheen); transition: border-color 0.2s;
-}
-.overview__links a:is(:hover, :focus-visible) { border-color: var(--accent); }
-.overview__links .icon:first-child { color: var(--accent); margin-bottom: 12px; }
-.overview__seal, .feature-head__seal, .showcase__seal {
+.feature-head__seal, .showcase__seal {
   pointer-events: none; fill: none; stroke: var(--accent); stroke-width: 2.3;
   stroke-linejoin: round; stroke-linecap: round;
 }
-.overview__seal {
-  position: absolute; z-index: -1; top: -19px; right: -14px; width: 116px; height: 116px;
-  opacity: 0.12;
-  mask-image: linear-gradient(220deg, #000 48%, transparent 85%);
-  transition: opacity 0.2s;
+
+/* Start with one interaction per feature. The complete examples expand in place. */
+.hero-event, .mini {
+  background: var(--window);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--sheen), 0 24px 60px -30px #000b;
 }
-.overview__links a:is(:hover, :focus-visible) .overview__seal { opacity: 0.2; }
-.overview__links strong, .overview__links span { grid-column: 1 / -1; }
-.overview__links strong { font-size: 17px; font-weight: 600; line-height: 1.3; }
-.overview__links span { color: var(--text-dim); font-size: 15px; line-height: 1.5; text-wrap: pretty; }
-@media (min-width: 701px) and (max-width: 1040px) {
-  .overview__links { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .overview__links li { grid-column: span 2; }
-  .overview__links li:nth-child(4) { grid-column: 2 / span 2; }
+.hero-event { padding: 16px; border-top: 2px solid var(--accent); background: linear-gradient(120deg, var(--accent-soft), transparent), var(--window); }
+.hero-event > div { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.hero-event > div svg { color: var(--accent); }
+.hero-event button { width: 100%; height: auto; min-height: 40px; white-space: normal; }
+.hero-event button:disabled { background: var(--accent-soft); color: var(--accent2); cursor: default; transform: none; box-shadow: none; }
+.hero__cta .btn { white-space: normal; height: auto; min-height: 48px; padding-block: 10px; text-align: center; }
+.overview { padding: 40px 0 64px; display: grid; grid-template-columns: 2fr 3fr; align-items: center; gap: 7%; }
+.overview h2 { font-size: clamp(26px, 2.5vw, 36px); line-height: 1.16; text-wrap: balance; }
+.overview .lead { font-size: 17px; }
+.moment__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: center; gap: 7%; }
+.moment__grid .section__head { margin: 0; }
+.moment h2 { text-wrap: balance; overflow-wrap: anywhere; }
+#feed-view { height: 380px; min-height: 0; aspect-ratio: auto; }
+.demo-menu { background: var(--card); color: var(--text); border: 1px solid var(--control-border); margin: auto; padding: 14px; max-width: 90vw; }
+.demo-menu[open] { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.demo-menu::backdrop { background: rgb(0 0 0 / .55); }
+.own-level { display: flex; gap: 8px; align-items: center; font-size: 14px; accent-color: var(--accent); cursor: pointer; }
+.ready-panorama .monastery { filter: hue-rotate(145deg); }
+#exchange-board [hidden] { display: none; }
+#feed .milestones { justify-content: center; margin-top: 12px; }
+#feed-hint { margin-top: 12px; color: var(--text-dim); text-align: center; }
+.mini { padding: clamp(16px, 2.5vw, 28px); }
+.mini__choices, .mini__stock, .memory__head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.mini__choices { margin-bottom: 16px; }
+.mini__choices [aria-pressed=true] { border-color: var(--accent-line); color: var(--accent2); background: var(--accent-soft); }
+.mini__stock { padding: 16px; margin-bottom: 16px; color: var(--accent2); background: var(--card); }
+.mini .sample-person { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--hairline); }
+.mini__result > strong { display: block; color: var(--text-dim); margin-bottom: 8px; font-size: 15px; }
+.mini .sample-person > small { max-width: 46%; text-align: right; }
+.mini .sample-person > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mini small { display: block; color: var(--text-dim); }
+.mini .sample-person button { display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
+.mini .sample-person .chip { color: var(--accent); border-color: var(--accent-line); min-height: 40px; height: auto; }
+.mini .chip:disabled { color: var(--text-dim); cursor: default; }
+.mini__feedback:not(:empty) { font-size: 15px; margin-bottom: 12px; }
+.mini .ready-panorama { min-height: 112px; }
+.memory { background: linear-gradient(90deg, var(--sidebar), #060912aa), url("guilds/night.webp") center / cover; }
+.memory__head { margin-bottom: 24px; }
+.memory strong { overflow-wrap: anywhere; font-size: 21px; }
+.memory p:last-child { color: var(--accent2); margin-top: 8px; }
+.more { border-top: 1px solid var(--hairline); margin-top: 32px; scroll-margin-top: 12px; }
+.more + .more { margin-top: 0; }
+.more > summary { cursor: pointer; display: flex; align-items: center; gap: 10px; padding-block: 16px; color: var(--accent); font-weight: 500; }
+.more > summary::-webkit-details-marker { display: none; }
+.more[open] > summary svg { transform: rotate(180deg); }
+.more__body { padding: 8px 0 24px; }
+.more__body > .lead { margin: 0 0 24px; font-size: 16px; }
+.more__body > h3 { margin-bottom: 12px; }
+@media (min-width: 921px) {
+  #exchange .mini { grid-column: 1; grid-row: 1; }
+  #exchange .moment__grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
 }
-@media (max-width: 700px) {
-  .overview .section__head { text-align: left; }
-  .overview .lead { text-wrap: pretty; margin-left: 0; }
-  .overview__links { grid-template-columns: 1fr; gap: 8px; }
-  .overview__links a { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; padding: 14px 52px 14px 14px; gap: 4px 12px; }
-  .overview__links .icon:first-child { grid-row: 1 / 3; margin: 0; width: 22px; }
-  .overview__links strong, .overview__links span { grid-column: 2; }
-  .overview__seal { width: 92px; height: 92px; top: -11px; right: -15px; }
+@media (max-width: 920px) {
+  .overview, .moment__grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .moment__grid .mini { width: min(100%, 600px); justify-self: center; }
+}
+@media (max-width: 560px) {
+  .mini .sample-person { flex-wrap: wrap; gap: 8px; }
+  .mini .sample-person .chip { width: 100%; }
+  .mini .sample-person .ready-roles { flex-basis: 100%; }
+  .mini__choices .chip { flex: auto; height: auto; min-height: 40px; }
 }
 
 /* ---------- Sections ---------- */
 
-.section { position: relative; isolation: isolate; overflow: clip; padding: clamp(92px, 12vw, 168px) 0; }
+.section { position: relative; isolation: isolate; overflow: clip; padding: clamp(56px, 6vw, 88px) 0; }
 /* A soft half circle of the accent hanging from the top edge of a tinted section,
    where the ground changes, as if lit from above; it takes the place of the
    glowing circles. */
 .section--tinted::before { content: ""; position: absolute; inset: 0 0 auto; z-index: -1; height: min(560px, 70%); background: radial-gradient(ellipse 42% 100% at 50% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent); pointer-events: none; }
 .section--tinted { background: linear-gradient(180deg, hsl(var(--h) var(--s) 6.8%), var(--bg) 70%); border-top: 1px solid var(--hairline); }
 .section__head { max-width: 780px; margin-bottom: clamp(44px, 6vw, 76px); }
-.section__head h2, .section__head--split h3 { margin: 18px 0 22px; font-size: clamp(2rem, 4.2vw, 3.3rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
+.section__head h2 { margin: 18px 0 22px; font-size: clamp(2rem, 4.2vw, 3.3rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
 .section__head h2:first-child { margin-top: 0; }
 /* Keep the engraving outside the text column and clear of the demo below. */
 .feature-head__seal { display: none; }
@@ -772,24 +788,13 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
     width: var(--seal-size); height: var(--seal-size); opacity: 0.085;
     mask-image: linear-gradient(var(--seal-fade), #000 45%, transparent 98%);
   }
-  /* Keep the same reading order and mirror only the placement and fade. */
-  :is(#exchange, #campfire) .feature-head {
-    --seal-fade: 135deg;
-    padding-left: var(--seal-space); padding-right: 0;
-  }
-  :is(#exchange, #campfire) .feature-head__seal { left: var(--seal-inset); right: auto; }
 }
 /* A section of one of the addon's parts names it as the window's sidebar does:
    its icon on a tile, then its name. The title below is a moment from the demo
    that follows. */
 .area { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--text); }
 .area__tile { display: grid; place-items: center; width: 30px; height: 30px; background: var(--field); border: 1px solid var(--card-border); color: var(--accent); }
-/* The live feed's head in two columns: the moment on the left, what it does on
-   the right, so not every section opens the same way. */
-.section__head--split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 72px); align-items: end; max-width: none; }
-.section__head--split .area { grid-column: 1 / -1; }
-.section__head--split h3 { font-size: clamp(1.75rem, 3.3vw, 2.6rem); margin-bottom: 0; }
-.section__head--split .lead { max-width: 52ch; }
+
 
 /* The aliases' title (main.js): the character's name in its class colour,
    the alias in the accent behind it; both fade to the next example. One line
@@ -827,7 +832,7 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 .aliasform .btn, .aliasform select, .aliasform input[type=text] { height: 40px; }
 .aliasform .aliasform__account { grid-column: 1 / 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; cursor: pointer; }
 .aliasform__account[hidden] { display: none; }
-.aliasform__account input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+#exchange-save:disabled, #exchange-mail button:disabled, #plan-save:disabled, .aliasform__account button:disabled { opacity: .5; cursor: default; }
 #alias-pair, #alias-saved { font-size: 13px; color: var(--accent); }
 #alias-saved { grid-column: 1 / -1; }
 #alias-saved:empty { display: none; }
@@ -885,6 +890,7 @@ h2 { font-size: clamp(2rem, 4.6vw, 3.6rem); line-height: 1.04; }
 .journal { display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 36px; align-items: start; }
 .rail { position: sticky; top: 92px; display: grid; gap: 10px; }
 
+#book-kind:not([hidden]) { display: block; margin: 14px auto 0; padding: 8px 12px; font: inherit; font-size: 14px; background: var(--field); color: var(--text); border: 1px solid var(--control-border); }
 .bookfilter { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 28px; padding: 8px 8px 8px 16px; border-radius: 0; background: var(--accent-soft); border: 1px solid var(--accent-line); font-size: 14px; color: var(--text); }
 .bookfilter[hidden] { display: none; }
 
@@ -1096,7 +1102,6 @@ button.react:hover { color: var(--text); border-color: var(--accent-line); }
 .exchange__stock .is-online { color: #96de9e; }
 .exchange__board .ready-actions .whisper { max-width: 100%; overflow-wrap: anywhere; }
 #readiness .ready-common { font-size: 13px; color: var(--text-dim); }
-#exchange .section__head, #readiness .section__head { margin-bottom: clamp(32px, 4vw, 56px); }
 @media (max-width: 680px) {
   .exchange__search { margin: 0; width: 100%; }
 }
@@ -1227,6 +1232,7 @@ div.nrow:hover { background-color: transparent; }
 .ready-plan, .ready-card { padding: 18px; border: 1px solid var(--card-border); background: var(--card); box-shadow: var(--sheen); }
 .ready-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 34%); gap: 20px; align-items: center; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--hairline); }
 .ready-controls { display: grid; gap: 14px; }
+#plan-save { justify-self: start; }
 .ready-controls h3 { font-size: 16px; font-weight: 500; }
 .ready-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ready-choices strong, .ready-filters strong { font-size: 14px; font-weight: 500; }
@@ -1366,8 +1372,8 @@ div.nrow:hover { background-color: transparent; }
 #widget-options label { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; }
 #widget-options input { accent-color: var(--accent); }
 #widget-options button { margin-top: 10px; }
-#feed-chips [data-milestone] { display: inline-flex; gap: 6px; align-items: center; border-color: var(--accent-line); color: var(--accent2); }
-#feed-chips button:disabled { opacity: .5; cursor: default; }
+#feed [data-milestone] { min-height: 42px; display: inline-flex; gap: 6px; align-items: center; border-color: var(--accent-line); color: var(--accent2); }
+#feed .chips button:disabled { opacity: .5; cursor: default; }
 .widget-dismiss {
   position: absolute; top: -1px; right: -1px; width: 24px; height: 24px;
   color: var(--text-dim); font-size: 16px; opacity: 0; pointer-events: none;
@@ -1447,7 +1453,7 @@ div.nrow:hover { background-color: transparent; }
 #exchange-editor .is-match { border-color: var(--accent); }
 #exchange-mail { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 #exchange-mail .chip { display: inline-flex; gap: 6px; align-items: center; }
-#exchange-mail [aria-pressed=true] { border-color: var(--accent-line); color: var(--accent); background: var(--accent-soft); }
+#exchange-mail .chips { margin: 0; width: 100%; }
 #exchange-recipe { margin-top: 12px; }
 #exchange-recipe summary { display: inline-flex; align-items: center; gap: 8px; height: auto; padding: 8px 12px; cursor: pointer; }
 #exchange-recipe[open] summary .icon { transform: rotate(180deg); }
@@ -1724,7 +1730,6 @@ code { padding: 1px 6px; border-radius: 0; background: rgb(255 255 255 / 0.07); 
   /* No column beside the copy, and the camp stands below it. */
   .hero__examples { margin: 0; justify-self: start; width: min(100%, 560px); }
   .hero__examples a { padding: 8px 12px; }
-  .shot { --lift: 40px; margin-top: -40px; }
   .hero__shade { background: linear-gradient(180deg, hsl(var(--h) calc(var(--s) * 1.6) 4% / 0.5), transparent 70%); }
   /* The camp gets room of its own below the text, so that the moon does
      not shine through the buttons; main.js pans it into view. */
@@ -1745,12 +1750,9 @@ code { padding: 1px 6px; border-radius: 0; background: rgb(255 255 255 / 0.07); 
 
 @media (max-width: 760px) {
   .wrap { width: min(var(--wrap), 100% - 36px); }
-  .shot { width: calc(100% - 36px); }
   .nav { padding-inline: 18px; gap: 12px; }
   .steps { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .points li { grid-template-columns: minmax(0, 1fr); }
-  .section__head--split { grid-template-columns: minmax(0, 1fr); }
-  .section__head--split h3 { margin-bottom: 22px; }
   .scene--mini .moon { display: none; }
   .hero .ridge { height: 520px; }
   .hero__facts { gap: 4px 18px; }
